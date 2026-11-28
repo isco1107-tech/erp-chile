@@ -698,6 +698,7 @@ model CompanySettings {
   /// de pago manual (entradas, votación) — no hay pasarela de pago integrada,
   /// así que el comprador transfiere fuera del sistema y el staff confirma.
   bankTransferInfo           String?
+  academyBankTransferInfo    String?
   /// Integración con la API del SII para esta empresa. Almacena la
   /// configuración específica del cliente (endpoint, key y secret), sin
   /// compartir la credencial entre empresas.
@@ -6854,6 +6855,8 @@ model AcademyStudent {
   isActive              Boolean                 @default(true)
   attendance            AcademyAttendance[]
   payments              AcademyMonthlyPayment[]
+  paymentAttempts       AcademyPaymentAttempt[]
+  paymentPortalToken    String?                 @unique
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
 
@@ -6930,6 +6933,40 @@ model AcademyMonthlyPayment {
 
   @@unique([studentId, period])
   @@index([companyId, period])
+}
+
+enum AcademyPaymentMethod {
+  TRANSFER
+  KHIPU
+}
+
+enum AcademyPaymentStatus {
+  PENDING
+  PAID
+  REJECTED
+  EXPIRED
+}
+
+/// Una transferencia y su comprobante privado, o un cobro verificado en Khipu.
+model AcademyPaymentAttempt {
+  id                  String               @id @default(cuid())
+  studentId           String
+  student             AcademyStudent       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  period              String
+  amount              Int
+  method              AcademyPaymentMethod
+  status              AcademyPaymentStatus @default(PENDING)
+  receipt             Bytes?
+  receiptContentType  String?
+  providerPaymentId   String?              @unique
+  providerCheckoutUrl String?
+  expiresAt           DateTime?
+  reviewedAt          DateTime?
+  reviewedById        String?
+  reviewNote          String?
+  createdAt           DateTime              @default(now())
+
+  @@index([studentId, period, createdAt])
 }
 
 /// Micrositio público de la academia (`/academia/[slug]`): uno por empresa. Los

@@ -8,6 +8,7 @@ import { captureException } from '@/lib/observability';
 import { getAppUrl } from '@/lib/email/mailer';
 import { approveApplicationSchema, attendanceSchema, groupSchema, monthPaymentSchema, moveStudentSchema, periodSchema, studentSchema, isoDay } from '../schema';
 import * as service from '../services/academy.service';
+import * as payments from '../services/academy-payment.service';
 import * as enrollment from '../services/academy-enrollment.service';
 import * as siteService from '../services/academy-site.service';
 import * as domains from '../services/academy-domain.service';
@@ -217,6 +218,74 @@ export async function setMonthPaidAction(input: unknown): Promise<ActionResult<n
     return { success: true, data: null, message: parsed.data.paid ? 'Mensualidad marcada como pagada' : 'Pago desmarcado' };
   } catch (error) {
     return fail(error, companyId, { action: 'setMonthPaid' });
+  }
+}
+
+export async function shareAcademyPaymentLinkAction(studentId: string): Promise<ActionResult<string>> {
+  try {
+    const session = await requireAuthWithPermission('academy:write');
+    return { success: true, data: await payments.getOrCreateAcademyPaymentLink(session.companyId, studentId) };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function listAcademyTransfersAction(): Promise<ActionResult<payments.AcademyTransferRow[]>> {
+  try {
+    const session = await requireAuthWithPermission('academy:write');
+    return { success: true, data: await payments.listAcademyTransfers(session.companyId) };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+const transferReviewSchema = z.discriminatedUnion('approve', [
+  z.object({ id: z.string().min(1).max(64), approve: z.literal(true) }),
+  z.object({ id: z.string().min(1).max(64), approve: z.literal(false), note: z.string().trim().min(1, 'Indica por qué no se pudo aprobar el comprobante').max(200) }),
+]);
+
+export async function reviewAcademyTransferAction(input: unknown): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('academy:write');
+    companyId = session.companyId;
+    const parsed = transferReviewSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
+    const review = parsed.data;
+    const result = await payments.reviewAcademyTransfer(companyId, session.id, review.id, review.approve, review.approve ? undefined : review.note);
+    await createAuditLog({
+      companyId, userId: session.id, userEmail: session.email, action: 'UPDATE', entity: 'AcademyPaymentAttempt', entityId: review.id,
+      metadata: { ...result, status: review.approve ? 'PAID' : 'REJECTED' },
+    });
+    revalidate();
+    return { success: true, data: null, message: review.approve ? 'Mensualidad marcada como pagada' : 'Comprobante rechazado' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'reviewAcademyTransfer' });
+  }
+}
+
+export async function getAcademyPaymentSettingsAction(): Promise<ActionResult<payments.AcademyPaymentSettings>> {
+  try {
+    const session = await requireAuthWithPermission('academy:manage');
+    return { success: true, data: await payments.getAcademyPaymentSettings(session.companyId) };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function saveAcademyBankTransferInfoAction(value: unknown): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('academy:manage');
+    companyId = session.companyId;
+    const parsed = z.string().trim().max(600, 'Los datos bancarios deben tener hasta 600 caracteres').safeParse(value);
+    if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
+    await payments.saveAcademyBankTransferInfo(companyId, parsed.data);
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'UPDATE', entity: 'CompanySettings', entityId: companyId, metadata: { academyBankTransferConfigured: Boolean(parsed.data) } });
+    revalidate();
+    return { success: true, data: null, message: 'Datos de transferencia guardados' };
+  } catch (error) {
+    return fail(error, companyId);
   }
 }
 

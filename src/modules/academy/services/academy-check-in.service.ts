@@ -17,6 +17,7 @@ import {
   type CheckInOutcome,
   type CheckInState,
 } from '@/lib/academy/check-in';
+import { emergencyContactSchema } from '../schema';
 import { AcademyError } from './academy.service';
 
 /**
@@ -214,9 +215,9 @@ export async function submitCheckIn(info: PublicCheckInInfo, rut: string, now: D
 
   const student = await prisma.academyStudent.findFirst({
     where: { companyId: info.companyId, groupId: info.groupId, isActive: true, rutClean: { in: rutLookupKeys(rut) } },
-    select: { id: true, fullName: true },
+    select: { id: true, fullName: true, emergencyContactName: true, emergencyContactPhone: true },
   });
-  if (!student) return { kind: 'NOT_FOUND' };
+  if (!student || !emergencyContactSchema.safeParse(student).success) return { kind: 'NOT_FOUND' };
   const name = firstName(student.fullName);
   const status = checkInStatus(now, info.lateAfter);
   const mark = { companyId: info.companyId, studentId: student.id, date, status, selfCheckInAt: now };

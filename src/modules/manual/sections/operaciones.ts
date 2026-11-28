@@ -236,7 +236,7 @@ export const OPERACIONES_SECTIONS: ManualSection[] = [
         steps: [
           'En la pestaña Alumnas haz clic en "Link para que se inscriban" (o ve a la pestaña Inscripciones) y luego en "Ver link y QR".',
           'Con "Copiar" llevas el link al portapapeles para compartirlo por WhatsApp, Instagram o tu sitio web; con "Descargar QR" guardas el QR para imprimirlo o mostrarlo en la sala, y con "Abrir formulario" ves lo que verá la alumna.',
-          'Quien se inscribe llena sus datos (y los de su apoderado si es menor de edad), elige un grupo de interés si quiere y acepta el aviso de privacidad.',
+          'Quien se inscribe indica el nombre y teléfono de su contacto de emergencia. Si es menor de edad, también completa los datos de su apoderado. Luego acepta el aviso de privacidad.',
           'Por defecto la inscripción queda pendiente: te llega un aviso a la campanita y la pestaña muestra "Inscripciones" con el número por revisar. En cada una elige el grupo y el primer mes de cobro, y haz clic en "Aprobar" para crear su ficha de alumna, o en "Rechazar".',
           'Si prefieres que la ficha se cree sola, activa "Crear la ficha de la alumna al instante" (solo dueño y administradores): cada inscripción queda directo en Alumnas, cobrando desde el mes en curso y sin grupo hasta que se lo asignes desde su ficha (el grupo que eligió queda anotado en la observación), y aparece en el historial de Inscripciones como aprobada.',
           'Si el link se difundió donde no debía, "Generar link nuevo" (solo dueño y administradores) invalida el anterior y su QR.',
@@ -321,12 +321,13 @@ export const OPERACIONES_SECTIONS: ManualSection[] = [
       },
       {
         id: 'academia-mensualidades',
-        title: 'Marcar la mensualidad pagada',
+        title: 'Cobrar y verificar mensualidades',
         steps: [
-          'Ve a la pestaña Mensualidades y elige el mes (y, si quieres, el grupo).',
-          'Cada alumna aparece como Pendiente o Pagada. Haz clic en "Marcar pagada"; si su grupo no tiene mensualidad, escribe antes el monto.',
-          '"Desmarcar" deshace un pago marcado por error.',
-          'Esto es solo un control interno: no emite boletas ni registra el pago en Tesorería.',
+          'Define el monto de la mensualidad en Grupos. En Mensualidades elige el mes, busca a la alumna y usa "Compartir enlace".',
+          'Si Khipu está conectado, el enlace permite pagar en línea. Para cobrar por transferencia, abre "Datos de transferencia" y guarda la cuenta bancaria que verá la alumna.',
+          'La alumna adjunta su comprobante debajo de los datos bancarios. En "Comprobantes por verificar", haz clic en "Descargar comprobante" y comprueba el abono en la cuenta.',
+          'Si recibiste el monto indicado, usa "Aprobar y marcar pagada". Si rechazas el comprobante, escribe un motivo para que la alumna pueda corregirlo y volver a enviarlo.',
+          'Para registrar un pago presencial usa "Marcar pagada". Si su grupo no tiene mensualidad, escribe primero el monto. "Desmarcar" deshace ese registro manual.',
         ],
       },
     ],

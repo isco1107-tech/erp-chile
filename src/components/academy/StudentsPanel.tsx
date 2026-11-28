@@ -170,11 +170,11 @@ export default function StudentsPanel({ canWrite, canManage }: { canWrite: boole
             </label>
             <label className="space-y-1 text-sm font-medium">Primer mes de cobro<Input required type="month" value={draft.startMonth} onChange={(e) => setDraft({ ...draft, startMonth: e.target.value })} /></label>
           </div>
-          <fieldset className="space-y-3 rounded-md border border-border p-3">
-            <legend className="px-1 text-xs font-medium text-muted-foreground">Contacto de emergencia</legend>
+          <fieldset className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <legend className="px-1 text-xs font-medium text-muted-foreground">Contacto de emergencia obligatorio</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1 text-sm font-medium">Nombre<Input maxLength={120} value={draft.emergencyContactName} onChange={(e) => setDraft({ ...draft, emergencyContactName: e.target.value })} /></label>
-              <label className="space-y-1 text-sm font-medium">Número de contacto<Input maxLength={30} value={draft.emergencyContactPhone} onChange={(e) => setDraft({ ...draft, emergencyContactPhone: e.target.value })} /></label>
+              <label className="space-y-1 text-sm font-medium">Nombre<Input required minLength={2} maxLength={120} value={draft.emergencyContactName} onChange={(e) => setDraft({ ...draft, emergencyContactName: e.target.value })} /></label>
+              <label className="space-y-1 text-sm font-medium">Teléfono<Input required type="tel" autoComplete="section-emergency tel" maxLength={30} value={draft.emergencyContactPhone} onChange={(e) => setDraft({ ...draft, emergencyContactPhone: e.target.value })} /></label>
             </div>
           </fieldset>
           <fieldset className="space-y-3 rounded-md border border-border p-3">
@@ -261,6 +261,7 @@ export default function StudentsPanel({ canWrite, canManage }: { canWrite: boole
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {!row.isActive && <StatusBadge tone="neutral">De baja</StatusBadge>}
+                    {!row.hasEmergencyContact && <StatusBadge tone="warning">Falta contacto de emergencia</StatusBadge>}
                     {row.pendingMonths > 0 && <StatusBadge tone="danger">Debe {row.pendingMonths} {row.pendingMonths === 1 ? 'mes' : 'meses'}</StatusBadge>}
                     {row.absenceStreak >= 2 && <StatusBadge tone="warning">{row.absenceStreak} ausencias seguidas</StatusBadge>}
                     {row.attendanceRate !== null && <StatusBadge tone="neutral">Asistencia {row.attendanceRate}%</StatusBadge>}

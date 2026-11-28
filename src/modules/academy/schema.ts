@@ -26,11 +26,17 @@ export const groupSchema = z.object({
 });
 export type GroupInput = z.infer<typeof groupSchema>;
 
-/** Ficha ampliada, igual a la de candidatas: dirección, contacto de emergencia y tallas. */
+export const emergencyContactSchema = z.object({
+  emergencyContactName: z.string({ error: 'Escribe el nombre del contacto de emergencia' }).trim().min(2, 'Escribe el nombre del contacto de emergencia').max(120),
+  emergencyContactPhone: z.string({ error: 'Escribe el teléfono de emergencia' }).trim().max(30).refine(
+    (phone) => /^\+?[\d\s().-]+$/.test(phone) && /^\d{8,15}$/.test(phone.replace(/\D/g, '')),
+    'Ingresa un teléfono de emergencia válido',
+  ),
+});
+
+/** Dirección y tallas opcionales en la ficha. */
 const profileFields = {
   address: optionalText(200),
-  emergencyContactName: optionalText(120),
-  emergencyContactPhone: optionalText(30),
   pantsSize: optionalText(20),
   shirtSize: optionalText(20),
   shoeSize: optionalText(20),
@@ -38,6 +44,7 @@ const profileFields = {
 
 export const studentSchema = z.object({
   ...profileFields,
+  ...emergencyContactSchema.shape,
   rut: z.string().trim().refine(validateRut, 'RUT inválido'),
   fullName: z.string().trim().min(3, 'Escribe el nombre completo').max(120),
   groupId: z.string().min(1).nullable().optional(),
@@ -93,6 +100,7 @@ export const publicApplicationSchema = z
     phone: z.string().trim().min(8, 'Escribe un teléfono de contacto').max(30),
     email: z.string().trim().email('Correo inválido').max(120).optional().or(z.literal('')),
     ...profileFields,
+    ...emergencyContactSchema.shape,
     guardianName: optionalText(120),
     guardianPhone: optionalText(30),
     guardianEmail: z.string().trim().email('Correo del apoderado inválido').max(120).optional().or(z.literal('')),
@@ -116,7 +124,9 @@ export type PublicApplicationInput = z.infer<typeof publicApplicationSchema>;
 export const approveApplicationSchema = z.object({
   groupId: z.string().min(1).nullable().optional(),
   startMonth: periodSchema,
+  emergencyContact: emergencyContactSchema.optional(),
 });
+export type ApproveApplicationInput = z.infer<typeof approveApplicationSchema>;
 
 // ── Calendario de clases ─────────────────────────────────────────────────────
 

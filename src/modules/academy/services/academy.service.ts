@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma';
+import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
+import { lockAcademyPaymentStudent } from './academy-payment-lock';
 import { cleanRut, formatRut } from '@/lib/chile/rut';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import {
@@ -11,7 +13,7 @@ import {
   type AttendanceStatus,
 } from '@/lib/academy/billing';
 import { santiagoTimeLabel } from '@/lib/academy/check-in';
-import type { AttendanceInput, GroupInput, MonthPaymentInput, StudentInput } from '../schema';
+import { emergencyContactSchema, type AttendanceInput, type GroupInput, type MonthPaymentInput, type StudentInput } from '../schema';
 
 /**
  * Academia: fichas de alumnas, lista de asistencia y mensualidad pagada.
@@ -75,6 +77,7 @@ export interface StudentRow {
   isActive: boolean;
   phone: string | null;
   guardianName: string | null;
+  hasEmergencyContact: boolean;
   photoConsent: boolean;
   /** Meses que debe hasta el actual. */
   pendingMonths: number;
@@ -112,6 +115,7 @@ export async function listStudents(companyId: string, filter: { groupId?: string
       isActive: s.isActive,
       phone: s.phone,
       guardianName: s.guardianName,
+      hasEmergencyContact: emergencyContactSchema.safeParse(s).success,
       photoConsent: s.photoConsent,
       pendingMonths: s.isActive ? pendingMonths(s.startMonth, s.payments.map((p) => p.period), now).length : 0,
       attendanceRate: attendanceRate(statuses),
@@ -195,8 +199,8 @@ function studentValues(data: StudentInput) {
     email: data.email || null,
     phone: data.phone ?? null,
     address: data.address ?? null,
-    emergencyContactName: data.emergencyContactName ?? null,
-    emergencyContactPhone: data.emergencyContactPhone ?? null,
+    emergencyContactName: data.emergencyContactName,
+    emergencyContactPhone: data.emergencyContactPhone,
     pantsSize: data.pantsSize ?? null,
     shirtSize: data.shirtSize ?? null,
     shoeSize: data.shoeSize ?? null,
@@ -250,14 +254,17 @@ export async function moveStudentToGroup(companyId: string, studentId: string, g
  */
 export async function deleteStudent(companyId: string, id: string): Promise<{ keptPayments: number }> {
   return prisma.$transaction(async (tx) => {
+    if (!(await lockAcademyPaymentStudent(tx, companyId, id))) throw new AcademyError('La alumna no existe');
     const student = await tx.academyStudent.findFirst({ where: { id, companyId }, select: { fullName: true, rut: true } });
     if (!student) throw new AcademyError('La alumna no existe');
+    const pending = await tx.academyPaymentAttempt.findFirst({ where: { studentId: id, status: 'PENDING' }, select: { id: true } });
+    if (pending) throw new AcademyError('Resuelve el pago pendiente de esta alumna antes de eliminar su ficha');
     // Respaldo del nombre en pagos antiguos que aún no lo tengan.
     await tx.academyMonthlyPayment.updateMany({ where: { companyId, studentId: id, studentName: null }, data: { studentName: student.fullName, studentRut: student.rut } });
     const keptPayments = await tx.academyMonthlyPayment.count({ where: { companyId, studentId: id } });
     await tx.academyStudent.deleteMany({ where: { id, companyId } });
     return { keptPayments };
-  });
+  }, LOCKING_TX_OPTIONS);
 }
 
 // ── Asistencia ───────────────────────────────────────────────────────────────
@@ -321,6 +328,8 @@ export interface PaymentBoardRow {
   /** Monto sugerido (mensualidad del grupo). */
   suggestedAmount: number | null;
   paid: { amount: number; paidAt: Date } | null;
+  pendingMethod: 'TRANSFER' | 'KHIPU' | null;
+  verified: { id: string; method: 'TRANSFER' | 'KHIPU' } | null;
 }
 
 /** Quién pagó y quién no en `period`: alumnas activas que ya debían ese mes. */
@@ -333,6 +342,12 @@ export async function getPaymentBoard(companyId: string, period: string, groupId
       fullName: true,
       group: { select: { name: true, monthlyFee: true } },
       payments: { where: { period }, select: { amount: true, paidAt: true } },
+      paymentAttempts: {
+        where: { period, status: { in: ['PENDING', 'PAID'] } },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, method: true, status: true },
+      },
     },
   });
   return students.map((s) => ({
@@ -341,21 +356,34 @@ export async function getPaymentBoard(companyId: string, period: string, groupId
     groupName: s.group?.name ?? null,
     suggestedAmount: s.group?.monthlyFee ?? null,
     paid: s.payments[0] ?? null,
+    pendingMethod: s.paymentAttempts[0]?.status === 'PENDING' ? s.paymentAttempts[0].method : null,
+    verified: s.paymentAttempts[0]?.status === 'PAID' ? { id: s.paymentAttempts[0].id, method: s.paymentAttempts[0].method } : null,
   }));
 }
 
 export async function setMonthPaid(companyId: string, data: MonthPaymentInput): Promise<void> {
-  const student = await prisma.academyStudent.findFirst({ where: { id: data.studentId, companyId }, select: { id: true, fullName: true, rut: true, group: { select: { monthlyFee: true } } } });
-  if (!student) throw new AcademyError('La alumna no existe');
-  if (!data.paid) {
-    await prisma.academyMonthlyPayment.deleteMany({ where: { companyId, studentId: data.studentId, period: data.period } });
-    return;
-  }
-  const amount = data.amount ?? student.group?.monthlyFee;
-  if (amount === undefined || amount === null) throw new AcademyError('Indica el monto pagado');
-  await prisma.academyMonthlyPayment.upsert({
-    where: { studentId_period: { studentId: data.studentId, period: data.period } },
-    create: { companyId, studentId: data.studentId, studentName: student.fullName, studentRut: student.rut, period: data.period, amount, note: data.note ?? null },
-    update: { amount, note: data.note ?? null, paidAt: new Date() },
-  });
+  await prisma.$transaction(async (tx) => {
+    if (!(await lockAcademyPaymentStudent(tx, companyId, data.studentId))) throw new AcademyError('La alumna no existe');
+    const attempt = await tx.academyPaymentAttempt.findFirst({
+      where: { studentId: data.studentId, period: data.period, status: { in: ['PENDING', 'PAID'] } },
+      select: { status: true },
+    });
+    if (attempt?.status === 'PENDING') throw new AcademyError('Hay un pago en revisión para ese mes');
+    if (attempt?.status === 'PAID') throw new AcademyError('Esta cuota está respaldada por un pago verificado');
+    if (!data.paid) {
+      await tx.academyMonthlyPayment.deleteMany({ where: { companyId, studentId: data.studentId, period: data.period } });
+      return;
+    }
+    const student = await tx.academyStudent.findFirstOrThrow({
+      where: { id: data.studentId, companyId },
+      select: { fullName: true, rut: true, group: { select: { monthlyFee: true } } },
+    });
+    const amount = data.amount ?? student.group?.monthlyFee;
+    if (amount === undefined || amount === null) throw new AcademyError('Indica el monto pagado');
+    await tx.academyMonthlyPayment.upsert({
+      where: { studentId_period: { studentId: data.studentId, period: data.period } },
+      create: { companyId, studentId: data.studentId, studentName: student.fullName, studentRut: student.rut, period: data.period, amount, note: data.note ?? null },
+      update: { amount, note: data.note ?? null, paidAt: new Date() },
+    });
+  }, LOCKING_TX_OPTIONS);
 }

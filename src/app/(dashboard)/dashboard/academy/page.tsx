@@ -14,7 +14,7 @@ export default async function AcademyPage({ searchParams }: { searchParams: Prom
         description="El calendario de clases, la lista de asistencia por día, el material que llega al correo de las alumnas y qué mensualidades están pagadas."
       />
       {/* `?tab=inscripciones`: así llegan los avisos de una inscripción hecha desde un formulario de un sitio web. */}
-      <AcademyClient canWrite={can(context, 'academy:write')} canManage={can(context, 'academy:manage')} initialTab={tab === 'inscripciones' ? 'APPLICATIONS' : undefined} />
+      <AcademyClient canWrite={can(context, 'academy:write')} canManage={can(context, 'academy:manage')} initialTab={tab === 'inscripciones' ? 'APPLICATIONS' : tab === 'mensualidades' ? 'PAYMENTS' : undefined} />
     </div>
   );
 }
