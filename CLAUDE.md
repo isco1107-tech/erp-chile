@@ -173,7 +173,7 @@ Cada punto ya es una regla de este archivo o de `.claude/rules/`; se juntan aqu�
 
 ## 7. Navegación del Código con Graphify
 
-Si el comando `graphify` existe y hay `graphify-out/graph.json` (se genera con `graphify update .` en ~15 s, sin LLM; no se versiona), consultar el grafo **antes** de abrir archivos para preguntas estructurales:
+El paso a paso está en el skill `mapa-del-repo` (`.claude/skills/mapa-del-repo/SKILL.md`): úsalo al empezar toda tarea que toque código existente. Paquete `graphifyy==0.9.122` (`uv tool install graphifyy==0.9.122`). `graphify update .` es solo AST local, sin LLM ni red (~40 s la primera vez, ~8 s incremental; `graphify-out/` no se versiona). **Nunca** `graphify extract`, `label`, `add` ni el `/graphify` del paquete: mandan el repo a un LLM externo con las claves que encuentre en el entorno. Con el grafo al día, consultarlo **antes** de abrir archivos para preguntas estructurales:
 
 - `graphify explain "<símbolo>"`: quién llama a una función y qué llama ella, con archivo y línea.
 - `graphify affected "<símbolo>"`: qué se ve afectado si se cambia (usar antes de tocar `calc.ts`, `tax.ts`, guards, etc.).
