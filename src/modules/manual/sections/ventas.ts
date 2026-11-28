@@ -208,6 +208,7 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         steps: [
           'En el listado de Ventas & Facturación, usa "Anular" en el documento. Se repone el stock, se revierten sus pagos y el documento queda como anulado (nunca se borra).',
           'No se puede anular una boleta de un turno de caja ya cerrado ni un documento ya enviado al SII: en esos casos emite una Nota de Crédito.',
+          'Tampoco se anula un documento que otro vigente referencia (una guía ya facturada, o una factura con nota de crédito o débito): el aviso dice cuál es; anula primero ese documento.',
           'Para la Nota de Crédito usa "Nota de crédito" en el listado o "Emitir nota de crédito" en el detalle del documento: se cargan el cliente, el folio de referencia y todas las líneas. Para una devolución parcial baja las cantidades o quita líneas antes de emitir.',
         ],
       },

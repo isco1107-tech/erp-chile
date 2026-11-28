@@ -3,6 +3,8 @@ import 'server-only';
 import type { DteType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/chile/tax';
+import { santiagoDateParts } from '@/lib/chile/timezone';
+import { periodBounds } from '@/lib/chile/f29';
 import { signForSalesDteType, signForPurchaseDocumentType, TAXABLE_SALES_DTE_TYPES, TAXABLE_PURCHASE_DOCUMENT_TYPES } from '@/lib/chile/document-sign';
 import { getCxCSummary, getCxPSummary } from '@/modules/treasury/services/treasury.service';
 import { lineCostForMargin } from '@/lib/consignment/margin';
@@ -152,10 +154,13 @@ export interface VatProjection {
 
 export async function getVatProjection(companyId: string, args: { year?: number; month?: number }): Promise<VatProjection> {
   const now = new Date();
-  const year = args.year ?? now.getUTCFullYear();
-  const month = args.month ?? now.getUTCMonth() + 1;
-  const from = new Date(Date.UTC(year, month - 1, 1));
-  const to = new Date(Date.UTC(year, month, 1));
+  // Mismo período que el F29 (calendario de Chile), no el mes UTC.
+  const today = santiagoDateParts(now);
+  // Los argumentos los pone el modelo: un mes 13 o un año con decimales no
+  // debe tumbar la herramienta; se usa el mes en curso.
+  const year = Number.isInteger(args.year) && args.year! >= 2000 && args.year! <= 2100 ? args.year! : today.year;
+  const month = Number.isInteger(args.month) && args.month! >= 1 && args.month! <= 12 ? args.month! : today.month;
+  const { from, to } = periodBounds(year, month);
 
   const [sales, purchases] = await Promise.all([
     prisma.salesDocument.findMany({

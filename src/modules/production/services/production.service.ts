@@ -482,12 +482,16 @@ export async function checkInByQrToken(qrToken: string): Promise<QrCheckInResult
   });
   if (!existing) return null;
 
-  const justCheckedIn = existing.checkedInAt === null;
-  if (justCheckedIn) {
-    await prisma.staffAccreditation.updateMany({
+  // «Recién ingresó» lo decide el UPDATE condicionado, no la lectura previa:
+  // dos puertas escaneando la misma credencial a la vez veían las dos `null`
+  // y las dos mostraban un ingreso nuevo.
+  let justCheckedIn = false;
+  if (existing.checkedInAt === null) {
+    const marked = await prisma.staffAccreditation.updateMany({
       where: { id: existing.id, companyId: existing.companyId, checkedInAt: null },
       data: { checkedInAt: new Date() },
     });
+    justCheckedIn = marked.count === 1;
   }
 
   const data = await getAccreditationByQrToken(qrToken);

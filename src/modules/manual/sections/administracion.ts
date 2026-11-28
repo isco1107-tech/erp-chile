@@ -267,7 +267,7 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'Ve a Configuración → Folios del SII y sube el archivo XML en "Cargar folios autorizados (CAF)".',
           'En "Folios disponibles" verás el rango y cuántos quedan de cada tipo.',
         ],
-        tip: 'El CAF contiene la llave con que se timbran tus documentos: se guarda cifrado y nunca se muestra completo. Pide folios nuevos antes de agotarlos; puedes crear una automatización con el disparador "Folios del SII por agotarse".',
+        tip: 'El CAF contiene la llave con que se timbran tus documentos: se guarda cifrado y nunca se muestra completo. Pide folios nuevos antes de agotarlos: si ya emitías con folios del SII y se acaban, ese tipo de documento no se puede emitir hasta cargar un CAF nuevo. Puedes crear una automatización con el disparador "Folios del SII por agotarse".',
       },
       {
         id: 'alcance-sii',

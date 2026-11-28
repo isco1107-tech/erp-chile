@@ -148,7 +148,10 @@ export async function acceptInvitation(
 
   return prisma.$transaction(async (tx) => {
     // El límite se revalida al aceptar, no solo al invitar: entre ambos momentos
-    // pueden pasar días y el plan pudo cambiar o llenarse el cupo.
+    // pueden pasar días y el plan pudo cambiar o llenarse el cupo. Con la
+    // empresa bloqueada, dos invitaciones aceptadas a la vez no pasan las dos
+    // por el último cupo.
+    await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${invitation.companyId} FOR UPDATE`;
     const activeUsers = await tx.user.count({ where: { companyId: invitation.companyId, isActive: true } });
     if (activeUsers >= invitation.company.maxUsers) {
       throw new Error(
@@ -298,11 +301,25 @@ export async function toggleUserStatus(
     if (activeOwnerCount <= 1) throw new Error('Debe existir al menos un Dueño (OWNER) activo en la empresa');
   }
 
-  const result = await prisma.user.updateMany({
-    where: { id: targetUserId, companyId },
-    data: { isActive: !target.isActive },
+  await prisma.$transaction(async (tx) => {
+    // Reactivar ocupa un cupo del plan, igual que invitar o crear: antes se
+    // podía suspender a alguien, invitar a otro en su cupo y reactivar al
+    // primero, superando el máximo de usuarios contratado. El lock de la
+    // empresa serializa con otra reactivación o aceptación de invitación.
+    if (!target.isActive) {
+      await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`;
+      const company = await tx.company.findUnique({ where: { id: companyId }, select: { maxUsers: true } });
+      const activeUsers = await tx.user.count({ where: { companyId, isActive: true } });
+      if (company && activeUsers >= company.maxUsers) {
+        throw new Error(`Tu plan permite ${company.maxUsers} usuarios activos y ya están ocupados. Suspende a otro o solicita una ampliación de plan`);
+      }
+    }
+    const result = await tx.user.updateMany({
+      where: { id: targetUserId, companyId, isActive: target.isActive },
+      data: { isActive: !target.isActive },
+    });
+    if (result.count === 0) throw new Error('El usuario cambió de estado recién: recarga la página');
   });
-  if (result.count === 0) throw new Error('Usuario no encontrado');
   return prisma.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT });
 }
 

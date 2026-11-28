@@ -27,6 +27,7 @@ import PhotoViewer from '@/components/candidates/PhotoViewer';
 import { PROMISSORY_NOTE_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/modules/promissory-notes/schema';
 import { PAYMENT_STATUS_LABELS as INSTALLMENT_PAYMENT_STATUS_LABELS } from '@/modules/payment-plans/schema';
 import { formatCurrency } from '@/lib/chile/tax';
+import { ageInSantiago } from '@/lib/chile/timezone';
 
 export const metadata = { title: 'Ficha de Candidata' };
 
@@ -50,13 +51,9 @@ function initials(name: string): string {
     .join('');
 }
 
+/** Edad cumplida hoy en Chile (la fecha de nacimiento se guarda sin hora: su día se lee en UTC). */
 function ageFromBirthDate(birthDate: Date | string): number {
-  const birth = new Date(birthDate);
-  const now = new Date();
-  let age = now.getFullYear() - birth.getFullYear();
-  const monthDiff = now.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) age -= 1;
-  return age;
+  return ageInSantiago(new Date(birthDate));
 }
 
 /** Etiqueta redonda con ícono, para datos rápidos junto al encabezado (comuna, edad, estatura). */

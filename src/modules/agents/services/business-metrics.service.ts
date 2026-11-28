@@ -3,6 +3,7 @@ import 'server-only';
 import type { DteType, IndustryType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/chile/tax';
+import { addMonthsSantiago, startOfMonthSantiago } from '@/lib/chile/timezone';
 import { getCxCSummary, getCxPSummary, getCashFlow, listReceivables } from '@/modules/treasury/services/treasury.service';
 import { getCompanySettings } from '@/lib/services/company.service';
 import type { AgentDataScope } from '../constants';
@@ -48,9 +49,6 @@ function documentSign(type: DteType): number {
   return type === 'NOTA_CREDITO_61' ? -1 : 1;
 }
 
-function startOfMonthUtc(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
-}
 
 export interface FinancialSnapshot {
   industryType: IndustryType;
@@ -75,9 +73,11 @@ export interface FinancialSnapshot {
 
 export async function getFinancialSnapshot(companyId: string): Promise<FinancialSnapshot> {
   const now = new Date();
-  const currentMonthStart = startOfMonthUtc(now);
-  const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  const prevMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  // Meses del calendario de Chile, como el F29 y Tesorería: con límites UTC
+  // las ventas de la noche del último día caían en el mes siguiente.
+  const currentMonthStart = startOfMonthSantiago(now);
+  const nextMonthStart = addMonthsSantiago(now, 1);
+  const prevMonthStart = addMonthsSantiago(now, -1);
   const soonDueEnd = new Date(now.getTime() + SOON_DUE_DAYS * 24 * 60 * 60 * 1000);
   const last30dStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 

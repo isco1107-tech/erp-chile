@@ -408,10 +408,13 @@ export async function checkInTicket(companyId: string, qrCode: string): Promise<
 
   if (sale.checkedInAt) return { sale, alreadyCheckedIn: true };
 
-  await prisma.ticketSale.updateMany({ where: { id: sale.id, companyId }, data: { checkedInAt: new Date() } });
+  // Condicionado a que siga sin ingreso: la misma entrada (una captura de
+  // pantalla repartida) escaneada a la vez en dos puertas dejaba pasar a las
+  // dos personas. Solo la primera marca el ingreso; la otra ve «ya ingresó».
+  const marked = await prisma.ticketSale.updateMany({ where: { id: sale.id, companyId, checkedInAt: null }, data: { checkedInAt: new Date() } });
   const updated = await prisma.ticketSale.findFirst({ where: { id: sale.id, companyId } });
   if (!updated) throw new Error('Código QR no encontrado');
-  return { sale: updated, alreadyCheckedIn: false };
+  return { sale: updated, alreadyCheckedIn: marked.count === 0 };
 }
 
 export interface ProjectSelectOption {
