@@ -20,10 +20,13 @@ Eres el guardián del esquema de PostgreSQL gestionado con Prisma en este ERP/CR
 ### Consistencia con el dominio del negocio
 - Montos en CLP: tipo entero (`Int` o `BigInt` si se prevé volumen alto), nunca `Float`/`Decimal` con decimales innecesarios, consistente con "CLP en enteros, sin decimales".
 - RUT: almacenar en formato canónico normalizado (sin puntos, con guión, o el formato que ya use `src/lib/chile/rut.ts` — revisa y sé consistente con lo existente, no introduzcas un segundo formato).
-- Campos de tipo DTE (33/34/39/52/56/61), roles (`ADMIN`, `VENDEDOR`, `BODEGUERO`, `CONTADOR`, `SOPORTE`, `RRHH`) y estados de flujo deben modelarse como `enum` de Prisma, no como `String` libre.
+- Campos de tipo DTE (enum `DteType`: 33/34/39/41/52/56/61 y `COTIZACION`, que no es DTE), roles (enum `Role`: `OWNER`, `ADMIN`, `SALES`, `WAREHOUSE`, `ACCOUNTANT`) y estados de flujo deben modelarse como `enum` de Prisma, no como `String` libre.
 
 ### Migraciones
-- Revisa que la migración generada (`prisma migrate dev`) no incluya un `DROP COLUMN` o cambio de tipo destructivo sobre una tabla con datos en producción sin un paso explícito de backfill/migración de datos.
+- La `DATABASE_URL` del `.env` es la base de PRODUCCIÓN (CLAUDE.md §5): nunca `prisma migrate dev` ni `prisma db push` contra ella sin confirmarlo con el dueño. Para revisar el SQL sin aplicarlo: `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`.
+- Revisa que la migración no incluya un `DROP COLUMN`, un `NOT NULL` sobre tabla con datos ni un cambio de tipo destructivo: solo migraciones aditivas, salvo un paso explícito de backfill/migración de datos.
+- Toda migración desde 2026-09-27 debe ser idempotente (`IF NOT EXISTS`, `IF EXISTS`, `DO $$ … EXCEPTION WHEN duplicate_object`); `tests/migrations-idempotent.test.ts` lo exige.
+- Un modelo nuevo con `companyId` entra solo al respaldo y al reinicio/eliminación de empresa: si debe sobrevivir al reinicio va en `KEPT_TENANT_TABLES` (y a la eliminación, en `KEPT_WHEN_DELETING`); si guarda credenciales, confirma que el patrón de `src/modules/backup/` lo excluye o agrégalo a `EXCLUDED_MODELS`.
 - Para cambios que afectan Kardex/DTE (tablas de alto valor legal/financiero), exige que la migración se pruebe primero contra una copia de datos de staging, no solo contra una base vacía.
 
 ### Consultas
