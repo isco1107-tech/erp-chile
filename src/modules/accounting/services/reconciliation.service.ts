@@ -4,6 +4,7 @@ import type { F29Result } from '@/lib/chile/f29';
 import { santiagoDateParts, santiagoMidnightUtc } from '@/lib/chile/timezone';
 import { getAccountBalance } from './ledger.service';
 import { REVENUE_DTE_TYPES } from '../posting-rules/sales-posting';
+import { NON_RECEIVABLE_DTE_TYPES } from '@/modules/sales/schema';
 
 /**
  * Cuadraturas automáticas (`PROMPT_ERP_V2.md`, Fase C.3): compara el saldo
@@ -63,7 +64,7 @@ async function existenciasExpected(companyId: string): Promise<number> {
 
 async function clientesExpected(companyId: string): Promise<number> {
   const agg = await prisma.salesDocument.aggregate({
-    where: { companyId, status: 'ISSUED', paymentStatus: { not: 'PAID' }, dteType: { not: 'GUIA_DESPACHO_52' } },
+    where: { companyId, status: 'ISSUED', paymentStatus: { not: 'PAID' }, dteType: { notIn: NON_RECEIVABLE_DTE_TYPES } },
     _sum: { totalAmount: true, paidAmount: true },
   });
   return (agg._sum.totalAmount ?? 0) - (agg._sum.paidAmount ?? 0);

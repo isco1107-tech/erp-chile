@@ -17,6 +17,7 @@ import {
 import { feeDocumentCreateSchema } from '@/modules/fees/schema';
 import { calculateFeeAmounts } from '@/lib/services/fees';
 import { formatCurrency } from '@/lib/chile/tax';
+import { todayInSantiago } from '@/lib/chile/timezone';
 
 const FALLBACK_RETENTION_RATE_BPS = 1525;
 
@@ -34,7 +35,7 @@ export default function FeeDocumentForm() {
   const [contactQuery, setContactQuery] = useState('');
   const [projectId, setProjectId] = useState('');
   const [folioNumber, setFolioNumber] = useState('');
-  const [issueDate, setIssueDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [issueDate, setIssueDate] = useState(() => todayInSantiago());
   const [serviceDescription, setServiceDescription] = useState('');
   const [grossAmount, setGrossAmount] = useState(0);
   const [saving, setSaving] = useState(false);

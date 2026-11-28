@@ -249,17 +249,29 @@ export async function applyStockOut(tx: TxClient, companyId: string, params: Sto
   // por producto, esto hace que la invariante "el stock nunca queda negativo"
   // la imponga la propia base de datos. Si otra transacción alcanzara a bajar el
   // stock, el update afecta 0 filas y fallamos fuerte en vez de sobrevender.
-  const updated = await tx.stock.updateMany({
-    where: {
-      companyId,
-      productId,
-      warehouseId,
-      ...(allowNegative ? {} : { quantity: { gte: quantity } }),
-    },
-    data: { quantity: { decrement: quantity } },
-  });
-  if (updated.count !== 1) {
-    throw new Error(`Stock insuficiente en ${warehouse.name} (disponible: ${localPreviousStock})`);
+  if (allowNegative && !stock) {
+    // Con stock negativo permitido, el producto puede no tener todavía fila de
+    // stock en esta bodega (nunca entró aquí): el `updateMany` de abajo no
+    // encontraba nada y la venta fallaba con «Stock insuficiente», justo en el
+    // caso para el que existe la opción. La fila nace con el saldo negativo.
+    await tx.stock.upsert({
+      where: { companyId_productId_warehouseId: { companyId, productId, warehouseId } },
+      update: { quantity: { decrement: quantity } },
+      create: { companyId, productId, warehouseId, quantity: -quantity },
+    });
+  } else {
+    const updated = await tx.stock.updateMany({
+      where: {
+        companyId,
+        productId,
+        warehouseId,
+        ...(allowNegative ? {} : { quantity: { gte: quantity } }),
+      },
+      data: { quantity: { decrement: quantity } },
+    });
+    if (updated.count !== 1) {
+      throw new Error(`Stock insuficiente en ${warehouse.name} (disponible: ${localPreviousStock})`);
+    }
   }
 
   const unitCost = product.costPricePMP;

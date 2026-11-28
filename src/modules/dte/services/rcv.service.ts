@@ -16,6 +16,7 @@ import {
 import { receivedDteLabel } from '@/lib/chile/dte/received-meta';
 import { createPurchaseDocument } from '@/modules/purchases/services/purchases.service';
 import { ensureSupplierContact, findExistingPurchase, ReceivedDteError } from './received.service';
+import { isoDateInSantiago } from '@/lib/chile/timezone';
 
 /**
  * Registro de Compras y Ventas: el archivo que se descarga del SII se guarda
@@ -143,7 +144,8 @@ async function erpSalesEntries(companyId: string, from: Date, to: Date): Promise
     rut: document.contact.rut,
     name: document.contact.razonSocial,
     folio: document.folio ?? 0,
-    date: document.issueDate.toISOString().slice(0, 10),
+    // Una venta guarda el instante en que se emitió: su día es el de Chile (el del DTE), no el de UTC.
+    date: isoDateInSantiago(document.issueDate),
     exemptAmount: document.exemptAmount,
     netAmount: document.netAmount,
     ivaAmount: document.ivaAmount,
@@ -254,7 +256,7 @@ async function annotateMissing(companyId: string, kind: RcvKind, entries: RcvEnt
     for (const sale of sales) {
       elsewhere.set(rcvKey({ siiCode: SII_DOCUMENT_CODE[sale.dteType] ?? 0, rut: sale.contact.rut, folio: sale.folio ?? 0 }), {
         documentId: sale.id,
-        date: sale.issueDate.toISOString().slice(0, 10),
+        date: isoDateInSantiago(sale.issueDate),
         draft: sale.status === 'DRAFT',
       });
     }

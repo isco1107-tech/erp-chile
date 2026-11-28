@@ -11,6 +11,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Trash2 } from 'lucide-react';
 import { addAttendanceAction, deleteAttendanceAction } from '@/modules/candidates/actions/candidates.actions';
 import { CANDIDATE_ACTIVITY_TYPE_LABELS, CANDIDATE_ACTIVITY_TYPES } from '@/modules/candidates/schema';
+import { todayInSantiago } from '@/lib/chile/timezone';
 
 interface Props {
   candidateId: string;
@@ -21,7 +22,7 @@ interface Props {
 export default function AttendanceSection({ candidateId, attendance: initial, canWrite }: Props) {
   const [rows, setRows] = useState<CandidateAttendance[]>(initial);
   const [activityType, setActivityType] = useState<(typeof CANDIDATE_ACTIVITY_TYPES)[number]>('ENSAYO');
-  const [activityDate, setActivityDate] = useState(new Date().toISOString().slice(0, 10));
+  const [activityDate, setActivityDate] = useState(() => todayInSantiago());
   const [attended, setAttended] = useState(true);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);

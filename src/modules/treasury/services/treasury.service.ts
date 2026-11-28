@@ -9,10 +9,11 @@ import type {
   SalesDocument,
 } from '@prisma/client';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
-import { startOfMonthSantiago } from '@/lib/chile/timezone';
+import { calendarDateToInstant, isoDateInSantiago, startOfMonthSantiago } from '@/lib/chile/timezone';
 import { postPurchasePaymentEntry, postSalesPaymentEntry } from '@/modules/accounting/posting-rules/treasury-posting';
 import { reverseDocumentEntries } from '@/modules/accounting/posting-rules/shared';
 import type { RegisterPaymentInput } from '../schema';
+import { NON_RECEIVABLE_DTE_TYPES } from '@/modules/sales/schema';
 
 interface RegisterPaymentData extends RegisterPaymentInput {
   paymentMethod: PaymentMethodType;
@@ -47,7 +48,7 @@ export async function getContactOutstandingBalance(
       // guía + factura diferida (ver sales.service.ts), la factura que
       // formaliza la guía queda como un SalesDocument aparte, así que sumar
       // ambas duplicaría la misma venta económica.
-      dteType: { not: 'GUIA_DESPACHO_52' },
+      dteType: { notIn: NON_RECEIVABLE_DTE_TYPES },
     },
     _sum: { totalAmount: true, paidAmount: true },
   });
@@ -76,6 +77,16 @@ export async function registerSalesPayment(
     const doc = await tx.salesDocument.findFirst({ where: { id: salesDocumentId, companyId } });
     if (!doc) throw new Error('Documento de venta no encontrado');
     if (doc.status !== 'ISSUED') throw new Error('Solo se pueden registrar cobros sobre documentos emitidos');
+    // Ni la guía (la cobra la factura que la formaliza) ni la cotización (es una
+    // oferta) son una cuenta por cobrar: cobrarlas dejaba un asiento contra
+    // Clientes sin deuda detrás y, en la guía, el mismo dinero contado dos veces.
+    if (NON_RECEIVABLE_DTE_TYPES.includes(doc.dteType)) {
+      throw new Error(
+        doc.dteType === 'COTIZACION'
+          ? 'Una cotización no se cobra: emite la factura o boleta de la venta y registra el cobro sobre ella'
+          : 'Una guía de despacho no se cobra: registra el cobro sobre la factura que la formaliza'
+      );
+    }
 
     const pendingBalance = doc.totalAmount - doc.paidAmount;
     if (data.amount > pendingBalance) throw new Error('El monto cobrado supera el saldo pendiente del documento');
@@ -92,7 +103,7 @@ export async function registerSalesPayment(
         salesDocumentId: doc.id,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
-        paymentDate: data.paymentDate ? new Date(data.paymentDate) : undefined,
+        paymentDate: data.paymentDate ? calendarDateToInstant(data.paymentDate) : undefined,
         referenceNumber: data.referenceNumber,
         bankAccount: data.bankAccount,
         bankAccountId,
@@ -152,7 +163,7 @@ export async function registerPurchasePayment(
         purchaseDocumentId: doc.id,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
-        paymentDate: data.paymentDate ? new Date(data.paymentDate) : undefined,
+        paymentDate: data.paymentDate ? calendarDateToInstant(data.paymentDate) : undefined,
         referenceNumber: data.referenceNumber,
         bankAccount: data.bankAccount,
         bankAccountId,
@@ -238,7 +249,7 @@ export async function listReceivables(companyId: string): Promise<ReceivableRow[
       // factura que la formaliza (son dos SalesDocument distintos para la
       // misma venta económica) — sin este filtro, esta lista dobla el monto
       // pendiente de cada venta que pasó por guía.
-      dteType: { not: 'GUIA_DESPACHO_52' },
+      dteType: { notIn: NON_RECEIVABLE_DTE_TYPES },
     },
     include: { contact: true },
     orderBy: [{ dueDate: 'asc' }, { issueDate: 'asc' }],
@@ -293,7 +304,7 @@ export async function getCxCSummary(companyId: string): Promise<CxCSummary> {
     companyId,
     status: 'ISSUED',
     paymentStatus: { not: 'PAID' },
-    dteType: { not: 'GUIA_DESPACHO_52' },
+    dteType: { notIn: NON_RECEIVABLE_DTE_TYPES },
   };
 
   const [totalAgg, overdueAgg, collected, debtorGroups] = await Promise.all([
@@ -407,7 +418,8 @@ export async function getCashFlow(companyId: string, startDate: Date, endDate: D
   const byDate = new Map<string, { income: number; expense: number }>();
   const byMethod = new Map<PaymentMethodType, { income: number; expense: number }>();
   for (const p of payments) {
-    const dateKey = p.paymentDate.toISOString().slice(0, 10);
+    // Día de Chile, no de UTC: un cobro de las 22:00 no aparece en el día siguiente.
+    const dateKey = isoDateInSantiago(p.paymentDate);
     const dateEntry = byDate.get(dateKey) ?? { income: 0, expense: 0 };
     const methodEntry = byMethod.get(p.paymentMethod) ?? { income: 0, expense: 0 };
     if (p.type === 'INCOME') {

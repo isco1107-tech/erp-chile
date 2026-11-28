@@ -160,5 +160,10 @@ describe('días trabajados sugeridos', () => {
 
   it('proporcional para un término a mitad de mes', () => {
     expect(suggestedWorkedDays(2026, 9, new Date('2020-01-01'), new Date('2026-09-10'))).toBe(10);
+    // Término el último día del mes = mes completo (base 30), también en febrero.
+    expect(suggestedWorkedDays(2026, 2, new Date('2020-01-01'), new Date('2026-02-28'))).toBe(30);
+    expect(suggestedWorkedDays(2028, 2, new Date('2020-01-01'), new Date('2028-02-29'))).toBe(30);
+    expect(suggestedWorkedDays(2026, 9, new Date('2020-01-01'), new Date('2026-09-30'))).toBe(30);
+    expect(suggestedWorkedDays(2026, 2, new Date('2020-01-01'), new Date('2026-02-27'))).toBe(27);
   });
 });

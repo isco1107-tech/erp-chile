@@ -46,6 +46,14 @@ export const CASH_ELIGIBLE_DTE_TYPES: (typeof DTE_TYPES)[number][] = [
   'NOTA_DEBITO_56',
 ];
 
+/**
+ * Documentos emitidos que NO son una cuenta por cobrar propia: la Guía de
+ * Despacho (la cobra la factura que la formaliza; sumarla duplicaba la deuda)
+ * y la Cotización (es una oferta, no una venta). Toda suma de lo que un
+ * cliente debe (CxC, límite de crédito, conciliación, alertas) los excluye.
+ */
+export const NON_RECEIVABLE_DTE_TYPES: (typeof DTE_TYPES)[number][] = ['GUIA_DESPACHO_52', 'COTIZACION'];
+
 /** Documentos que se corrigen con una Nota de Crédito desde su propio detalle. */
 export const CREDITABLE_DTE_TYPES: ReadonlySet<string> = new Set(['FACTURA_33', 'FACTURA_EXENTA_34', 'BOLETA_39', 'BOLETA_EXENTA_41', 'NOTA_DEBITO_56']);
 

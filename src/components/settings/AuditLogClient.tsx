@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { listAuditLogsAction } from '@/lib/actions/audit';
 import { ACTION_LABELS, ACTION_BADGE_CLASS } from '@/lib/auth/audit-labels';
+import { todayInSantiago } from '@/lib/chile/timezone';
 
 const ACTIONS: AuditAction[] = ['CREATE', 'UPDATE', 'DELETE', 'ISSUE_DTE', 'CANCEL_DTE', 'STOCK_ADJUSTMENT', 'EXPORT'];
 
@@ -33,7 +34,7 @@ export default function AuditLogClient() {
       // fuerza a "desde siempre" hasta hoy, porque una bitácora de
       // cumplimiento normalmente se revisa por rangos largos, no solo el mes.
       params.set('from', '2000-01-01');
-      params.set('to', new Date().toISOString().slice(0, 10));
+      params.set('to', todayInSantiago());
 
       const res = await fetch(`/api/audit/excel?${params.toString()}`);
       if (!res.ok) {

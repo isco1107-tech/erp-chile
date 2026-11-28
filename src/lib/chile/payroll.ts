@@ -252,7 +252,10 @@ export function suggestedWorkedDays(year: number, month: number, hireDate: Date,
   let last = 30;
   if (hireDate.getUTCFullYear() === year && hireDate.getUTCMonth() + 1 === month) first = Math.min(30, hireDate.getUTCDate());
   if (terminationDate && terminationDate.getUTCFullYear() === year && terminationDate.getUTCMonth() + 1 === month) {
-    last = Math.min(30, terminationDate.getUTCDate());
+    // Terminar el último día del mes es trabajarlo completo (base 30): un
+    // término el 28 de febrero pagaba 28/30 del sueldo en vez del mes entero.
+    const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    last = terminationDate.getUTCDate() >= lastDayOfMonth ? 30 : Math.min(30, terminationDate.getUTCDate());
   }
   return Math.max(0, last - first + 1);
 }

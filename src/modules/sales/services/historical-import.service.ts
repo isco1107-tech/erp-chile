@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { calendarDateToInstant } from '@/lib/chile/timezone';
 import type { DteType, SalesDocument, SalesDocumentItem } from '@prisma/client';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { applyStockOut } from '@/modules/inventory/services/stock.service';
@@ -220,7 +221,7 @@ export async function importHistoricalSalesDocument(
           dteType: input.dteType,
           folio: input.folio,
           status: 'ISSUED',
-          issueDate: new Date(input.issueDate),
+          issueDate: calendarDateToInstant(input.issueDate),
           // No hay forma de pago real conocida del papel original: se deja
           // constancia explícita de que el dato es histórico en vez de inventar
           // una forma de pago que nunca ocurrió.

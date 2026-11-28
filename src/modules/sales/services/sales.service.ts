@@ -4,6 +4,7 @@ import { lotsFromAllocations } from '@/lib/inventory/lots';
 import { releaseSoldSerialsTx, sellSerialsTx } from '@/modules/inventory/services/serial-flow.service';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/chile/tax';
+import { calendarDateToInstant } from '@/lib/chile/timezone';
 import type {
   Company,
   Contact,
@@ -29,7 +30,7 @@ import { isExemptDocument, siiCode } from '@/lib/chile/dte/codes';
 import { assignSalesFolio, stampDocument, type FolioAssignment } from '@/modules/dte/services/stamping.service';
 import { computeDocument, exceedsCreditLimit } from '../calc';
 import { applyOrderProgress, assertSellerInCompany } from './sales-orders.service';
-import { isSubmittedToSii, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
+import { isSubmittedToSii, paidAfterCreditNoteCancel, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
 import { CASH_ELIGIBLE_DTE_TYPES, DTE_TYPE_LABELS, NON_FOLIO_DTE_TYPES, STOCK_AFFECTING_DTE_TYPES } from '../schema';
 import type { SalesDocumentCreateInput } from '../schema';
 
@@ -171,7 +172,8 @@ export async function createSalesDocument(
     // Límite de crédito: solo aplica a ventas a crédito que efectivamente
     // emiten deuda nueva. Una nota de crédito reduce lo que el cliente debe,
     // así que quedaría absurdo bloquearla por "exceder" el límite.
-    if (isIssuing && !isCreditNote && input.paymentMethod === 'CREDITO_30' && contact.creditLimit != null) {
+    // Una cotización tampoco: es una oferta, no deuda (y no suma a lo que debe).
+    if (isIssuing && !isCreditNote && input.dteType !== 'COTIZACION' && input.paymentMethod === 'CREDITO_30' && contact.creditLimit != null) {
       // Lock sobre el cliente: sin él, dos ventas a crédito concurrentes leen
       // la misma deuda vigente antes de que cualquiera haga commit, pasan
       // ambas el chequeo por separado, y sumadas superan el límite igual —
@@ -197,6 +199,16 @@ export async function createSalesDocument(
     //     tratarla como "no encontrada" — de lo contrario `affectsStock`
     //     daría true y la mercadería de esa guía se descontaría una segunda
     //     vez además de lo que ya descontó al emitirse.
+    // Lock del documento referenciado ANTES de leerlo: su `paidAmount` se
+    // reescribe más abajo (la NC salda el original) y su estado decide si esta
+    // emisión descuenta stock. Sin el lock, un cobro o una segunda NC que
+    // confirmaran entre la lectura y la escritura quedaban pisados (el saldo
+    // del original volvía al valor leído), y una guía anulada en paralelo
+    // dejaba la factura que la formaliza sin descontar la mercadería. La
+    // anulación toma el mismo lock (original antes que productos).
+    if (input.referenceFolio && input.referenceType) {
+      await tx.$queryRaw`SELECT id FROM "SalesDocument" WHERE "companyId" = ${companyId} AND "dteType" = ${input.referenceType}::"DteType" AND folio = ${input.referenceFolio} FOR UPDATE`;
+    }
     const referencedDocument = input.referenceFolio && input.referenceType
       ? await findIssuedReferencedDocument(tx, companyId, input.referenceType, input.referenceFolio)
       : null;
@@ -476,7 +488,7 @@ export async function createSalesDocument(
           siiCode: folioAssignment.stamping.siiCode,
           folio,
           issueDate: issuedAt,
-          dueDate: input.dueDate ? new Date(input.dueDate) : null,
+          dueDate: input.dueDate ? calendarDateToInstant(input.dueDate) : null,
           paymentMethod: input.paymentMethod,
           issuer,
           receiver: {
@@ -543,7 +555,7 @@ export async function createSalesDocument(
         // no es un DTE (numeración interna): así se distingue "pendiente de
         // envío" de "no corresponde enviar".
         siiStatus: stamped ? 'PENDING' : undefined,
-        dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
+        dueDate: input.dueDate ? calendarDateToInstant(input.dueDate) : undefined,
         paymentMethod: input.paymentMethod,
         netAmount,
         exemptAmount,
@@ -717,6 +729,39 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
       throw new Error(SUBMITTED_TO_SII_CANCEL_ERROR);
     }
 
+    // Un documento que otro documento vigente referencia no se anula antes que
+    // ese otro: anular una guía ya formalizada por su factura reponía la
+    // mercadería que la factura sigue declarando vendida (y anular después la
+    // factura la reponía otra vez), y anular una factura con notas de crédito
+    // vigentes reponía también las unidades que la nota ya había devuelto. La
+    // emisión de esos documentos toma el lock de esta misma fila, así que la
+    // lista no cambia mientras se decide.
+    if (document.folio !== null) {
+      const dependents = await tx.salesDocument.findMany({
+        where: {
+          companyId,
+          referenceType: document.dteType,
+          referenceFolio: document.folio,
+          status: 'ISSUED',
+          id: { not: document.id },
+        },
+        select: { dteType: true, folio: true },
+        orderBy: { createdAt: 'asc' },
+        take: 5,
+      });
+      if (dependents.length > 0) {
+        const list = dependents.map((dependent) => `${DTE_TYPE_LABELS[dependent.dteType]} #${dependent.folio ?? '-'}`).join(', ');
+        throw new Error(`No se puede anular: lo referencia ${list}. Anula primero ese documento`);
+      }
+    }
+
+    // Una Nota de Crédito saldó parte del original al emitirse: se bloquea el
+    // original antes de tocar productos (mismo orden que la emisión), así un
+    // cobro o otra nota de crédito concurrente no pisan su saldo.
+    if (document.dteType === 'NOTA_CREDITO_61' && document.referenceFolio && document.referenceType) {
+      await tx.$queryRaw`SELECT id FROM "SalesDocument" WHERE "companyId" = ${companyId} AND "dteType" = ${document.referenceType}::"DteType" AND folio = ${document.referenceFolio} FOR UPDATE`;
+    }
+
     const dteLabel = DTE_TYPE_LABELS[document.dteType];
     const cancellationNote = reason
       ? `Anulación (${reason}): DTE ${dteLabel} Folio #${document.folio ?? '-'}`
@@ -811,7 +856,35 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
           where: { companyId, dteType: document.referenceType, folio: document.referenceFolio },
         });
         if (referencedDocument) {
-          const revertedPaid = Math.max(0, referencedDocument.paidAmount - document.totalAmount);
+          // Solo se revierte lo que ESTA nota de verdad saldó: al emitirse
+          // aplicó min(su total, lo pendiente del original), no su total. Antes
+          // se restaba el total entero, así que anular la NC de una boleta ya
+          // pagada al contado la dejaba debiendo ese monto aunque el cliente
+          // la pagó completa. Lo saldado sin dinero (pagado − cobros netos del
+          // original) es crédito de notas; lo que cubren las otras notas
+          // vigentes sigue aplicado.
+          // En serie, no en paralelo: es la única conexión de la transacción.
+          const originalPayments = await tx.payment.findMany({
+            where: { companyId, salesDocumentId: referencedDocument.id },
+            select: { type: true, amount: true },
+          });
+          const otherCreditNotes = await tx.salesDocument.findMany({
+            where: {
+              companyId,
+              dteType: 'NOTA_CREDITO_61',
+              referenceType: document.referenceType,
+              referenceFolio: document.referenceFolio,
+              status: 'ISSUED',
+              id: { not: document.id },
+            },
+            select: { totalAmount: true },
+          });
+          const revertedPaid = paidAfterCreditNoteCancel({
+            originalPaidAmount: referencedDocument.paidAmount,
+            originalCollected: originalPayments.reduce((sum, p) => sum + (p.type === 'INCOME' ? p.amount : -p.amount), 0),
+            otherCreditNotesTotal: otherCreditNotes.reduce((sum, note) => sum + note.totalAmount, 0),
+            cancelledNoteTotal: document.totalAmount,
+          });
           await tx.salesDocument.updateMany({
             where: { id: referencedDocument.id, companyId },
             data: {

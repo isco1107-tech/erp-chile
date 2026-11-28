@@ -9,6 +9,7 @@ import { captureException } from '@/lib/observability';
 import { chequeReasonSchema, chequeSchema } from '../schema';
 import * as chequesService from '../services/cheques.service';
 import type { ChequeRow, ChequeSummary } from '../services/cheques.service';
+import { todayInSantiago } from '@/lib/chile/timezone';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
 
@@ -85,7 +86,7 @@ async function transition(kind: ChequeTransition, id: string, input: { bankAccou
   try {
     const session = await requireAuthWithPermission('treasury:write');
     companyId = session.companyId;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayInSantiago();
     const date = input.date && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : today;
     let message: string;
     if (kind === 'deposit') {

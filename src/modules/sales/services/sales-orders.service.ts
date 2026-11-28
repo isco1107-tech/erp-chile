@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { calendarDateToInstant } from '@/lib/chile/timezone';
 import type { Contact, DteType, Prisma, SalesDocument, SalesOrder, SalesOrderItem, SalesOrderStatus, User, Warehouse } from '@prisma/client';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { computeDocument } from '../calc';
@@ -85,7 +86,7 @@ export async function createSalesOrder(companyId: string, userId: string, input:
         quoteId: input.quoteId,
         priceListId: contact.priceListId,
         paymentMethod: input.paymentMethod,
-        deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : undefined,
+        deliveryDate: input.deliveryDate ? calendarDateToInstant(input.deliveryDate) : undefined,
         notes: input.notes,
         netAmount: totals.netAmount,
         exemptAmount: totals.exemptAmount,

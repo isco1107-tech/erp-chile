@@ -14,6 +14,7 @@ import {
   sessionSeriesCreateSchema,
   WEEKDAY_LABELS,
 } from '@/modules/candidates/schema';
+import { todayInSantiago } from '@/lib/chile/timezone';
 
 const selectClass =
   'h-9 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30';
@@ -21,7 +22,7 @@ const selectClass =
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const; // lunes primero
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInSantiago();
 }
 
 export default function CreateSessionSeriesDialog({ projectId, onCreated }: { projectId: string; onCreated: () => void }) {

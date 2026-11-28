@@ -150,6 +150,24 @@ export async function createCheque(companyId: string, userId: string, input: Che
   }, LOCKING_TX_OPTIONS);
 }
 
+/**
+ * Reversa el cobro o pago que saldó el cheque, salvo que su documento ya esté
+ * anulado: la anulación ya reversó ese cobro (contrapartida y asiento), y
+ * `reversePayment` se negaba, así que un cheque de una venta anulada no se
+ * podía registrar como protestado ni anular nunca.
+ */
+async function reverseChequePayment(tx: Prisma.TransactionClient, companyId: string, paymentId: string, note: string, userId: string): Promise<void> {
+  const payment = await tx.payment.findFirst({ where: { id: paymentId, companyId }, select: { salesDocumentId: true, purchaseDocumentId: true } });
+  if (!payment) throw new Error('Pago del cheque no encontrado');
+  const document = payment.salesDocumentId
+    ? await tx.salesDocument.findFirst({ where: { id: payment.salesDocumentId, companyId }, select: { status: true } })
+    : payment.purchaseDocumentId
+      ? await tx.purchaseDocument.findFirst({ where: { id: payment.purchaseDocumentId, companyId }, select: { status: true } })
+      : null;
+  if (document?.status === 'CANCELLED') return;
+  await reversePayment(tx, companyId, paymentId, note, userId);
+}
+
 async function lockCheque(tx: Prisma.TransactionClient, companyId: string, id: string): Promise<Cheque> {
   await tx.$queryRaw`SELECT id FROM "Cheque" WHERE id = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
   const cheque = await tx.cheque.findFirst({ where: { id, companyId } });
@@ -188,7 +206,7 @@ export async function bounceCheque(companyId: string, userId: string, id: string
     const cheque = await lockCheque(tx, companyId, id);
     if (cheque.direction !== 'RECEIVED') throw new Error('Solo un cheque recibido puede protestarse');
     if (cheque.status === 'BOUNCED' || cheque.status === 'VOIDED') throw new Error('Este cheque ya fue protestado o anulado');
-    if (cheque.paymentId) await reversePayment(tx, companyId, cheque.paymentId, `Cheque N° ${cheque.number} protestado: ${reason}`, userId);
+    if (cheque.paymentId) await reverseChequePayment(tx, companyId, cheque.paymentId, `Cheque N° ${cheque.number} protestado: ${reason}`, userId);
     await tx.cheque.updateMany({ where: { id, companyId }, data: { status: 'BOUNCED', bouncedAt: new Date(), bounceReason: reason } });
   }, LOCKING_TX_OPTIONS);
 }
@@ -198,7 +216,7 @@ export async function voidCheque(companyId: string, userId: string, id: string, 
   await prisma.$transaction(async (tx) => {
     const cheque = await lockCheque(tx, companyId, id);
     if (cheque.status !== 'PORTFOLIO') throw new Error('Solo se anula un cheque que aún no se deposita ni se cobra');
-    if (cheque.paymentId) await reversePayment(tx, companyId, cheque.paymentId, `Cheque N° ${cheque.number} anulado: ${reason}`, userId);
+    if (cheque.paymentId) await reverseChequePayment(tx, companyId, cheque.paymentId, `Cheque N° ${cheque.number} anulado: ${reason}`, userId);
     await tx.cheque.updateMany({ where: { id, companyId }, data: { status: 'VOIDED', notes: [cheque.notes, `Anulado: ${reason}`].filter(Boolean).join(' · ') } });
   }, LOCKING_TX_OPTIONS);
 }

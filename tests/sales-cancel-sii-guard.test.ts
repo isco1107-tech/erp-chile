@@ -68,6 +68,8 @@ function mockCancelTransaction(document: DocStub) {
       inventoryMovement: { findMany: async () => [] },
       salesDocument: {
         findFirst: async () => document,
+        // Documentos vigentes que lo referencian (ninguno en estas pruebas).
+        findMany: async () => [],
         updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
           updates.push(args);
           Object.assign(document, args.data);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/chile/tax';
+import { calendarDateToInstant } from '@/lib/chile/timezone';
 import type {
   Company,
   Contact,
@@ -71,6 +72,38 @@ async function filterPriorCreditNotesForOriginal<T extends { referenceFolio: str
     if (noteOriginal?.id === originalDocumentId) kept.push(note);
   }
   return kept;
+}
+
+/**
+ * Lock de la compra original ANTES de leerla: la nota de crédito reescribe su
+ * `paidAmount` y cuenta lo ya devuelto contra ella. Sin el lock, un pago o una
+ * segunda nota que confirmaran entretanto quedaban pisados o pasaban los dos
+ * el mismo tope. Bloquea las compras de ese proveedor con ese folio (a lo más
+ * una por tipo), que es lo mismo que busca `findPurchaseCreditNoteOriginal`.
+ */
+async function lockPurchaseCreditNoteOriginal(tx: TxClient, companyId: string, contactId: string, folio: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "PurchaseDocument" WHERE "companyId" = ${companyId} AND "contactId" = ${contactId} AND folio = ${folio} FOR UPDATE`;
+}
+
+/** Unidades de un producto en TODAS las líneas del original, no solo la primera (N-05, igual que en ventas). */
+function originalQuantityOf(items: { productId: string | null; quantity: number }[], productId: string): number {
+  return items.filter((candidate) => candidate.productId === productId).reduce((sum, candidate) => sum + candidate.quantity, 0);
+}
+
+/**
+ * Tope monetario de una nota de crédito de proveedor: lo acreditado contra la
+ * compra original (notas previas + esta) no supera su total. Sin él, una nota
+ * sin producto (descuento, servicio) podía acreditar cualquier monto y dejar
+ * un crédito a favor que nunca existió. Mismo tope que en ventas (N-04).
+ */
+function assertPurchaseCreditCeiling(original: { totalAmount: number }, priorNotes: { totalAmount: number }[], noteTotal: number): void {
+  const alreadyCredited = priorNotes.reduce((sum, note) => sum + note.totalAmount, 0);
+  if (alreadyCredited + noteTotal > original.totalAmount) {
+    const remaining = Math.max(0, original.totalAmount - alreadyCredited);
+    throw new Error(
+      `Esta Nota de Crédito de ${formatCurrency(noteTotal)} supera lo que queda por acreditar de la compra original: ya se registraron ${formatCurrency(alreadyCredited)} en notas de crédito sobre un total de ${formatCurrency(original.totalAmount)} (quedan ${formatCurrency(remaining)} disponibles)`
+    );
+  }
 }
 
 export type PurchaseDocumentWithItems = PurchaseDocument & { items: PurchaseDocumentItem[] };
@@ -160,6 +193,9 @@ export async function createPurchaseDocument(
     }
 
     const isCreditNote = input.documentType === 'NOTA_CREDITO';
+    if (isCreditNote && input.referenceFolio && status === 'ISSUED') {
+      await lockPurchaseCreditNoteOriginal(tx, companyId, input.contactId, input.referenceFolio);
+    }
     const referencedDocument = isCreditNote && input.referenceFolio
       ? await findPurchaseCreditNoteOriginal(tx, companyId, input.contactId, input.referenceFolio)
       : null;
@@ -224,6 +260,7 @@ export async function createPurchaseDocument(
         priorCreditNotesByFolio,
         referencedDocument.id
       );
+      if (finalStatus === 'ISSUED') assertPurchaseCreditCeiling(referencedDocument, priorCreditNotes, totalAmount);
       previouslyCreditedByProduct = new Map();
       for (const priorNote of priorCreditNotes) {
         for (const line of priorNote.items) {
@@ -263,8 +300,10 @@ export async function createPurchaseDocument(
           });
         } else {
           if (referencedDocument) {
-            const sourceItem = referencedDocument.items.find((candidate) => candidate.productId === item.productId);
-            const originalQuantity = sourceItem?.quantity ?? 0;
+            // Todas las líneas del original con este producto, y lo devuelto
+            // incluye las líneas anteriores de ESTA nota: repetir el producto
+            // en dos líneas ya no duplica lo devolvible (N-05).
+            const originalQuantity = originalQuantityOf(referencedDocument.items, item.productId);
             const alreadyCredited = previouslyCreditedByProduct?.get(item.productId) ?? 0;
             const remaining = originalQuantity - alreadyCredited;
             if (item.quantity > remaining) {
@@ -272,6 +311,7 @@ export async function createPurchaseDocument(
                 `No se puede devolver ${item.quantity} unidades de "${item.description}": la compra original tenía ${originalQuantity} y ya se devolvieron ${alreadyCredited} en notas de crédito previas (quedan ${Math.max(0, remaining)} disponibles)`
               );
             }
+            previouslyCreditedByProduct?.set(item.productId, alreadyCredited + item.quantity);
           }
           await assertProductsNotConsigned(tx, companyId, [item.productId], 'una devolución a proveedor');
           await applyStockOut(tx, companyId, {
@@ -375,8 +415,8 @@ export async function createPurchaseDocument(
         purchaseOrderId: purchaseOrder?.id,
         matchStatus,
         matchNotes: matchIssues.length > 0 ? Array.from(new Set(matchIssues)).join('; ') : undefined,
-        issueDate: new Date(input.issueDate),
-        dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
+        issueDate: calendarDateToInstant(input.issueDate),
+        dueDate: input.dueDate ? calendarDateToInstant(input.dueDate) : undefined,
         paymentMethod: input.paymentMethod,
         netAmount,
         exemptAmount,
@@ -694,8 +734,8 @@ export async function updatePurchaseDocument(
         folio: input.folio,
         referenceFolio: input.referenceFolio,
         purchaseOrderId: input.purchaseOrderId,
-        issueDate: new Date(input.issueDate),
-        dueDate: input.dueDate ? new Date(input.dueDate) : null,
+        issueDate: calendarDateToInstant(input.issueDate),
+        dueDate: input.dueDate ? calendarDateToInstant(input.dueDate) : null,
         paymentMethod: input.paymentMethod,
         netAmount,
         exemptAmount,
@@ -784,6 +824,9 @@ export async function issuePurchaseDocument(companyId: string, id: string): Prom
       }
     }
 
+    if (isCreditNote && doc.referenceFolio) {
+      await lockPurchaseCreditNoteOriginal(tx, companyId, doc.contactId, doc.referenceFolio);
+    }
     const referencedDocument =
       isCreditNote && doc.referenceFolio
         ? await findPurchaseCreditNoteOriginal(tx, companyId, doc.contactId, doc.referenceFolio)
@@ -812,6 +855,7 @@ export async function issuePurchaseDocument(companyId: string, id: string): Prom
         priorCreditNotesByFolio,
         referencedDocument.id
       );
+      assertPurchaseCreditCeiling(referencedDocument, priorCreditNotes, doc.totalAmount);
       previouslyCreditedByProduct = new Map();
       for (const priorNote of priorCreditNotes) {
         for (const line of priorNote.items) {
@@ -842,8 +886,10 @@ export async function issuePurchaseDocument(companyId: string, id: string): Prom
           });
         } else {
           if (referencedDocument) {
-            const sourceItem = referencedDocument.items.find((candidate) => candidate.productId === item.productId);
-            const originalQuantity = sourceItem?.quantity ?? 0;
+            // Todas las líneas del original con este producto, y lo devuelto
+            // incluye las líneas anteriores de ESTA nota: repetir el producto
+            // en dos líneas ya no duplica lo devolvible (N-05).
+            const originalQuantity = originalQuantityOf(referencedDocument.items, item.productId);
             const alreadyCredited = previouslyCreditedByProduct?.get(item.productId) ?? 0;
             const remaining = originalQuantity - alreadyCredited;
             if (item.quantity > remaining) {
@@ -851,6 +897,7 @@ export async function issuePurchaseDocument(companyId: string, id: string): Prom
                 `No se puede devolver ${item.quantity} unidades de "${item.description}": la compra original tenía ${originalQuantity} y ya se devolvieron ${alreadyCredited} en notas de crédito previas (quedan ${Math.max(0, remaining)} disponibles)`
               );
             }
+            previouslyCreditedByProduct?.set(item.productId, alreadyCredited + item.quantity);
           }
           await assertProductsNotConsigned(tx, companyId, [item.productId], 'una devolución a proveedor');
           await applyStockOut(tx, companyId, {

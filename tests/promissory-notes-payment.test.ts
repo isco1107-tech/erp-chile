@@ -110,3 +110,31 @@ describe('registerPromissoryNotePayment', () => {
     });
   });
 });
+
+describe('registerPromissoryNotePayment: corrección de un pagaré pagado', () => {
+  it('corregir a la baja un pagaré pagado lo devuelve a vigente', async () => {
+    const tx = fakeTx();
+    const paid = { ...note, paidAmount: 100000, paymentStatus: 'PAID' as const, status: 'PAID' as const };
+    tx.promissoryNote.findFirst.mockResolvedValueOnce(paid).mockResolvedValueOnce({ ...paid, paidAmount: 60000, paymentStatus: 'PARTIAL', status: 'ACTIVE' });
+
+    await registerPromissoryNotePayment('c1', 'note1', { paidAmount: 60000, method: 'TRANSFERENCIA' });
+
+    expect(tx.promissoryNote.updateMany).toHaveBeenCalledWith({
+      where: { id: 'note1', companyId: 'c1' },
+      data: { paidAmount: 60000, paymentStatus: 'PARTIAL', status: 'ACTIVE' },
+    });
+  });
+
+  it('un pagaré protestado no cambia de estado al registrar un abono parcial', async () => {
+    const tx = fakeTx();
+    const protested = { ...note, status: 'PROTESTED' as const };
+    tx.promissoryNote.findFirst.mockResolvedValueOnce(protested).mockResolvedValueOnce({ ...protested, paidAmount: 50000 });
+
+    await registerPromissoryNotePayment('c1', 'note1', { paidAmount: 50000, method: 'TRANSFERENCIA' });
+
+    expect(tx.promissoryNote.updateMany).toHaveBeenCalledWith({
+      where: { id: 'note1', companyId: 'c1' },
+      data: { paidAmount: 50000, paymentStatus: 'PARTIAL', status: undefined },
+    });
+  });
+});

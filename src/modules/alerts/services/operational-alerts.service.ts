@@ -16,6 +16,7 @@ import { findLotExpiryMilestones } from '@/modules/inventory/services/lots.servi
 import { avisarFoliosSupersuite } from '@/lib/supersuite';
 import { alertDeadStock } from '@/modules/retail/services/dead-stock-alerts.service';
 import { alertExpiringLots } from '@/modules/inventory/services/shrinkage.service';
+import { NON_RECEIVABLE_DTE_TYPES } from '@/modules/sales/schema';
 
 const OPERATIONAL_STATUSES = ['ACTIVE', 'TRIAL'] as const;
 
@@ -117,7 +118,7 @@ export async function findOverdueReceivables(companyId: string): Promise<Operati
       companyId,
       status: 'ISSUED',
       paymentStatus: { not: 'PAID' },
-      dteType: { not: 'GUIA_DESPACHO_52' },
+      dteType: { notIn: NON_RECEIVABLE_DTE_TYPES },
       dueDate: { lt: new Date() },
     },
     select: { folio: true, totalAmount: true, paidAmount: true, dueDate: true, contact: { select: { razonSocial: true } } },

@@ -6,6 +6,7 @@ import { formatCurrency } from '@/lib/chile/tax';
 import { signForSalesDteType, signForPurchaseDocumentType, TAXABLE_SALES_DTE_TYPES, TAXABLE_PURCHASE_DOCUMENT_TYPES } from '@/lib/chile/document-sign';
 import { getCxCSummary, getCxPSummary } from '@/modules/treasury/services/treasury.service';
 import { lineCostForMargin } from '@/lib/consignment/margin';
+import { NON_RECEIVABLE_DTE_TYPES } from '@/modules/sales/schema';
 
 /**
  * Consultas de datos del Asistente (ver `assistant-data-tools.ts`, que decide
@@ -100,7 +101,7 @@ export async function getOverdueBalances(companyId: string, args: { minDaysOverd
     getCxPSummary(companyId),
     prisma.salesDocument.groupBy({
       by: ['contactId'],
-      where: { companyId, status: 'ISSUED', paymentStatus: { not: 'PAID' }, dteType: { not: 'GUIA_DESPACHO_52' }, dueDate: { lt: cutoff } },
+      where: { companyId, status: 'ISSUED', paymentStatus: { not: 'PAID' }, dteType: { notIn: NON_RECEIVABLE_DTE_TYPES }, dueDate: { lt: cutoff } },
       _sum: { totalAmount: true, paidAmount: true },
     }),
     prisma.purchaseDocument.groupBy({
@@ -285,7 +286,7 @@ export async function getContactBalance(companyId: string, args: { query: string
   const now = new Date();
   const rows = await Promise.all(
     contacts.map(async (contact) => {
-      const salesWhere = { companyId, contactId: contact.id, status: 'ISSUED' as const, paymentStatus: { not: 'PAID' as const }, dteType: { not: 'GUIA_DESPACHO_52' as const } };
+      const salesWhere = { companyId, contactId: contact.id, status: 'ISSUED' as const, paymentStatus: { not: 'PAID' as const }, dteType: { notIn: NON_RECEIVABLE_DTE_TYPES } };
       const purchaseWhere = { companyId, contactId: contact.id, status: 'ISSUED' as const, paymentStatus: { not: 'PAID' as const } };
       const [sales, salesOverdue, purchases, purchasesOverdue] = await Promise.all([
         prisma.salesDocument.aggregate({ where: salesWhere, _sum: { totalAmount: true, paidAmount: true }, _count: true }),

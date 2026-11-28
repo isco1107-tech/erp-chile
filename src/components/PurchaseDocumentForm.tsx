@@ -31,6 +31,7 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
+import { todayInSantiago } from '@/lib/chile/timezone';
 let keyCounter = 0;
 function newKey(): string {
   keyCounter += 1;
@@ -77,7 +78,7 @@ export default function PurchaseDocumentForm({ editingDocument }: Props) {
   const [folio, setFolio] = useState(editingDocument?.folio ?? '');
   const [referenceFolio, setReferenceFolio] = useState(editingDocument?.referenceFolio ?? '');
   const [issueDate, setIssueDate] = useState(() =>
-    editingDocument ? new Date(editingDocument.issueDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)
+    editingDocument ? new Date(editingDocument.issueDate).toISOString().slice(0, 10) : todayInSantiago()
   );
   const [dueDate, setDueDate] = useState(() => (editingDocument?.dueDate ? new Date(editingDocument.dueDate).toISOString().slice(0, 10) : ''));
   const [paymentMethod, setPaymentMethod] = useState(editingDocument?.paymentMethod ?? '');

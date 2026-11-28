@@ -48,6 +48,39 @@ export function santiagoMidnightUtc(year: number, month: number, day: number): D
   return new Date(Date.UTC(year, month - 1, day, -offsetHours, 0, 0));
 }
 
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Fecha de calendario que escribió una persona («2026-10-01», la de un
+ * `<input type="date">` o una planilla) convertida en instante: mediodía UTC,
+ * que es ese mismo día en Santiago (UTC-3/-4) y en UTC. `new Date('2026-10-01')`
+ * da la medianoche UTC, que en Chile es todavía el 30 de septiembre a las
+ * 21:00: una factura de compra del día 1 caía en el F29, el libro y el asiento
+ * del mes ANTERIOR (o chocaba con ese mes ya cerrado) y se mostraba con un día
+ * menos. Es la misma convención que ya usan Tareas, RR.HH. y Activo fijo.
+ *
+ * Un valor con hora (ISO completo) se respeta tal cual.
+ */
+export function calendarDateToInstant(value: string): Date {
+  const trimmed = value.trim();
+  return CALENDAR_DATE.test(trimmed) ? new Date(`${trimmed}T12:00:00Z`) : new Date(trimmed);
+}
+
+/**
+ * «Hoy» en Chile como `YYYY-MM-DD`, para el valor por defecto de un
+ * `<input type="date">`. `new Date().toISOString().slice(0, 10)` es el día en
+ * UTC: desde las 20:00–21:00 de Chile ya proponía mañana.
+ */
+export function todayInSantiago(now: Date = new Date()): string {
+  return isoDateInSantiago(now);
+}
+
+/** Día calendario de Santiago de un instante, como `YYYY-MM-DD` (para agrupar por día sin caer en el día UTC). */
+export function isoDateInSantiago(date: Date): string {
+  const { year, month, day } = santiagoDateParts(date);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /** Medianoche de hoy en Santiago, como instante UTC. */
 export function startOfTodaySantiago(now: Date = new Date()): Date {
   const { year, month, day } = santiagoDateParts(now);

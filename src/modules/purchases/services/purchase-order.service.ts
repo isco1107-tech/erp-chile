@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { calendarDateToInstant } from '@/lib/chile/timezone';
 import type { Contact, Prisma, PurchaseOrder, PurchaseOrderItem, PurchaseOrderStatus } from '@prisma/client';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import type { PurchaseOrderCreateInput } from '../schema';
@@ -41,7 +42,7 @@ export async function insertPurchaseOrder(
       companyId,
       contactId: input.contactId,
       folio: seq.currentFolio,
-      expectedDate: input.expectedDate ? new Date(input.expectedDate) : undefined,
+      expectedDate: input.expectedDate ? calendarDateToInstant(input.expectedDate) : undefined,
       notes: input.notes,
       purchaseRequestId: options.purchaseRequestId,
       items: {

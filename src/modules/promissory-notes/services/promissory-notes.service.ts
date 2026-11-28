@@ -160,7 +160,10 @@ export async function registerPromissoryNotePayment(
       data: {
         paidAmount: data.paidAmount,
         paymentStatus,
-        status: paymentStatus === 'PAID' ? 'PAID' : undefined,
+        // Corregir a la baja un pagaré que estaba pagado lo devuelve a vigente:
+        // antes quedaba «Pagado» con saldo y salía de los vencidos para siempre.
+        // Protestado o anulado no se tocan: son decisiones de una persona.
+        status: paymentStatus === 'PAID' ? 'PAID' : note.status === 'PAID' ? 'ACTIVE' : undefined,
       },
     });
 
