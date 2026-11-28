@@ -212,7 +212,7 @@ describe('destinos: qué exige cada uno', () => {
   it('planRoute: la ficha de la academia valida edad y apoderado ANTES de guardar', () => {
     const fields = presetFields(FORM_PRESETS.find((preset) => preset.id === 'academy')!);
     const id = (role: string) => fields.find((item) => item.role === role)!.id;
-    const minor = validateFormAnswers(fields, { [id('name')]: 'Sofía Rojas', [id('rut')]: '12.345.678-5', [id('birthDate')]: '2015-03-01', [id('phone')]: '+56 9 1234 5678' });
+    const minor = validateFormAnswers(fields, { [id('name')]: 'Sofía Rojas', [id('rut')]: '12.345.678-5', [id('birthDate')]: '2015-03-01', [id('phone')]: '+56 9 1234 5678', [id('emergencyContactName')]: 'Marta Soto', [id('emergencyContactPhone')]: '+56 9 8765 4321' });
     if (!minor.ok) throw new Error(minor.error);
     const planned = planRoute('academy', { hasAcademy: true }, { siteName: 'S', form: { title: 'Inscripción', purpose: 'enrollment', dealType: 'OTHER', tag: '' }, answers: minor.answers });
     expect(planned).toEqual({ ok: false, error: expect.stringMatching(/apoderado/) });
@@ -477,12 +477,12 @@ describe('submitPublicForm', () => {
     const result = await submitPublicForm(site, {
       formId: 'insc',
       acceptPrivacy: true,
-      answers: { [pick('name')]: 'Valentina Soto', [pick('rut')]: '12.345.678-5', [pick('birthDate')]: '1999-05-04', [pick('phone')]: '+56 9 8765 4321', [pick('group')]: 'Pasarela Inicial', [pick('photoConsent')]: true },
+      answers: { [pick('name')]: 'Valentina Soto', [pick('rut')]: '12.345.678-5', [pick('birthDate')]: '1999-05-04', [pick('phone')]: '+56 9 8765 4321', [pick('emergencyContactName')]: 'Marta Soto', [pick('emergencyContactPhone')]: '+56 9 8765 4321', [pick('group')]: 'Pasarela Inicial', [pick('photoConsent')]: true },
     });
 
     expect(result).toMatchObject({ ok: true, routed: { kind: 'academy', id: 'insc-1' } });
     expect(argsOf(db.academyGroup.findFirst).where).toMatchObject({ companyId: COMPANY, isActive: true, name: { equals: 'Pasarela Inicial', mode: 'insensitive' } });
-    expect(argsOf(db.academyApplication.create).data).toMatchObject({ companyId: COMPANY, fullName: 'Valentina Soto', rut: '12.345.678-5', photoConsent: true, preferredGroupId: 'grupo-1' });
+    expect(argsOf(db.academyApplication.create).data).toMatchObject({ companyId: COMPANY, fullName: 'Valentina Soto', rut: '12.345.678-5', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56 9 8765 4321', photoConsent: true, preferredGroupId: 'grupo-1' });
   });
 
   it('tareas: crea una tarea sin responsable, con plazo mañana y las respuestas en la descripción', async () => {

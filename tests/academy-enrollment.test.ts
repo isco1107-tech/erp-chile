@@ -14,6 +14,8 @@ const base = {
   fullName: 'Camila Rojas Soto',
   rut: '12.345.678-5',
   phone: '+56 9 1234 5678',
+  emergencyContactName: 'Marta Soto',
+  emergencyContactPhone: '+56 9 8765 4321',
   photoConsent: false,
   acceptPrivacy: true as const,
 };
@@ -38,6 +40,14 @@ describe('formulario público de inscripción', () => {
     expect(sin.success).toBe(false);
     const con = publicApplicationSchema.safeParse({ ...base, birthDate: yearsAgo(14), guardianName: 'Marta Soto', guardianPhone: '+56 9 8765 4321' });
     expect(con.success).toBe(true);
+  });
+
+  it('exige ambos datos de emergencia y un teléfono válido', () => {
+    const input = { ...base, birthDate: yearsAgo(25) };
+    expect(publicApplicationSchema.safeParse({ ...input, emergencyContactName: '  ' }).success).toBe(false);
+    expect(publicApplicationSchema.safeParse({ ...input, emergencyContactPhone: undefined }).success).toBe(false);
+    expect(publicApplicationSchema.safeParse({ ...input, emergencyContactPhone: 'sin teléfono' }).success).toBe(false);
+    expect(publicApplicationSchema.safeParse({ ...input, emergencyContactPhone: '+56 (9) 8765-4321' }).success).toBe(true);
   });
 
   it('exige aceptar el aviso de privacidad', () => {

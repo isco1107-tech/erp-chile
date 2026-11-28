@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { needsConsentCheckbox, PURPOSE_DEFAULTS, publicFormFields } from '@/lib/web-sites/forms';
+import { fieldsForDestination, needsConsentCheckbox, PURPOSE_DEFAULTS, publicFormFields } from '@/lib/web-sites/forms';
 import SiteForm from '../../SiteForm';
 import { cx, hasPhoto, Photo, SectionHeading } from '../parts';
 import type { SectionProps } from './shared';
@@ -34,7 +34,7 @@ export function FormSection({ block, ctx, center }: SectionProps<'form'>) {
       slug={ctx.slug}
       preview={ctx.preview}
       formId={block.id}
-      fields={publicFormFields(block.fields)}
+      fields={publicFormFields(fieldsForDestination(block.fields, block.destination))}
       submitLabel={block.submitLabel.trim() || defaults.submitLabel}
       successTitle={block.successTitle.trim() || defaults.successTitle}
       successText={block.successText.trim() || (block.successTitle.trim() ? '' : defaults.successText)}

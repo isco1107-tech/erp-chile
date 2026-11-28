@@ -325,7 +325,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Pasar lista', 'Abre una clase del calendario y marca presente, atrasada, ausente o justificada, o muestra un QR para que cada alumna registre su asistencia con su RUT.'),
       note('Material', 'Sube documentos o presentaciones a una clase o a un grupo y envíalos al correo de las alumnas y sus apoderados.'),
       note('Alumnas e inscripciones', 'Crea la ficha de cada alumna o comparte el link (y su QR) para que ellas mismas ingresen sus datos.'),
-      note('Mensualidad y sitio web', 'Marca cada mes como pagado y arma la página pública de tu academia.'),
+      note('Mensualidades y sitio web', 'Comparte el enlace de pago, revisa comprobantes y configura la página pública de tu academia.'),
     ],
   },
   tasks: {

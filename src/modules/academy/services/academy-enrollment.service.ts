@@ -6,7 +6,7 @@ import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import { dayToDate, monthStart } from '@/lib/academy/billing';
 import { santiagoIsoDay } from '@/lib/academy/check-in';
 import { AcademyError } from './academy.service';
-import type { PublicApplicationInput } from '../schema';
+import { emergencyContactSchema, type ApproveApplicationInput, type PublicApplicationInput } from '../schema';
 
 /**
  * Inscripción pública a la academia. El enlace lleva un token por empresa
@@ -174,8 +174,8 @@ export async function submitApplication(resolved: ResolvedEnrollment, data: Publ
     birthDate: dayToDate(data.birthDate),
     phone: data.phone,
     address: data.address ?? null,
-    emergencyContactName: data.emergencyContactName ?? null,
-    emergencyContactPhone: data.emergencyContactPhone ?? null,
+    emergencyContactName: data.emergencyContactName,
+    emergencyContactPhone: data.emergencyContactPhone,
     pantsSize: data.pantsSize ?? null,
     shirtSize: data.shirtSize ?? null,
     shoeSize: data.shoeSize ?? null,
@@ -231,6 +231,8 @@ export interface ApplicationRow {
   birthDate: string;
   email: string | null;
   phone: string;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
   guardianName: string | null;
   guardianPhone: string | null;
   guardianEmail: string | null;
@@ -258,6 +260,8 @@ export async function listApplications(companyId: string, status: 'PENDING' | 'R
     birthDate: r.birthDate.toISOString().slice(0, 10),
     email: r.email,
     phone: r.phone,
+    emergencyContactName: r.emergencyContactName,
+    emergencyContactPhone: r.emergencyContactPhone,
     guardianName: r.guardianName,
     guardianPhone: r.guardianPhone,
     guardianEmail: r.guardianEmail,
@@ -278,7 +282,7 @@ export async function countPendingApplications(companyId: string): Promise<numbe
  * a `PENDING` evita que un doble clic (o dos personas a la vez) cree dos
  * alumnas.
  */
-export async function approveApplication(companyId: string, id: string, input: { groupId?: string | null; startMonth: string }): Promise<{ studentId: string }> {
+export async function approveApplication(companyId: string, id: string, input: ApproveApplicationInput): Promise<{ studentId: string }> {
   if (input.groupId) {
     const group = await prisma.academyGroup.findFirst({ where: { id: input.groupId, companyId }, select: { id: true } });
     if (!group) throw new AcademyError('El grupo seleccionado no existe');
@@ -289,11 +293,13 @@ export async function approveApplication(companyId: string, id: string, input: {
       if (claimed.count === 0) throw new AcademyError('Esta inscripción ya fue revisada');
       const app = await tx.academyApplication.findFirst({ where: { id, companyId } });
       if (!app) throw new AcademyError('La inscripción no existe');
+      const emergency = emergencyContactSchema.safeParse(input.emergencyContact ?? app);
+      if (!emergency.success) throw new AcademyError(emergency.error.issues[0].message);
       const student = await tx.academyStudent.create({
-        data: studentData(companyId, app, input.groupId ?? null, input.startMonth),
+        data: studentData(companyId, { ...app, ...emergency.data }, input.groupId ?? null, input.startMonth),
         select: { id: true },
       });
-      await tx.academyApplication.updateMany({ where: { id, companyId }, data: { studentId: student.id } });
+      await tx.academyApplication.updateMany({ where: { id, companyId }, data: { studentId: student.id, ...emergency.data } });
       return { studentId: student.id };
     });
   } catch (error) {

@@ -1,6 +1,6 @@
 import type { DealTypeKey } from '@/modules/crm/schema';
 import type { WebSiteBlock } from './blocks';
-import { CONTACT_FORM_FIELDS, PURPOSE_LABELS, type FormConsent, type FormDestination, type FormField, type FormPurpose } from './forms';
+import { CONTACT_FORM_FIELDS, fieldsForDestination, PURPOSE_LABELS, type FormConsent, type FormDestination, type FormField, type FormPurpose } from './forms';
 import { publishedPages, type SiteDocument } from './site';
 
 /**
@@ -44,7 +44,7 @@ export function blockForm(block: WebSiteBlock): SiteForm | null {
       dealType: block.dealType,
       tag: block.inboxTag,
       consent: block.consent,
-      fields: block.fields,
+      fields: fieldsForDestination(block.fields, block.destination),
     };
   }
   if (block.type === 'contact' && block.showForm) {

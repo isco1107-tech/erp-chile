@@ -16,11 +16,14 @@ import {
 import type { ApplicationRow } from '@/modules/academy/services/academy-enrollment.service';
 import type { GroupRow } from '@/modules/academy/services/academy.service';
 import { currentPeriod, fieldClass } from './shared';
+import { emergencyContactSchema } from '@/modules/academy/schema';
 import EnrollmentLinkCard from './EnrollmentLinkCard';
 
 interface Review {
   groupId: string;
   startMonth: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
 }
 
 export default function ApplicationsPanel({ canWrite, canManage, onChanged }: { canWrite: boolean; canManage: boolean; onChanged: () => void }) {
@@ -44,12 +47,19 @@ export default function ApplicationsPanel({ canWrite, canManage, onChanged }: { 
     void load();
   }, [load]);
 
-  const reviewOf = (row: ApplicationRow): Review => reviews[row.id] ?? { groupId: row.preferredGroupId ?? '', startMonth: currentPeriod() };
+  const reviewOf = (row: ApplicationRow): Review => reviews[row.id] ?? {
+    groupId: row.preferredGroupId ?? '',
+    startMonth: currentPeriod(),
+    emergencyContactName: row.emergencyContactName ?? '',
+    emergencyContactPhone: row.emergencyContactPhone ?? '',
+  };
 
   async function approve(row: ApplicationRow) {
     const review = reviewOf(row);
+    const emergency = emergencyContactSchema.safeParse(review);
+    if (!emergency.success) return void toast.error(emergency.error.issues[0].message);
     setBusy(row.id);
-    const result = await approveApplicationAction(row.id, { groupId: review.groupId || null, startMonth: review.startMonth });
+    const result = await approveApplicationAction(row.id, { groupId: review.groupId || null, startMonth: review.startMonth, emergencyContact: emergency.data });
     setBusy(null);
     if (!result.success) return void toast.error(result.error);
     toast.success(result.message ?? 'Aprobada');
@@ -99,6 +109,7 @@ export default function ApplicationsPanel({ canWrite, canManage, onChanged }: { 
                     <div><dt className="text-xs text-muted-foreground">Contacto</dt><dd>{[row.phone, row.email].filter(Boolean).join(' · ')}</dd></div>
                     <div><dt className="text-xs text-muted-foreground">Apoderado</dt><dd>{row.guardianName ? [row.guardianName, row.guardianPhone, row.guardianEmail].filter(Boolean).join(' · ') : '—'}</dd></div>
                     <div><dt className="text-xs text-muted-foreground">Grupo de interés</dt><dd>{row.preferredGroupName ?? 'Aún no lo sabe'}</dd></div>
+                    <div><dt className="text-xs text-muted-foreground">Emergencia</dt><dd>{[row.emergencyContactName, row.emergencyContactPhone].filter(Boolean).join(' · ') || 'Por completar'}</dd></div>
                   </dl>
                   {row.message && <p className="text-sm text-muted-foreground">«{row.message}»</p>}
                   {canWrite && (
@@ -112,6 +123,17 @@ export default function ApplicationsPanel({ canWrite, canManage, onChanged }: { 
                       <label className="space-y-1 text-xs font-medium">Primer mes de cobro
                         <Input type="month" value={review.startMonth} onChange={(e) => setReviews({ ...reviews, [row.id]: { ...review, startMonth: e.target.value } })} />
                       </label>
+                      {!emergencyContactSchema.safeParse(row).success && (
+                        <fieldset className="grid w-full gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:grid-cols-2">
+                          <legend className="px-1 text-sm font-medium">Contacto de emergencia obligatorio</legend>
+                          <label className="space-y-1 text-xs font-medium">Nombre
+                            <Input required maxLength={120} value={review.emergencyContactName} onChange={(e) => setReviews({ ...reviews, [row.id]: { ...review, emergencyContactName: e.target.value } })} />
+                          </label>
+                          <label className="space-y-1 text-xs font-medium">Teléfono
+                            <Input required type="tel" maxLength={30} value={review.emergencyContactPhone} onChange={(e) => setReviews({ ...reviews, [row.id]: { ...review, emergencyContactPhone: e.target.value } })} />
+                          </label>
+                        </fieldset>
+                      )}
                       <Button size="sm" disabled={busy === row.id || !review.startMonth} onClick={() => void approve(row)}>Aprobar</Button>
                       <Button size="sm" variant="ghost" disabled={busy === row.id} onClick={() => void reject(row)}>Rechazar</Button>
                     </div>

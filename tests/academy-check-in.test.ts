@@ -243,7 +243,7 @@ describe('página pública', () => {
 
   it('marca presente a una alumna activa del grupo, con la hora del QR', async () => {
     mockPrisma.academySession.findFirst.mockResolvedValue(null);
-    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas' });
+    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56987654321' });
     mockPrisma.academyAttendance.createMany.mockResolvedValue({ count: 1 });
     const outcome = await submitCheckIn(info, '12.345.678-5', NOW);
     expect(outcome).toEqual({ kind: 'CREATED', firstName: 'Camila', at: '10:00', status: 'PRESENT' });
@@ -255,7 +255,7 @@ describe('página pública', () => {
 
   it('desde la hora de atraso queda «Atrasada»; antes, «Presente»', async () => {
     mockPrisma.academySession.findFirst.mockResolvedValue(null);
-    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas' });
+    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56987654321' });
     mockPrisma.academyAttendance.createMany.mockResolvedValue({ count: 1 });
     const late = await submitCheckIn({ ...info, lateAfter: '09:45' }, '12.345.678-5', NOW);
     expect(late).toEqual({ kind: 'CREATED', firstName: 'Camila', at: '10:00', status: 'LATE' });
@@ -268,7 +268,7 @@ describe('página pública', () => {
 
   it('no pisa lo que marcó la profesora, pero deja constancia de que escaneó', async () => {
     mockPrisma.academySession.findFirst.mockResolvedValue(null);
-    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas' });
+    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56987654321' });
     mockPrisma.academyAttendance.createMany.mockResolvedValue({ count: 0 });
     mockPrisma.academyAttendance.findFirst.mockResolvedValue({ status: 'ABSENT' });
     const outcome = await submitCheckIn(info, '12.345.678-5', NOW);
@@ -280,7 +280,7 @@ describe('página pública', () => {
 
   it('dos escaneos de la misma alumna dejan una sola marca', async () => {
     mockPrisma.academySession.findFirst.mockResolvedValue(null);
-    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas' });
+    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56987654321' });
     mockPrisma.academyAttendance.createMany.mockResolvedValue({ count: 0 });
     mockPrisma.academyAttendance.findFirst.mockResolvedValue({ status: 'PRESENT' });
     expect(await submitCheckIn(info, '12.345.678-5', NOW)).toEqual({ kind: 'ALREADY_PRESENT', firstName: 'Camila' });
@@ -289,6 +289,13 @@ describe('página pública', () => {
   it('un RUT que no está en el grupo no marca nada', async () => {
     mockPrisma.academySession.findFirst.mockResolvedValue(null);
     mockPrisma.academyStudent.findFirst.mockResolvedValue(null);
+    expect(await submitCheckIn(info, '12.345.678-5', NOW)).toEqual({ kind: 'NOT_FOUND' });
+    expect(mockPrisma.academyAttendance.createMany).not.toHaveBeenCalled();
+  });
+
+  it('si falta el contacto de emergencia, no marca y mantiene la misma respuesta pública', async () => {
+    mockPrisma.academySession.findFirst.mockResolvedValue(null);
+    mockPrisma.academyStudent.findFirst.mockResolvedValue({ id: 'st1', fullName: 'Camila Rojas', emergencyContactName: 'Marta Soto', emergencyContactPhone: null });
     expect(await submitCheckIn(info, '12.345.678-5', NOW)).toEqual({ kind: 'NOT_FOUND' });
     expect(mockPrisma.academyAttendance.createMany).not.toHaveBeenCalled();
   });
@@ -307,6 +314,8 @@ describe('inscripción pública con aprobación automática', () => {
     rut: '12.345.678-5',
     birthDate: '2000-05-10',
     phone: '+56 9 1234 5678',
+    emergencyContactName: 'Marta Soto',
+    emergencyContactPhone: '+56987654321',
     photoConsent: true,
     acceptPrivacy: true as const,
   } as Parameters<typeof submitApplication>[1];

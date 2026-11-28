@@ -53,7 +53,7 @@ export default function AcademyClient({ canWrite, canManage, initialTab = 'CALEN
       {tab === 'APPLICATIONS' && <ApplicationsPanel canWrite={canWrite} canManage={canManage} onChanged={refresh} />}
       {tab === 'ATTENDANCE' && <AttendancePanel canWrite={canWrite} />}
       {tab === 'MATERIAL' && <MaterialsTab canWrite={canWrite} onGoToGroups={goToGroups} />}
-      {tab === 'PAYMENTS' && <PaymentsPanel canWrite={canWrite} />}
+      {tab === 'PAYMENTS' && <PaymentsPanel canWrite={canWrite} canManage={canManage} />}
       {tab === 'SITE' && <SitePanel canManage={canManage} />}
       {tab === 'GROUPS' && <GroupsPanel canManage={canManage} canWrite={canWrite} />}
     </div>

@@ -52,7 +52,7 @@ export default function AcademyCheckInForm({ token, companyName, groupName, dayL
       setBusy(false);
       if (!json.success || !json.data) return void setError(json.error ?? 'No pudimos registrar tu asistencia. Intenta de nuevo.');
       if (json.data.kind === 'NOT_FOUND') {
-        return void setError(`No encontramos ese RUT en la lista de ${groupName}. Revisa que esté bien escrito o avísale a tu profesora.`);
+        return void setError(`No encontramos ese RUT en la lista de ${groupName}. Revisa que esté bien escrito o pide a tu profesora que revise tu ficha y el contacto de emergencia.`);
       }
       setOutcome(json.data);
     } catch {

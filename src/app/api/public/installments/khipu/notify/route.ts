@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { handleAcademyKhipuNotification } from '@/modules/academy/services/academy-khipu.service';
 import { handleKhipuNotification } from '@/modules/payment-plans/services/online-payment.service';
 import { captureException, captureMessage } from '@/lib/observability';
 import { INSTALLMENT_KHIPU_NOTIFY_RATE_LIMIT } from '@/lib/security/rate-limiter';
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await handleKhipuNotification(paymentId);
-    if (result === 'unknown') {
+    if (result === 'unknown' && !(await handleAcademyKhipuNotification(paymentId))) {
       captureMessage('cuotas-pago-en-linea:notificacion-desconocida', 'warn', {
         module: 'cuotas-pago-en-linea',
         extra: { paymentId },

@@ -1,0 +1,128 @@
+:global(.pub-root).page {
+  background: radial-gradient(ellipse at 82% 2%, #27174b 0, transparent 54%), #0d0b1b;
+}
+
+:global(.pub-card).card {
+  background: linear-gradient(146deg, rgba(40, 27, 68, 0.94), rgba(18, 16, 33, 0.96) 62%);
+}
+
+.section {
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #403461;
+  border-radius: 1rem;
+  background: rgba(22, 17, 38, 0.65);
+}
+
+.section legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.4rem;
+  color: #e1d3ff;
+  font-weight: 650;
+}
+
+.section legend svg {
+  flex: none;
+  color: #c5a7ff;
+}
+
+.emergency {
+  background: linear-gradient(125deg, rgba(104, 40, 92, 0.35), rgba(40, 24, 62, 0.55));
+  border-color: #815276;
+}
+
+.emergency legend,
+.emergency legend svg {
+  color: #ffb9d9;
+}
+
+.fields,
+.sizes {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.fields > *,
+.sizes > * {
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .section { padding: 1.25rem; }
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.bankDetails {
+  color: #f0e7ff;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.continueLink {
+  color: #e1d3ff;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.page ~ :global(.aether-platform-badge) {
+  position: static;
+  width: fit-content;
+  margin: 0.75rem auto 1.25rem;
+}
+
+:global(.pub-field) .monthSelect {
+  padding-right: 1.95rem;
+  background-position: right 0.5rem center;
+}
+
+.filePicker {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+:global(.pub-field) .fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.fileTrigger {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #6e5d96;
+  border-radius: 0.65rem;
+  background: #30234e;
+  color: #f0e7ff;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.fileTrigger:hover,
+.fileInput:focus-visible + .fileTrigger {
+  border-color: #c5a7ff;
+  background: #413066;
+}
+
+@media (max-width: 359px) {
+  .section { padding: 0.75rem; }
+  :global(.pub-field) .monthSelect {
+    padding-left: 0.65rem;
+    font-size: 0.85rem;
+  }
+}

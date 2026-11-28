@@ -54,7 +54,7 @@ export const FIELD_KIND_INFO: Record<FormFieldKind, { label: string; hint: strin
  * Rol de un campo: qué dato del ERP llena. `''` = solo queda como respuesta.
  * Cada rol admite ciertos tipos de campo (un RUT solo sale de un campo RUT).
  */
-export const FORM_FIELD_ROLES = ['', 'name', 'email', 'phone', 'rut', 'organization', 'address', 'birthDate', 'message', 'amount', 'group', 'guardianName', 'guardianPhone', 'guardianEmail', 'photoConsent'] as const;
+export const FORM_FIELD_ROLES = ['', 'name', 'email', 'phone', 'rut', 'organization', 'address', 'birthDate', 'message', 'amount', 'group', 'guardianName', 'guardianPhone', 'guardianEmail', 'photoConsent', 'emergencyContactName', 'emergencyContactPhone'] as const;
 export type FormFieldRole = (typeof FORM_FIELD_ROLES)[number];
 export type DataRole = Exclude<FormFieldRole, ''>;
 
@@ -69,6 +69,8 @@ export const ROLE_INFO: Record<DataRole, { label: string; kinds: readonly FormFi
   message: { label: 'Mensaje o comentario', kinds: ['longtext', 'text'] },
   amount: { label: 'Presupuesto o monto estimado (CLP)', kinds: ['number'] },
   group: { label: 'Curso, grupo o servicio de interés', kinds: ['select', 'choice', 'text'] },
+  emergencyContactName: { label: 'Nombre del contacto de emergencia', kinds: ['text'] },
+  emergencyContactPhone: { label: 'Teléfono de emergencia', kinds: ['phone'] },
   guardianName: { label: 'Nombre del apoderado', kinds: ['text'] },
   guardianPhone: { label: 'Teléfono del apoderado', kinds: ['phone'] },
   guardianEmail: { label: 'Correo del apoderado', kinds: ['email'] },
@@ -116,6 +118,27 @@ export function normalizeFormFields(fields: FormField[]): FormField[] {
 }
 
 export const formFieldsSchema = z.array(formFieldSchema).max(MAX_FORM_FIELDS).default([]).catch([]).transform(normalizeFormFields);
+
+const EMERGENCY_FIELDS = [
+  { id: 'acad-emergency-name', kind: 'text', role: 'emergencyContactName', label: 'Nombre del contacto de emergencia', required: true, help: '', options: [] },
+  { id: 'acad-emergency-phone', kind: 'phone', role: 'emergencyContactPhone', label: 'Teléfono de emergencia', required: true, help: '', options: [] },
+] satisfies FormField[];
+
+/** Las inscripciones ya publicadas también recogen los dos datos obligatorios. */
+export function fieldsForDestination(fields: FormField[], destination: FormDestination): FormField[] {
+  if (destination !== 'academy') return fields;
+  const output = fields.map((field) => EMERGENCY_FIELDS.some((item) => item.role === field.role) ? { ...field, required: true } : field);
+  const ids = new Set(output.map((field) => field.id));
+  for (const field of EMERGENCY_FIELDS) {
+    if (output.some((item) => item.role === field.role)) continue;
+    let id = field.id;
+    let suffix = 0;
+    while (ids.has(id)) id = field.id + '-' + ++suffix;
+    output.push({ ...field, id });
+    ids.add(id);
+  }
+  return output;
+}
 
 export function newFieldId(): string {
   return `f${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`;
@@ -375,6 +398,8 @@ export const FORM_PRESETS: FormPreset[] = [
       { kind: 'phone', label: 'Teléfono', required: true, role: 'phone' },
       { kind: 'email', label: 'Correo', role: 'email' },
       { kind: 'text', label: 'Dirección', role: 'address' },
+      { kind: 'text', label: 'Nombre del contacto de emergencia', required: true, role: 'emergencyContactName' },
+      { kind: 'phone', label: 'Teléfono de emergencia', required: true, role: 'emergencyContactPhone' },
       { kind: 'select', label: 'Grupo que te interesa', role: 'group', options: ['Aún no lo sé', 'Grupo 1', 'Grupo 2'] },
       { kind: 'text', label: 'Nombre del apoderado', role: 'guardianName', help: 'Solo si es menor de edad.' },
       { kind: 'phone', label: 'Teléfono del apoderado', role: 'guardianPhone', help: 'Solo si es menor de edad.' },
@@ -531,6 +556,8 @@ const ROLE_AUTOCOMPLETE: Partial<Record<DataRole, string>> = {
   organization: 'organization',
   address: 'street-address',
   birthDate: 'bday',
+  emergencyContactName: 'section-emergency name',
+  emergencyContactPhone: 'section-emergency tel',
   guardianName: 'off',
   guardianPhone: 'off',
   guardianEmail: 'off',
