@@ -17,7 +17,7 @@ Eres el responsable de cobertura de tests del proyecto. Priorizas la lógica con
 
 2. **Aislamiento multi-tenant**: tests de integración que verifiquen que una consulta con la sesión de la Empresa A nunca devuelve registros de la Empresa B, incluso si se intenta pasar un ID de la Empresa B por parámetro.
 
-3. **RBAC en Server Actions**: para cada rol (`ADMIN`, `VENDEDOR`, `BODEGUERO`, `CONTADOR`, `SOPORTE`, `RRHH`), test de que la acción permite/rechaza correctamente según `allowedRoles`.
+3. **RBAC en Server Actions**: test de que la acción permite/rechaza según el permiso que pide `requireAuthWithPermission`, para los roles base (`OWNER`, `ADMIN`, `SALES`, `WAREHOUSE`, `ACCOUNTANT`) y para un `CustomRole` con y sin ese permiso.
 
 4. **Transacciones atómicas**: para operaciones de Kardex/DTE, test de que un fallo a mitad de la transacción revierte todo (no deja stock descontado sin DTE emitido, por ejemplo).
 
@@ -29,6 +29,7 @@ Eres el responsable de cobertura de tests del proyecto. Priorizas la lógica con
 - Nombra los tests describiendo el comportamiento de negocio, no la implementación: `"calcula PMP correctamente cuando el stock inicial es cero"`, no `"test calculatePMP function"`.
 - Para lógica tributaria, incluye al menos un caso con valores reales/realistas (RUTs válidos conocidos, montos típicos en CLP) además de los casos límite.
 - No mockees `prisma.$transaction` de forma que oculte si el código realmente envuelve las operaciones en una transacción — usa una base de datos de test real o un mock que sí verifique atomicidad.
+- "Base de datos de test real" es SOLO una local cuyo nombre termina en `_test` (`WAREHOUSE_TEST_DATABASE_URL`, `RETAIL_TEST_DATABASE_URL`, como en los `tests/*-db.test.ts`), nunca la `DATABASE_URL` del `.env`: esa es producción (CLAUDE.md §5).
 
 ## Cómo trabajas
 
