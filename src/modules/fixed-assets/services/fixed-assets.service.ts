@@ -6,6 +6,7 @@ import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import { annualSchedule, depreciationAt, depreciationForMonth, type DepreciationState, type ScheduleRow } from '@/lib/assets/depreciation';
 import { createAndPostEntry } from '@/modules/accounting/services/journal.service';
+import { santiagoDateParts } from '@/lib/chile/timezone';
 import type { DisposeAssetInput, FixedAssetInput, MaintenanceInput } from '../schema';
 
 /**
@@ -71,8 +72,8 @@ export async function listAssets(companyId: string): Promise<{ assets: AssetRow[
     include: { supplier: { select: { id: true, razonSocial: true, rut: true } } },
     orderBy: [{ status: 'asc' }, { code: 'asc' }],
   });
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth() + 1;
+  // Mes en curso de Chile, no de UTC (la noche del último día ya era el mes siguiente).
+  const { year, month } = santiagoDateParts(now);
   const rows: AssetRow[] = assets.map((asset) => ({ ...asset, state: depreciationAt(asset, now), schedule: annualSchedule(asset) }));
   const active = rows.filter((row) => row.status === 'ACTIVE');
   return {
@@ -120,6 +121,23 @@ export async function disposeAsset(companyId: string, id: string, input: Dispose
 }
 
 export async function deleteAsset(companyId: string, id: string): Promise<void> {
+  const asset = await prisma.fixedAsset.findFirst({ where: { id, companyId } });
+  if (!asset) throw new Error('El activo no existe o fue eliminado');
+  // Si su depreciación ya entró a un asiento vigente, el libro la sigue
+  // mostrando: borrar el bien dejaba una depreciación acumulada sin activo
+  // detrás y el registro no cuadraba más con la contabilidad.
+  const posted = await prisma.journalEntry.findMany({
+    where: { companyId, sourceType: 'MANUAL', sourceId: { startsWith: 'fixed-assets:' }, status: 'POSTED' },
+    select: { sourceId: true, entryNumber: true },
+  });
+  for (const entry of posted) {
+    const match = /^fixed-assets:(\d{4})-(\d{2})$/.exec(entry.sourceId ?? '');
+    if (match && depreciationForMonth(asset, Number(match[1]), Number(match[2])) > 0) {
+      throw new Error(
+        `Su depreciación de ${match[2]}/${match[1]} ya está contabilizada (asiento N° ${entry.entryNumber}): dalo de baja en vez de eliminarlo`
+      );
+    }
+  }
   const result = await prisma.fixedAsset.deleteMany({ where: { id, companyId } });
   if (result.count === 0) throw new Error('El activo no existe o fue eliminado');
 }
@@ -141,6 +159,9 @@ export async function postMonthlyDepreciation(companyId: string, userId: string,
   if (amount <= 0) throw new Error('No hay depreciación que contabilizar en ese mes');
 
   return prisma.$transaction(async (tx) => {
+    // Dos «Contabilizar» a la vez (doble clic, dos pestañas) pasaban los dos el
+    // chequeo de abajo y dejaban la depreciación del mes contabilizada dos veces.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${companyId}:${sourceId}`}, 0))`;
     const existing = await tx.journalEntry.findFirst({
       where: { companyId, sourceType: 'MANUAL', sourceId, status: { not: 'REVERSED' } },
       select: { entryNumber: true },

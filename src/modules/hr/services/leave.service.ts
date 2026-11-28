@@ -72,6 +72,19 @@ export async function createLeaveRequest(companyId: string, input: LeaveRequestI
 }
 
 export async function reviewLeaveRequest(companyId: string, id: string, reviewerId: string, input: LeaveReviewInput): Promise<LeaveRequest> {
+  if (input.decision === 'APPROVED') {
+    // Aprobar una solicitud que se cruza con otra ya aprobada descontaba los
+    // mismos días dos veces (dos solicitudes enviadas a la vez pasaban cada una
+    // el control de cruce al crearse).
+    const request = await prisma.leaveRequest.findFirst({ where: { id, companyId }, select: { employeeId: true, startDate: true, endDate: true } });
+    if (request) {
+      const overlapping = await prisma.leaveRequest.findFirst({
+        where: { companyId, employeeId: request.employeeId, id: { not: id }, status: 'APPROVED', startDate: { lte: request.endDate }, endDate: { gte: request.startDate } },
+        select: { id: true },
+      });
+      if (overlapping) throw new Error('Esta solicitud se cruza con otra ya aprobada del mismo trabajador: recházala o anula la otra primero');
+    }
+  }
   const result = await prisma.leaveRequest.updateMany({
     where: { id, companyId, status: 'PENDING' },
     data: { status: input.decision, reviewedByUserId: reviewerId, reviewedAt: new Date(), reviewNotes: input.notes ?? null },

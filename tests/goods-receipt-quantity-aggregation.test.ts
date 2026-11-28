@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma';
  */
 
 jest.mock('@/modules/inventory/services/stock.service', () => ({
+  lockProductsInOrder: jest.fn(),
   applyStockIn: jest.fn(),
   applyStockOut: jest.fn(),
 }));

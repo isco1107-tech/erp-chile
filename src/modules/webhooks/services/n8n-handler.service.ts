@@ -2,6 +2,8 @@ import type { Prisma } from '@prisma/client';
 import { registerSalesPayment, registerPurchasePayment } from '@/modules/treasury/services/treasury.service';
 import type { CreateAuditLogInput } from '@/lib/auth/audit';
 import { paymentConfirmedEventSchema, type PaymentConfirmedEvent } from '../schema';
+import { NON_RECEIVABLE_DTE_TYPES } from '@/modules/sales/schema';
+import { cleanRut } from '@/lib/chile/rut';
 
 export class UnhandledEventTypeError extends Error {}
 export class DocumentNotFoundError extends Error {}
@@ -66,13 +68,27 @@ async function handlePaymentConfirmed(
 
   if (data.documentType === 'sales') {
     const folioNumber = Number(data.folio);
-    if (!Number.isFinite(folioNumber)) throw new InvalidEventPayloadError('El folio de venta debe ser numérico');
+    if (!Number.isInteger(folioNumber) || folioNumber <= 0) throw new InvalidEventPayloadError('El folio de venta debe ser un número entero');
 
-    const doc = await tx.salesDocument.findFirst({
-      where: { companyId, folio: folioNumber },
+    // El folio se repite entre tipos (Factura #120 y Boleta #120) y antes se
+    // tomaba el primero que apareciera: el cobro podía caer en el documento
+    // equivocado. Solo documentos vigentes que son cuenta por cobrar.
+    const candidates = await tx.salesDocument.findMany({
+      where: {
+        companyId,
+        folio: folioNumber,
+        status: 'ISSUED',
+        dteType: data.dteType ? data.dteType : { notIn: [...NON_RECEIVABLE_DTE_TYPES, 'NOTA_CREDITO_61'] },
+        ...(data.contactRut ? { contact: { rutClean: cleanRut(data.contactRut) } } : {}),
+      },
       select: { id: true },
+      take: 2,
     });
-    if (!doc) throw new DocumentNotFoundError(`No se encontró el documento de venta con folio ${data.folio}`);
+    if (candidates.length === 0) throw new DocumentNotFoundError(`No se encontró un documento de venta vigente con folio ${data.folio}`);
+    if (candidates.length > 1) {
+      throw new InvalidEventPayloadError(`El folio ${data.folio} corresponde a más de un documento de venta: envía también "dteType" (o "contactRut") para saber cuál se pagó`);
+    }
+    const doc = candidates[0]!;
 
     const payment = await registerSalesPayment(companyId, doc.id, paymentInput, tx);
 
@@ -89,11 +105,25 @@ async function handlePaymentConfirmed(
     };
   }
 
-  const doc = await tx.purchaseDocument.findFirst({
-    where: { companyId, folio: data.folio },
+  // El folio de compra es del proveedor: dos proveedores tienen su propia
+  // factura #500. Sin el RUT el pago podía ir al proveedor equivocado; si el
+  // folio calza con más de una compra vigente, se exige `contactRut`.
+  const candidates = await tx.purchaseDocument.findMany({
+    where: {
+      companyId,
+      folio: data.folio,
+      status: 'ISSUED',
+      documentType: { not: 'NOTA_CREDITO' },
+      ...(data.contactRut ? { contact: { rutClean: cleanRut(data.contactRut) } } : {}),
+    },
     select: { id: true },
+    take: 2,
   });
-  if (!doc) throw new DocumentNotFoundError(`No se encontró el documento de compra con folio ${data.folio}`);
+  if (candidates.length === 0) throw new DocumentNotFoundError(`No se encontró un documento de compra vigente con folio ${data.folio}`);
+  if (candidates.length > 1) {
+    throw new InvalidEventPayloadError(`El folio ${data.folio} corresponde a compras de más de un proveedor: envía también "contactRut" para saber cuál se pagó`);
+  }
+  const doc = candidates[0]!;
 
   const payment = await registerPurchasePayment(companyId, doc.id, paymentInput, tx);
 

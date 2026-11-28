@@ -514,7 +514,9 @@ async function resolvePlaceholderProduct(
   netUnitPrice: number,
   takenSkus: Set<string>,
   createdPlaceholders: Map<string, string>,
-  explicitSku?: string
+  explicitSku: string | undefined,
+  /** De dónde sale el precio de la línea: en una compra es el costo real; en una venta, el precio de venta (no un costo). */
+  origin: 'sale' | 'purchase'
 ): Promise<string> {
   const cached = createdPlaceholders.get(placeholderId);
   if (cached) return cached;
@@ -541,7 +543,9 @@ async function resolvePlaceholderProduct(
       isExempt: false,
       netPrice,
       grossPrice: calculateGrossPrice(netPrice, false),
-      costPricePMP: netPrice,
+      // El precio de una venta no es un costo: usarlo como PMP valorizaba el
+      // inventario al precio de venta. Solo una compra trae el costo real.
+      costPricePMP: origin === 'purchase' ? netPrice : 0,
       minStock: 0,
     },
   });
@@ -911,7 +915,8 @@ export async function commitHistoricalRows(
                     item.unitPrice,
                     takenSkus,
                     createdPlaceholders,
-                    row.values.productSku?.trim()
+                    row.values.productSku?.trim(),
+                    'sale'
                   );
                 }
                 return {
@@ -993,7 +998,8 @@ export async function commitHistoricalRows(
                     item.unitPrice,
                     takenSkus,
                     createdPlaceholders,
-                    row.values.productSku?.trim()
+                    row.values.productSku?.trim(),
+                    'purchase'
                   );
                 }
                 // `isExempt` sale SIEMPRE del catálogo cuando hay producto
@@ -1138,7 +1144,10 @@ export async function commitImport(
             isExempt,
             netPrice,
             grossPrice: calculateGrossPrice(netPrice, isExempt),
-            costPricePMP: netPrice,
+            // Igual que al crear un producto a mano: sin costo hasta la primera
+            // compra. Antes el PMP nacía igual al precio de venta y una toma de
+            // inventario o un ajuste valorizaban el stock al precio de venta.
+            costPricePMP: 0,
             minStock,
             barcode: row.values.barcode?.trim() || undefined,
             scaleCode: scaleCodeKey(row.values.scaleCode) ?? undefined,

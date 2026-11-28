@@ -320,6 +320,13 @@ export async function completeProductionOrder(
       throw new ManufacturingError(error instanceof Error ? error.message : 'Producto en consignación');
     });
 
+    // Todos los productos de la orden bloqueados de una vez y en orden de id,
+    // como hacen Ventas, POS y la toma de inventario: consumirlos uno a uno en
+    // el orden de la receta cruzaba locks con una venta de los mismos
+    // productos y una de las dos moría por abrazo mortal.
+    const lockedProductIds = [...new Set([order.productId, ...order.components.map((component) => component.productId)])].sort();
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE "companyId" = ${companyId} AND id = ANY(${lockedProductIds}) ORDER BY id FOR UPDATE`;
+
     let materials = 0;
     for (const component of order.components) {
       const quantity = input.consumed[component.id] ?? component.plannedQuantity;

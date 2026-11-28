@@ -111,6 +111,11 @@ function makeDb(state: DbState, control: FailureControl) {
         if (where.folio !== undefined && where.folio !== state.doc.folio) return null;
         return { ...state.doc };
       }),
+      // El webhook busca por folio entre los documentos vigentes y exige que calce con uno solo.
+      findMany: jest.fn(async ({ where }: { where: { folio?: number; companyId: string } }) => {
+        if (where.folio !== undefined && where.folio !== state.doc.folio) return [];
+        return [{ id: state.doc.id }];
+      }),
       update: jest.fn(async ({ data }: { data: Partial<SalesDoc> }) => {
         Object.assign(state.doc, data);
         return { ...state.doc };

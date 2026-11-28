@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
  */
 
 jest.mock('@/modules/inventory/services/stock.service', () => ({
+  lockProductsInOrder: jest.fn(),
   applyStockIn: jest.fn(async (_tx: unknown, _companyId: string, params: { unitCost: number }) => ({ unitCost: params.unitCost })),
   applyStockOut: jest.fn(async () => ({ unitCost: 1000 })),
 }));

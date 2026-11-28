@@ -11,7 +11,7 @@ import type {
   PurchaseDocumentItem,
 } from '@prisma/client';
 import { computeDocument } from '@/modules/sales/calc';
-import { applyStockIn, applyStockOut, type TxClient } from '@/modules/inventory/services/stock.service';
+import { applyStockIn, applyStockOut, lockProductsInOrder, type TxClient } from '@/modules/inventory/services/stock.service';
 import { assertProductsNotConsigned } from '@/modules/inventory/services/consignment-guards';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import {
@@ -280,6 +280,7 @@ export async function createPurchaseDocument(
     const documentId = randomUUID();
     if (finalStatus === 'ISSUED' && direction !== 'NONE' && !purchaseOrder) {
       const warehouseId = receptionWarehouseId;
+      await lockProductsInOrder(tx, companyId, computedItems.map((item) => item.productId));
       for (const item of computedItems) {
         if (!item.productId) continue;
         if (!warehouseId) throw new Error('Seleccione una bodega de recepción para las líneas con producto');
@@ -866,6 +867,7 @@ export async function issuePurchaseDocument(companyId: string, id: string): Prom
     }
 
     if (direction !== 'NONE') {
+      await lockProductsInOrder(tx, companyId, doc.items.map((item) => item.productId));
       for (const item of doc.items) {
         if (!item.productId) continue;
         if (!item.warehouseId) throw new Error(`Falta la bodega de recepción para "${item.description}"`);
@@ -1010,6 +1012,7 @@ export async function approvePurchaseDocument(
     // quedan pendientes de aprobación (ver createPurchaseDocument) — así que
     // acá solo hace falta manejar 'IN' (recepción) y 'NONE' (sin efecto).
     if (direction === 'IN') {
+      await lockProductsInOrder(tx, companyId, doc.items.map((item) => item.productId));
       for (const item of doc.items) {
         if (!item.productId) continue;
         if (!item.warehouseId) throw new Error(`Falta la bodega de recepción para "${item.description}"`);

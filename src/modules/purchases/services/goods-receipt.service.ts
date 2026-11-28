@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Contact, GoodsReceipt, GoodsReceiptItem, PurchaseOrder, Warehouse } from '@prisma/client';
-import { applyStockIn, applyStockOut } from '@/modules/inventory/services/stock.service';
+import { applyStockIn, applyStockOut, lockProductsInOrder } from '@/modules/inventory/services/stock.service';
 import { assertProductsNotConsigned } from '@/modules/inventory/services/consignment-guards';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
@@ -100,6 +100,7 @@ export async function createGoodsReceipt(
     // factura que llegue después y referencie esta OC ya no lo hará de nuevo.
     // Se recorre lo ingresado (no `receipt.items`, cuyo orden no está
     // garantizado) para que cada línea lleve su propio lote y vencimiento.
+    await lockProductsInOrder(tx, companyId, input.items.map((line) => itemsById.get(line.orderItemId)?.productId));
     for (const line of input.items) {
       const orderItem = itemsById.get(line.orderItemId)!;
       if (!orderItem.productId) continue;
@@ -192,6 +193,7 @@ export async function cancelGoodsReceipt(companyId: string, id: string): Promise
     // Las series que entraron con esta recepción salen con ella (solo si siguen en bodega).
     await removeReceiptSerialsTx(tx, companyId, receipt.id);
 
+    await lockProductsInOrder(tx, companyId, receipt.items.map((line) => line.productId));
     for (const line of receipt.items) {
       if (line.productId) {
         const product = await tx.product.findFirst({ where: { id: line.productId, companyId } });

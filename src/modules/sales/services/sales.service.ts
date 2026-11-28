@@ -15,7 +15,7 @@ import type {
   SalesDocumentItem,
   Warehouse,
 } from '@prisma/client';
-import { applyStockIn, applyStockOut } from '@/modules/inventory/services/stock.service';
+import { applyStockIn, applyStockOut, lockProductsInOrder } from '@/modules/inventory/services/stock.service';
 import { resolveSaleConsignment } from '@/modules/inventory/services/consignment.service';
 import { assertSameOwnerSinceSale } from '@/modules/inventory/services/consignment-guards';
 import { documentSign } from '@/lib/consignment/settlement';
@@ -804,6 +804,7 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
         select: { productId: true, quantity: true, lotAllocations: true },
       });
       const usedMovements = new Set<number>();
+      await lockProductsInOrder(tx, companyId, document.items.map((item) => item.productId));
       for (const item of document.items) {
         if (!item.productId) continue;
         const product = await tx.product.findFirst({ where: { id: item.productId, companyId } });
@@ -832,6 +833,7 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
       // física, no movió nada — mismo criterio que `createSalesDocument`).
       // Anularla debe sacar de bodega únicamente lo que en verdad volvió a
       // entrar.
+      await lockProductsInOrder(tx, companyId, document.items.map((item) => item.productId));
       for (const item of document.items) {
         if (!item.productId) continue;
         if (item.quantity <= 0) continue;

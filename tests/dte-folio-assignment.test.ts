@@ -57,6 +57,10 @@ function makeTx(cafs: CafRow[], sequence: { currentFolio: number } = { currentFo
         if (fila) Object.assign(fila, data);
         return { count: fila ? 1 : 0 };
       },
+      // Rangos de los que ya se emitió algún folio.
+      async count() {
+        return cafs.filter((caf) => caf.lastAssignedFolio > 0).length;
+      },
     },
     folioSequence: {
       async upsert() {
@@ -175,6 +179,16 @@ describe('Respaldo con numeración interna', () => {
     expect(resultado.folio).toBe(1);
     expect(resultado.cafId).toBeNull();
     expect(resultado.stamping).toBeNull();
+  });
+
+  it('si ya emitió con folios del SII y se agotaron, no vuelve al contador interno', async () => {
+    // Volver en silencio repetía un folio ya usado o emitía facturas sin
+    // timbre mezcladas con las válidas.
+    const { tx, upserts, cafs } = makeTx([cafRow({ lastAssignedFolio: 103, status: 'EXHAUSTED' })]);
+
+    await expect(assignSalesFolio(tx, 'cmp_1', 'FACTURA_33')).rejects.toThrow('Se agotaron los folios autorizados');
+    expect(upserts).toEqual([]);
+    expect(cafs[0].status).toBe('EXHAUSTED');
   });
 
   it('nunca busca CAF para una cotización', async () => {

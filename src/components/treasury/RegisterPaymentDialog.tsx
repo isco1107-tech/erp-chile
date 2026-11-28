@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -43,6 +43,9 @@ export default function RegisterPaymentDialog({
   const [bankAccount, setBankAccount] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  // Un cobro no es idempotente en el servidor: dos clics en el mismo instante
+  // (antes de que el botón alcance a deshabilitarse) registraban dos pagos.
+  const inFlight = useRef(false);
   // Cuenta bancaria propia (Tesorería → Bancos): deja el movimiento listo para conciliar.
   const [ownAccounts, setOwnAccounts] = useState<{ id: string; name: string; isDefault: boolean }[] | null>(null);
   const [bankAccountId, setBankAccountId] = useState('none');
@@ -84,6 +87,8 @@ export default function RegisterPaymentDialog({
       return;
     }
 
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -109,6 +114,7 @@ export default function RegisterPaymentDialog({
       setOpen(false);
       onRegistered?.();
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }

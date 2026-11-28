@@ -236,6 +236,12 @@ export async function getPeriodDetail(companyId: string, id: string): Promise<Pe
  * mes. Las filas enviadas son el conjunto completo: un trabajador que se
  * quita de la planilla pierde su liquidación en borrador.
  */
+/** Bloquea el período y exige que siga en borrador (cálculo y cierre lo toman en el mismo orden). */
+async function lockDraftPeriod(tx: Prisma.TransactionClient, companyId: string, periodId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM "PayrollPeriod" WHERE id = ${periodId} AND "companyId" = ${companyId} FOR UPDATE`;
+  if (rows[0] && rows[0].status !== 'DRAFT') throw new Error('El período ya fue cerrado');
+}
+
 export async function calculatePeriod(companyId: string, periodId: string, input: PayslipVariablesInput): Promise<number> {
   const period = await findDraftPeriod(companyId, periodId);
   if (period.ufValue <= 0 || period.utmValue <= 0) throw new Error('Completa el valor de la UF y la UTM del período antes de calcular');
@@ -248,6 +254,9 @@ export async function calculatePeriod(companyId: string, periodId: string, input
   const registered = await registeredDeductions(companyId, period.year, period.month, ids);
 
   await prisma.$transaction(async (tx) => {
+    // Un cierre en paralelo no puede congelar liquidaciones que este cálculo
+    // está reescribiendo: mismo lock del período que toma el cierre.
+    await lockDraftPeriod(tx, companyId, periodId);
     await tx.payslip.deleteMany({ where: { companyId, periodId, employeeId: { notIn: ids } } });
     for (const row of input.rows) {
       const employee = byId.get(row.employeeId) as Employee;
@@ -302,13 +311,22 @@ export async function closePeriod(companyId: string, periodId: string, userId: s
     if (key(applied) !== key(now)) throw new Error('Cambiaron los anticipos o préstamos desde el último cálculo: vuelve a calcular antes de cerrar');
   }
 
-  await prisma.$transaction(async (tx) => {
+  const totals = await prisma.$transaction(async (tx) => {
+    await lockDraftPeriod(tx, companyId, periodId);
+    // Releídas con el período bloqueado: un recálculo que terminó entre la
+    // lectura de arriba y este punto cambió montos que el asiento debe usar.
+    const lockedPayslips = await tx.payslip.findMany({ where: { companyId, periodId }, select: { employeeId: true, netPay: true, employerCost: true, deductionDetail: true } });
+    const snapshot = (rows: { employeeId: string; netPay: number; employerCost: number; deductionDetail: unknown }[]) =>
+      JSON.stringify(rows.map((row) => [row.employeeId, row.netPay, row.employerCost, row.deductionDetail]).sort());
+    if (snapshot(lockedPayslips) !== snapshot(payslips)) {
+      throw new Error('Las liquidaciones cambiaron mientras se cerraba el período: revisa y vuelve a cerrar');
+    }
     const result = await tx.payrollPeriod.updateMany({
       where: { id: periodId, companyId, status: 'DRAFT' },
       data: { status: 'CLOSED', closedAt: new Date(), closedByUserId: userId },
     });
     if (result.count === 0) throw new Error('El período ya fue cerrado');
-    for (const slip of payslips) {
+    for (const slip of lockedPayslips) {
       const applied = parseDeductionDetail(slip.deductionDetail);
       if (applied.advances.length > 0) {
         await tx.employeeAdvance.updateMany({ where: { companyId, id: { in: applied.advances.map((a) => a.id) }, status: 'PENDING' }, data: { status: 'DEDUCTED' } });
@@ -332,18 +350,18 @@ export async function closePeriod(companyId: string, periodId: string, userId: s
       periodId,
       periodLabel(period.year, period.month),
       {
-        totalNetPay: payslips.reduce((s, p) => s + p.netPay, 0),
-        totalEmployerCost: payslips.reduce((s, p) => s + p.employerCost, 0),
+        totalNetPay: lockedPayslips.reduce((s, p) => s + p.netPay, 0),
+        totalEmployerCost: lockedPayslips.reduce((s, p) => s + p.employerCost, 0),
       },
       { createdByUserId: userId }
     );
+    return {
+      employeeCount: lockedPayslips.length,
+      totalNetPay: lockedPayslips.reduce((s, p) => s + p.netPay, 0),
+      totalEmployerCost: lockedPayslips.reduce((s, p) => s + p.employerCost, 0),
+    };
   }, BATCH_TX_OPTIONS);
-  return {
-    label: periodLabel(period.year, period.month),
-    employeeCount: payslips.length,
-    totalNetPay: payslips.reduce((s, p) => s + p.netPay, 0),
-    totalEmployerCost: payslips.reduce((s, p) => s + p.employerCost, 0),
-  };
+  return { label: periodLabel(period.year, period.month), ...totals };
 }
 
 export type PayslipDocument = Payslip & {

@@ -102,6 +102,19 @@ async function lockProductRow(tx: TxClient, companyId: string, productId: string
   await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} AND "companyId" = ${companyId} FOR UPDATE`;
 }
 
+/**
+ * Bloquea de una vez, en orden de id, todos los productos que una operación va
+ * a mover. Ventas, POS, toma de inventario y producción ya lo hacían; las
+ * rutas que mueven varias líneas sin él (compras, recepciones, anulaciones)
+ * tomaban los locks en el orden de sus líneas y podían cruzarse con una venta
+ * de los mismos productos: una de las dos moría por abrazo mortal.
+ */
+export async function lockProductsInOrder(tx: TxClient, companyId: string, productIds: readonly (string | null | undefined)[]): Promise<void> {
+  const ids = [...new Set(productIds.filter((id): id is string => Boolean(id)))].sort();
+  if (ids.length === 0) return;
+  await tx.$queryRaw`SELECT id FROM "Product" WHERE "companyId" = ${companyId} AND id = ANY(${ids}) ORDER BY id FOR UPDATE`;
+}
+
 export async function applyStockIn(tx: TxClient, companyId: string, params: StockInParams): Promise<InventoryMovement> {
   const { productId, warehouseId, type, quantity, unitCost, reference, notes } = params;
   if (quantity <= 0) throw new Error('La cantidad debe ser mayor a cero');

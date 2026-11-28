@@ -75,6 +75,19 @@ async function findEditable(companyId: string, userId: string, reportId: string)
   return report;
 }
 
+/**
+ * Dentro de la transacción que agrega o quita un gasto: bloquea la rendición y
+ * vuelve a exigir que siga editable. Sin esto, un gasto agregado justo cuando
+ * la rendición se enviaba (o ya se aprobaba) quedaba dentro de un total que
+ * nadie revisó, y se reembolsaba igual.
+ */
+async function lockEditable(tx: Prisma.TransactionClient, companyId: string, userId: string, reportId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "ExpenseReport" WHERE id = ${reportId} AND "companyId" = ${companyId} FOR UPDATE`;
+  const report = await tx.expenseReport.findFirst({ where: { id: reportId, companyId, submittedByUserId: userId }, select: { status: true } });
+  if (!report) throw new Error('La rendición no existe o no es tuya');
+  if (report.status !== 'DRAFT' && report.status !== 'REJECTED') throw new Error('La rendición ya fue enviada: no se puede modificar');
+}
+
 async function recomputeTotal(tx: Prisma.TransactionClient, companyId: string, reportId: string): Promise<void> {
   const total = await tx.expenseItem.aggregate({ where: { companyId, reportId }, _sum: { amount: true } });
   await tx.expenseReport.updateMany({ where: { id: reportId, companyId }, data: { totalAmount: total._sum.amount ?? 0 } });
@@ -83,6 +96,7 @@ async function recomputeTotal(tx: Prisma.TransactionClient, companyId: string, r
 export async function addItem(companyId: string, userId: string, reportId: string, input: ExpenseItemInput): Promise<void> {
   await findEditable(companyId, userId, reportId);
   await prisma.$transaction(async (tx) => {
+    await lockEditable(tx, companyId, userId, reportId);
     await tx.expenseItem.create({
       data: {
         companyId,
@@ -104,6 +118,7 @@ export async function addItem(companyId: string, userId: string, reportId: strin
 export async function removeItem(companyId: string, userId: string, reportId: string, itemId: string): Promise<void> {
   await findEditable(companyId, userId, reportId);
   await prisma.$transaction(async (tx) => {
+    await lockEditable(tx, companyId, userId, reportId);
     const result = await tx.expenseItem.deleteMany({ where: { id: itemId, reportId, companyId } });
     if (result.count === 0) throw new Error('El gasto no existe');
     await recomputeTotal(tx, companyId, reportId);

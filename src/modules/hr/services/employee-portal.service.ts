@@ -128,6 +128,13 @@ export async function requestLeaveFromPortal(
   if (businessDays > 60) throw new PortalInputError('Para más de 60 días hábiles, conversa directamente con RR.HH.');
   const pendingCount = await prisma.leaveRequest.count({ where: { companyId: employee.companyId, employeeId: employee.id, status: 'PENDING' } });
   if (pendingCount >= 5) throw new PortalInputError('Ya tienes varias solicitudes pendientes: espera a que RR.HH. las revise');
+  // Mismo control que el panel de RR.HH.: dos solicitudes que se cruzan, si se
+  // aprobaban, descontaban los mismos días de vacaciones dos veces.
+  const overlapping = await prisma.leaveRequest.findFirst({
+    where: { companyId: employee.companyId, employeeId: employee.id, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: endDate }, endDate: { gte: startDate } },
+    select: { id: true },
+  });
+  if (overlapping) throw new PortalInputError('Ya tienes una solicitud pendiente o aprobada que se cruza con esas fechas');
   const request = await prisma.leaveRequest.create({
     data: {
       companyId: employee.companyId,

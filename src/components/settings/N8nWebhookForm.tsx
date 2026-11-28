@@ -129,6 +129,7 @@ Content-Type: application/json
   "payload": {
     "documentType": "sales",
     "folio": "1245",
+    "dteType": "FACTURA_33",
     "amount": 89000,
     "paymentMethod": "TRANSFERENCIA",
     "referenceNumber": "OP123456"
@@ -139,6 +140,10 @@ Content-Type: application/json
               fecha+monto+glosa) para que un reintento no duplique el cobro. <code className="rounded bg-background px-1">documentType</code>{' '}
               es <code className="rounded bg-background px-1">&quot;sales&quot;</code> o <code className="rounded bg-background px-1">&quot;purchase&quot;</code>,
               y <code className="rounded bg-background px-1">folio</code> es el folio del documento tal como aparece en el ERP.
+              Como el mismo folio puede existir en una factura y una boleta (o en compras de distintos proveedores), envía también{' '}
+              <code className="rounded bg-background px-1">dteType</code> en ventas o{' '}
+              <code className="rounded bg-background px-1">contactRut</code> (RUT del cliente o proveedor): si el folio calza con más de un
+              documento y no vienen, el evento se rechaza en vez de aplicar el pago al documento equivocado.
             </p>
           </details>
 

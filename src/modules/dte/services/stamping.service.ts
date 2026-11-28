@@ -6,6 +6,14 @@ import { assignFolioFromCaf, NoFoliosAvailableError } from './caf.service';
 
 type TxClient = Prisma.TransactionClient;
 
+/** La empresa ya emite con folios del SII para este tipo y se le acabaron: hay que cargar un CAF nuevo. */
+export class FoliosExhaustedError extends Error {
+  constructor() {
+    super('Se agotaron los folios autorizados por el SII para este tipo de documento. Carga un nuevo CAF en Configuración → Folios del SII antes de emitir');
+    this.name = 'FoliosExhaustedError';
+  }
+}
+
 /**
  * Puente entre la emisión de un documento de venta y la maquinaria del SII.
  *
@@ -57,6 +65,13 @@ export async function assignSalesFolio(
       // (llave corrupta, CAF ilegible) sí debe detener la emisión: emitir con
       // un folio autorizado pero sin timbre válido es peor que no emitir.
       if (!(error instanceof NoFoliosAvailableError)) throw error;
+      // Pero una empresa que YA emitió con folios del SII para este tipo y se
+      // quedó sin rango no vuelve en silencio al contador interno: repetía un
+      // folio ya usado (la emisión fallaba con «ya existe un documento con ese
+      // folio») o, peor, emitía facturas sin timbre mezcladas con las válidas.
+      // El respaldo es solo para quien nunca usó un CAF de este tipo.
+      const usedCaf = await tx.dteCaf.count({ where: { companyId, dteType, lastAssignedFolio: { gt: 0 } } });
+      if (usedCaf > 0) throw new FoliosExhaustedError();
     }
   }
 

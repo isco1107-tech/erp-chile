@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_METHOD_TYPES } from '@/modules/treasury/schema';
+import { DTE_TYPES } from '@/modules/sales/schema';
 
 /**
  * Evento `payment.confirmed`: hoy el único tipo de evento entrante que el
@@ -15,6 +16,14 @@ import { PAYMENT_METHOD_TYPES } from '@/modules/treasury/schema';
 export const paymentConfirmedEventSchema = z.object({
   documentType: z.enum(['sales', 'purchase']),
   folio: z.string().min(1, 'Falta el folio del documento'),
+  /**
+   * Opcionales para desambiguar: el mismo número de folio existe a la vez en
+   * una factura y una boleta (ventas) y en las facturas de distintos
+   * proveedores (compras). Si el folio solo calza con un documento vigente no
+   * hacen falta; si calza con varios, el evento se rechaza pidiéndolos.
+   */
+  dteType: z.enum(DTE_TYPES).optional(),
+  contactRut: z.string().trim().min(3).max(20).optional(),
   amount: z.number().int('El monto debe ser un número entero').positive('El monto debe ser mayor a cero'),
   paymentMethod: z.enum(PAYMENT_METHOD_TYPES).default('TRANSFERENCIA'),
   paymentDate: z.string().optional(),

@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma';
  */
 
 jest.mock('@/modules/inventory/services/stock.service', () => ({
+  lockProductsInOrder: jest.fn(),
   applyStockIn: jest.fn(),
   // Como el real, devuelve el movimiento con el costo al que salió.
   applyStockOut: jest.fn(async () => ({ unitCost: 1000 })),
