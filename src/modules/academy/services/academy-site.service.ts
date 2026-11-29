@@ -185,6 +185,7 @@ export interface PublicAcademySite {
   milestones: Array<{ year: string; text: string }>;
   benefits: string[];
   monthlyFee: number | null;
+  enrollmentFee: number | null;
   feeNote: string;
   promo: string;
   gallery: Array<{ url: string; caption: string }>;
@@ -260,6 +261,7 @@ export async function getPublicAcademySite(slug: string): Promise<PublicAcademyS
     milestones: content.milestones.filter((m) => m.year.trim() && m.text.trim()),
     benefits: content.benefits.filter((b) => b.trim()),
     monthlyFee: content.monthlyFee,
+    enrollmentFee: content.enrollmentFee,
     feeNote: content.feeNote,
     promo: content.promo,
     gallery: content.gallery.filter((g) => g.url),

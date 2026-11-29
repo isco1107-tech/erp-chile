@@ -33,6 +33,7 @@ export interface GroupRow {
   name: string;
   schedule: string | null;
   monthlyFee: number | null;
+  enrollmentFee: number | null;
   isActive: boolean;
   students: number;
 }
@@ -43,11 +44,11 @@ export async function listGroups(companyId: string): Promise<GroupRow[]> {
     orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
     include: { _count: { select: { students: { where: { isActive: true } } } } },
   });
-  return groups.map((g) => ({ id: g.id, name: g.name, schedule: g.schedule, monthlyFee: g.monthlyFee, isActive: g.isActive, students: g._count.students }));
+  return groups.map((g) => ({ id: g.id, name: g.name, schedule: g.schedule, monthlyFee: g.monthlyFee, enrollmentFee: g.enrollmentFee, isActive: g.isActive, students: g._count.students }));
 }
 
 export async function saveGroup(companyId: string, id: string | null, data: GroupInput): Promise<{ id: string }> {
-  const values = { name: data.name, schedule: data.schedule ?? null, monthlyFee: data.monthlyFee ?? null };
+  const values = { name: data.name, schedule: data.schedule ?? null, monthlyFee: data.monthlyFee ?? null, enrollmentFee: data.enrollmentFee ?? null };
   if (!id) {
     const created = await prisma.academyGroup.create({ data: { companyId, ...values }, select: { id: true } });
     return created;

@@ -12,7 +12,7 @@ import { listGroupsAction, listStudentsAction, moveStudentToGroupAction, saveGro
 import type { GroupRow, StudentRow } from '@/modules/academy/services/academy.service';
 import { fieldClass } from './shared';
 
-interface Draft { id: string | null; name: string; schedule: string; monthlyFee: string }
+interface Draft { id: string | null; name: string; schedule: string; monthlyFee: string; enrollmentFee: string }
 
 export default function GroupsPanel({ canManage, canWrite }: { canManage: boolean; canWrite: boolean }) {
   const [rows, setRows] = useState<GroupRow[]>([]);
@@ -38,7 +38,8 @@ export default function GroupsPanel({ canManage, canWrite }: { canManage: boolea
     if (!draft) return;
     setBusy(true);
     const fee = draft.monthlyFee.trim();
-    const result = await saveGroupAction(draft.id, { name: draft.name, schedule: draft.schedule, monthlyFee: fee === '' ? null : Number(fee) });
+    const enrollment = draft.enrollmentFee.trim();
+    const result = await saveGroupAction(draft.id, { name: draft.name, schedule: draft.schedule, monthlyFee: fee === '' ? null : Number(fee), enrollmentFee: enrollment === '' ? null : Number(enrollment) });
     setBusy(false);
     if (!result.success) return void toast.error(result.error);
     toast.success(result.message ?? 'Guardado');
@@ -70,16 +71,17 @@ export default function GroupsPanel({ canManage, canWrite }: { canManage: boolea
     <div className="space-y-4">
       {canManage && !draft && (
         <div className="flex justify-end">
-          <Button size="sm" onClick={() => setDraft({ id: null, name: '', schedule: '', monthlyFee: '' })}><Plus aria-hidden="true" /> Nuevo grupo</Button>
+          <Button size="sm" onClick={() => setDraft({ id: null, name: '', schedule: '', monthlyFee: '', enrollmentFee: '' })}><Plus aria-hidden="true" /> Nuevo grupo</Button>
         </div>
       )}
       {draft && (
         <form onSubmit={save} className="space-y-4 rounded-lg border border-border bg-card p-4">
           <h3 className="text-sm font-semibold">{draft.id ? 'Editar grupo' : 'Nuevo grupo'}</h3>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1 text-sm font-medium">Nombre<Input required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
             <label className="space-y-1 text-sm font-medium">Horario (opcional)<Input maxLength={120} placeholder="Sábados 10:00–12:00" value={draft.schedule} onChange={(e) => setDraft({ ...draft, schedule: e.target.value })} /></label>
             <label className="space-y-1 text-sm font-medium">Mensualidad en pesos (opcional)<Input type="number" min={0} step={1} value={draft.monthlyFee} onChange={(e) => setDraft({ ...draft, monthlyFee: e.target.value })} /></label>
+            <label className="space-y-1 text-sm font-medium">Inscripción en pesos (opcional)<Input type="number" min={0} step={1} value={draft.enrollmentFee} onChange={(e) => setDraft({ ...draft, enrollmentFee: e.target.value })} /></label>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setDraft(null)}>Cancelar</Button>
@@ -97,7 +99,7 @@ export default function GroupsPanel({ canManage, canWrite }: { canManage: boolea
         <section aria-label="Tablero de grupos" className="overflow-x-auto pb-2">
           {canWrite && <p className="mb-2 text-xs text-muted-foreground">Arrastra a cada alumna a su grupo, o usa el selector de la tarjeta.</p>}
           <div className="flex min-w-max gap-3">
-            {[{ id: '', name: 'Sin grupo', schedule: null, monthlyFee: null, isActive: true, students: 0 } as GroupRow, ...rows.filter((g) => g.isActive || students.some((x) => x.groupId === g.id)), ].map((column) => {
+            {[{ id: '', name: 'Sin grupo', schedule: null, monthlyFee: null, enrollmentFee: null, isActive: true, students: 0 } as GroupRow, ...rows.filter((g) => g.isActive || students.some((x) => x.groupId === g.id)), ].map((column) => {
               const members = students.filter((x) => (x.groupId ?? '') === column.id);
               const real = column.id !== '';
               return (
@@ -121,13 +123,13 @@ export default function GroupsPanel({ canManage, canWrite }: { canManage: boolea
                       <h3 className="truncate text-sm font-semibold">{column.name}</h3>
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{members.length}</span>
                     </div>
-                    {real && <p className="text-xs text-muted-foreground">{[column.schedule, column.monthlyFee !== null ? `$${column.monthlyFee.toLocaleString('es-CL')}/mes` : null].filter(Boolean).join(' · ') || ' '}</p>}
+                    {real && <p className="text-xs text-muted-foreground">{[column.schedule, column.enrollmentFee !== null ? `Inscripción $${column.enrollmentFee.toLocaleString('es-CL')}` : null, column.monthlyFee !== null ? `$${column.monthlyFee.toLocaleString('es-CL')}/mes` : null].filter(Boolean).join(' · ') || ' '}</p>}
                     {real && (
                       <div className="flex items-center gap-1">
                         {!column.isActive && <StatusBadge tone="neutral">Inactivo</StatusBadge>}
                         {canManage && (
                           <>
-                            <Button size="sm" variant="ghost" onClick={() => setDraft({ id: column.id, name: column.name, schedule: column.schedule ?? '', monthlyFee: column.monthlyFee !== null ? String(column.monthlyFee) : '' })}>Editar</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setDraft({ id: column.id, name: column.name, schedule: column.schedule ?? '', monthlyFee: column.monthlyFee !== null ? String(column.monthlyFee) : '', enrollmentFee: column.enrollmentFee !== null ? String(column.enrollmentFee) : '' })}>Editar</Button>
                             <Button size="sm" variant="ghost" onClick={() => toggle(column)}>{column.isActive ? 'Desactivar' : 'Reactivar'}</Button>
                           </>
                         )}

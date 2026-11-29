@@ -55,6 +55,7 @@ interface Form {
   instagramHandle: string;
   address: string;
   monthlyFee: string;
+  enrollmentFee: string;
   /** Solo al crear el sitio: el dominio que la academia ya compró (opcional). */
   domain: string;
   content: AcademySiteContent;
@@ -73,6 +74,7 @@ function toForm(data: AcademySiteEditorData, fallbackName: string): Form {
     instagramHandle: site?.instagramHandle ?? '',
     address: site?.address ?? '',
     monthlyFee: site?.content.monthlyFee != null ? String(site.content.monthlyFee) : '',
+    enrollmentFee: site?.content.enrollmentFee != null ? String(site.content.enrollmentFee) : '',
     domain: '',
     content: site?.content ?? emptyAcademyContent(),
   };
@@ -221,6 +223,7 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
   function payload() {
     if (!form) return null;
     const fee = form.monthlyFee.replace(/\D/g, '');
+    const enrollment = form.enrollmentFee.replace(/\D/g, '');
     return {
       name: form.name,
       slug: form.slug,
@@ -229,7 +232,7 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
       contactEmail: form.contactEmail,
       instagramHandle: form.instagramHandle,
       address: form.address,
-      content: { ...form.content, monthlyFee: fee ? Number(fee) : null },
+      content: { ...form.content, monthlyFee: fee ? Number(fee) : null, enrollmentFee: enrollment ? Number(enrollment) : null },
     };
   }
 
@@ -509,6 +512,9 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="as-fee" label="Mensualidad (CLP)" hint="Vacío = no se publica el precio.">
             <Input id="as-fee" inputMode="numeric" placeholder="45000" value={form.monthlyFee} disabled={disabled} onChange={(e) => set('monthlyFee', e.target.value.replace(/\D/g, '').slice(0, 8))} />
+          </Field>
+          <Field id="as-enrollment-fee" label="Inscripción (CLP)" hint="Vacío = no se publica el valor de la inscripción.">
+            <Input id="as-enrollment-fee" inputMode="numeric" placeholder="20000" value={form.enrollmentFee} disabled={disabled} onChange={(e) => set('enrollmentFee', e.target.value.replace(/\D/g, '').slice(0, 8))} />
           </Field>
           <Field id="as-fee-note" label="Aclaración del precio (opcional)" hint="Ej. matrícula, descuentos, forma de pago.">
             <Input id="as-fee-note" value={form.content.feeNote} disabled={disabled} maxLength={300} onChange={(e) => setContent('feeNote', e.target.value)} />

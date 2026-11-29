@@ -23,6 +23,7 @@ export const groupSchema = z.object({
   name: z.string().trim().min(2, 'Escribe el nombre del grupo').max(80),
   schedule: optionalText(120),
   monthlyFee: z.number().int('Monto en pesos enteros').min(0).max(MAX_INT4, 'Monto demasiado alto').nullable().optional(),
+  enrollmentFee: z.number().int('Monto en pesos enteros').min(0).max(MAX_INT4, 'Monto demasiado alto').nullable().optional(),
 });
 export type GroupInput = z.infer<typeof groupSchema>;
 

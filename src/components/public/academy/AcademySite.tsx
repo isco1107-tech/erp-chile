@@ -76,6 +76,7 @@ export function AcademySite({ site, afterHero = null }: { site: PublicAcademySit
   const enrollHref = site.enrollmentHref;
   const waHref = contact.whatsapp ? whatsappLink(contact.whatsapp.href, site.name) : null;
   const hasFee = site.monthlyFee != null && site.monthlyFee > 0;
+  const hasEnrollmentFee = site.enrollmentFee != null && site.enrollmentFee > 0;
   const hasPlan = site.groups.length > 0 || hasFee;
   const hasSteps = site.steps.length > 0;
   const hasStory = Boolean(site.history.trim() || site.director || site.milestones.length > 0);
@@ -340,6 +341,7 @@ export function AcademySite({ site, afterHero = null }: { site: PublicAcademySit
                         {formatCurrency(site.monthlyFee ?? 0)}
                         <small>al mes</small>
                       </p>
+                      {hasEnrollmentFee && <p>Inscripción: {formatCurrency(site.enrollmentFee ?? 0)}</p>}
                       {site.feeNote.trim() && <p>{site.feeNote}</p>}
                       {cta()}
                     </div>
