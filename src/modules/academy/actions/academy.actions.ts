@@ -6,7 +6,7 @@ import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { getAppUrl } from '@/lib/email/mailer';
-import { approveApplicationSchema, attendanceSchema, groupSchema, monthPaymentSchema, moveStudentSchema, periodSchema, studentSchema, isoDay } from '../schema';
+import { approveApplicationSchema, attendanceSchema, groupSchema, monthPaymentSchema, moveStudentSchema, periodSchema, chargePeriodSchema, studentSchema, isoDay } from '../schema';
 import * as service from '../services/academy.service';
 import * as payments from '../services/academy-payment.service';
 import * as enrollment from '../services/academy-enrollment.service';
@@ -197,7 +197,7 @@ export async function saveAttendanceAction(input: unknown): Promise<ActionResult
 export async function getPaymentBoardAction(period: string, groupId?: string): Promise<ActionResult<PaymentBoardRow[]>> {
   try {
     const session = await requireAuthWithPermission('academy:read');
-    const parsed = periodSchema.safeParse(period);
+    const parsed = chargePeriodSchema.safeParse(period);
     if (!parsed.success) return { success: false, error: 'Mes inválido' };
     return { success: true, data: await service.getPaymentBoard(session.companyId, parsed.data, groupId || undefined) };
   } catch (error) {

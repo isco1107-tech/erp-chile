@@ -65,20 +65,20 @@ export default function AcademyPaymentForm({ portal, token, initialPeriod }: { p
   const transferPending = selected?.pending === 'TRANSFER' || (selected?.period === submittedPeriod && !selected.reviewNote);
   const checkoutPending = selected?.pending === 'KHIPU';
   const isPaid = selected?.paidAmount != null;
-  const canPay = Boolean(selected && !isPaid && !transferPending && !checkoutPending && portal.amount && (portal.online || portal.bankTransferInfo));
+  const canPay = Boolean(selected && !isPaid && !transferPending && !checkoutPending && selected.amount && (portal.online || portal.bankTransferInfo));
 
   return (
     <PublicPage accent="violet" className={styles.page}>
-      <PublicTopBar brand={portal.companyName} right="Mensualidades" />
+      <PublicTopBar brand={portal.companyName} right="Pagos" />
       <PublicShell>
         <PublicCard glow className={styles.card}>
-          <PublicCardHeader icon={<CreditCard size={22} />} title="Paga tu mensualidad" />
+          <PublicCardHeader icon={<CreditCard size={22} />} title="Paga tu inscripción y mensualidades" />
           <div className="pub-form">
             {selected ? (
               <>
                 <fieldset className={styles.section}>
                   <legend><CalendarDays size={18} aria-hidden="true" /> Cuota de Academia</legend>
-                  <PublicField id="payment-period" label="Mes">
+                  <PublicField id="payment-period" label="Cobro">
                     <select id="payment-period" className={styles.monthSelect} disabled={busy} value={selected.period} onChange={(event) => { setPeriod(event.target.value); setError(''); setReceiptName(''); }}>
                       {portal.periods.map((item) => <option key={item.period} value={item.period}>{periodLabel(item.period)}</option>)}
                     </select>
@@ -89,10 +89,10 @@ export default function AcademyPaymentForm({ portal, token, initialPeriod }: { p
                     <div role="status"><PublicBadge tone="warn">Comprobante en revisión</PublicBadge><p className="pub-hint">La academia verificará la transferencia y actualizará la cuota.</p></div>
                   ) : checkoutPending ? (
                     <div role="status"><PublicBadge tone="warn">Confirmación de Khipu pendiente</PublicBadge><p className="pub-hint">Si ya pagaste, puedes actualizar el estado de tu cuota.</p></div>
-                  ) : portal.amount ? (
-                    <PublicTotal label="Total a pagar" value={formatCurrency(portal.amount)} />
+                  ) : selected.amount ? (
+                    <PublicTotal label="Total a pagar" value={formatCurrency(selected.amount)} />
                   ) : (
-                    <p className="pub-hint">Pide a la academia que configure el monto de tu mensualidad.</p>
+                    <p className="pub-hint">Pide a la academia que configure el monto de este cobro.</p>
                   )}
                   {selected.reviewNote && !isPaid && (
                     <p className="pub-error" role="status">La academia no pudo confirmar el último comprobante. {selected.reviewNote}</p>

@@ -32,3 +32,24 @@ describe('asistencia', () => {
     expect(consecutiveAbsences(['PRESENT', 'ABSENT'])).toBe(0);
   });
 });
+
+describe('inscripción como cobro', () => {
+  const { ENROLLMENT_PERIOD, isChargePeriod, isEnrollmentPeriod, isMonthKey } = jest.requireActual('@/lib/academy/billing');
+
+  it('es un período reservado que nunca es un mes', () => {
+    expect(isEnrollmentPeriod(ENROLLMENT_PERIOD)).toBe(true);
+    expect(isMonthKey(ENROLLMENT_PERIOD)).toBe(false);
+  });
+
+  it('se puede cobrar un mes o la inscripción, y nada más', () => {
+    expect(isChargePeriod('2026-11')).toBe(true);
+    expect(isChargePeriod('INSCRIPCION')).toBe(true);
+    expect(isChargePeriod('inscripcion')).toBe(false);
+    expect(isChargePeriod('2026-13')).toBe(false);
+  });
+
+  it('una inscripción pagada no cuenta como mes pagado ni adeudado', () => {
+    const pending = pendingMonths(new Date('2026-10-01T12:00:00Z'), ['INSCRIPCION', '2026-10'], new Date('2026-11-15T12:00:00Z'));
+    expect(pending).toEqual(['2026-11']);
+  });
+});

@@ -7,6 +7,7 @@ import {
   attendanceRate,
   consecutiveAbsences,
   dayToDate,
+  isEnrollmentPeriod,
   monthKey,
   monthStart,
   pendingMonths,
@@ -335,13 +336,15 @@ export interface PaymentBoardRow {
 
 /** Quién pagó y quién no en `period`: alumnas activas que ya debían ese mes. */
 export async function getPaymentBoard(companyId: string, period: string, groupId?: string): Promise<PaymentBoardRow[]> {
+  const enrollment = isEnrollmentPeriod(period);
   const students = await prisma.academyStudent.findMany({
-    where: { companyId, isActive: true, startMonth: { lte: monthStart(period) }, ...(groupId ? { groupId } : {}) },
+    // La inscripción se cobra una vez a toda alumna activa, sin importar su primer mes.
+    where: { companyId, isActive: true, ...(enrollment ? {} : { startMonth: { lte: monthStart(period) } }), ...(groupId ? { groupId } : {}) },
     orderBy: { fullName: 'asc' },
     select: {
       id: true,
       fullName: true,
-      group: { select: { name: true, monthlyFee: true } },
+      group: { select: { name: true, monthlyFee: true, enrollmentFee: true } },
       payments: { where: { period }, select: { amount: true, paidAt: true } },
       paymentAttempts: {
         where: { period, status: { in: ['PENDING', 'PAID'] } },
@@ -355,7 +358,7 @@ export async function getPaymentBoard(companyId: string, period: string, groupId
     studentId: s.id,
     fullName: s.fullName,
     groupName: s.group?.name ?? null,
-    suggestedAmount: s.group?.monthlyFee ?? null,
+    suggestedAmount: (enrollment ? s.group?.enrollmentFee : s.group?.monthlyFee) ?? null,
     paid: s.payments[0] ?? null,
     pendingMethod: s.paymentAttempts[0]?.status === 'PENDING' ? s.paymentAttempts[0].method : null,
     verified: s.paymentAttempts[0]?.status === 'PAID' ? { id: s.paymentAttempts[0].id, method: s.paymentAttempts[0].method } : null,
@@ -377,9 +380,9 @@ export async function setMonthPaid(companyId: string, data: MonthPaymentInput): 
     }
     const student = await tx.academyStudent.findFirstOrThrow({
       where: { id: data.studentId, companyId },
-      select: { fullName: true, rut: true, group: { select: { monthlyFee: true } } },
+      select: { fullName: true, rut: true, group: { select: { monthlyFee: true, enrollmentFee: true } } },
     });
-    const amount = data.amount ?? student.group?.monthlyFee;
+    const amount = data.amount ?? (isEnrollmentPeriod(data.period) ? student.group?.enrollmentFee : student.group?.monthlyFee);
     if (amount === undefined || amount === null) throw new AcademyError('Indica el monto pagado');
     await tx.academyMonthlyPayment.upsert({
       where: { studentId_period: { studentId: data.studentId, period: data.period } },

@@ -22,6 +22,23 @@ export function isMonthKey(value: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
+/**
+ * La inscripción se guarda como un «período» reservado en las mismas tablas de
+ * pagos que las mensualidades (`@@unique([studentId, period])` = una por alumna),
+ * así comparte transferencia, Khipu y revisión sin duplicar nada. NUNCA es un mes:
+ * no entra a `pendingMonths` ni a `monthStart`.
+ */
+export const ENROLLMENT_PERIOD = 'INSCRIPCION';
+
+export function isEnrollmentPeriod(value: string): boolean {
+  return value === ENROLLMENT_PERIOD;
+}
+
+/** Lo que se puede cobrar: un mes ("YYYY-MM") o la inscripción. */
+export function isChargePeriod(value: string): boolean {
+  return isMonthKey(value) || isEnrollmentPeriod(value);
+}
+
 /** Primer día del mes de `period`, a las 12:00 UTC. */
 export function monthStart(period: string): Date {
   return new Date(`${period}-01T12:00:00Z`);

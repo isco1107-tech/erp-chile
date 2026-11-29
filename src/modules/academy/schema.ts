@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { validateRut } from '@/lib/chile/rut';
-import { ATTENDANCE_STATUSES, dayToDate, isMonthKey } from '@/lib/academy/billing';
+import { ATTENDANCE_STATUSES, dayToDate, isChargePeriod, isMonthKey } from '@/lib/academy/billing';
 import { ADULT_AGE, MAX_AGE, MIN_AGE, ageOn } from '@/lib/academy/enrollment';
 import { MAX_RANGE_DAYS, daysBetween, isIsoDay, isTime, isValidTimeRange } from '@/lib/academy/calendar';
 import { safeMaterialLink } from '@/lib/academy/materials';
@@ -18,6 +18,8 @@ const optionalText = (max: number) =>
     .transform((v) => (v ? v : undefined));
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida');
 const periodSchema = z.string().refine(isMonthKey, 'Mes inválido');
+/** Un mes o la inscripción: lo que se puede cobrar o marcar pagado. */
+const chargePeriodSchema = z.string().refine(isChargePeriod, 'Mes inválido');
 
 export const groupSchema = z.object({
   name: z.string().trim().min(2, 'Escribe el nombre del grupo').max(80),
@@ -78,7 +80,7 @@ export type AttendanceInput = z.infer<typeof attendanceSchema>;
 
 export const monthPaymentSchema = z.object({
   studentId: z.string().min(1),
-  period: periodSchema,
+  period: chargePeriodSchema,
   paid: z.boolean(),
   amount: z.number().int('Monto en pesos enteros').min(0).max(MAX_INT4, 'Monto demasiado alto').optional(),
   note: optionalText(200),
@@ -258,4 +260,4 @@ export const publicCheckInSchema = z.object({
   rut: z.string().trim().min(1, 'Escribe tu RUT').max(20, 'RUT inválido').refine(validateRut, 'Revisa tu RUT: no es válido'),
 });
 
-export { periodSchema, isoDay };
+export { periodSchema, chargePeriodSchema, isoDay };

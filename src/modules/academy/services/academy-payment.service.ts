@@ -5,7 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { getAppUrl } from '@/lib/email/mailer';
-import { monthKey, monthsBetween } from '@/lib/academy/billing';
+import { ENROLLMENT_PERIOD, isEnrollmentPeriod, monthKey, monthsBetween } from '@/lib/academy/billing';
 import { santiagoIsoDay } from '@/lib/academy/check-in';
 import { ACADEMY_PAYMENT_TOKEN_PATTERN, academyPaymentPath } from '@/lib/academy/payments';
 import { emergencyContactSchema } from '../schema';
@@ -19,7 +19,7 @@ const portalStudentSelect = {
   startMonth: true,
   emergencyContactName: true,
   emergencyContactPhone: true,
-  group: { select: { monthlyFee: true } },
+  group: { select: { monthlyFee: true, enrollmentFee: true } },
   company: {
     select: {
       businessName: true,
@@ -111,15 +111,19 @@ export async function getAcademyPaymentPortal(student: PortalStudent, now = new 
     if (!latestByPeriod.has(attempt.period)) latestByPeriod.set(attempt.period, attempt);
   }
   const settings = student.company.settings;
+  // La inscripción va primero (es lo primero que se debe) y solo si el grupo la
+  // tiene o ya está pagada, para que quede en el historial.
+  const enrollmentFee = student.group?.enrollmentFee ?? null;
+  const charges = enrollmentFee || paidByPeriod.has(ENROLLMENT_PERIOD) ? [ENROLLMENT_PERIOD, ...periods] : periods;
   return {
     companyName: student.company.businessName,
-    amount: student.group?.monthlyFee ?? null,
     online: Boolean(settings?.khipuApiCredential),
     bankTransferInfo: settings?.khipuApiCredential ? null : transferInfo(settings),
-    periods: periods.map((period) => {
+    periods: charges.map((period) => {
       const attempt = latestByPeriod.get(period);
       return {
         period,
+        amount: (isEnrollmentPeriod(period) ? enrollmentFee : student.group?.monthlyFee) ?? null,
         paidAmount: paidByPeriod.get(period) ?? null,
         pending: attempt?.status === 'PENDING' ? attempt.method : null,
         checkoutUrl: attempt?.status === 'PENDING' ? attempt.providerCheckoutUrl : null,
@@ -143,7 +147,8 @@ export async function withPaymentStudent<T>(token: string, run: (tx: Prisma.Tran
 }
 
 export async function getPendingCharge(tx: Prisma.TransactionClient, student: PortalStudent, period: string) {
-  if (period < monthKey(student.startMonth) || period > santiagoIsoDay(new Date()).slice(0, 7)) {
+  const enrollment = isEnrollmentPeriod(period);
+  if (!enrollment && (period < monthKey(student.startMonth) || period > santiagoIsoDay(new Date()).slice(0, 7))) {
     throw new AcademyError('Elige un mes con cuota pendiente');
   }
   const paid = await tx.academyMonthlyPayment.findUnique({
@@ -155,8 +160,8 @@ export async function getPendingCharge(tx: Prisma.TransactionClient, student: Po
     where: { studentId: student.id, period, status: 'PENDING' },
     select: { id: true, method: true, providerCheckoutUrl: true },
   });
-  const amount = student.group?.monthlyFee;
-  if (!pending && !amount) throw new AcademyError('Pide a la academia que configure el monto de la mensualidad');
+  const amount = enrollment ? student.group?.enrollmentFee : student.group?.monthlyFee;
+  if (!pending && !amount) throw new AcademyError(enrollment ? 'Pide a la academia que configure el valor de la inscripción' : 'Pide a la academia que configure el monto de la mensualidad');
   return { pending, amount };
 }
 
@@ -165,7 +170,7 @@ export async function submitAcademyTransfer(token: string, period: string, recei
     const settings = student.company.settings;
     if (settings?.khipuApiCredential || !transferInfo(settings)) throw new AcademyError('El pago por transferencia no está disponible');
     const { pending, amount } = await getPendingCharge(tx, student, period);
-    if (pending) throw new AcademyError('Ya hay un pago pendiente de confirmación para este mes');
+    if (pending) throw new AcademyError('Ya hay un pago pendiente de confirmación para este cobro');
     if (!amount) throw new AcademyError('La cuota todavía no tiene monto');
     const attempt = await tx.academyPaymentAttempt.create({
       data: { studentId: student.id, period, amount, method: 'TRANSFER', receipt, receiptContentType },
