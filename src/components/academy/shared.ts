@@ -14,5 +14,6 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 
 /** "2026-10" → "octubre 2026". */
 export function periodLabel(period: string): string {
+  if (period === 'INSCRIPCION') return 'Inscripción';
   return `${MONTHS[Number(period.slice(5, 7)) - 1] ?? period} ${period.slice(0, 4)}`;
 }

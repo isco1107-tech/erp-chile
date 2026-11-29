@@ -12,11 +12,13 @@ import { formatCurrency } from '@/lib/chile/tax';
 import { getAcademyPaymentSettingsAction, getPaymentBoardAction, listAcademyTransfersAction, listGroupsAction, reviewAcademyTransferAction, saveAcademyBankTransferInfoAction, setMonthPaidAction, shareAcademyPaymentLinkAction } from '@/modules/academy/actions/academy.actions';
 import type { AcademyPaymentSettings, AcademyTransferRow } from '@/modules/academy/services/academy-payment.service';
 import type { GroupRow, PaymentBoardRow } from '@/modules/academy/services/academy.service';
+import { ENROLLMENT_PERIOD, isEnrollmentPeriod } from '@/lib/academy/billing';
 import { currentPeriod, fieldClass, periodLabel } from './shared';
 
 export default function PaymentsPanel({ canWrite, canManage }: { canWrite: boolean; canManage: boolean }) {
   const confirm = useConfirm();
   const [period, setPeriod] = useState(currentPeriod());
+  const [monthPeriod, setMonthPeriod] = useState(currentPeriod());
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [groupId, setGroupId] = useState('');
   const [rows, setRows] = useState<PaymentBoardRow[]>([]);
@@ -180,7 +182,15 @@ export default function PaymentsPanel({ canWrite, canManage }: { canWrite: boole
       )}
 
       <div className="flex flex-wrap items-end gap-4">
-        <label className="space-y-1 text-sm font-medium">Mes<Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+        <label className="space-y-1 text-sm font-medium">Cobro
+          <select className={fieldClass} value={isEnrollmentPeriod(period) ? ENROLLMENT_PERIOD : 'month'} onChange={(e) => setPeriod(e.target.value === ENROLLMENT_PERIOD ? ENROLLMENT_PERIOD : monthPeriod)}>
+            <option value="month">Mensualidad</option>
+            <option value={ENROLLMENT_PERIOD}>Inscripción</option>
+          </select>
+        </label>
+        {!isEnrollmentPeriod(period) && (
+          <label className="space-y-1 text-sm font-medium">Mes<Input type="month" value={period} onChange={(e) => { setPeriod(e.target.value); setMonthPeriod(e.target.value); }} /></label>
+        )}
         <label className="space-y-1 text-sm font-medium">Grupo
           <select className={fieldClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">Todos</option>
@@ -194,7 +204,7 @@ export default function PaymentsPanel({ canWrite, canManage }: { canWrite: boole
         {loading ? (
           <p className="p-4 text-sm text-muted-foreground">Cargando…</p>
         ) : rows.length === 0 ? (
-          <EmptyState title="No hay alumnas con mensualidad en este mes" description="Aparecen las alumnas activas cuyo primer mes de cobro es este mes o uno anterior." />
+          <EmptyState title={isEnrollmentPeriod(period) ? 'No hay alumnas activas' : 'No hay alumnas con mensualidad en este mes'} description={isEnrollmentPeriod(period) ? 'La inscripción se cobra a las alumnas activas.' : 'Aparecen las alumnas activas cuyo primer mes de cobro es este mes o uno anterior.'} />
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((row) => (

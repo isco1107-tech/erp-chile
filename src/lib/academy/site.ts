@@ -59,6 +59,8 @@ export const academySiteContentSchema = z.object({
   benefits: z.array(text(200)).max(ACADEMY_SITE_LIMITS.benefits).default([]),
   /** Mensualidad en CLP entero; vacío = no se publica el precio. */
   monthlyFee: z.number().int().min(0).max(10_000_000).nullable().default(null),
+  /** Inscripción en CLP entero; vacío = no se publica. */
+  enrollmentFee: z.number().int().min(0).max(10_000_000).nullable().default(null),
   /** Aclaración del precio (matrícula, descuentos, forma de pago…). */
   feeNote: text(300),
   /** Promoción vigente; vacío = sin promoción. */
@@ -116,6 +118,7 @@ export function starterAcademyContent(): AcademySiteContent {
       'Preparación para participar en los más de 15 certámenes de belleza que dirige nuestra directora, como Miss Universo Temuco.',
     ],
     monthlyFee: 45000,
+    enrollmentFee: null,
     steps: [
       { title: 'Te inscribes', text: 'Completa el formulario de inscripción desde esta página.' },
       { title: 'Te contactamos', text: 'Revisamos tu inscripción y te escribimos para confirmar tu grupo y horario.' },

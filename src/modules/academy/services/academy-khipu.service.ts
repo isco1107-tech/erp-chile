@@ -5,6 +5,7 @@ import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { getAppUrl } from '@/lib/email/mailer';
 import { captureException } from '@/lib/observability';
 import { academyPaymentPath } from '@/lib/academy/payments';
+import { isEnrollmentPeriod } from '@/lib/academy/billing';
 import { createKhipuPayment, getKhipuPayment } from '@/lib/payments/khipu';
 import { decryptPaymentCredential } from '@/lib/payments/crypto';
 import { evaluateKhipuPayment, ONLINE_PAYMENT_TTL_MINUTES } from '@/modules/payment-plans/online-payment-calc';
@@ -19,7 +20,7 @@ export async function startAcademyKhipuPayment(token: string, period: string, pa
   const setup = await withPaymentStudent(token, async (tx, student) => {
     const { pending, amount } = await getPendingCharge(tx, student, period);
     if (pending?.method === 'KHIPU' && pending.providerCheckoutUrl) return { checkoutUrl: pending.providerCheckoutUrl } as const;
-    if (pending) throw new AcademyError('Ya hay un pago pendiente de confirmación para este mes');
+    if (pending) throw new AcademyError('Ya hay un pago pendiente de confirmación para este cobro');
     const credential = student.company.settings?.khipuApiCredential;
     if (!credential) throw new AcademyError('El pago en línea no está disponible');
     if (!amount) throw new AcademyError('La cuota todavía no tiene monto');
@@ -38,7 +39,7 @@ export async function startAcademyKhipuPayment(token: string, period: string, pa
   returnUrl.searchParams.set('mes', period);
   try {
     const created = await createKhipuPayment(decryptPaymentCredential(setup.credential), {
-      subject: 'Mensualidad de Academia · ' + period,
+      subject: isEnrollmentPeriod(period) ? 'Inscripción de Academia' : 'Mensualidad de Academia · ' + period,
       amount: setup.amount,
       transactionId: setup.id,
       returnUrl: returnUrl.href,
@@ -96,7 +97,7 @@ async function syncAcademyKhipuPayment(where: { providerPaymentId: string } | { 
     provider.currency === 'CLP' &&
     Number(provider.amount) === attempt.amount
   );
-  if (!match) throw new Error('Khipu devolvió un cobro que no coincide con la mensualidad');
+  if (!match) throw new Error('Khipu devolvió un cobro que no coincide con el cobro');
   const outcome = provider ? evaluateKhipuPayment(provider, attempt).outcome : 'PENDING';
   const canExpire = stale && (!provider || provider.status === 'pending');
   if (outcome !== 'PAID' && outcome !== 'FAILED' && !canExpire) return true;

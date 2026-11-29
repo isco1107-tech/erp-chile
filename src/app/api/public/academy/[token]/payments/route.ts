@@ -7,7 +7,7 @@ import { captureException } from '@/lib/observability';
 import { checkLayeredRateLimit } from '@/lib/security/durable-rate-limit';
 import { sniffCertificateType } from '@/lib/security/file-signature';
 import { jsonError, jsonOk, limitByIp } from '@/modules/ecommerce/public-api';
-import { periodSchema } from '@/modules/academy/schema';
+import { chargePeriodSchema } from '@/modules/academy/schema';
 import { AcademyError } from '@/modules/academy/services/academy.service';
 import { findPaymentStudent, submitAcademyTransfer } from '@/modules/academy/services/academy-payment.service';
 import { refreshAcademyKhipuPayment, startAcademyKhipuPayment } from '@/modules/academy/services/academy-khipu.service';
@@ -31,8 +31,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
     const form = await req.formData().catch(() => null);
     if (!form) return jsonError('No pudimos leer el formulario', 400);
-    const period = periodSchema.safeParse(form.get('period'));
-    if (!period.success) return jsonError('Elige un mes válido', 400);
+    const period = chargePeriodSchema.safeParse(form.get('period'));
+    if (!period.success) return jsonError('Elige un mes o la inscripción', 400);
     const action = form.get('action');
     if (action === 'sync') {
       await refreshAcademyKhipuPayment(token, period.data);
