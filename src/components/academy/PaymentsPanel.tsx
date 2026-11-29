@@ -200,7 +200,7 @@ export default function PaymentsPanel({ canWrite, canManage }: { canWrite: boole
         {rows.length > 0 && <p className="pb-2 text-sm text-muted-foreground">{periodLabel(period)}: {paidCount} de {rows.length} pagaron · ${totalPaid.toLocaleString('es-CL')}</p>}
       </div>
 
-      <section className="rounded-lg border border-border bg-card" aria-label="Mensualidades e inscripciones">
+      <section className="rounded-lg border border-border bg-card" aria-label="Mensualidades">
         {loading ? (
           <p className="p-4 text-sm text-muted-foreground">Cargando…</p>
         ) : rows.length === 0 ? (
