@@ -21,6 +21,7 @@
  * Uso:
  *   npx tsx --conditions=react-server scripts/seed-member-billing-demo.ts --email demo@tudominio.cl            (simulación)
  *   npx tsx --conditions=react-server scripts/seed-member-billing-demo.ts --email demo@tudominio.cl --commit   (crea y muestra la contraseña UNA vez)
+ *   … --rut 76.543.210-3   (otra empresa demo si ya existe una con el RUT por defecto)
  *
  * (`--conditions=react-server` permite importar servicios marcados `server-only`, como el mailer.)
  */
@@ -29,7 +30,7 @@ import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma';
 import { DEFAULT_FEATURES } from '../src/lib/auth/modules';
-import { cleanRut, formatRut } from '../src/lib/chile/rut';
+import { cleanRut, formatRut, validateRut } from '../src/lib/chile/rut';
 import { addMonthsKeepingDay, diffDays, dueDateToIso, todayIso } from '../src/lib/member-billing/calc';
 import {
   createCharges,
@@ -45,7 +46,8 @@ import { assertScriptCanRun } from './lib/guard-production';
 
 assertScriptCanRun('seed-member-billing-demo');
 
-const COMPANY_RUT = '76.123.987-2';
+/** RUT por defecto de la empresa demo; `--rut` usa otro (p. ej. si ya existe una demo con este). */
+const DEFAULT_COMPANY_RUT = '76.123.987-2';
 const COMPANY_NAME = 'Club Deportivo Los Aromos (Demo)';
 
 /** Cómo paga cada persona: al día, a veces tarde, dejó de pagar N meses, o adelanta. */
@@ -110,6 +112,12 @@ const addDays = (iso: string, days: number) => dueDateToIso(new Date(Date.parse(
 
 async function main() {
   const email = arg('email')?.trim().toLowerCase();
+  const rutArg = arg('rut');
+  if (rutArg && !validateRut(rutArg)) {
+    console.error(`RUT inválido: ${rutArg}`);
+    process.exit(1);
+  }
+  const COMPANY_RUT = rutArg ? formatRut(rutArg) : DEFAULT_COMPANY_RUT;
   const commit = process.argv.includes('--commit');
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     console.error('Falta --email con un correo válido para la cuenta demo.');
@@ -152,7 +160,7 @@ async function main() {
     overdueEveryDays: 7,
     overdueMaxReminders: 4,
     monthlyReportEnabled: true,
-    paymentInstructions: 'Transferencia a Club Deportivo Los Aromos (Demo)\nBanco Ejemplo, cuenta corriente 00-000-00000-0\nRUT 76.123.987-2 · tesoreria@example.com',
+    paymentInstructions: `Transferencia a Club Deportivo Los Aromos (Demo)\nBanco Ejemplo, cuenta corriente 00-000-00000-0\nRUT ${COMPANY_RUT} · tesoreria@example.com`,
   });
 
   // Datos de ejemplo por los mismos servicios que usa la pantalla (nunca filas a mano).
