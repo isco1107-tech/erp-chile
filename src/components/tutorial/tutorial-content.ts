@@ -484,6 +484,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Cobra en línea', 'Con Khipu conectado, comparte el link del portal: las familias pagan por transferencia y la cuota se marca sola.'),
     ],
   },
+  'member-billing': {
+    title: 'Socios y Cobros',
+    steps: [
+      header('Personas y lo que deben', 'Anota a cada persona y controla mensualidades, cuotas y pagos en un solo lugar.'),
+      primary('Botón "Anotar persona"', 'Nombre y correo; desde su ficha creas mensualidades, planes de cuotas o cobros únicos.'),
+      note('Recordatorios', 'Con "Recordatorios" eliges cuántos días antes avisar y cada cuánto repetir el aviso de atraso.'),
+    ],
+  },
   fees: {
     title: 'Boletas de Honorarios',
     steps: [

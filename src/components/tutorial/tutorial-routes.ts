@@ -97,6 +97,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/fixed-assets', 'fixed-assets'],
   ['/dashboard/promissory-notes', 'promissory-notes'],
   ['/dashboard/payment-plans', 'payment-plans'],
+  ['/dashboard/member-billing', 'member-billing'],
   ['/dashboard/fees', 'fees'],
   ['/dashboard/financial-statements', 'financial-statements'],
   ['/dashboard/accounting', 'accounting-books'],

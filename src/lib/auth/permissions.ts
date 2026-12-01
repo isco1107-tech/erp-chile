@@ -161,6 +161,8 @@ export const PERMISSIONS = {
   'promissorynotes:write': ['OWNER', 'ADMIN', 'ACCOUNTANT'],
   'paymentplans:read': ['OWNER', 'ADMIN', 'ACCOUNTANT'],
   'paymentplans:write': ['OWNER', 'ADMIN', 'ACCOUNTANT'],
+  'memberbilling:read': ['OWNER', 'ADMIN', 'ACCOUNTANT'],
+  'memberbilling:write': ['OWNER', 'ADMIN', 'ACCOUNTANT'],
 
   // Entradas y votación: venta/atención de público, mismo criterio que
   // sales:*/production:* — el equipo comercial/producción también opera esto,
@@ -364,6 +366,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'promissorynotes:write': 'Registrar pagarés y sus pagos',
   'paymentplans:read': 'Ver planes de cuotas/mensualidades',
   'paymentplans:write': 'Crear planes de cuotas y registrar pagos de cuotas',
+  'memberbilling:read': 'Ver personas, mensualidades, cuotas y estados de cuenta de Socios y Cobros',
+  'memberbilling:write': 'Anotar personas, crear mensualidades y cuotas, registrar pagos, enviar estados de cuenta y configurar los recordatorios',
   'ticketing:read': 'Ver ventas de entradas de la gala',
   'ticketing:write': 'Configurar tipos de entrada, confirmar pagos y hacer control de acceso',
   'publicvoting:read': 'Ver órdenes y ranking de votación pagada',

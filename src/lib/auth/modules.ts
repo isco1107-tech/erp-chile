@@ -60,6 +60,7 @@ export type FeatureKey = keyof Pick<
   | 'hasShrinkageLiability'
   | 'hasSellerCenter'
   | 'hasMessaging'
+  | 'hasMemberBilling'
 >;
 
 export type CompanyFeatureFlags = Record<FeatureKey, boolean>;
@@ -267,6 +268,13 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Planes de pago en cuotas con vencimientos, multa por atraso y recordatorio automático por correo.',
     permissions: ['paymentplans:read', 'paymentplans:write'],
     routes: ['/dashboard/payment-plans'],
+  },
+  {
+    key: 'hasMemberBilling',
+    label: 'Socios y Cobros',
+    description: 'Ficha de personas con mensualidades y cuotas, registro de pagos, recordatorios por correo antes y después del vencimiento y estado de cuenta.',
+    permissions: ['memberbilling:read', 'memberbilling:write'],
+    routes: ['/dashboard/member-billing'],
   },
   {
     key: 'hasTicketing',
@@ -508,6 +516,7 @@ export const DEFAULT_FEATURES: CompanyFeatureFlags = {
   hasShrinkageLiability: false,
   hasSellerCenter: false,
   hasMessaging: false,
+  hasMemberBilling: false,
 };
 
 /** Índice inverso permiso → módulo, construido una vez al cargar el módulo. */
@@ -587,6 +596,7 @@ export function toFeatureFlags(features: CompanyFeatures | null): CompanyFeature
     hasShrinkageLiability: features.hasShrinkageLiability,
     hasSellerCenter: features.hasSellerCenter,
     hasMessaging: features.hasMessaging,
+    hasMemberBilling: features.hasMemberBilling ?? false,
   };
 }
 
