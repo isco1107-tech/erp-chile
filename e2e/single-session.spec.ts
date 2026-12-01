@@ -10,6 +10,8 @@ import { login } from './support';
  * recorridos de la suite salen de la misma, así que cada ingreso de más es un riesgo de falsa alarma.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
+// Tres ingresos que pueden esperar a que se reinicie el tope del minuto.
+test.setTimeout(300_000);
 
 let userId = '';
 test.beforeAll(async () => {
@@ -21,9 +23,19 @@ async function device(browser: Browser, baseURL: string | undefined): Promise<Pa
   return context.newPage();
 }
 
+/**
+ * El ingreso tiene tope por minuto y por IP, y toda la suite sale de la misma: si los recorridos anteriores ya
+ * gastaron el cupo, se espera a que se reinicie y se reintenta. Cualquier otro motivo de fallo sigue siendo fallo.
+ */
 async function signIn(page: Page) {
-  await login(page, SESSION_TEST_EMAIL, SESSION_TEST_PASSWORD);
-  await page.waitForURL(/\/dashboard(\/|$|\?)/);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await login(page, SESSION_TEST_EMAIL, SESSION_TEST_PASSWORD);
+    const entered = await page.waitForURL(/\/dashboard(\/|$|\?)/, { timeout: 15_000 }).then(() => true, () => false);
+    if (entered) return;
+    await expect(page.getByText('Demasiados intentos')).toBeVisible();
+    await page.waitForTimeout(61_000);
+  }
+  throw new Error('No se pudo iniciar sesión: el ingreso siguió limitado');
 }
 
 // Una ruta autenticada cualquiera: sin sesión responde 401, con ella no.
