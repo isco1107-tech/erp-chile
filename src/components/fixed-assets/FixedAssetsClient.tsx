@@ -15,7 +15,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
 import { ContactSearchSelect, type ContactOption } from '@/components/shared/ContactSearchSelect';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { USEFUL_LIFE_PRESETS, effectiveLifeMonths } from '@/lib/assets/depreciation';
 import { formatShortDate } from '@/lib/intelligence/format';
 import { deleteFixedAssetAction, disposeFixedAssetAction, getFixedAssetsAction, postDepreciationAction, saveFixedAssetAction } from '@/modules/fixed-assets/actions/fixed-assets.actions';
@@ -83,6 +83,7 @@ function toForm(asset: AssetRow): FormValues {
 }
 
 export function FixedAssetsClient({ canWrite, canPostEntries }: { canWrite: boolean; canPostEntries: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [data, setData] = useState<{ assets: AssetRow[]; summary: AssetsSummary } | null>(null);
   const [query, setQuery] = useState('');

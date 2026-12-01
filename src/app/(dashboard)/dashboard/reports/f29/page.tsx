@@ -6,6 +6,8 @@ export const metadata = { title: 'Formulario 29 (F29)' };
 
 export default async function F29Page() {
   const context = await getAuthContext();
+  // Lo tributario chileno solo existe para empresas de Chile.
+  if (!context.isChile) redirect('/dashboard');
   if (!can(context, 'reports:read')) redirect('/dashboard');
 
   return (

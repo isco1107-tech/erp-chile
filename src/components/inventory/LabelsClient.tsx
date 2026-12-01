@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { isEncodable } from '@/lib/barcode/code128';
 import { cn } from '@/lib/utils';
 import { findProductByCodeAction, listProductsAction } from '@/modules/inventory/actions/products.actions';
@@ -56,6 +56,7 @@ function labelCode(product: LabelProduct): string {
 }
 
 export default function LabelsClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LabelProduct[]>([]);
   const [selected, setSelected] = useState<Selected[]>([]);

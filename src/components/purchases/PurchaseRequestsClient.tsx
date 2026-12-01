@@ -9,7 +9,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { listPurchaseRequestsAction } from '@/modules/purchases/actions/purchase-request.actions';
 import { PURCHASE_REQUEST_STATUS_LABELS } from '@/modules/purchases/schema';
@@ -37,6 +37,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 export default function PurchaseRequestsClient({ scopeAll }: { scopeAll: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [filter, setFilter] = useState('OPEN');
   const [rows, setRows] = useState<PurchaseRequestRow[]>([]);
   const [loading, setLoading] = useState(true);

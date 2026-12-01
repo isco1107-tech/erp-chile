@@ -17,7 +17,7 @@ import type { Tone } from '@/components/ui/tone';
 import { getCxCSummaryAction, listReceivablesAction } from '@/modules/treasury/actions/treasury.actions';
 import type { CxCSummary, ReceivableRow } from '@/modules/treasury/services/treasury.service';
 import { DTE_TYPE_LABELS } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 type RowState = 'PAID' | 'PARTIAL' | 'OVERDUE' | 'PENDING';
 
@@ -38,6 +38,7 @@ function computeRowState(doc: ReceivableRow): RowState {
 const dateFormat = new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago' });
 
 export default function CxCClient() {
+  const { formatCurrency } = useMoney();
   const [rows, setRows] = useState<ReceivableRow[]>([]);
   const [summary, setSummary] = useState<CxCSummary | null>(null);
   const [loading, setLoading] = useState(true);

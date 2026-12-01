@@ -1,7 +1,7 @@
+import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
 import { prisma } from '@/lib/prisma';
 import { ParagraphWriter, fillTemplate } from '@/lib/pdf/paragraph-writer';
 import { requireTemplate } from '@/modules/documents/services/document-template.service';
-import { formatCurrency } from '@/lib/chile/tax';
 
 const TIER_LABEL: Record<string, string> = {
   TITULAR_MAIN_SPONSOR: 'Auspiciador Titular',
@@ -32,7 +32,7 @@ export async function renderCommitmentLetterPdf(companyId: string, contractId: s
     sponsorRut: contract.contact.rut,
     projectName: contract.project.name,
     tier: TIER_LABEL[contract.tier] ?? contract.tier,
-    cashAmount: contract.isBarter ? '—' : formatCurrency(contract.cashAmount),
+    cashAmount: contract.isBarter ? '—' : (await getCompanyMoneyFormatter(companyId))(contract.cashAmount),
     barterDescription: contract.barterDescription ?? '—',
     date: new Date().toLocaleDateString('es-CL'),
   });

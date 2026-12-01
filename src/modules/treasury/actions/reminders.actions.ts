@@ -1,5 +1,6 @@
 'use server';
 
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
@@ -58,6 +59,7 @@ export async function sendPaymentReminderAction(
     const totalDue = documents.reduce((sum, doc) => sum + doc.amount, 0);
 
     const email = buildPaymentReminderEmail({
+      baseCurrency: await getCompanyBaseCurrency(session.companyId),
       companyName: company.businessName,
       companyRut: formatRut(company.rut),
       companyPhone: company.phone,

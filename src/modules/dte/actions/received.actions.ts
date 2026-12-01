@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
+import { assertChile, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
@@ -30,6 +30,7 @@ export async function listReceivedDtesAction(
 ): Promise<ActionResult<{ rows: ReceivedDteRow[]; summary: ReceivedDteSummary }>> {
   try {
     const session = await requireAuthWithPermission('purchases:read');
+    assertChile(session);
     const safeFilter = (RECEIVED_DTE_FILTERS as readonly string[]).includes(filter) ? (filter as ReceivedDteFilter) : 'ALL';
     return { success: true, data: await receivedService.listReceivedDtes(session.companyId, { filter: safeFilter, q: q?.slice(0, 100) }) };
   } catch (error) {
@@ -40,6 +41,7 @@ export async function listReceivedDtesAction(
 export async function getReceivedDteAction(id: string): Promise<ActionResult<ReceivedDteDetail>> {
   try {
     const session = await requireAuthWithPermission('purchases:read');
+    assertChile(session);
     const detail = await receivedService.getReceivedDte(session.companyId, id);
     if (!detail) return { success: false, error: 'Documento no encontrado' };
     return { success: true, data: detail };
@@ -52,6 +54,7 @@ export async function decideReceivedDteAction(id: string, input: unknown): Promi
   let companyId: string | undefined;
   try {
     const session = await requireAuthWithPermission('purchases:write');
+    assertChile(session);
     companyId = session.companyId;
     const parsed = receivedDteDecisionSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
@@ -81,6 +84,7 @@ export async function registerReceivedDteAction(id: string): Promise<ActionResul
   let companyId: string | undefined;
   try {
     const session = await requireAuthWithPermission('purchases:write');
+    assertChile(session);
     companyId = session.companyId;
     const result = await receivedService.registerReceivedDteAsPurchase(session.companyId, session.id, id);
     await createAuditLog({

@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { createProductionOrderAction, listProductionOrdersAction } from '@/modules/manufacturing/actions/manufacturing.actions';
 import { PRODUCTION_STATUS_LABELS } from '@/modules/manufacturing/schema';
@@ -43,6 +43,7 @@ interface Props {
 }
 
 export default function ProductionOrdersClient({ canWrite, boms, warehouses }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [filter, setFilter] = useState('OPEN');
   const [rows, setRows] = useState<ProductionOrderRow[]>([]);

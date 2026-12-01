@@ -412,6 +412,15 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Muévelo', 'Depositar, Cobrado, Protestar o Anular: el documento asociado se actualiza solo.'),
     ],
   },
+  'treasury-currency': {
+    title: 'Monedas y tipo de cambio',
+    steps: [
+      header('Todas las monedas del mundo', 'Convierte montos entre cualquier par de monedas y elige en cuál ver Tesorería. Tus libros siguen en la moneda base de tu empresa.'),
+      note('Conversor', 'Escribe un monto, elige "De" y "A", o usa el botón de invertir. El resultado sale con los decimales propios de cada moneda.'),
+      note('Moneda de visualización', 'Cambia "Ver los montos en" y las pantallas de Tesorería se muestran convertidas; aparece un aviso arriba mientras no estés en pesos.'),
+      note('Tu propio tipo de cambio', 'En la tabla, "Fijar valor" reemplaza el automático de esa moneda para tu empresa; "Volver al automático" lo deshace.'),
+    ],
+  },
   'treasury-payment-batches': {
     title: 'Nóminas de pago',
     steps: [

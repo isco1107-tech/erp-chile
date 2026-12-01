@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { getPageantHubAction } from '@/modules/projects/actions/projects.actions';
 import { PROJECT_STATUS_LABELS } from '@/modules/projects/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { READINESS_AREA_LABELS, type ReadinessArea, type ReadinessStatus } from '@/lib/events/readiness';
 import { buttonVariants } from '@/components/ui/button';
 import { KpiCard } from '@/components/ui/KpiCard';
@@ -80,6 +80,7 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
 }
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [result, context] = await Promise.all([getPageantHubAction(id), getAuthContext()]);
   if (!result.success) notFound();

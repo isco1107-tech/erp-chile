@@ -13,7 +13,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { PaymentStatusBadge, StatusBadge } from '@/components/ui/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import TicketingLinkButton from './TicketingLinkButton';
 import {
   checkInTicketAction,
@@ -32,6 +32,7 @@ import type { TicketType } from '@prisma/client';
 const EMPTY_TYPE_FORM = { name: '', price: 0, quantityAvailable: '' };
 
 export default function TicketingDashboardClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [projects, setProjects] = useState<ProjectSelectOption[]>([]);
   const [projectId, setProjectId] = useState('');
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([]);

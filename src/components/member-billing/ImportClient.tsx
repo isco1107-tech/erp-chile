@@ -9,7 +9,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { IMPORT_COLUMNS, type ImportRowStatus } from '@/lib/member-billing/import';
 import type { ImportPreview, ImportResult } from '@/modules/member-billing/services/import.service';
 
@@ -34,6 +34,7 @@ async function send<T>(file: File, mode: 'preview' | 'commit'): Promise<ApiRespo
 }
 
 export default function ImportClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);

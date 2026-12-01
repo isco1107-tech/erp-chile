@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { ImageUploader } from '@/components/web-sites/ImageUploader';
 import { getStoreProductAction, removeStoreProductAction, saveStoreProductAction } from '@/modules/ecommerce/actions/store.actions';
 import type { SiteAssetRow, StoreProductDetail } from '@/modules/ecommerce/services/store-catalog.service';
@@ -45,6 +45,7 @@ function toDraft(product: StoreProductDetail): Draft {
 
 /** Ficha de venta de un producto: cómo se presenta en la tienda. No cambia precio ni stock (son del inventario). */
 export default function ProductSheetDialog({ siteId, productId, canWrite, canUploadImages, onClose, onSaved }: { siteId: string; productId: string | null; canWrite: boolean; canUploadImages: boolean; onClose: () => void; onSaved: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [product, setProduct] = useState<StoreProductDetail | null>(null);
   const [assets, setAssets] = useState<SiteAssetRow[]>([]);

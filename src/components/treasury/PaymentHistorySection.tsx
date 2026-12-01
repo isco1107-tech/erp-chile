@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import type { Payment } from '@prisma/client';
 import { listPaymentsForPurchaseDocumentAction, listPaymentsForSalesDocumentAction } from '@/modules/treasury/actions/treasury.actions';
 import { PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { formatMoney } from '@/lib/currency/codes';
+import { fromMinor } from '@/lib/currency/minor';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 interface PaymentHistorySectionProps {
   kind: 'sales' | 'purchase';
@@ -13,6 +15,7 @@ interface PaymentHistorySectionProps {
 }
 
 export default function PaymentHistorySection({ kind, documentId, refreshKey }: PaymentHistorySectionProps) {
+  const { formatCurrency } = useMoney();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -55,7 +58,14 @@ export default function PaymentHistorySection({ kind, documentId, refreshKey }: 
               payments.map((p) => (
                 <tr key={p.id} className="border-t border-border">
                   <td className="p-2">{new Date(p.paymentDate).toLocaleDateString('es-CL')}</td>
-                  <td className="p-2 font-medium">{formatCurrency(p.amount)}</td>
+                  <td className="p-2 font-medium">
+                    {formatCurrency(p.amount)}
+                    {p.currency && p.foreignAmount ? (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        Pagado en {formatMoney(fromMinor(p.foreignAmount, p.currency), p.currency)}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="p-2">{PAYMENT_METHOD_TYPE_LABELS[p.paymentMethod]}</td>
                   <td className="p-2">{p.referenceNumber ?? '—'}</td>
                   <td className="p-2">{p.bankAccount ?? '—'}</td>

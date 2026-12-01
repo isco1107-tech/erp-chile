@@ -7,6 +7,8 @@ import SalesDocumentPaper from '@/components/sales/SalesDocumentPaper';
 import { PublicStatus } from '@/components/public/PublicShell';
 import { checkRateLimit, CUSTOMER_PORTAL_RATE_LIMIT } from '@/lib/security/rate-limiter';
 import { getClientIp } from '@/lib/security/cloudflare';
+import { prisma } from '@/lib/prisma';
+import { buildDisplayMoney } from '@/lib/currency/display';
 import { getCustomerPortalDocument } from '@/modules/contacts/services/customer-portal.service';
 
 export const metadata: Metadata = { title: 'Documento', robots: { index: false, follow: false } };
@@ -22,6 +24,11 @@ export default async function CustomerPortalDocumentPage({ params }: { params: P
   if (!document) {
     return <PublicStatus accent="gold" variant="error" title="Documento no disponible" message="El enlace no es válido o el documento no pertenece a tu cuenta." />;
   }
+  // El portal es público: la moneda y el impuesto de la empresa salen del documento, no de una sesión.
+  const settings = await prisma.companySettings.findUnique({ where: { companyId: document.companyId }, select: { baseCurrency: true, taxName: true, taxRateBps: true, countryCode: true } });
+  const baseCurrency = settings?.baseCurrency ?? 'CLP';
+  const isChile = !settings || settings.countryCode === 'CL';
+  const money = buildDisplayMoney(baseCurrency, baseCurrency, null);
   return (
     <main className="theme-saas-light min-h-screen bg-background px-4 py-6 text-foreground print:bg-white print:p-0">
       <div className="mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-2 print:hidden">
@@ -30,7 +37,7 @@ export default async function CustomerPortalDocumentPage({ params }: { params: P
         </Link>
         <PrintButton />
       </div>
-      <SalesDocumentPaper doc={document} />
+      <SalesDocumentPaper doc={document} formatCurrency={money.formatBase} baseCurrency={baseCurrency} taxName={isChile ? 'IVA' : settings?.taxName ?? 'IVA'} taxRateBps={isChile ? 1900 : settings?.taxRateBps ?? 1900} />
     </main>
   );
 }

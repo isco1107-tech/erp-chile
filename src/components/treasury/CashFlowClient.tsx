@@ -1,5 +1,6 @@
 'use client';
 
+import { fromMinor } from '@/lib/currency/minor';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getCashFlowAction } from '@/modules/treasury/actions/treasury.actions';
 import { PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
 import type { CashFlowResult } from '@/modules/treasury/services/treasury.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const INCOME_COLOR = '#2563eb';
 const EXPENSE_COLOR = '#d97706';
@@ -32,12 +33,13 @@ function computeRange(preset: RangePreset): { start: Date; end: Date } {
   return { start: new Date(now.getFullYear(), 0, 1), end: new Date(now.getFullYear(), 11, 31, 23, 59, 59) };
 }
 
-function toCsv(result: CashFlowResult): string {
-  const header = ['Fecha', 'Tipo', 'Monto', 'Medio de Pago', 'Contacto', 'N° Comprobante', 'Banco/Cuenta', 'Notas'];
+/** CSV en la moneda base de la empresa (unidad mayor, con punto decimal), sin importar la moneda en que se esté viendo la pantalla. */
+function toCsv(result: CashFlowResult, base: string): string {
+  const header = ['Fecha', 'Tipo', `Monto (${base})`, 'Medio de Pago', 'Contacto', 'N° Comprobante', 'Banco/Cuenta', 'Notas'];
   const rows = result.movements.map((m) => [
     new Date(m.paymentDate).toLocaleDateString('es-CL'),
     m.type === 'INCOME' ? 'Ingreso' : 'Egreso',
-    String(m.amount),
+    String(fromMinor(m.amount, base)),
     PAYMENT_METHOD_TYPE_LABELS[m.paymentMethod],
     `${m.contact.rut} - ${m.contact.razonSocial}`,
     m.referenceNumber ?? '',
@@ -48,6 +50,7 @@ function toCsv(result: CashFlowResult): string {
 }
 
 export default function CashFlowClient() {
+  const { formatCurrency, base } = useMoney();
   const [preset, setPreset] = useState<RangePreset>('this-month');
   const [result, setResult] = useState<CashFlowResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,7 +71,7 @@ export default function CashFlowClient() {
       toast.error('No hay movimientos para exportar');
       return;
     }
-    const csv = toCsv(result);
+    const csv = toCsv(result, base);
     const blob = new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

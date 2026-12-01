@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useConfirm } from '@/components/ui/confirm-provider';
 import type { CompanyFeatureFlags } from '@/lib/auth/modules';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import {
   BASE_PLATFORM,
   EXTRA_USER_PRICE,
@@ -22,6 +22,7 @@ import { requestModulesAction } from '@/modules/workspace/actions/plans.actions'
 import { cn } from '@/lib/utils';
 
 export default function PlansAndModulesClient({ features }: { features: CompanyFeatureFlags }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [planId, setPlanId] = useState<PlanId | null>(null);

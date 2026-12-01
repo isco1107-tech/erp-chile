@@ -11,7 +11,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatCompactClp } from '@/lib/intelligence/format';
 import { NO_GROUP, NO_GROUP_LABEL, type BillingReport } from '@/lib/member-billing/report';
 import { PAYMENT_METHOD_LABELS } from '@/modules/member-billing/schema';
@@ -40,6 +40,7 @@ function Td({ children, right, muted }: { children: React.ReactNode; right?: boo
 }
 
 export default function BillingReportClient({ report, months, groups }: { report: BillingReport; months: Array<{ value: string; label: string }>; groups: Array<{ id: string; name: string }> }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const groupParam = report.group?.id ?? '';
   // La pantalla y el Excel leen el mismo `?mes=&grupo=`: siempre muestran lo mismo.

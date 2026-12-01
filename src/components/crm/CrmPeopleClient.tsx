@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { toWhatsappDigits } from '@/lib/phone';
 import { deletePersonAction, getPersonAction, listPeopleAction } from '@/modules/crm/actions/crm.actions';
 import { DEAL_TYPE_LABELS, STAGE_LABELS } from '@/modules/crm/schema';
@@ -41,6 +41,7 @@ function rowToForm(p: CrmPersonRow | CrmPersonDetail): PersonFormValues {
  * tributaria de su empresa.
  */
 export function CrmPeopleClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [people, setPeople] = useState<CrmPersonRow[] | null>(null);
   const [search, setSearch] = useState('');

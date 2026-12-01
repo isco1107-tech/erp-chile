@@ -154,7 +154,8 @@ export interface TaxSummary {
 }
 
 export interface ReportDataset {
-  empresa: { razonSocial: string; rut: string };
+  /** `baseCurrency`: los montos del dataset están en su unidad menor (pesos, centavos…). */
+  empresa: { razonSocial: string; rut: string; baseCurrency: string; taxName: string; isChile: boolean };
   rango: ReportRange;
   generadoEn: Date;
   productos: ProductRow[];
@@ -396,7 +397,13 @@ export async function buildReportDataset(companyId: string, range: ReportRange):
   }));
 
   return {
-    empresa: { razonSocial: company?.businessName ?? '', rut: company?.rut ?? '' },
+    empresa: {
+      razonSocial: company?.businessName ?? '',
+      rut: company?.rut ?? '',
+      baseCurrency: settings?.baseCurrency ?? 'CLP',
+      taxName: settings?.countryCode && settings.countryCode !== 'CL' ? settings.taxName : 'IVA',
+      isChile: !settings || settings.countryCode === 'CL',
+    },
     rango: range,
     generadoEn: new Date(),
     productos,

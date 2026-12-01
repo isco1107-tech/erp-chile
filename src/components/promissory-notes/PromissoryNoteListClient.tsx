@@ -10,7 +10,7 @@ import type { Tone } from '@/components/ui/tone';
 import { listPromissoryNotesAction } from '@/modules/promissory-notes/actions/promissory-notes.actions';
 import { PROMISSORY_NOTE_STATUS_LABELS, PROMISSORY_NOTE_STATUSES } from '@/modules/promissory-notes/schema';
 import type { PromissoryNoteWithRelations } from '@/modules/promissory-notes/services/promissory-notes.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import DeletePromissoryNoteButton from './DeletePromissoryNoteButton';
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -28,6 +28,7 @@ function isOverdue(note: PromissoryNoteWithRelations): boolean {
 }
 
 export default function PromissoryNoteListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [notes, setNotes] = useState<PromissoryNoteWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'ALL' | (typeof PROMISSORY_NOTE_STATUSES)[number]>('ALL');

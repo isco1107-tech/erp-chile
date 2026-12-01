@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, Download, Plus } from 'lucide-react
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatShortDate } from '@/lib/intelligence/format';
 import { dealRiskFlags, isOpenStage, weightedAmount, type DealRiskFlag } from '@/lib/crm/analytics';
 import { listOpportunitiesAction, type OpportunityList } from '@/modules/crm/actions/crm.actions';
@@ -69,6 +69,7 @@ function SortHeader({
 }
 
 export function CrmListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [data, setData] = useState<OpportunityList | null>(null);
   const [filters, setFilters] = useState<CrmFilterState>(EMPTY_CRM_FILTERS);
   const [status, setStatus] = useState<StatusView>('open');

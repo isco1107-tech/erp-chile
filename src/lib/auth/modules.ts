@@ -40,6 +40,7 @@ export type FeatureKey = keyof Pick<
   | 'hasIntelligence'
   | 'hasDataAnalytics'
   | 'hasDataScience'
+  | 'hasMultiCurrency'
   | 'hasSalesPipeline'
   | 'hasPayroll'
   | 'hasFixedAssets'
@@ -144,6 +145,15 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Cuentas por cobrar y pagar, pagos y flujo de caja.',
     permissions: ['treasury:read', 'treasury:write'],
     routes: ['/dashboard/treasury'],
+  },
+  {
+    key: 'hasMultiCurrency',
+    label: 'Multimoneda',
+    description:
+      'Dentro de Tesorería: empresas de cualquier país con su propia moneda base e impuesto, conversor entre las monedas del mundo con tipos de cambio que se actualizan solos cada día (y que la empresa puede fijar a mano) y moneda de visualización elegible. Lo tributario chileno (SII, F29, RCV) solo existe para empresas de Chile.',
+    permissions: [],
+    routes: ['/dashboard/treasury/currency'],
+    requires: 'hasTreasury',
   },
   {
     key: 'hasAdvancedReports',
@@ -494,6 +504,7 @@ export const DEFAULT_FEATURES: CompanyFeatureFlags = {
   hasIntelligence: false,
   hasDataAnalytics: false,
   hasDataScience: false,
+  hasMultiCurrency: false,
   hasSalesPipeline: false,
   hasPayroll: false,
   hasFixedAssets: false,
@@ -574,6 +585,7 @@ export function toFeatureFlags(features: CompanyFeatures | null): CompanyFeature
     hasIntelligence: features.hasIntelligence,
     hasDataAnalytics: features.hasDataAnalytics ?? false,
     hasDataScience: features.hasDataScience ?? false,
+    hasMultiCurrency: features.hasMultiCurrency ?? false,
     hasSalesPipeline: features.hasSalesPipeline,
     hasPayroll: features.hasPayroll,
     hasFixedAssets: features.hasFixedAssets,
@@ -641,4 +653,18 @@ export function blockedModuleForRoute(
   return MODULES.find(
     (mod) => !features[mod.key] && mod.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`))
   );
+}
+
+/**
+ * Módulos que solo existen para empresas de Chile: honorarios (retención del
+ * SII) y remuneraciones (AFP, salud, Previred). Fuera de Chile se apagan sin
+ * tocar su interruptor: si la empresa vuelve a Chile, vuelven como estaban.
+ */
+export const CHILE_ONLY_FEATURES: readonly FeatureKey[] = ['hasFeeDocuments', 'hasPayroll'];
+
+export function withCountryRules(features: CompanyFeatureFlags, isChile: boolean): CompanyFeatureFlags {
+  if (isChile) return features;
+  const adjusted = { ...features };
+  for (const key of CHILE_ONLY_FEATURES) adjusted[key] = false;
+  return adjusted;
 }

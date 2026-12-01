@@ -7,7 +7,7 @@ import { CreditCard, Package, PackagePlus, ReceiptText, Search, Target, UserPlus
 import { Dialog, DialogBackdrop, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from '@/lib/utils';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { listContactsAction } from '@/modules/contacts/actions/contacts.actions';
 import { listProductsAction } from '@/modules/inventory/actions/products.actions';
 import type { ProductWithStock } from '@/modules/inventory/services/products.service';
@@ -19,6 +19,8 @@ import { NAV_ICONS } from './SidebarNav';
 export interface CommandMenuProps {
   permissions: Permission[];
   features: CompanyFeatureFlags;
+  /** `false` oculta lo exclusivo de Chile. */
+  isChile?: boolean;
   /** Ítems que la empresa apagó: tampoco deben aparecer en la paleta. */
   disabledNavItems?: readonly string[];
 }
@@ -111,7 +113,8 @@ function matches(entry: StaticEntry, normalizedQuery: string): boolean {
 const MAX_LIVE_RESULTS = 5;
 const OPTION_ID_PREFIX = 'command-option-';
 
-export default function CommandMenu({ permissions, features, disabledNavItems }: CommandMenuProps) {
+export default function CommandMenu({ permissions, features, isChile = true, disabledNavItems }: CommandMenuProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
 
   const [open, setOpen] = React.useState(false);
@@ -128,7 +131,7 @@ export default function CommandMenu({ permissions, features, disabledNavItems }:
   // Mismo registro que la barra lateral: todo módulo visible allá se encuentra acá.
   const visibleModules = React.useMemo<StaticEntry[]>(
     () =>
-      buildWorkspaceNav({ permissions, features, disabledNavItems }).flatMap((group) =>
+      buildWorkspaceNav({ permissions, features, isChile, disabledNavItems }).flatMap((group) =>
         group.links.map((link) => ({
           id: `nav-${link.href}`,
           label: link.label,
@@ -138,7 +141,7 @@ export default function CommandMenu({ permissions, features, disabledNavItems }:
           keywords: link.keywords,
         }))
       ),
-    [permissions, features, disabledNavItems]
+    [permissions, features, isChile, disabledNavItems]
   );
   const visibleActions = React.useMemo(
     () =>

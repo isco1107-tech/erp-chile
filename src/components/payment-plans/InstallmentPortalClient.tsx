@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { CreditCard, ShieldCheck } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import TurnstileWidget, { isTurnstileConfigured } from '@/components/security/TurnstileWidget';
 import { formatRut, validateRut } from '@/lib/chile/rut';
 import { INSTALLMENT_PORTAL_HONEYPOT_FIELD, publicInstallmentCheckoutSchema } from '@/modules/payment-plans/schema';
@@ -37,6 +37,7 @@ function formatDueDate(iso: string): string {
 }
 
 export default function InstallmentPortalClient({ token, portal }: { token: string; portal: PublicPortalInfo }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [rut, setRut] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);

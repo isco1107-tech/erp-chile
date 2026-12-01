@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/currency/rates/cron",
+      "schedule": "40 1 * * *"
+    },
+    {
       "path": "/api/agents/run?role=CFO",
       "schedule": "0 8 * * *"
     },

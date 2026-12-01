@@ -11,7 +11,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { SERVICE_STATUS_LABELS } from '@/lib/service/tickets';
 import { cn } from '@/lib/utils';
 import { listServiceTicketsAction } from '@/modules/service-desk/actions/service-tickets.actions';
@@ -42,6 +42,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 export default function ServiceTicketsClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [filter, setFilter] = useState('OPEN');
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<ServiceTicketRow[]>([]);

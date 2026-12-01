@@ -1,11 +1,37 @@
 import ExcelJS from 'exceljs';
 import type { ReportDataset } from './dataset.service';
+import { currencyDecimals } from '@/lib/currency/codes';
 
 const CLP = '#,##0';
 const CLP_DEC = '#,##0.00';
 const QTY = '#,##0.###';
 const PCT = '0.0%';
 const DATE_FMT = 'dd-mm-yyyy';
+
+/**
+ * Los montos del dataset están en la unidad menor de la moneda base (pesos,
+ * centavos…). En el libro van en la unidad MAYOR (12,34), así que las columnas
+ * de dinero se dividen por el factor de la moneda y toman sus decimales. `CLP`
+ * y `CLP_DEC` son marcas de «esta columna es dinero» (y de si lleva decimales
+ * extra, como el PMP); el formato real sale de la moneda de la empresa.
+ */
+interface MoneyScale {
+  factor: number;
+  unit: string;
+  precise: string;
+}
+const PESOS: MoneyScale = { factor: 1, unit: CLP, precise: CLP_DEC };
+// El libro se arma de forma síncrona (la única espera es el `writeBuffer` final), así que una variable de módulo no se cruza entre solicitudes.
+let money: MoneyScale = PESOS;
+
+function moneyScaleFor(base: string): MoneyScale {
+  const decimals = currencyDecimals(base);
+  if (decimals === 0) return PESOS;
+  return { factor: 10 ** decimals, unit: `#,##0.${'0'.repeat(decimals)}`, precise: `#,##0.${'0'.repeat(decimals + 2)}` };
+}
+
+const isMoneyFormat = (fmt: string | undefined) => fmt === CLP || fmt === CLP_DEC;
+const moneyFormat = (fmt: string) => (fmt === CLP_DEC ? money.precise : money.unit);
 
 const BRAND = 'FF1E3A5F';
 const BRAND_SOFT = 'FFE8EEF4';
@@ -32,12 +58,21 @@ function addSheet(wb: ExcelJS.Workbook, name: string, columns: ColumnSpec[], row
   header.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
   header.height = 28;
 
-  rows.forEach((row) => ws.addRow(row));
+  const moneyKeys = columns.filter((c) => isMoneyFormat(c.numFmt)).map((c) => c.key);
+  rows.forEach((row) => {
+    if (money.factor === 1 || moneyKeys.length === 0) return ws.addRow(row);
+    const scaled = { ...row };
+    for (const key of moneyKeys) {
+      const value = scaled[key];
+      if (typeof value === 'number') scaled[key] = value / money.factor;
+    }
+    return ws.addRow(scaled);
+  });
 
   // Formato numérico por columna, aplicado al cuerpo (fila 2 en adelante).
   columns.forEach((c, i) => {
     if (!c.numFmt) return;
-    ws.getColumn(i + 1).numFmt = c.numFmt;
+    ws.getColumn(i + 1).numFmt = isMoneyFormat(c.numFmt) ? moneyFormat(c.numFmt) : c.numFmt;
   });
 
   if (rows.length > 0) {
@@ -119,8 +154,8 @@ function kpiRows(ws: ExcelJS.Worksheet, startRow: number, kpis: Kpi[]): number {
     // sobre la hoja Ventas/Compras las duplicaba en vez de restarlas. Los KPI
     // que no dependen del signo (cuentas por cobrar/pagar, flujo de caja)
     // siguen siendo fórmula viva.
-    valueCell.value = kpi.formula !== undefined ? { formula: kpi.formula } : kpi.value!;
-    valueCell.numFmt = kpi.numFmt;
+    valueCell.value = kpi.formula !== undefined ? { formula: kpi.formula } : isMoneyFormat(kpi.numFmt) ? kpi.value! / money.factor : kpi.value!;
+    valueCell.numFmt = isMoneyFormat(kpi.numFmt) ? moneyFormat(kpi.numFmt) : kpi.numFmt;
     valueCell.font = { bold: true, size: 12, color: { argb: BRAND } };
     valueCell.alignment = { horizontal: 'right' };
     ws.mergeCells(`D${row}:E${row}`);
@@ -145,6 +180,7 @@ export async function buildWorkbook(data: ReportDataset): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'ERP Chile';
   wb.created = data.generadoEn;
+  money = moneyScaleFor(data.empresa.baseCurrency);
 
   const dash = wb.addWorksheet('Panel', { views: [{ state: 'frozen', ySplit: 2 }] });
   dash.columns = [
@@ -361,22 +397,30 @@ export async function buildWorkbook(data: ReportDataset): Promise<Buffer> {
   ]);
 
   row++;
-  sectionHeader(dash, row++, 'ESTIMADOR DE IVA DEL PERÍODO SELECCIONADO');
+  const taxName = data.empresa.taxName;
+  sectionHeader(dash, row++, data.empresa.isChile ? 'ESTIMADOR DE IVA DEL PERÍODO SELECCIONADO' : `ESTIMADOR DE ${taxName.toUpperCase()} DEL PERÍODO SELECCIONADO`);
   row = kpiRows(dash, row, [
-    { label: 'IVA débito fiscal (ventas)', value: resumen.ivaDebito, numFmt: CLP, hint: 'Notas de Crédito ya restadas, no duplicadas' },
-    { label: 'IVA crédito fiscal (compras)', value: resumen.ivaCredito, numFmt: CLP, hint: 'Notas de Crédito de proveedor ya restadas' },
+    { label: `${taxName} débito fiscal (ventas)`, value: resumen.ivaDebito, numFmt: CLP, hint: 'Notas de Crédito ya restadas, no duplicadas' },
+    { label: `${taxName} crédito fiscal (compras)`, value: resumen.ivaCredito, numFmt: CLP, hint: 'Notas de Crédito de proveedor ya restadas' },
     {
-      label: 'IVA a pagar / (a favor)',
+      label: `${taxName} a pagar / (a favor)`,
       value: resumen.ivaAPagarOFavor,
       numFmt: CLP,
-      hint: 'Negativo = a favor. No es la declaración F29: no arrastra remanente de meses anteriores. Para el F29 real, usar Tesorería',
+      hint: data.empresa.isChile
+        ? 'Negativo = a favor. No es la declaración F29: no arrastra remanente de meses anteriores. Para el F29 real, usar Tesorería'
+        : 'Negativo = a favor. Es una estimación del período: no reemplaza tu declaración de impuestos',
     },
-    {
-      label: 'PPM estimado del período',
-      value: resumen.ppmEstimado,
-      numFmt: CLP,
-      hint: 'Sobre ventas netas + exentas, a la tasa configurada en Ajustes de la empresa',
-    },
+    // El PPM es un pago provisional del SII: solo existe en Chile.
+    ...(data.empresa.isChile
+      ? [
+          {
+            label: 'PPM estimado del período',
+            value: resumen.ppmEstimado,
+            numFmt: CLP,
+            hint: 'Sobre ventas netas + exentas, a la tasa configurada en Ajustes de la empresa',
+          },
+        ]
+      : []),
   ]);
 
   row++;
@@ -425,6 +469,8 @@ export async function buildWorkbook(data: ReportDataset): Promise<Buffer> {
     row++;
   }
 
+  // Todo lo que usaba la escala ya se escribió: se vuelve a pesos antes de la única espera.
+  money = PESOS;
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }

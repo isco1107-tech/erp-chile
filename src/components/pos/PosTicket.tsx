@@ -1,6 +1,6 @@
 'use client';
 
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { ticketHeading, type TicketData, type TicketLine } from '@/lib/pos/ticket';
 
 export type { TicketData, TicketLine };
@@ -14,6 +14,7 @@ export type { TicketData, TicketLine };
  * escale el contenido a tamaño carta.
  */
 export default function PosTicket({ data }: { data: TicketData }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <div className="pos-ticket hidden print:block">
       <div className="ticket-center">

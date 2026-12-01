@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { copyPackagesAction, createPackageAction, deletePackageAction, listPackagesAction, updatePackageAction } from '@/modules/sponsorships/actions/packages.actions';
 import type { SponsorshipPackageRow } from '@/modules/sponsorships/services/packages.service';
 import { GENERAL_TARIFF, SPONSORSHIP_TIER_LABELS, SPONSORSHIP_TIERS } from '@/modules/sponsorships/schema';
@@ -59,6 +59,7 @@ const BENEFIT_SUGGESTIONS = [
 ];
 
 export function PackagesClient({ projects, canWrite }: { projects: Array<{ id: string; name: string; code: string }>; canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   // Sin certamen todavía se trabaja en el tarifario general; con uno, se parte por el primero.
   const [projectId, setProjectId] = useState(projects[0]?.id ?? GENERAL_TARIFF);

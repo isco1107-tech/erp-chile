@@ -22,7 +22,7 @@ import type { ContactPricing } from '@/modules/sales/services/price-lists.servic
 import { computeDocument } from '@/modules/sales/calc';
 import { resolveUnitPrice } from '@/modules/sales/pricing';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, salesOrderCreateSchema } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 
 let keyCounter = 0;
@@ -48,6 +48,7 @@ type PaymentMethod = (typeof PAYMENT_METHODS)[number];
  * disponible (stock menos lo comprometido en otras notas abiertas).
  */
 export default function SalesOrderForm({ quoteId }: { quoteId?: string }) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   const router = useRouter();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [products, setProducts] = useState<ProductWithStock[]>([]);
@@ -194,7 +195,8 @@ export default function SalesOrderForm({ quoteId }: { quoteId?: string }) {
   }
 
   const { items: computed, totals } = computeDocument(
-    lines.map((line) => ({ ...line, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unitPrice) || 0, discountPercent: Number(line.discountPercent) || 0 }))
+    lines.map((line) => ({ ...line, quantity: Number(line.quantity) || 0, unitPrice: Number(line.unitPrice) || 0, discountPercent: Number(line.discountPercent) || 0 })),
+    taxRateBps
   );
 
   function availability(line: { productId?: string; quantity: number | string }): { available: number; short: boolean } | null {

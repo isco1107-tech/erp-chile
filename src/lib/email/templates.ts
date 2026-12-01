@@ -12,9 +12,21 @@
  */
 
 import type { CandidateStatus } from '@prisma/client';
-import { formatCurrency } from '@/lib/chile/tax';
+import { formatCurrency as formatPesos } from '@/lib/chile/tax';
+import { buildDisplayMoney } from '@/lib/currency/display';
 
 const BRAND = '#12161f';
+
+/** Correos de cobros por pasarelas que solo operan en pesos chilenos (cuotas por Khipu, entradas y votos): siempre en pesos. */
+const formatCurrency = formatPesos;
+
+/**
+ * Cómo se muestran los montos de un correo: en la moneda base de la empresa.
+ * Sin moneda (correos anteriores o de empresas sin configurar) son pesos chilenos.
+ */
+function emailMoney(baseCurrency: string | undefined): (stored: number) => string {
+  return baseCurrency && baseCurrency !== 'CLP' ? buildDisplayMoney(baseCurrency, baseCurrency, null).formatBase : formatPesos;
+}
 
 export function escapeHtml(value: string): string {
   return value
@@ -488,6 +500,8 @@ export function buildSponsorAcceptedEmail(input: SponsorAcceptedEmailInput): { s
 }
 
 export interface SponsorTierChangedEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   contactName: string;
   projectName: string;
   companyName: string;
@@ -511,6 +525,7 @@ export interface SponsorTierChangedEmailInput {
  * detalle completo vive en el portal.
  */
 export function buildSponsorTierChangedEmail(input: SponsorTierChangedEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const subject = `Cambió tu categoría de auspicio en ${input.projectName}`;
   const contactLines = [
     input.contact.whatsapp ? `WhatsApp: <a href="${escapeHtml(input.contact.whatsapp.href)}" style="color:${BRAND};">${escapeHtml(input.contact.whatsapp.label)}</a>` : null,
@@ -559,6 +574,8 @@ export interface PaymentReminderDocument {
 }
 
 export interface PaymentReminderEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   companyName: string;
   companyRut: string;
   companyPhone?: string | null;
@@ -574,6 +591,7 @@ export interface PaymentReminderEmailInput {
  * propio, más simple, en el mismo lenguaje visual.
  */
 export function buildPaymentReminderEmail(input: PaymentReminderEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const subject =
     input.documents.length === 1
       ? `Recordatorio de pago — ${input.documents[0]!.dteLabel} N° ${input.documents[0]!.folio ?? '-'}`
@@ -793,6 +811,8 @@ export interface OperationalAlertMismatchedPurchaseRow {
 }
 
 export interface OperationalAlertEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   companyName: string;
   lowStock: OperationalAlertLowStockRow[];
   pendingApprovals: OperationalAlertPendingApprovalRow[];
@@ -811,6 +831,7 @@ export interface OperationalAlertEmailInput {
  * así que una automatización externa (n8n) puede reusarlos para postear en
  * Slack en vez de (o además de) este correo. */
 export function buildOperationalAlertEmail(input: OperationalAlertEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const issueCount =
     input.lowStock.length +
     input.pendingApprovals.length +
@@ -1065,6 +1086,8 @@ export function buildContractSignedNoticeEmail(input: ContractSignedNoticeEmailI
 }
 
 export interface SponsorshipPaymentConfirmationEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   contactName: string;
   projectName: string;
   companyName: string;
@@ -1080,6 +1103,7 @@ export interface SponsorshipPaymentConfirmationEmailInput {
 export function buildSponsorshipPaymentConfirmationEmail(
   input: SponsorshipPaymentConfirmationEmailInput
 ): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const subject = `Confirmamos el pago de tu auspicio — ${input.projectName}`;
 
   const html = `<!doctype html>
@@ -1719,6 +1743,8 @@ export interface MonthlyClosingCheckRow {
 }
 
 export interface MonthlyClosingEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   companyName: string;
   year: number;
   month: number;
@@ -1749,6 +1775,7 @@ const MONTH_NAMES_ES = [
  * F29) es evidencia de un error real en alguno de los dos cálculos.
  */
 export function buildMonthlyClosingEmail(input: MonthlyClosingEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const periodLabel = `${MONTH_NAMES_ES[input.month - 1]} ${input.year}`;
   const outOfBalance = input.checks.filter((c) => !c.inBalance);
   const subject =
@@ -2024,6 +2051,8 @@ export function buildAcademyMaterialEmail(input: AcademyMaterialEmailInput): { s
 export type StoreOrderEmailKind = 'received' | 'paid' | 'shipped' | 'ready' | 'cancelled' | 'expired';
 
 export interface StoreOrderEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   kind: StoreOrderEmailKind;
   companyName: string;
   customerName: string;
@@ -2081,6 +2110,7 @@ const STORE_EMAIL_COPY: Record<StoreOrderEmailKind, { subject: (n: number) => st
 
 /** Correo al comprador por cada hito de su pedido (recibido, pagado, despachado, listo, cancelado, vencido). */
 export function buildStoreOrderEmail(input: StoreOrderEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const copy = STORE_EMAIL_COPY[input.kind];
   const rows = input.items
     .map(
@@ -2128,6 +2158,8 @@ export function buildStoreOrderEmail(input: StoreOrderEmailInput): { subject: st
 }
 
 export interface StoreTeamOrderEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   companyName: string;
   siteName: string;
   orderNumber: number;
@@ -2140,6 +2172,7 @@ export interface StoreTeamOrderEmailInput {
 
 /** Aviso al equipo (correo configurado en la tienda) de un pedido nuevo. */
 export function buildStoreTeamOrderEmail(input: StoreTeamOrderEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const subject = `${input.paid ? 'Nuevo pedido pagado' : 'Nuevo pedido por confirmar'} #${input.orderNumber} — ${input.siteName}`;
   const html = layout({
     title: input.paid ? 'Nuevo pedido pagado' : 'Nuevo pedido por confirmar',
@@ -2254,6 +2287,8 @@ export interface BillingEmailCharge {
 }
 
 export interface BillingEmailInput {
+  /** Moneda base de la empresa: en su unidad menor vienen los montos (pesos por defecto). */
+  baseCurrency?: string;
   kind: 'BEFORE' | 'DUE' | 'OVERDUE' | 'STATEMENT';
   companyName: string;
   companyRut: string;
@@ -2270,6 +2305,7 @@ export interface BillingEmailInput {
  * empresa (instrucciones de pago) siempre van escapados.
  */
 export function buildBillingEmail(input: BillingEmailInput): { subject: string; html: string; text: string } {
+  const formatCurrency = emailMoney(input.baseCurrency);
   const n = input.charges.length;
   const subject =
     input.kind === 'STATEMENT'

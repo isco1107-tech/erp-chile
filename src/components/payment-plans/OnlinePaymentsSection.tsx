@@ -10,7 +10,7 @@ import type { Tone } from '@/components/ui/tone';
 import { refreshOnlinePaymentAction } from '@/modules/payment-plans/actions/online-payment.actions';
 import { ONLINE_PAYMENT_STATUS_LABELS } from '@/modules/payment-plans/schema';
 import type { OnlinePaymentRow } from '@/modules/payment-plans/services/online-payment.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const STATUS_TONE: Record<OnlinePaymentRow['status'], Tone> = {
   PENDING: 'info',
@@ -33,6 +33,7 @@ export default function OnlinePaymentsSection({
   payments: OnlinePaymentRow[];
   canWrite: boolean;
 }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
 

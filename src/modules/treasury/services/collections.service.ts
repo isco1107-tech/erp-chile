@@ -1,3 +1,4 @@
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import type { CollectionNote, CollectionNoteKind } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { sendEmail } from '@/lib/email/mailer';
@@ -250,6 +251,7 @@ export async function runCollectionRemindersCron(now: Date = new Date()): Promis
 
       for (const [contactId, entry] of byContact) {
         const email = buildPaymentReminderEmail({
+          baseCurrency: await getCompanyBaseCurrency(company.id),
           companyName: company.businessName,
           companyRut: formatRut(company.rut),
           companyPhone: company.phone,

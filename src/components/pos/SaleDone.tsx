@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Printer, Unlock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 export interface CompletedSale {
   folio: number | null;
@@ -28,6 +28,7 @@ interface Props {
  * empiece la próxima venta. No bloquea: escanear el siguiente producto la cierra.
  */
 export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenDrawer, onPrint, onNewSale }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <section aria-label="Venta completada" className="rounded-2xl border-2 border-success/40 bg-success-soft p-5 text-success shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3">

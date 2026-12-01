@@ -1,4 +1,6 @@
-import { formatCurrency } from '@/lib/chile/tax';
+'use client';
+
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { AGING_BUCKETS, summarizeAging, type AgingBucketKey } from './aging';
 
@@ -21,6 +23,7 @@ export function AgingSummary({
   title: string;
   items: { balance: number; dueDate: Date | string | null }[];
 }) {
+  const { formatCurrency } = useMoney();
   const aging = summarizeAging(items);
   const total = AGING_BUCKETS.reduce((sum, bucket) => sum + aging[bucket.key].amount, 0);
 

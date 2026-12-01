@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -7,7 +9,6 @@ import { getDeadStock, type DeadStockFilter } from './dead-stock.service';
 
 const BRAND = 'FF12161F';
 const QTY = '#,##0.###';
-const CLP = '#,##0';
 
 /** Stock muerto de UNA bodega a Excel, con los filtros de la pantalla. Valores como datos, nunca fórmulas. */
 export async function buildDeadStockWorkbook(companyId: string, warehouseName: string, filter: DeadStockFilter, options: { includeCosts: boolean }): Promise<{ buffer: Buffer; rows: number }> {
@@ -52,7 +53,7 @@ export async function buildDeadStockWorkbook(companyId: string, warehouseName: s
     });
   }
   ws.getColumn('stock').numFmt = QTY;
-  if (options.includeCosts) ws.getColumn('value').numFmt = CLP;
+  if (options.includeCosts) applyMoneyColumns(ws, ['value'], (await getCompanyMoneySettings(companyId)).baseCurrency);
 
   ws.addRow({});
   const note = ws.addRow({ warehouse: `${warehouseName} · detenido desde ${filter.thresholdDays} días sin rotar (venta o traslado) · calculado el ${dayTimeLabel(new Date(data.generatedAt))}` });

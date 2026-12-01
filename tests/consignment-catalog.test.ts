@@ -25,6 +25,8 @@ const MODELS = {
   sellerSettlementLine: ['findMany'],
   salesDocumentItem: ['count', 'findMany'],
   category: ['findFirst'],
+  // La tasa de impuesto de la empresa (precio bruto del catálogo): sin configuración usa la de Chile.
+  companySettings: ['findUnique'],
 } as const;
 
 function installDb(): Record<keyof typeof MODELS, Mocks> {
@@ -37,6 +39,7 @@ function installDb(): Record<keyof typeof MODELS, Mocks> {
       }) as unknown as jest.Mock;
     }
   }
+  db.companySettings!.findUnique!.mockResolvedValue(null);
   return db as Record<keyof typeof MODELS, Mocks>;
 }
 

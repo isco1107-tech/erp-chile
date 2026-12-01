@@ -11,7 +11,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { CLAIM_WINDOW_DAYS } from '@/lib/chile/dte/received-meta';
 import { cn } from '@/lib/utils';
 import { listReceivedDtesAction } from '@/modules/dte/actions/received.actions';
@@ -57,6 +57,7 @@ interface UploadResponse {
 }
 
 export default function ReceivedDteInboxClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const fileRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>('ATTENTION');
   const [query, setQuery] = useState('');

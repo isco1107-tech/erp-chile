@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { createImportShipmentAction } from '@/modules/purchases/actions/import-shipment.actions';
 import { IMPORT_STATUS_LABELS } from '@/modules/purchases/schema';
 import type { ImportShipmentRow } from '@/modules/purchases/services/import-shipment.service';
@@ -30,6 +30,7 @@ interface Props {
 }
 
 export default function ImportShipmentsClient({ rows, canWrite, suppliers, warehouses }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
 

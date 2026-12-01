@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getPurchaseDocumentAction } from '@/modules/purchases/actions/purchases.actions';
 import { PURCHASE_DOCUMENT_TYPE_LABELS } from '@/modules/purchases/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { formatRut } from '@/lib/chile/rut';
 import { buttonVariants } from '@/components/ui/button';
 import DocumentPaymentsPanel from '@/components/treasury/DocumentPaymentsPanel';
@@ -26,6 +26,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function PurchaseDocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [result, context] = await Promise.all([getPurchaseDocumentAction(id), getAuthContext()]);
   if (!result.success) notFound();

@@ -15,7 +15,7 @@ import type { DteType, DocumentStatus } from '@prisma/client';
 import { ReceiptText } from 'lucide-react';
 import { DataTable, DataTablePrimaryCell } from '@/components/ui/DataTable';
 import { DocumentStatusBadge } from '@/components/ui/StatusBadge';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const DTE_TYPE_LABELS: Partial<Record<DteType, string>> = {
   FACTURA_33: 'Factura afecta',
@@ -40,6 +40,7 @@ interface RecentSalesTableProps {
 }
 
 export function RecentSalesTable({ documents }: RecentSalesTableProps) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <DataTable
       columns={[

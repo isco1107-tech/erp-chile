@@ -1,6 +1,7 @@
+import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { formatCurrency } from '@/lib/chile/tax';
 import type {
   Company,
   Contact,
@@ -119,7 +120,8 @@ export async function createPurchaseDocument(
         unitPrice: item.unitCost,
         quantity: item.quantity,
         isExempt: item.isExempt,
-      }))
+      })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
@@ -541,15 +543,17 @@ export async function enrichPurchaseDocumentWithItems(
     // humana en vez de dejarlo pasar en silencio, mismo criterio que ya usa
     // el resto del importador para el detalle de productos.
     const { items: computedItems, totals } = computeDocument(
-      items.map((item) => ({ ...item, unitPrice: item.unitCost, quantity: item.quantity, isExempt: item.isExempt }))
+      items.map((item) => ({ ...item, unitPrice: item.unitCost, quantity: item.quantity, isExempt: item.isExempt })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
     if (doc.paidAmount > 0) {
       const tolerance = Math.max(50, Math.round(doc.totalAmount * 0.02));
       if (Math.abs(totalAmount - doc.totalAmount) > tolerance) {
+        const formatMoneyBase = await getCompanyMoneyFormatter(companyId);
         throw new Error(
-          `Este documento ya tiene un pago registrado (${formatCurrency(doc.paidAmount)}) pero el total recalculado desde el detalle (${formatCurrency(totalAmount)}) difiere demasiado del anterior (${formatCurrency(doc.totalAmount)}). Revisa el detalle antes de confirmar.`
+          `Este documento ya tiene un pago registrado (${formatMoneyBase(doc.paidAmount)}) pero el total recalculado desde el detalle (${formatMoneyBase(totalAmount)}) difiere demasiado del anterior (${formatMoneyBase(doc.totalAmount)}). Revisa el detalle antes de confirmar.`
         );
       }
     }
@@ -644,7 +648,8 @@ export async function updatePurchaseDocument(
         unitPrice: item.unitCost,
         quantity: item.quantity,
         isExempt: item.isExempt,
-      }))
+      })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 

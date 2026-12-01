@@ -1,3 +1,6 @@
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
+import { getRateBook } from '@/modules/currency/services/rates.service';
+import { resolveForeignPayment } from '@/lib/currency/amounts';
 import { prisma } from '@/lib/prisma';
 import type {
   Contact,
@@ -17,6 +20,47 @@ import type { RegisterPaymentInput } from '../schema';
 
 interface RegisterPaymentData extends RegisterPaymentInput {
   paymentMethod: PaymentMethodType;
+}
+
+interface PaymentValue {
+  /** Lo que abona al documento, en la unidad menor de la moneda base. */
+  amount: number;
+  currency?: string;
+  foreignAmount?: number;
+  exchangeRate?: number;
+}
+
+/**
+ * Cuánto vale un pago en la moneda base. En la base es el monto tal cual; en
+ * otra moneda el servidor lo valoriza (al tipo de cambio congelado del
+ * documento si se paga en su moneda, o al vigente si no): el navegador nunca
+ * fija el tipo de cambio.
+ */
+async function resolvePaymentValue(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  data: RegisterPaymentData,
+  pendingBalance: number,
+  doc: { currency: string | null; exchangeRate: number | null },
+): Promise<PaymentValue> {
+  const { baseCurrency } = await getCompanyMoneySettings(companyId, tx);
+  if (!data.currency || data.currency === baseCurrency) {
+    if (data.amount === undefined) throw new Error('Ingrese un monto válido');
+    return { amount: data.amount };
+  }
+  if (!data.foreignAmount) throw new Error('Ingrese un monto válido');
+  const isDocumentCurrency = doc.currency === data.currency && !!doc.exchangeRate;
+  const rate = isDocumentCurrency ? doc.exchangeRate : (await getRateBook(companyId, baseCurrency)).ratePerUnit[data.currency];
+  if (!rate || !(rate > 0)) throw new Error(`No hay tipo de cambio para ${data.currency}. Revísalo en Tesorería → Monedas y tipo de cambio`);
+  const { amountBase } = resolveForeignPayment({
+    pendingBase: pendingBalance,
+    base: baseCurrency,
+    currency: data.currency,
+    foreignMinor: data.foreignAmount,
+    rate,
+    isDocumentCurrency,
+  });
+  return { amount: amountBase, currency: data.currency, foreignAmount: data.foreignAmount, exchangeRate: rate };
 }
 
 /** La cuenta bancaria viene del cliente: se comprueba que sea de esta empresa. */
@@ -79,9 +123,10 @@ export async function registerSalesPayment(
     if (doc.status !== 'ISSUED') throw new Error('Solo se pueden registrar cobros sobre documentos emitidos');
 
     const pendingBalance = doc.totalAmount - doc.paidAmount;
-    if (data.amount > pendingBalance) throw new Error('El monto cobrado supera el saldo pendiente del documento');
+    const value = await resolvePaymentValue(tx, companyId, data, pendingBalance, doc);
+    if (value.amount > pendingBalance) throw new Error('El monto cobrado supera el saldo pendiente del documento');
 
-    const newPaidAmount = doc.paidAmount + data.amount;
+    const newPaidAmount = doc.paidAmount + value.amount;
     const paymentStatus: PaymentStatus = newPaidAmount >= doc.totalAmount ? 'PAID' : 'PARTIAL';
     const bankAccountId = await resolveBankAccountId(tx, companyId, data.bankAccountId);
 
@@ -91,7 +136,10 @@ export async function registerSalesPayment(
         type: 'INCOME',
         contactId: doc.contactId,
         salesDocumentId: doc.id,
-        amount: data.amount,
+        amount: value.amount,
+        currency: value.currency,
+        foreignAmount: value.foreignAmount,
+        exchangeRate: value.exchangeRate,
         paymentMethod: data.paymentMethod,
         paymentDate: data.paymentDate ? new Date(data.paymentDate) : undefined,
         referenceNumber: data.referenceNumber,
@@ -139,9 +187,10 @@ export async function registerPurchasePayment(
     }
 
     const pendingBalance = doc.totalAmount - doc.paidAmount;
-    if (data.amount > pendingBalance) throw new Error('El monto pagado supera el saldo pendiente del documento');
+    const value = await resolvePaymentValue(tx, companyId, data, pendingBalance, { currency: null, exchangeRate: null });
+    if (value.amount > pendingBalance) throw new Error('El monto pagado supera el saldo pendiente del documento');
 
-    const newPaidAmount = doc.paidAmount + data.amount;
+    const newPaidAmount = doc.paidAmount + value.amount;
     const paymentStatus: PaymentStatus = newPaidAmount >= doc.totalAmount ? 'PAID' : 'PARTIAL';
     const bankAccountId = await resolveBankAccountId(tx, companyId, data.bankAccountId);
     const budgetLineId = await resolveOpenBudgetLineId(tx, companyId, data.budgetLineId);
@@ -153,7 +202,10 @@ export async function registerPurchasePayment(
         contactId: doc.contactId,
         purchaseDocumentId: doc.id,
         budgetLineId,
-        amount: data.amount,
+        amount: value.amount,
+        currency: value.currency,
+        foreignAmount: value.foreignAmount,
+        exchangeRate: value.exchangeRate,
         paymentMethod: data.paymentMethod,
         paymentDate: data.paymentDate ? new Date(data.paymentDate) : undefined,
         referenceNumber: data.referenceNumber,

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AlarmClock, CircleDollarSign, Clock4, Gift, Plus, Scale, Target, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatDays, formatPct, formatShortDate } from '@/lib/intelligence/format';
 import { getPipelineBoardAction, moveOpportunityStageAction, type PipelineBoard } from '@/modules/crm/actions/crm.actions';
 import { DEAL_TYPE_LABELS, OPEN_STAGES, PRIORITY_LABELS, STAGE_LABELS, STALE_AFTER_DAYS, type OpportunityStageKey } from '@/modules/crm/schema';
@@ -25,6 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * tablero sea usable con teclado y en pantallas táctiles.
  */
 export function CrmBoardClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [board, setBoard] = useState<PipelineBoard | null>(null);
@@ -185,6 +186,7 @@ export function CrmBoardClient({ canWrite }: { canWrite: boolean }) {
 }
 
 function OpportunityCardItem({ card, now, draggable, onOpen }: { card: OpportunityCard; now: number; draggable: boolean; onOpen: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const next = card.activities[0];
   const nextOverdue = next?.dueAt ? new Date(next.dueAt).getTime() < now : false;
   const daysInStage = Math.floor((now - new Date(card.stageChangedAt).getTime()) / DAY_MS);

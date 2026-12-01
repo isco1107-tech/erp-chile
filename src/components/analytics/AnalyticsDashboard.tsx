@@ -8,14 +8,14 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { dayTimeLabel } from '@/lib/retail/live-metrics';
 import type { AnalyticsModule, AnalyticsSnapshot } from '@/lib/analytics/types';
 import { AnalyticsCharts, ScienceCharts } from './AnalyticsCharts';
 
 const POLL_MS = 15_000;
 const STALE_MS = 45_000;
-const amount = (value: number | null) => value === null ? 'Sin acceso a la fuente' : formatCurrency(value);
+const amount = (formatCurrency: (n: number) => string, value: number | null) => value === null ? 'Sin acceso a la fuente' : formatCurrency(value);
 const dayLabel = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 /** Only memory is used: private company data must never enter persistent browser storage. */
@@ -129,20 +129,21 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 function AnalyticsOverview({ snapshot }: { snapshot: AnalyticsSnapshot }) {
+  const { formatBase: formatCurrency } = useMoney();
   const { totals } = snapshot;
   const trend = totals.netSales !== null && totals.previousNetSales !== null && totals.previousNetSales > 0
     ? ((totals.netSales - totals.previousNetSales) / totals.previousNetSales) * 100 : null;
   return (
     <>
       <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {snapshot.sources.sales && <KpiCard label="Ventas netas del período" value={amount(totals.netSales)} icon={BarChart3}
+        {snapshot.sources.sales && <KpiCard label="Ventas netas del período" value={amount(formatCurrency, totals.netSales)} icon={BarChart3}
           trend={trend === null ? undefined : `${trend >= 0 ? '+' : ''}${trend.toFixed(1)}%`}
           trendDirection={trend === null || trend === 0 ? 'neutral' : trend > 0 ? 'up' : 'down'} hint="vs. período anterior" />}
-        {snapshot.sources.purchases && <KpiCard label="Compras netas del período" value={amount(totals.purchases)} icon={ClipboardList} />}
-        {snapshot.sources.treasury && <KpiCard label="Cobros registrados" value={amount(totals.income)} icon={ArrowDownLeft} />}
-        {snapshot.sources.treasury && <KpiCard label="Pagos registrados" value={amount(totals.expense)} icon={ArrowUpRight} />}
-        {totals.receivable !== null && <KpiCard label="Saldo pendiente de cobro" value={amount(totals.receivable)} icon={Wallet} />}
-        {totals.payable !== null && <KpiCard label="Saldo pendiente de pago" value={amount(totals.payable)} icon={CircleDollarSign} />}
+        {snapshot.sources.purchases && <KpiCard label="Compras netas del período" value={amount(formatCurrency, totals.purchases)} icon={ClipboardList} />}
+        {snapshot.sources.treasury && <KpiCard label="Cobros registrados" value={amount(formatCurrency, totals.income)} icon={ArrowDownLeft} />}
+        {snapshot.sources.treasury && <KpiCard label="Pagos registrados" value={amount(formatCurrency, totals.expense)} icon={ArrowUpRight} />}
+        {totals.receivable !== null && <KpiCard label="Saldo pendiente de cobro" value={amount(formatCurrency, totals.receivable)} icon={Wallet} />}
+        {totals.payable !== null && <KpiCard label="Saldo pendiente de pago" value={amount(formatCurrency, totals.payable)} icon={CircleDollarSign} />}
         {totals.documents !== null && <KpiCard label="Documentos de venta emitidos" value={totals.documents.toLocaleString('es-CL')} icon={ClipboardList} />}
       </div>
       {!Object.values(snapshot.sources).some(Boolean) && <EmptyState title="Sin fuentes disponibles" description="Los indicadores se mostrarán cuando tu empresa tenga módulos operativos activos y tu cuenta pueda consultarlos." />}
@@ -173,6 +174,7 @@ function AnalyticsOverview({ snapshot }: { snapshot: AnalyticsSnapshot }) {
 }
 
 function ScienceOverview({ snapshot }: { snapshot: AnalyticsSnapshot }) {
+  const { formatBase: formatCurrency } = useMoney();
   const science = snapshot.science;
   if (!science) return <EmptyState title="Sin datos para analizar" description="El análisis necesita acceso a las ventas emitidas de esta empresa." icon={<FlaskConical className="size-12 text-muted-foreground" aria-hidden />} />;
   const forecastTotal = science.forecast.reduce((sum, day) => sum + day.expected, 0);

@@ -3,7 +3,7 @@
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, ChartLegendItem } from '@/components/ui/ChartCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatCompactClp } from '@/lib/intelligence/format';
 
 interface Point {
@@ -15,6 +15,7 @@ interface Point {
 }
 
 function TrendTooltip({ active, payload, label }: { active?: boolean; label?: string; payload?: Array<{ dataKey?: string; value?: number | [number, number]; color?: string; name?: string }> }) {
+  const { formatBase: formatCurrency } = useMoney();
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-[10px] bg-popover px-3 py-2 shadow-popover">

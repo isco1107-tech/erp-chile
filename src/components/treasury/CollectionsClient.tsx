@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { AGING_BUCKETS, AGING_LABELS, describeStage, type AgingBucket } from '@/lib/treasury/collections';
 import { cn } from '@/lib/utils';
 import {
@@ -47,6 +47,7 @@ interface Props {
 }
 
 export default function CollectionsClient({ overview, settings, canWrite }: Props) {
+  const { formatCurrency } = useMoney();
   const [query, setQuery] = useState('');
   const [onlyOverdue, setOnlyOverdue] = useState(true);
   const [active, setActive] = useState<CollectionCustomerRow | null>(null);
@@ -279,6 +280,7 @@ function todayIso(): string {
 }
 
 function CustomerCollectionDialog({ row, canWrite, onClose }: { row: CollectionCustomerRow; canWrite: boolean; onClose: () => void }) {
+  const { formatCurrency } = useMoney();
   const router = useRouter();
   const [detail, setDetail] = useState<CustomerCollectionDetail | null>(null);
   const [reload, setReload] = useState(0);

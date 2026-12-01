@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { getSettlementAction } from '@/modules/inventory/actions/consignment.actions';
 import type { SettlementDetail } from '@/modules/inventory/services/consignment-settlement.service';
 import { SETTLEMENT_STATUS_BADGE, formatShortDate } from './consignment-format';
 
 /** El estado de cuenta de una liquidación: cada línea con su neto, comisión y lo que se paga. */
 export default function ConsignmentSettlementDetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [detail, setDetail] = useState<SettlementDetail | null>(null);
   const [error, setError] = useState('');
 

@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { listStoreCatalogAction, setProductsPublishedAction } from '@/modules/ecommerce/actions/store.actions';
 import type { StoreCatalogPage } from '@/modules/ecommerce/services/store-catalog.service';
@@ -19,6 +19,7 @@ import { ACTION_ERROR } from './store-admin-shared';
 type Filter = 'all' | 'published' | 'unpublished';
 
 export default function ProductsPanel({ siteId, canWrite, canUploadImages, onChanged }: { siteId: string; canWrite: boolean; canUploadImages: boolean; onChanged: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);

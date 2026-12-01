@@ -8,6 +8,8 @@ export const metadata = { title: 'Registro de Compras y Ventas (RCV)' };
 
 export default async function RcvPage() {
   const context = await getAuthContext();
+  // Lo tributario chileno solo existe para empresas de Chile.
+  if (!context.isChile) redirect('/dashboard');
   if (!can(context, 'reports:read')) redirect('/dashboard');
   // Por defecto el mes anterior: es el que se declara en el F29 de este mes.
   const today = santiagoDateParts(new Date());

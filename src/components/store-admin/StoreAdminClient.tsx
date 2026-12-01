@@ -9,7 +9,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { StoreReadinessReport } from '@/lib/ecommerce/readiness';
 import { cn } from '@/lib/utils';
 import { getStoreSettingsAction, setStoreOpenAction, updateStoreSettingsAction } from '@/modules/ecommerce/actions/store.actions';
@@ -60,6 +60,7 @@ export default function StoreAdminClient({
   canUploadImages,
   initialTab,
 }: StoreAdminClientProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [tab, setTab] = useState<StoreTab>(initialTab);

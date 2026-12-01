@@ -17,7 +17,7 @@ import {
 import { CREDITABLE_DTE_TYPES, DTE_TYPE_LABELS } from '@/modules/sales/schema';
 import { isSubmittedToSii } from '@/modules/sales/cancellation';
 import type { SalesDocumentListItem } from '@/modules/sales/services/sales.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
 type SalesRow = SalesDocumentListItem;
@@ -46,6 +46,7 @@ type SortField = 'issueDate' | 'totalAmount';
 const DEFAULT_PAGE_SIZE = 25;
 
 export default function SalesHistoryClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [total, setTotal] = useState(0);

@@ -5,7 +5,7 @@ import { can, getAuthContext } from '@/lib/auth/guards';
 import { getSalesOrderAction } from '@/modules/sales/actions/sales-orders.actions';
 import { SALES_ORDER_STATUS_LABELS, orderProgressPercent, remainingToDispatch, remainingToInvoice } from '@/modules/sales/orders';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -26,6 +26,7 @@ function qty(value: number): string {
 }
 
 export default async function SalesOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [context, result] = await Promise.all([getAuthContext(), getSalesOrderAction(id)]);
   if (!result.success) notFound();

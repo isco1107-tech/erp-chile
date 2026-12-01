@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Download, Warehouse as WarehouseIcon } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { isAllowedBlobUrl } from '@/lib/security/blob-url';
 import { WASTE_REASONS, WASTE_REASON_LABELS } from '@/lib/warehouse-mobile/modes';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -46,6 +46,7 @@ const qty = (value: number) => value.toLocaleString('es-CL', { maximumFractionDi
  * (formulario GET), así que la vista se puede compartir o guardar.
  */
 export default async function MovementsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { formatCurrency } = await getBaseMoney();
   const params = await searchParams;
   const context = await getAuthContext();
   const warehouses = await listWarehousesForLog(context.companyId);

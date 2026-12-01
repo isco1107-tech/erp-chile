@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { computeLandedCost, IMPORT_COST_KINDS, IMPORT_COST_LABELS, type ImportCostKind } from '@/lib/purchases/landed-cost';
 import { cn } from '@/lib/utils';
 import {
@@ -74,6 +74,7 @@ interface Props {
 }
 
 export default function ImportShipmentDetailClient({ shipment, canWrite, suppliers, warehouses, purchaseDocuments }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const editable = canWrite && shipment.status === 'OPEN';

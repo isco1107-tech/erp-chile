@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import {
   getBalanceSheetAction,
   getCashFlowStatementAction,
@@ -34,6 +34,7 @@ const MONTH_LABELS = [
 const selectClass = 'h-9 rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30';
 
 function SectionTable({ section }: { section: StatementSection }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <div>
       <p className="mb-1 text-sm font-semibold text-foreground">{section.label}</p>
@@ -64,6 +65,7 @@ function SectionTable({ section }: { section: StatementSection }) {
 }
 
 function BalanceSheetView({ data }: { data: BalanceSheetResult }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <div className="space-y-4">
       <div className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${data.isBalanced ? 'border-emerald-600/30 bg-emerald-600/10 text-emerald-700' : 'border-red-600/30 bg-red-600/10 text-red-700'}`}>
@@ -108,6 +110,7 @@ function BalanceSheetView({ data }: { data: BalanceSheetResult }) {
 }
 
 function IncomeStatementView({ data }: { data: IncomeStatementResult }) {
+  const { formatBase: formatCurrency } = useMoney();
   const netColor = data.netIncome >= 0 ? 'text-emerald-700' : 'text-red-700';
   return (
     <div className="space-y-4">
@@ -127,6 +130,7 @@ function IncomeStatementView({ data }: { data: IncomeStatementResult }) {
 }
 
 function CashFlowView({ data }: { data: CashFlowStatementResult }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <div className="space-y-4">
       <div className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${data.reconciled ? 'border-emerald-600/30 bg-emerald-600/10 text-emerald-700' : 'border-red-600/30 bg-red-600/10 text-red-700'}`}>

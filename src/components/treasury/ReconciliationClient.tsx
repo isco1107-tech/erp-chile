@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { bankName } from '@/lib/treasury/banks';
 import { cn } from '@/lib/utils';
 import { matchBankLineAction, runAutoMatchAction, unmatchBankLineAction } from '@/modules/treasury/actions/banks.actions';
@@ -31,7 +31,7 @@ function formatDate(value: Date | string): string {
 }
 
 /** Ajuste con signo explícito (+$1.000 / −$1.000) para la cuadratura. */
-function signedCurrency(value: number): string {
+function signedCurrency(formatCurrency: (n: number) => string, value: number): string {
   if (value === 0) return formatCurrency(0);
   return `${value > 0 ? '+' : '−'}${formatCurrency(Math.abs(value))}`;
 }
@@ -45,6 +45,7 @@ interface Props {
 }
 
 export default function ReconciliationClient({ view, status, canWrite }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -127,7 +128,7 @@ export default function ReconciliationClient({ view, status, canWrite }: Props) 
         <KpiCard label="Saldo según banco" value={formatCurrency(summary.bankBalance)} icon={Wallet} tone="info" hint={view.lastStatementBalance !== null && view.lastStatementBalance !== summary.bankBalance ? `La cartola informa ${formatCurrency(view.lastStatementBalance)}` : 'Saldo inicial + cartolas'} />
         <KpiCard label="Saldo según registros" value={formatCurrency(summary.bookBalance)} icon={ListChecks} tone="accent" hint="Cobros y pagos en esta cuenta" />
         <KpiCard label="Por conciliar" value={String(view.counts.UNMATCHED)} icon={Link2} tone={view.counts.UNMATCHED > 0 ? 'warning' : 'success'} hint={`${view.counts.MATCHED} conciliados · ${view.counts.IGNORED} sin registro`} />
-        <KpiCard label="Cuadratura" value={tied ? 'Cuadra' : signedCurrency(summary.difference)} icon={Scale} tone={tied ? 'success' : 'danger'} hint={tied ? 'Banco y registros explicados' : 'Diferencia sin explicar'} />
+        <KpiCard label="Cuadratura" value={tied ? 'Cuadra' : signedCurrency(formatCurrency, summary.difference)} icon={Scale} tone={tied ? 'success' : 'danger'} hint={tied ? 'Banco y registros explicados' : 'Diferencia sin explicar'} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
@@ -256,15 +257,15 @@ export default function ReconciliationClient({ view, status, canWrite }: Props) 
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Depósitos en tránsito</dt>
-                <dd className="tabular-nums">{signedCurrency(summary.depositsInTransit)}</dd>
+                <dd className="tabular-nums">{signedCurrency(formatCurrency, summary.depositsInTransit)}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Pagos aún no cobrados</dt>
-                <dd className="tabular-nums">{signedCurrency(-summary.outstandingPayments)}</dd>
+                <dd className="tabular-nums">{signedCurrency(formatCurrency, -summary.outstandingPayments)}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Movimientos del banco sin registro</dt>
-                <dd className="tabular-nums">{signedCurrency(-summary.unrecordedBankMovements)}</dd>
+                <dd className="tabular-nums">{signedCurrency(formatCurrency, -summary.unrecordedBankMovements)}</dd>
               </div>
               <div className="flex justify-between gap-2 border-t border-border pt-2 font-semibold">
                 <dt>= Saldo según registros</dt>

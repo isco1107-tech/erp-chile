@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
+import { assertChile, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { prisma } from '@/lib/prisma';
@@ -46,6 +46,7 @@ const uploadCafSchema = z.object({
 export async function uploadCafAction(input: { xml: string }): Promise<ActionResult<UploadCafResult>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const parsed = uploadCafSchema.safeParse(input);
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? 'Archivo inválido' };
@@ -83,6 +84,7 @@ export async function uploadCafAction(input: { xml: string }): Promise<ActionRes
 export async function getFolioAvailabilityAction(): Promise<ActionResult<FolioAvailability[]>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const availability = await cafService.getFolioAvailability(session.companyId);
     return { success: true, data: availability };
   } catch (error) {
@@ -100,6 +102,7 @@ export async function getFolioAvailabilityAction(): Promise<ActionResult<FolioAv
 export async function revokeCafAction(cafId: string): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
 
     const updated = await prisma.dteCaf.updateMany({
       where: { id: cafId, companyId: session.companyId },

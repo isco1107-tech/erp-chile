@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { Prisma, type DocumentStatus, type DteType } from '@prisma/client';
-import { requireAuthWithPermission, authErrorMessage, can } from '@/lib/auth/guards';
+import { assertModuleEnabled, requireAuthWithPermission, authErrorMessage, can } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { salesDocumentCreateSchema } from '../schema';
@@ -106,6 +106,8 @@ export async function createSalesDocumentAction(
     const session = await requireAuthWithPermission('sales:write');
     const parsed = salesDocumentCreateSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    // Emitir en otra moneda es parte de Multimoneda (interruptor propio).
+    if (parsed.data.currency) assertModuleEnabled(session, 'hasMultiCurrency');
     // Sin vendedor explícito, la venta se atribuye a quien la emite (comisiones).
     const data = await salesService.createSalesDocument(session.companyId, { ...parsed.data, sellerId: parsed.data.sellerId ?? session.id }, status);
     await createAuditLog({
@@ -120,6 +122,7 @@ export async function createSalesDocumentAction(
         folio: data.folio,
         totalAmount: data.totalAmount,
         status: data.status,
+        ...(data.currency ? { currency: data.currency, exchangeRate: data.exchangeRate } : {}),
         ...(parsed.data.replacesDraftId ? { replacedDraftId: parsed.data.replacesDraftId } : {}),
       },
     });

@@ -5,7 +5,7 @@ import { Delete } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { changeFor, parseCashDigits, suggestTenders } from '@/lib/pos/cash';
 import { POS_PAYMENT_METHODS, POS_PAYMENT_METHOD_LABELS, type PosPaymentMethod } from '@/modules/pos/schema';
 
@@ -37,6 +37,7 @@ interface Props {
  * cuenta los billetes.
  */
 export default function PaymentDialog(props: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const { method, onMethodChange, onCashChange, onCharge, onClose, total } = props;
   const cashInput = useRef<HTMLInputElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);

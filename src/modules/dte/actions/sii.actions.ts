@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
+import { assertChile, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { siiConfigSchema, MAX_CERTIFICATE_BYTES, resolveUnconfirmedSchema } from '../schema';
@@ -32,6 +32,7 @@ function toErrorMessage(error: unknown, fallback: string, context: Record<string
 export async function getSiiSetupAction(): Promise<ActionResult<certificateService.SiiSetup>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     return { success: true, data: await certificateService.getSiiSetup(session.companyId) };
   } catch (error) {
     return { success: false, error: toErrorMessage(error, 'No se pudo leer la configuración del SII', { action: 'getSiiSetup' }) };
@@ -45,6 +46,7 @@ export async function getSiiSetupAction(): Promise<ActionResult<certificateServi
 export async function uploadCertificateAction(formData: FormData): Promise<ActionResult<certificateService.CertificateSummary>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const file = formData.get('file');
     const password = formData.get('password');
     const holderRut = formData.get('holderRut');
@@ -78,6 +80,7 @@ export async function uploadCertificateAction(formData: FormData): Promise<Actio
 export async function revokeCertificateAction(): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const revokedId = await certificateService.revokeCertificate(session.companyId);
     if (!revokedId) return { success: false, error: 'No hay un certificado vigente' };
     await createAuditLog({
@@ -99,6 +102,7 @@ export async function revokeCertificateAction(): Promise<ActionResult<null>> {
 export async function updateSiiConfigAction(input: unknown): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const parsed = siiConfigSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
     await certificateService.updateSiiConfig(session.companyId, parsed.data);
@@ -130,6 +134,7 @@ const OUTCOME_MESSAGE: Record<SubmissionOutcome['status'], string> = {
 export async function submitSalesDocumentToSiiAction(documentId: string): Promise<ActionResult<SubmissionOutcome>> {
   try {
     const session = await requireAuthWithPermission('sales:write');
+    assertChile(session);
     if (typeof documentId !== 'string' || documentId.length === 0 || documentId.length > 64) {
       return { success: false, error: 'Documento inválido' };
     }
@@ -154,6 +159,7 @@ export async function submitSalesDocumentToSiiAction(documentId: string): Promis
 export async function refreshSalesDocumentSiiStatusAction(documentId: string): Promise<ActionResult<SubmissionOutcome>> {
   try {
     const session = await requireAuthWithPermission('sales:read');
+    assertChile(session);
     if (typeof documentId !== 'string' || documentId.length === 0 || documentId.length > 64) {
       return { success: false, error: 'Documento inválido' };
     }
@@ -174,6 +180,7 @@ export async function refreshSalesDocumentSiiStatusAction(documentId: string): P
 export async function resolveUnconfirmedSubmissionAction(input: unknown): Promise<ActionResult<SubmissionOutcome>> {
   try {
     const session = await requireAuthWithPermission('dte:manage_caf');
+    assertChile(session);
     const parsed = resolveUnconfirmedSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: 'Datos inválidos' };
     const { documentId, resolution } = parsed.data;

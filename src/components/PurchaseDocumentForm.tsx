@@ -26,7 +26,7 @@ import {
   PURCHASE_STOCK_DIRECTION,
   purchaseDocumentCreateSchema,
 } from '@/modules/purchases/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
 
@@ -59,6 +59,7 @@ interface Props {
 }
 
 export default function PurchaseDocumentForm({ editingDocument }: Props) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -192,7 +193,8 @@ export default function PurchaseDocumentForm({ editingDocument }: Props) {
       unitPrice: Number(item.unitCost) || 0,
       quantity: Number(item.quantity) || 0,
       isExempt: item.isExempt,
-    }))
+    })),
+    taxRateBps
   );
 
   function updateItem<K extends keyof LineItemDraft>(key: string, field: K, value: LineItemDraft[K]) {

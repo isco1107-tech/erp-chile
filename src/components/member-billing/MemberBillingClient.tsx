@@ -15,7 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import GroupsPanel from '@/components/member-billing/GroupsPanel';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { createPersonAction, saveSettingsAction } from '@/modules/member-billing/actions/member-billing.actions';
 import type { BillingOverview, BillingSettingsView, GroupRow, PersonRow } from '@/modules/member-billing/services/member-billing.service';
 
@@ -36,6 +36,7 @@ const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.sl
 type GroupFilter = string;
 
 export default function MemberBillingClient({ overview, people, groups, settings, canWrite }: { overview: BillingOverview; people: PersonRow[]; groups: GroupRow[]; settings: Settings; canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<Filter>('ALL');

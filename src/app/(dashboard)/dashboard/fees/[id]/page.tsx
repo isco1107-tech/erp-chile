@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getFeeDocumentAction } from '@/modules/fees/actions/fees.actions';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { formatRut } from '@/lib/chile/rut';
 import { buttonVariants } from '@/components/ui/button';
 import { can, getAuthContext } from '@/lib/auth/guards';
@@ -17,6 +17,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function FeeDocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [result, context] = await Promise.all([getFeeDocumentAction(id), getAuthContext()]);
   if (!result.success) notFound();

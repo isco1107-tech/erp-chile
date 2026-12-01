@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Download, Hourglass } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { PublicOrderView } from '@/modules/payment-plans/services/online-payment.service';
 import {
   IconAlert,
@@ -27,6 +27,7 @@ const POLL_INTERVAL_MS = 5_000;
 const MAX_POLLS = 36; // ~3 minutos
 
 export default function InstallmentPaymentStatusClient({ accessToken }: { accessToken: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [order, setOrder] = useState<PublicOrderView | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [polls, setPolls] = useState(0);

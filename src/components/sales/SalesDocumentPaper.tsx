@@ -1,6 +1,8 @@
+import { formatMoney, roundToCurrency } from '@/lib/currency/codes';
+import { fromMinor } from '@/lib/currency/minor';
 import type { SalesDocumentWithRelations } from '@/modules/sales/services/sales.service';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { formatCurrency as defaultFormatCurrency } from '@/lib/chile/tax';
 import { formatRut } from '@/lib/chile/rut';
 import { isBoleta, isDte } from '@/lib/chile/dte/codes';
 import { tedPdf417DataUri } from '@/lib/chile/dte/barcode';
@@ -23,7 +25,24 @@ function formatDate(date: Date): string {
  * timbrado). Componente de servidor compartido entre el detalle de Ventas y
  * el portal del cliente, para que ambos muestren exactamente el mismo papel.
  */
-export default function SalesDocumentPaper({ doc, esCedible = false }: { doc: SalesDocumentWithRelations; esCedible?: boolean }) {
+export default function SalesDocumentPaper({
+  doc,
+  esCedible = false,
+  formatCurrency = defaultFormatCurrency,
+  baseCurrency = 'CLP',
+  taxName = 'IVA',
+  taxRateBps = 1900,
+}: {
+  doc: SalesDocumentWithRelations;
+  esCedible?: boolean;
+  /** Cómo se muestran los montos guardados (la moneda base de la empresa); por defecto pesos chilenos. */
+  formatCurrency?: (stored: number) => string;
+  /** Moneda base de la empresa (en la que están guardados los montos). */
+  baseCurrency?: string;
+  /** Impuesto a las ventas de la empresa; en Chile, el IVA de 19%. */
+  taxName?: string;
+  taxRateBps?: number;
+}) {
   const docLabel = DTE_TYPE_LABELS[doc.dteType];
   const tributario = isDte(doc.dteType);
   const timbre = doc.status === 'ISSUED' && doc.tedXml ? tedPdf417DataUri(doc.tedXml) : null;
@@ -183,12 +202,23 @@ export default function SalesDocumentPaper({ doc, esCedible = false }: { doc: Sa
             <div className="flex justify-between"><dt>Monto exento</dt><dd>{formatCurrency(doc.exemptAmount)}</dd></div>
           )}
           {doc.ivaAmount > 0 && (
-            <div className="flex justify-between"><dt>I.V.A. 19%</dt><dd>{formatCurrency(doc.ivaAmount)}</dd></div>
+            <div className="flex justify-between"><dt>{taxName === 'IVA' && taxRateBps === 1900 ? 'I.V.A. 19%' : `${taxName} ${taxRateBps / 100}%`}</dt><dd>{formatCurrency(doc.ivaAmount)}</dd></div>
           )}
           <div className="flex justify-between border-t-2 border-neutral-800 pt-1.5 text-base font-bold">
             <dt>Total</dt>
             <dd>{formatCurrency(doc.totalAmount)}</dd>
           </div>
+          {doc.currency && doc.exchangeRate ? (
+            <div className="space-y-0.5 pt-1 text-[12px] text-neutral-700">
+              <div className="flex justify-between">
+                <dt>Total en {doc.currency}</dt>
+                <dd>{formatMoney(roundToCurrency(fromMinor(doc.totalAmount, baseCurrency) / doc.exchangeRate, doc.currency), doc.currency)}</dd>
+              </div>
+              <p className="text-right text-[11px] text-neutral-500">
+                Tipo de cambio: 1 {doc.currency} = {new Intl.NumberFormat('es-CL', { maximumFractionDigits: 6 }).format(doc.exchangeRate)} {baseCurrency}
+              </p>
+            </div>
+          ) : null}
           {doc.status === 'ISSUED' && doc.paidAmount > 0 && doc.paidAmount < doc.totalAmount && (
             <div className="flex justify-between pt-1 text-neutral-600 print:hidden">
               <dt>Saldo pendiente</dt>

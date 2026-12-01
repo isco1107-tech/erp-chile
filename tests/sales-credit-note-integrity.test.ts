@@ -59,6 +59,7 @@ function fakeTx(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     company: { findUnique: jest.fn().mockResolvedValue(null) },
+    companySettings: { findUnique: jest.fn().mockResolvedValue(null) },
     payment: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
     ...overrides,
   };

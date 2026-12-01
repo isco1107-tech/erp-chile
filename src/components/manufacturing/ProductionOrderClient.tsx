@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { finishedCost } from '@/lib/manufacturing/production';
 import { cn } from '@/lib/utils';
 import { cancelProductionOrderAction, completeProductionOrderAction, startProductionOrderAction } from '@/modules/manufacturing/actions/manufacturing.actions';
@@ -41,6 +41,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 export default function ProductionOrderClient({ order, canWrite, showCosts }: { order: ProductionOrderDetail; canWrite: boolean; showCosts: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -175,6 +176,7 @@ export default function ProductionOrderClient({ order, canWrite, showCosts }: { 
 }
 
 function CompleteDialog({ order, showCosts, onClose, onDone }: { order: ProductionOrderDetail; showCosts: boolean; onClose: () => void; onDone: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [produced, setProduced] = useState(String(order.quantity).replace('.', ','));
   const [consumed, setConsumed] = useState<Record<string, string>>(() => Object.fromEntries(order.components.map((component) => [component.id, String(component.plannedQuantity).replace('.', ',')])));
   const [additionalCost, setAdditionalCost] = useState(order.additionalCost);

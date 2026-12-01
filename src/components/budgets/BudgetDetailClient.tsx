@@ -17,11 +17,11 @@ import {
 } from '@/modules/budgets/actions/budgets.actions';
 import { BUDGET_STATUS_LABELS } from '@/modules/budgets/schema';
 import type { BudgetVsActual } from '@/modules/budgets/services/budgets.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import UnassignedSpendingPanel from './UnassignedSpendingPanel';
 
 /** Desviación con signo delante del peso: `+$120.000` sobre lo planificado, `−$80.000` disponible. */
-function formatDeviation(deviation: number): string {
+function formatDeviation(formatCurrency: (n: number) => string, deviation: number): string {
   if (deviation === 0) return formatCurrency(0);
   return `${deviation > 0 ? '+' : '−'}${formatCurrency(Math.abs(deviation))}`;
 }
@@ -38,6 +38,7 @@ interface Props {
 }
 
 export default function BudgetDetailClient({ initialData, canWrite }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [data, setData] = useState<BudgetVsActual>(initialData);
   const [category, setCategory] = useState('');
   const [plannedAmount, setPlannedAmount] = useState(0);
@@ -131,7 +132,7 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
           <div>
             <p className="text-xs font-medium text-muted-foreground">Desviación</p>
             <p className={`text-base font-semibold ${data.totals.deviation > 0 ? 'text-destructive' : 'text-success'}`}>
-              {formatDeviation(data.totals.deviation)}
+              {formatDeviation(formatCurrency, data.totals.deviation)}
             </p>
           </div>
           <div>
@@ -212,7 +213,7 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
                           </p>
                         </td>
                         <td className={`px-3 py-2 text-right font-medium ${overBudget ? 'text-destructive' : 'text-success'}`}>
-                          {formatDeviation(line.deviation)}
+                          {formatDeviation(formatCurrency, line.deviation)}
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">

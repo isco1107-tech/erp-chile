@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Ticket, Minus, Plus, ShieldCheck } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import TurnstileWidget, { isTurnstileConfigured } from '@/components/security/TurnstileWidget';
 import { publicTicketPurchaseSchema, TICKET_PURCHASE_HONEYPOT_FIELD } from '@/modules/ticketing/schema';
 import { getPublicTicketingProjectAction } from '@/modules/ticketing/actions/public-ticketing.actions';
@@ -36,6 +36,7 @@ import {
  * toda esa información sin obligar a abrir el desplegable.
  */
 export default function TicketPurchaseClient({ token }: { token: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [project, setProject] = useState<PublicTicketingProjectInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);

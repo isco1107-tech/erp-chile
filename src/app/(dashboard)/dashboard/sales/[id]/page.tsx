@@ -1,3 +1,4 @@
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ClipboardList, FileCheck2, FilePen, Undo2 } from 'lucide-react';
@@ -37,6 +38,7 @@ export default async function SalesDocumentDetailPage({
   const admiteCedible = tributario && !isBoleta(doc.dteType) && doc.dteType !== 'NOTA_CREDITO_61' && doc.dteType !== 'NOTA_DEBITO_56';
   const esCedible = admiteCedible && cedible === '1';
   const context = await getAuthContext();
+  const { formatCurrency } = await getBaseMoney();
   const canWrite = can(context, 'sales:write');
   const puedeAcreditar = canWrite && doc.status === 'ISSUED' && doc.folio !== null && CREDITABLE_DTE_TYPES.has(doc.dteType);
   // Estado ante el SII: solo para documentos timbrados con folio de un CAF
@@ -111,7 +113,7 @@ export default async function SalesDocumentDetailPage({
         </p>
       )}
 
-      <SalesDocumentPaper doc={doc} esCedible={esCedible} />
+      <SalesDocumentPaper doc={doc} esCedible={esCedible} formatCurrency={formatCurrency} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
 
       {doc.status === 'ISSUED' && (
         <div className="mx-auto max-w-[210mm] print:hidden">

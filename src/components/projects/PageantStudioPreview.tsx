@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { applyDraftToSite } from '@/lib/events/pageant-editor-draft';
 import { buildPageantView } from '@/lib/events/pageant-site';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { PAGEANT_INSERTIONS } from '@/lib/events/pageant-site-design';
 import { PAGEANT_INSERT_TOOL_LABELS, PAGEANT_STUDIO_CHANNEL, pageantStudioShortcut, type PageantStudioState, type PreviewToStudio, type StudioToPreview } from '@/lib/events/pageant-studio';
 import { BLOCK_INFO } from '@/lib/web-sites/blocks';
@@ -32,6 +32,7 @@ function send(message: PreviewToStudio) {
 }
 
 export function PageantStudioPreview({ saved, at, baseUrl }: { saved: PublicPageantSite; at: string; baseUrl: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [state, setState] = useState<PageantStudioState>();
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef<{ id: number; item: NonNullable<ReturnType<typeof readPageantItem>>; dx: number; dy: number } | null>(null);

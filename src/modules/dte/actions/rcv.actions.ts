@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
+import { assertChile, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
@@ -22,6 +22,7 @@ function fail(error: unknown, companyId?: string, extra?: Record<string, unknown
 export async function getRcvViewAction(input: unknown): Promise<ActionResult<RcvView>> {
   try {
     const session = await requireAuthWithPermission('reports:read');
+    assertChile(session);
     const parsed = rcvPeriodSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: 'Período inválido' };
     return { success: true, data: await rcvService.getRcvView(session.companyId, parsed.data.kind, parsed.data.year, parsed.data.month) };
@@ -38,6 +39,7 @@ export async function createDraftFromRcvAction(input: unknown): Promise<ActionRe
   let companyId: string | undefined;
   try {
     const session = await requireAuthWithPermission('purchases:write');
+    assertChile(session);
     companyId = session.companyId;
     const parsed = rcvDraftSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: 'Datos inválidos' };

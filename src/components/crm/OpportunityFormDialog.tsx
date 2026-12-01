@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { ContactSearchSelect, type ContactOption } from '@/components/shared/ContactSearchSelect';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { createOpportunityAction, updateOpportunityAction, type CrmLookups } from '@/modules/crm/actions/crm.actions';
 import {
   DEAL_TYPE_HINTS,
@@ -139,6 +139,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function OpportunityFormDialog({ open, onOpenChange, initial, lookups, onSaved }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [values, setValues] = useState<OpportunityFormValues>(initial);
   const [saving, setSaving] = useState(false);
   const editing = Boolean(initial.id);

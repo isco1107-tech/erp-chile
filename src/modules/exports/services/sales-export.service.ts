@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -9,7 +11,7 @@ import { describeRange, type DayRange } from '@/lib/exports/ranges';
 import { SALES_GROUP_LABELS, SALES_GROUP_TYPES, SALES_STATUS_LABELS, type SalesExportFilter } from '@/lib/exports/filters';
 import { dateRange } from '@/modules/inventory/services/movement-log.service';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
-import { CLP_FORMAT, DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader } from './excel';
+import { DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader } from './excel';
 
 /**
  * Boletas y demás documentos de venta de TODA la empresa (todas las bodegas y
@@ -337,9 +339,10 @@ export async function buildSalesWorkbook(companyId: string, filter: SalesExportF
 
   docs.getColumn('date').numFmt = DATETIME_FORMAT;
   lines.getColumn('date').numFmt = DATETIME_FORMAT;
-  for (const key of ['net', 'exempt', 'iva', 'total', 'paid']) docs.getColumn(key).numFmt = CLP_FORMAT;
+  const { baseCurrency } = await getCompanyMoneySettings(companyId);
+  applyMoneyColumns(docs, ['net', 'exempt', 'iva', 'total', 'paid'], baseCurrency);
   lines.getColumn('quantity').numFmt = QTY_FORMAT;
-  for (const key of ['unitPrice', 'subtotal', 'iva', 'total']) lines.getColumn(key).numFmt = CLP_FORMAT;
+  applyMoneyColumns(lines, ['unitPrice', 'subtotal', 'iva', 'total'], baseCurrency);
 
   const sheet = wb.addWorksheet('Resumen');
   sheet.columns = [
@@ -373,7 +376,7 @@ export async function buildSalesWorkbook(companyId: string, filter: SalesExportF
     });
     warning.font = { bold: true, color: { argb: 'FFB45309' } };
   }
-  for (const key of ['net', 'exempt', 'iva', 'total']) sheet.getColumn(key).numFmt = CLP_FORMAT;
+  applyMoneyColumns(sheet, ['net', 'exempt', 'iva', 'total'], baseCurrency);
 
   return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), documents, lines: lineCount, truncated };
 }

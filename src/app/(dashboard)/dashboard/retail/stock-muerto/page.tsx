@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CalendarClock, CircleDollarSign, Download, PackageSearch, Snail, Warehouse as WarehouseIcon } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { moduleEnabled } from '@/lib/auth/modules';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { KpiCard } from '@/components/ui/KpiCard';
@@ -38,6 +38,7 @@ const lastSale = (row: DeadStockRow) => (row.lastSaleAt ? dayTimeLabel(new Date(
  * su valor detenido (si el rol ve costos) y una sugerencia por producto.
  */
 export default async function DeadStockPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { formatCurrency } = await getBaseMoney();
   const params = await searchParams;
   const context = await getAuthContext();
   if (!moduleEnabled(context.features, 'hasDeadStock') || !can(context, 'retail:read')) return null;

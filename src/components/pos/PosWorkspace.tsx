@@ -7,7 +7,7 @@ import { getCurrentShiftAction, posHeartbeatAction } from '@/modules/pos/actions
 import PosTerminal from './PosTerminal';
 import CashPanel from './CashPanel';
 import ShiftHistoryPanel from './ShiftHistoryPanel';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { Button } from '@/components/ui/button';
 import { PosDesktopDownload } from './PosDesktopDownload';
 import { PosHardwareProvider } from './hardware/PosHardwareProvider';
@@ -43,6 +43,7 @@ interface Props {
  * normal consultar la caja a media venta.
  */
 export default function PosWorkspace(props: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const tabId = useId();
   const [tab, setTab] = useState<(typeof WORKSPACE_TABS)[number]>('terminal');

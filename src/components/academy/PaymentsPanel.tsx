@@ -8,13 +8,14 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { getAcademyPaymentSettingsAction, getPaymentBoardAction, listAcademyTransfersAction, listGroupsAction, reviewAcademyTransferAction, saveAcademyBankTransferInfoAction, setMonthPaidAction, shareAcademyPaymentLinkAction } from '@/modules/academy/actions/academy.actions';
 import type { AcademyPaymentSettings, AcademyTransferRow } from '@/modules/academy/services/academy-payment.service';
 import type { GroupRow, PaymentBoardRow } from '@/modules/academy/services/academy.service';
 import { currentPeriod, fieldClass, periodLabel } from './shared';
 
 export default function PaymentsPanel({ canWrite, canManage }: { canWrite: boolean; canManage: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [period, setPeriod] = useState(currentPeriod());
   const [groups, setGroups] = useState<GroupRow[]>([]);

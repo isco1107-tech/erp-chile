@@ -50,6 +50,7 @@ const ALL_FEATURES_ON: CompanyFeatureFlags = {
   hasIntelligence: true,
   hasDataAnalytics: true,
   hasDataScience: true,
+  hasMultiCurrency: true,
   hasSalesPipeline: true,
   hasPayroll: true,
   hasFixedAssets: true,

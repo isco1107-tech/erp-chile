@@ -16,7 +16,7 @@ import type { ProductWithStock } from '@/modules/inventory/services/products.ser
 import { deletePriceListAction, fillPriceListAction, savePriceListItemsAction, updatePriceListAction } from '@/modules/sales/actions/price-lists.actions';
 import type { PriceListDetail } from '@/modules/sales/services/price-lists.service';
 import { listDiscountPercent } from '@/modules/sales/pricing';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 /** Filas visibles a la vez: con catálogos grandes se busca, no se recorre. */
 const PAGE = 100;
@@ -39,6 +39,7 @@ function rowsFromList(list: PriceListDetail): Rows {
 }
 
 export default function PriceListEditor({ list, canWrite }: { list: PriceListDetail; canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [products, setProducts] = useState<ProductWithStock[]>([]);

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeftRight, Warehouse as WarehouseIcon } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { santiagoDateParts } from '@/lib/chile/timezone';
 import { describeRange, type RangePresetId } from '@/lib/exports/ranges';
 import { movementsQuery, readMovementsFilter, readRange, type ParamReader } from '@/lib/exports/filters';
@@ -24,6 +24,7 @@ const qty = (value: number) => value.toLocaleString('es-CL', { maximumFractionDi
  * ESE producto en ESA bodega, así que mezclarlas no confunde el saldo.
  */
 export async function MovementsExportPanel({ companyId, read, includeCosts }: { companyId: string; read: ParamReader; includeCosts: boolean }) {
+  const { formatCurrency } = await getBaseMoney();
   const today = santiagoDateParts(new Date());
   const filter = readMovementsFilter(read, today);
   const { preset } = readRange(read, today);

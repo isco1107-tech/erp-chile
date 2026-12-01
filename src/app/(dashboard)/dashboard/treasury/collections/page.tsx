@@ -2,7 +2,7 @@ import { AlarmClock, AlertOctagon, HandCoins, Wallet } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getDisplayMoney } from '@/modules/currency/money';
 import { emptyAging } from '@/lib/treasury/collections';
 import CollectionsClient from '@/components/treasury/CollectionsClient';
 import { getCollectionSettingsAction, getCollectionsOverviewAction } from '@/modules/treasury/actions/collections.actions';
@@ -11,6 +11,7 @@ export const metadata = { title: 'Cobranza' };
 
 export default async function CollectionsPage() {
   const context = await getAuthContext();
+  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features, context.baseCurrency);
   const [overview, settings] = await Promise.all([getCollectionsOverviewAction(), getCollectionSettingsAction()]);
   const data = overview.success ? overview.data : { totals: emptyAging(), customers: [], promisesDueToday: 0, brokenPromises: 0 };
   const { totals } = data;

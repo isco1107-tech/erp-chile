@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import {
   ignoreBankLineAction,
@@ -34,6 +34,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 function LineSummary({ line }: { line: ReconLineView }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <div className="rounded-md bg-muted/60 px-3 py-2 text-sm">
       <p className="truncate font-medium">{line.description}</p>
@@ -46,6 +47,7 @@ function LineSummary({ line }: { line: ReconLineView }) {
 
 /** Registra el cobro/pago que falta desde el movimiento, repartido en uno o varios documentos. */
 export function RegisterFromLineDialog({ line, onClose, onDone }: DialogProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const target = Math.abs(line.amount);
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState<OpenDocumentOption[]>([]);
@@ -168,6 +170,7 @@ export function RegisterFromLineDialog({ line, onClose, onDone }: DialogProps) {
 
 /** Concilia el movimiento contra uno o varios cobros/pagos ya registrados. */
 export function MatchManyDialog({ line, onClose, onDone }: DialogProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [candidates, setCandidates] = useState<OpenPaymentView[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);

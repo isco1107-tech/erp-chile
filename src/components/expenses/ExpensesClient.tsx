@@ -17,7 +17,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { Tone } from '@/components/ui/tone';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatShortDate } from '@/lib/intelligence/format';
 import {
   addExpenseItemAction,
@@ -66,6 +66,7 @@ function FlowStepper({ status }: { status: Status }) {
 }
 
 export function ExpensesClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const searchParams = useSearchParams();
   const confirm = useConfirm();

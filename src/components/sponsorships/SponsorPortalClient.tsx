@@ -9,7 +9,7 @@ import {
   SPONSORSHIP_STATUS_LABELS,
   SPONSORSHIP_TIER_LABELS,
 } from '@/modules/sponsorships/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import {
   IconCheck,
   PublicBadge,
@@ -40,6 +40,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
  * como una pantalla interna del ERP filtrada hacia afuera.
  */
 export default function SponsorPortalClient({ token }: { token: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [data, setData] = useState<SponsorshipPortalView | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);

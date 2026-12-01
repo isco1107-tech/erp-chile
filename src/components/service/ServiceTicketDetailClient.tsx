@@ -15,7 +15,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { allowedTransitions, canEditEstimate, estimateTotals, SERVICE_STATUS_LABELS } from '@/lib/service/tickets';
 import { cn } from '@/lib/utils';
 import {
@@ -83,6 +83,7 @@ interface Props {
 }
 
 export default function ServiceTicketDetailClient({ ticket, trackingUrl, technicians, warehouses, canWrite, canSell }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [transition, setTransition] = useState<ServiceTicketStatus | null>(null);

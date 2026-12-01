@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { deletePaymentPlanAction, listPaymentPlansAction } from '@/modules/payment-plans/actions/payment-plans.actions';
 import type { PaymentPlanWithRelations } from '@/modules/payment-plans/services/payment-plans.service';
 import { PAYMENT_PLAN_STATUS_LABELS, PAYMENT_PLAN_FREQUENCY_LABELS } from '@/modules/payment-plans/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const STATUS_TONE: Record<string, Tone> = {
   ACTIVE: 'info',
@@ -21,6 +21,7 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 export default function PaymentPlanListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [plans, setPlans] = useState<PaymentPlanWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);

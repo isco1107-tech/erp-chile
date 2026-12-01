@@ -39,6 +39,7 @@ import { toManualHints } from '@/modules/manual/hints';
 import { prisma } from '@/lib/prisma';
 import { APPS } from '@/lib/apps/registry';
 import { AppWindowMarker } from '@/components/apps/InstallApplication';
+import DisplayCurrencyScope from '@/components/currency/DisplayCurrencyScope';
 
 export const metadata = {
   title: { default: 'Panel', template: '%s · Aether ERP' },
@@ -98,6 +99,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const availableGroups = buildAvailableWorkspaceNav({
     permissions: context.permissions,
     features,
+    isChile: context.isChile,
   });
   const groups = applyDisabledNavItems(availableGroups, disabledNavItems);
   const visibleLinks = groups.flatMap((group) => group.links);
@@ -160,6 +162,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="theme-saas-light min-h-dvh bg-background text-foreground" style={brandThemeStyle}>
       <AppWindowMarker app="erp" />
       <ConfirmProvider>
+       <DisplayCurrencyScope companyId={context.companyId} features={features} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps}>
         <MobileNavProvider>
           <MobileNavDrawer>
             {/* Sidebar: única superficie oscura del tema claro, a propósito (acento de marca). */}
@@ -232,6 +235,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <CommandMenu
                 permissions={context.permissions}
                 features={features}
+                isChile={context.isChile}
                 disabledNavItems={disabledNavItems}
               />
               <div className="flex-1" />
@@ -258,6 +262,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </main>
           </MobileNavContent>
         </MobileNavProvider>
+       </DisplayCurrencyScope>
 
         {context.role === 'OWNER' && (
           <OnboardingWizard

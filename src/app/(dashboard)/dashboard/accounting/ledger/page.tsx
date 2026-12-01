@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BookMarked } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { listPostableAccounts } from '@/modules/accounting/services/books.service';
 import { getLedger } from '@/modules/accounting/services/ledger.service';
 import { parseAccountingPeriod } from '@/components/accounting/period';
@@ -15,7 +15,7 @@ import PrintButton from '@/components/PrintButton';
 export const metadata = { title: 'Libro Mayor' };
 
 /** Saldo con su naturaleza: "$1.250.000 D" (deudor) o "$80.000 A" (acreedor). */
-function balanceLabel(net: number): string {
+function balanceLabel(formatCurrency: (n: number) => string, net: number): string {
   if (net === 0) return formatCurrency(0);
   return `${formatCurrency(Math.abs(net))} ${net > 0 ? 'D' : 'A'}`;
 }
@@ -25,6 +25,7 @@ export default async function LedgerPage({
 }: {
   searchParams: Promise<{ year?: string; month?: string; account?: string }>;
 }) {
+  const { formatCurrency } = await getBaseMoney();
   const access = await checkPageAccess('accounting:view');
   if (access.denied) return <PageAccessNotice denied={access.denied} />;
   const session = access.context;
@@ -105,7 +106,7 @@ export default async function LedgerPage({
             <tbody className="tabular-nums">
               <tr className="border-b border-border bg-muted/20 text-muted-foreground">
                 <td colSpan={5} className="px-4 py-2">Saldo inicial</td>
-                <td className="px-4 py-2 text-right font-medium text-foreground">{balanceLabel(ledger.openingBalance)}</td>
+                <td className="px-4 py-2 text-right font-medium text-foreground">{balanceLabel(formatCurrency, ledger.openingBalance)}</td>
               </tr>
               {ledger.lines.length === 0 && (
                 <tr>
@@ -136,7 +137,7 @@ export default async function LedgerPage({
                     </td>
                     <td className="px-4 py-2 text-right">{line.debit ? formatCurrency(line.debit) : ''}</td>
                     <td className="px-4 py-2 text-right">{line.credit ? formatCurrency(line.credit) : ''}</td>
-                    <td className="px-4 py-2 text-right font-medium">{balanceLabel(line.runningBalance)}</td>
+                    <td className="px-4 py-2 text-right font-medium">{balanceLabel(formatCurrency, line.runningBalance)}</td>
                   </tr>
                 );
               })}
@@ -146,7 +147,7 @@ export default async function LedgerPage({
                 <td colSpan={3} className="px-4 py-2.5">Totales del período y saldo final</td>
                 <td className="px-4 py-2.5 text-right">{formatCurrency(periodDebit)}</td>
                 <td className="px-4 py-2.5 text-right">{formatCurrency(periodCredit)}</td>
-                <td className="px-4 py-2.5 text-right">{balanceLabel(ledger.closingBalance)}</td>
+                <td className="px-4 py-2.5 text-right">{balanceLabel(formatCurrency, ledger.closingBalance)}</td>
               </tr>
             </tfoot>
           </table>

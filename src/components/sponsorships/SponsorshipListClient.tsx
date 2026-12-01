@@ -16,7 +16,7 @@ import {
   SPONSORSHIP_TIER_LABELS,
 } from '@/modules/sponsorships/schema';
 import type { SponsorshipContractWithRelations } from '@/modules/sponsorships/services/sponsorships.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import DeleteSponsorshipContractButton from './DeleteSponsorshipContractButton';
 
 const PAYMENT_STATUS_LABEL: Record<string, string> = {
@@ -47,6 +47,7 @@ const selectClass =
  * (ícono azul) — un contrato mixto muestra ambos.
  */
 export default function SponsorshipListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [contracts, setContracts] = useState<SponsorshipContractWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);

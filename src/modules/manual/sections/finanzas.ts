@@ -175,6 +175,85 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: 'monedas-tipo-de-cambio',
+    key: 'hasMultiCurrency',
+    // Vive dentro de Tesorería: se documenta solo con los dos interruptores encendidos.
+    anyOfFeatures: ['hasTreasury'],
+    permission: 'treasury:read',
+    chapter: 'Finanzas',
+    title: 'Monedas y tipo de cambio',
+    summary:
+      'Un conversor entre las monedas del mundo y la moneda en que ves los montos de Tesorería. Los tipos de cambio se leen solos cada día de un proveedor público y puedes fijar el tuyo por moneda. Es una vista: lo guardado sigue en la moneda base de tu empresa (en Chile, pesos; el SII, el F29 y los DTE siempre en pesos).',
+    route: '/dashboard/treasury/currency',
+    screenshot: null,
+    topics: [
+      {
+        id: 'convertir-monedas',
+        title: 'Convertir un monto entre dos monedas',
+        steps: [
+          'Ve a Finanzas → Monedas y tipo de cambio.',
+          'En "Conversor" escribe el monto, elige la moneda en "De" y la moneda en "A". El botón de flechas las invierte.',
+          'Debajo ves el resultado con los decimales propios de la moneda de destino y el valor de una unidad.',
+        ],
+        tip: 'Si falta el tipo de cambio de una moneda, la pantalla lo avisa en vez de inventar un número.',
+      },
+      {
+        id: 'ver-tesoreria-en-otra-moneda',
+        title: 'Ver Tesorería en otra moneda',
+        steps: [
+          'En "Moneda de visualización" elige la moneda en "Ver los montos en".',
+          'Cuentas por cobrar y por pagar, flujo de caja, cobranza, bancos y cheques se muestran convertidos al tipo de cambio de hoy; arriba aparece un aviso con "Cambiar moneda".',
+          'Para volver, elige CLP · peso chileno.',
+        ],
+        tip: 'Los formularios de pago, las nóminas y la conciliación bancaria siguen en la moneda base de tu empresa para que cuadren con tu banco y tu contabilidad. La preferencia es solo tuya.',
+      },
+      {
+        id: 'pais-moneda-base',
+        title: 'Elegir el país, la moneda base y el impuesto de la empresa',
+        permission: 'settings:company',
+        steps: [
+          'Ve a Configuración → Perfil de Empresa y busca la tarjeta "País y moneda base".',
+          'Elige el "País" y la "Moneda base". Si el país es Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones; en cualquier otro país no existen.',
+          'Fuera de Chile escribe el "Nombre del impuesto a las ventas" (IVA, VAT…) y la "Tasa del impuesto (%)" de tu país, y presiona "Guardar país y moneda". En Chile el impuesto es el IVA del SII (19%) y no se edita.',
+        ],
+        tip: 'La moneda base se elige antes de registrar movimientos: una vez que hay documentos, pagos, asientos o productos con precio, ya no se puede cambiar. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
+      },
+      {
+        id: 'emitir-en-otra-moneda',
+        title: 'Emitir un documento en otra moneda',
+        permission: 'sales:write',
+        steps: [
+          'Ve a Ventas → Nueva venta y elige el tipo de documento (también sirve para cotizaciones). Las notas de crédito y débito se emiten siempre en la moneda base.',
+          'Debajo de "Forma de pago" aparece "Moneda del documento": elige la moneda. Los precios de las líneas se escriben en esa moneda (por ejemplo 12,50 dólares) y debajo del total ves "Total en" esa moneda.',
+          'Al emitir, el tipo de cambio de ese día queda congelado en el documento. El impuesto, los totales tributarios, el stock y la contabilidad se calculan y guardan en la moneda base de tu empresa; el documento impreso muestra además el total en la moneda original y el tipo de cambio.',
+        ],
+        tip: 'Si cambias la moneda con líneas ya escritas, los precios se reexpresan (misma plata en otra moneda). Si falta el tipo de cambio de la moneda, no se puede emitir: fíjalo en Monedas y tipo de cambio.',
+      },
+      {
+        id: 'cobrar-en-otra-moneda',
+        title: 'Cobrar o pagar en otra moneda',
+        permission: 'treasury:write',
+        steps: [
+          'En Cuentas por Cobrar (o por Pagar) abre "Registrar Abono / Pago" de un documento. Con Multimoneda aparece "Moneda del cobro" (o "del pago"); si el documento fue emitido en otra moneda, viene elegida esa.',
+          'Escribe el monto en esa moneda. Si pagas en la moneda del documento se valoriza al tipo de cambio que quedó congelado en él; si es otra moneda, al de hoy. Debajo ves a cuánto equivale en tu moneda base y el saldo que queda.',
+          'Presiona el botón de registrar. Al documento se le abona el equivalente en la moneda base, y el historial de pagos muestra además cuánto se pagó en la moneda original.',
+        ],
+        tip: 'Pagar exactamente el saldo en la moneda del documento lo deja pagado sin diferencias de redondeo. Por ahora no se calcula diferencia de cambio: el cobro en la moneda del documento se valoriza siempre a su tipo de cambio congelado.',
+      },
+      {
+        id: 'fijar-tipo-de-cambio',
+        title: 'Fijar tu propio tipo de cambio',
+        permission: 'treasury:write',
+        steps: [
+          'En la tabla "Tipos de cambio" busca la moneda y presiona "Fijar valor".',
+          'Escribe cuántas unidades de tu moneda base vale una unidad de esa moneda (por ejemplo, 1.050 pesos por dólar en una empresa chilena) y presiona "Guardar". Pasa a decir "Fijado por ti" y reemplaza al automático solo en tu empresa.',
+          '"Volver al automático" deshace el cambio. "Actualizar ahora" vuelve a pedir los tipos de cambio al proveedor.',
+        ],
+        tip: 'Los tipos de cambio automáticos son referenciales: confírmalos con tu banco antes de operar.',
+      },
+    ],
+  },
+  {
     id: 'presupuestos',
     key: 'hasBudgets',
     permission: 'budgets:read',

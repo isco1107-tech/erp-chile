@@ -9,7 +9,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, ChartLegendItem, ChartTooltip } from '@/components/ui/ChartCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { ProjectFinancialSummary } from '@/lib/services/projects';
 
 function formatCompactClp(value: number): string {
@@ -17,6 +17,7 @@ function formatCompactClp(value: number): string {
 }
 
 export function ProjectFinanceCharts({ summary }: { summary: ProjectFinancialSummary }) {
+  const { formatBase: formatCurrency } = useMoney();
   const totalIncome = summary.actualIncomeCash + summary.actualIncomeBarter;
   const incomeMix = [
     { name: 'Efectivo', value: summary.actualIncomeCash, color: 'var(--accent-foreground)' },

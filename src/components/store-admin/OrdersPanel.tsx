@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { PAYMENT_PROVIDER_INFO } from '@/lib/ecommerce/payment';
 import { cn } from '@/lib/utils';
 import { listStoreOrdersAction } from '@/modules/ecommerce/actions/store.actions';
@@ -37,6 +37,7 @@ export interface OrdersPanelProps {
 }
 
 export default function OrdersPanel({ siteId, canWrite, canFulfill, canManage, onStats }: OrdersPanelProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);

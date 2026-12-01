@@ -1,3 +1,4 @@
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import { prisma } from '@/lib/prisma';
 import { sendEmail } from '@/lib/email/mailer';
 import { buildBillingEmail } from '@/lib/email/templates';
@@ -77,6 +78,7 @@ export async function runBillingRemindersCron(now: Date = new Date()): Promise<{
         const kinds = claimed.map((c) => kindOf(c.stage));
         const kind = kinds.includes('OVERDUE') ? 'OVERDUE' : kinds.includes('DUE') ? 'DUE' : 'BEFORE';
         const mail = buildBillingEmail({
+          baseCurrency: await getCompanyBaseCurrency(company.id),
           kind,
           companyName: company.businessName,
           companyRut: company.rut,

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Download, PackageX, Scale, Store, Truck, Warehouse as WarehouseIcon } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { moduleEnabled } from '@/lib/auth/modules';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { santiagoDateParts } from '@/lib/chile/timezone';
 import { isAllowedBlobUrl } from '@/lib/security/blob-url';
 import { LIABILITY_STATES, LIABILITY_STATE_LABELS, SHRINKAGE_REASON_KEYS, isLiabilityState, resolvePeriod, type ShrinkageReasonKey } from '@/lib/inventory/shrinkage';
@@ -33,6 +33,7 @@ const reasonName = (key: ShrinkageReasonKey) => (key === 'NONE' ? 'Sin motivo' :
  * liquidación con cada productor sin discutir pérdida por pérdida.
  */
 export default async function ShrinkagePage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { formatCurrency } = await getBaseMoney();
   const params = await searchParams;
   const context = await getAuthContext();
   if (!moduleEnabled(context.features, 'hasShrinkageLiability') || !can(context, 'products:read')) return null;

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { sendPurchaseOrderAction, cancelPurchaseOrderAction } from '@/modules/purchases/actions/purchase-order.actions';
 import { createGoodsReceiptAction, cancelGoodsReceiptAction } from '@/modules/purchases/actions/goods-receipt.actions';
 import { listWarehousesAction } from '@/modules/inventory/actions/inventory.actions';
@@ -29,6 +29,7 @@ export default function PurchaseOrderDetailClient({
   order: PurchaseOrderWithRelations;
   initialReceipts: GoodsReceiptWithRelations[];
 }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const [receipts, setReceipts] = useState(initialReceipts);
