@@ -50,14 +50,22 @@ export async function issueSession(user: IssuableUser, req: Request): Promise<Ne
     sessionVersion: user.sessionVersion,
   });
 
+  // Cierra la sesión que esta persona tuviera en otro dispositivo (solo se
+  // permite uno) y registra la nueva. Si no se puede, NO se entra: un token sin
+  // su fila no sirve, y dejar pasar sin registrar saltaría la política.
   if (user.companyId) {
-    await recordSession({
-      userId: user.id,
-      companyId: user.companyId,
-      token,
-      userAgent: req.headers.get('user-agent'),
-      ipAddress: getClientIp(req.headers),
-    });
+    try {
+      await recordSession({
+        userId: user.id,
+        companyId: user.companyId,
+        token,
+        userAgent: req.headers.get('user-agent'),
+        ipAddress: getClientIp(req.headers),
+      });
+    } catch (error) {
+      captureException(error, { module: 'auth', companyId: user.companyId, userId: user.id, extra: { reason: 'issueSession-recordSession' } });
+      return NextResponse.json({ success: false, error: 'No se pudo iniciar sesión. Intenta de nuevo' }, { status: 500 });
+    }
   }
 
   // Si la consulta falla, se entra igual a la empresa hogar: el selector de

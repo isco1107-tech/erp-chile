@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 import { ERP_ENTRY_COOKIE, ERP_ENTRY_COOKIE_OPTIONS } from './entry-preference';
@@ -40,6 +41,10 @@ export async function createSessionToken(user: {
   const token = await new SignJWT({ ...user, userId: user.id, purpose: 'session' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
+    // Id único por emisión: sin él, dos logins de la misma persona en el mismo
+    // segundo producirían el MISMO token (mismo payload e `iat`), y la fila de
+    // sesión se identifica por el hash del token.
+    .setJti(randomUUID())
     .setExpirationTime('8h')
     .sign(key);
   return token;

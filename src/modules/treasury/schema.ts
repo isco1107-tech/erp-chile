@@ -20,6 +20,11 @@ export const registerPaymentSchema = z.object({
   bankAccount: z.string().optional(),
   /** Cuenta bancaria propia por la que entra o sale (para conciliar). */
   bankAccountId: z.string().optional(),
+  /**
+   * Línea de presupuesto (módulo `hasBudgets`) a la que se carga un pago a
+   * proveedor. Los cobros la ignoran: una línea es siempre de gasto.
+   */
+  budgetLineId: z.string().trim().min(1).max(40).optional(),
   notes: z.string().optional(),
 });
 

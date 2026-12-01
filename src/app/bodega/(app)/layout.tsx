@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Lock } from 'lucide-react';
-import { AuthError, IpNotAllowedError, TenantInactiveError, can, getAuthContext } from '@/lib/auth/guards';
+import { AuthError, IpNotAllowedError, SessionDisplacedError, TenantInactiveError, can, getAuthContext } from '@/lib/auth/guards';
 
 export default async function BodegaLayout({ children }: { children: React.ReactNode }) {
   let allowed = true;
@@ -11,6 +11,7 @@ export default async function BodegaLayout({ children }: { children: React.React
   } catch (error) {
     if (error instanceof TenantInactiveError) redirect('/suspended');
     if (error instanceof IpNotAllowedError) redirect('/login?reason=ip');
+    if (error instanceof SessionDisplacedError) redirect('/bodega/ingresar?reason=displaced');
     if (error instanceof AuthError) redirect('/bodega/ingresar');
     throw error;
   }

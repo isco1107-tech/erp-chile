@@ -518,6 +518,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Cuadraturas', 'Compara cada saldo contable con su fuente operativa: si algo no cuadra, hay un error real que revisar.'),
     ],
   },
+  'accounting-closing': {
+    title: 'Cierre de mes',
+    steps: [
+      header('Cerrar el mes contable', 'Un mes cerrado no admite asientos nuevos y su F29 queda congelado con la tasa de PPM del día del cierre.'),
+      note('Próximo mes por cerrar', 'Los meses se cierran en orden. Revisa el F29 que se va a congelar y presiona "Cerrar" con el nombre del mes.'),
+      note('Reabrir', 'Solo se reabre el último mes cerrado, con "Reabrir" y un motivo que queda en la bitácora. Al reabrir, el F29 vuelve a calcularse.'),
+    ],
+  },
   'data-analytics': {
     title: 'Data Analytics',
     steps: [
@@ -884,6 +892,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Carga tu CAF', 'Sube el XML que entrega el SII con el rango de folios para cada tipo de documento.'),
       note('Folio y timbre automáticos', 'Cada documento toma su folio del rango y se timbra solo. Sin CAF, la numeración es interna y sin validez tributaria.'),
       note('Que no se agoten', 'Revisa cuántos quedan y crea una automatización que te avise.'),
+      note('Envío al SII', 'Carga el certificado digital, elige el ambiente y la resolución, y decide si cada factura se envía al emitirla.'),
     ],
   },
   automation: {

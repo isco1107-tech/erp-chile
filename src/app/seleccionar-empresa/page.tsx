@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { ERP_ENTRY_COOKIE, entryDestination } from '@/lib/auth/entry-preference';
 import { redirect } from 'next/navigation';
 import { Building2 } from 'lucide-react';
-import { getAuthContext, AuthError, IpNotAllowedError, TenantInactiveError } from '@/lib/auth/guards';
+import { getAuthContext, AuthError, IpNotAllowedError, SessionDisplacedError, TenantInactiveError } from '@/lib/auth/guards';
 import { listAccessibleCompanies, selectableCount } from '@/lib/auth/accessible-companies';
 import { AuthCard, AuthCardHeader, AuthShell } from '@/components/auth/AuthShell';
 import { CompanyPicker } from '@/components/auth/CompanyPicker';
@@ -23,6 +23,7 @@ export default async function SelectCompanyPage() {
   } catch (error) {
     if (error instanceof TenantInactiveError) redirect('/suspended');
     if (error instanceof IpNotAllowedError) redirect('/login?reason=ip');
+    if (error instanceof SessionDisplacedError) redirect('/login?reason=displaced');
     if (error instanceof AuthError) redirect('/login');
     throw error;
   }

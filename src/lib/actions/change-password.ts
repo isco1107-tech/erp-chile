@@ -2,7 +2,7 @@
 
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { getAuthContext, authErrorMessage } from '@/lib/auth/guards';
 import { prisma } from '@/lib/prisma';
 import { createSessionToken, setSessionCookieServer } from '@/lib/auth/session';
@@ -63,17 +63,21 @@ export async function completeForcedPasswordChangeAction(input: unknown): Promis
       companyName: context.companyName,
       sessionVersion: updated.sessionVersion,
     });
-    await setSessionCookieServer(token);
     if (updated.companyId) {
       const headerList = await headers();
+      // Es el mismo dispositivo reemitiendo su sesión: `replacesToken` evita que
+      // se cuente como "otro dispositivo desplazado". La cookie va DESPUÉS de
+      // registrar: un token sin su fila no serviría (y `recordSession` lanza).
       await recordSession({
         userId: updated.id,
         companyId: updated.companyId,
         token,
         userAgent: headerList.get('user-agent'),
         ipAddress: getClientIp(headerList),
+        replacesToken: (await cookies()).get('session')?.value,
       });
     }
+    await setSessionCookieServer(token);
 
     await createAuditLog({
       companyId: context.companyId,

@@ -98,6 +98,9 @@ export default function SessionsClient() {
 
   return (
     <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        Cada usuario solo puede tener un dispositivo activo: al iniciar sesión en otro, el anterior se cierra solo.
+      </p>
       {scope === 'company' && (
         <p className="text-xs text-muted-foreground">
           Ves las sesiones activas de toda la empresa. Solo puedes cerrar las tuyas.

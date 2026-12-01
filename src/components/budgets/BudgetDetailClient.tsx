@@ -18,6 +18,13 @@ import {
 import { BUDGET_STATUS_LABELS } from '@/modules/budgets/schema';
 import type { BudgetVsActual } from '@/modules/budgets/services/budgets.service';
 import { formatCurrency } from '@/lib/chile/tax';
+import UnassignedSpendingPanel from './UnassignedSpendingPanel';
+
+/** Desviación con signo delante del peso: `+$120.000` sobre lo planificado, `−$80.000` disponible. */
+function formatDeviation(deviation: number): string {
+  if (deviation === 0) return formatCurrency(0);
+  return `${deviation > 0 ? '+' : '−'}${formatCurrency(Math.abs(deviation))}`;
+}
 
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: 'neutral',
@@ -103,15 +110,16 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
           <div>
             <h2 className="text-lg font-bold">{data.budget.name}</h2>
             <p className="text-muted-foreground">
-              {new Date(data.budget.periodStart).toLocaleDateString('es-CL')} —{' '}
-              {new Date(data.budget.periodEnd).toLocaleDateString('es-CL')}
+              {/* Fechas de calendario guardadas a medianoche UTC: se muestran en UTC para no correr un día. */}
+              {new Date(data.budget.periodStart).toLocaleDateString('es-CL', { timeZone: 'UTC' })} —{' '}
+              {new Date(data.budget.periodEnd).toLocaleDateString('es-CL', { timeZone: 'UTC' })}
             </p>
             {data.budget.notes && <p className="mt-1 text-xs text-muted-foreground">{data.budget.notes}</p>}
           </div>
           <StatusBadge tone={STATUS_TONE[data.budget.status] ?? 'neutral'}>{BUDGET_STATUS_LABELS[data.budget.status]}</StatusBadge>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 rounded border border-border p-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 rounded border border-border p-3 sm:grid-cols-4">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Total planificado</p>
             <p className="text-base font-semibold">{formatCurrency(data.totals.plannedAmount)}</p>
@@ -123,11 +131,19 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
           <div>
             <p className="text-xs font-medium text-muted-foreground">Desviación</p>
             <p className={`text-base font-semibold ${data.totals.deviation > 0 ? 'text-destructive' : 'text-success'}`}>
-              {data.totals.deviation > 0 ? '+' : ''}
-              {formatCurrency(data.totals.deviation)}
+              {formatDeviation(data.totals.deviation)}
             </p>
           </div>
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Ejecutado</p>
+            <p className="text-base font-semibold">{data.totals.executionPercent === null ? '—' : `${data.totals.executionPercent}%`}</p>
+          </div>
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          El gasto real suma los pagos cargados a cada línea (al registrar un pago a proveedor, o desde «Gastos del período sin
+          línea») y las rendiciones reembolsadas con su línea. Un pago reversado (cheque protestado o anulado) se descuenta solo.
+        </p>
 
         <div>
           <div className="mb-3 flex items-center justify-between">
@@ -180,7 +196,7 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
                 </thead>
                 <tbody>
                   {data.lines.map((line) => {
-                    const percent = line.plannedAmount > 0 ? Math.min(Math.round((line.actualAmount / line.plannedAmount) * 100), 100) : 0;
+                    const percent = Math.max(0, Math.min(line.executionPercent ?? 0, 100));
                     const overBudget = line.deviation > 0;
                     return (
                       <tr key={line.id} className="border-t border-border hover:bg-muted/20">
@@ -189,17 +205,26 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
                           {line.notes && <p className="text-xs text-muted-foreground">{line.notes}</p>}
                         </td>
                         <td className="px-3 py-2 text-right">{formatCurrency(line.plannedAmount)}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(line.actualAmount)}</td>
+                        <td className="px-3 py-2 text-right">
+                          <p>{formatCurrency(line.actualAmount)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {line.movementCount === 0 ? 'Sin movimientos' : `${line.movementCount} ${line.movementCount === 1 ? 'movimiento' : 'movimientos'}`}
+                          </p>
+                        </td>
                         <td className={`px-3 py-2 text-right font-medium ${overBudget ? 'text-destructive' : 'text-success'}`}>
-                          {overBudget ? '+' : ''}
-                          {formatCurrency(line.deviation)}
+                          {formatDeviation(line.deviation)}
                         </td>
                         <td className="px-3 py-2">
-                          <div className="h-2 w-32 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={`h-full rounded-full ${overBudget ? 'bg-destructive' : 'bg-success'}`}
-                              style={{ width: `${percent}%` }}
-                            />
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-32 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className={`h-full rounded-full ${overBudget ? 'bg-destructive' : 'bg-success'}`}
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {line.executionPercent === null ? '—' : `${line.executionPercent}%`}
+                            </span>
                           </div>
                         </td>
                         {canWrite && (
@@ -224,6 +249,14 @@ export default function BudgetDetailClient({ initialData, canWrite }: Props) {
             </div>
           )}
         </div>
+
+        {canWrite && data.budget.status !== 'CLOSED' && (
+          <UnassignedSpendingPanel
+            budgetId={data.budget.id}
+            lines={data.lines.map((line) => ({ id: line.id, category: line.category }))}
+            onAssigned={reload}
+          />
+        )}
       </div>
 
       <ConfirmDialog

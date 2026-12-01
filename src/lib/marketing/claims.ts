@@ -30,7 +30,7 @@ export const CLAIM_GUARDRAILS: readonly ClaimGuardrail[] = [
     tema: 'SII',
     nivel: 'bloquea',
     regla: 'No decir que Aether envía documentos al SII, que está conectado o integrado con el SII, ni que reemplaza al portal del SII.',
-    porQue: 'Aether timbra con el CAF y genera el XML del DTE, pero la firma con el certificado digital y el envío al SII todavía no existen (el propio landing lo dice).',
+    porQue: 'Aether ya firma y envía facturas, notas y guías al SII con el certificado de la empresa, pero las boletas no se envían y el flujo no ha pasado por la certificación del SII con una empresa real: hasta entonces no se promociona.',
     patrones: [/\benvi\w*\s+(?:\w+\s+){0,3}al\s+sii\b/, /\b(?:conectad|integrad|sincronizad)\w*\s+(?:directamente\s+)?(?:con|al)\s+(?:el\s+)?sii\b/, /\breemplaz\w*\s+(?:\w+\s+){0,3}(?:portal|pagina)\s+del\s+sii\b/],
   },
   {

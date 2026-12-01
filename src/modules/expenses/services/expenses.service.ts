@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { formatRut } from '@/lib/chile/rut';
 import { startOfMonthSantiago } from '@/lib/chile/timezone';
 import { postExpenseReimbursementEntry } from '@/modules/accounting/posting-rules/expenses-posting';
+import { resolveOpenBudgetLineId } from '@/modules/budgets/services/budgets.service';
 import type { ExpenseItemInput, ExpenseReportInput, ExpenseReviewInput } from '../schema';
 
 /**
@@ -30,6 +31,7 @@ const reportInclude = {
   submittedBy: { select: { id: true, name: true } },
   reviewedBy: { select: { name: true } },
   project: { select: { id: true, name: true } },
+  budgetLine: { select: { category: true, budget: { select: { name: true } } } },
   _count: { select: { items: true } },
 } satisfies Prisma.ExpenseReportInclude;
 
@@ -133,11 +135,17 @@ export async function reviewReport(companyId: string, reviewerId: string, report
   if (result.count === 0) throw new Error('La rendición ya no está esperando revisión');
 }
 
-export async function reimburseReport(companyId: string, reportId: string, reference: string | undefined): Promise<void> {
+export async function reimburseReport(
+  companyId: string,
+  reportId: string,
+  reference: string | undefined,
+  budgetLineId?: string
+): Promise<void> {
   await prisma.$transaction(async (tx) => {
+    const lineId = await resolveOpenBudgetLineId(tx, companyId, budgetLineId);
     const result = await tx.expenseReport.updateMany({
       where: { id: reportId, companyId, status: 'APPROVED' },
-      data: { status: 'REIMBURSED', reimbursedAt: new Date(), reimbursementReference: reference ?? null },
+      data: { status: 'REIMBURSED', reimbursedAt: new Date(), reimbursementReference: reference ?? null, budgetLineId: lineId ?? null },
     });
     if (result.count === 0) throw new Error('Solo se pueden reembolsar rendiciones aprobadas');
 

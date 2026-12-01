@@ -205,12 +205,12 @@ export const INICIO_SECTIONS: ManualSection[] = [
       },
       {
         id: 'dispositivos-activos',
-        title: 'Cerrar sesiones abiertas en otros dispositivos',
+        title: 'Un solo dispositivo activo por usuario',
         route: '/dashboard/settings/sessions',
         steps: [
-          'Ve a Configuración → Dispositivos Activos: cada fila es un inicio de sesión vigente, con su navegador y última actividad.',
-          'Si no reconoces uno, ciérralo: ese dispositivo se desconecta de inmediato.',
-          'Si sospechas que alguien entró a tu cuenta, cierra todas las sesiones, cambia tu contraseña y activa la verificación en dos pasos.',
+          'Cada usuario solo puede tener un dispositivo activo: al iniciar sesión en otro computador o teléfono, la sesión anterior se cierra sola y esa pantalla vuelve al inicio de sesión con un aviso.',
+          'Ve a Configuración → Dispositivos Activos para ver el dispositivo con la sesión vigente, con su navegador y última actividad.',
+          'Si tu sesión se cierra sin que hayas entrado en otro dispositivo, alguien más está usando tu cuenta: cambia tu contraseña, activa la verificación en dos pasos y avisa al administrador de tu empresa.',
         ],
       },
       {

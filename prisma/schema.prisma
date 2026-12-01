@@ -138,8 +138,8 @@ model Company {
   productSuppliers          ProductSupplier[]
   supplierPortalAccesses    SupplierPortalAccess[]
   hermesLink                HermesLink?
-  sellerSettlements    SellerSettlement[]
-  sellerSettlementLines SellerSettlementLine[]
+  sellerSettlements         SellerSettlement[]
+  sellerSettlementLines     SellerSettlementLine[]
   bankAccounts              BankAccount[]
   bankStatements            BankStatement[]
   bankStatementLines        BankStatementLine[]
@@ -261,6 +261,7 @@ model Company {
   messages                  Message[]
   messageAttachments        MessageAttachment[]
   dteCafs                   DteCaf[]
+  dteCertificates           DteCertificate[]
   workflowRules             WorkflowRule[]
   workflowExecutions        WorkflowExecution[]
   workflowNotifications     WorkflowNotification[]
@@ -387,6 +388,7 @@ model User {
   /// CAF que este usuario cargó — queda trazado quién habilitó cada rango de
   /// folios, que es una acción tributariamente sensible.
   uploadedDteCafs                  DteCaf[]
+  uploadedDteCertificates          DteCertificate[]
   createdWorkflowRules             WorkflowRule[]
   cashMovements                    CashMovement[]
   approvedAgentTasks               AgentTask[]
@@ -435,10 +437,22 @@ model UserSession {
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
   revokedAt  DateTime?
+  /// Por qué se cerró: `DISPLACED` = otro inicio de sesión de la misma persona
+  /// tomó su lugar (sesión única por usuario, ver `recordSession`); `REPLACED`
+  /// = el mismo dispositivo la reemitió (cambio de empresa o de contraseña).
+  /// `null` = cierre manual (salir, "Dispositivos activos", orden de la
+  /// Supersuite). Solo sirve para explicarle el motivo a quien la perdió.
+  revokedReason String?
   expiresAt  DateTime
 
   pushSubscriptions PushSubscription[]
 
+  // SESIÓN ÚNICA POR USUARIO: la base además tiene un índice único PARCIAL
+  // `UserSession_one_live_per_user` (userId) WHERE revokedAt IS NULL, creado
+  // a mano en la migración 20261201140000 porque Prisma no sabe expresarlo
+  // (mismo caso que `DteCertificate_one_current_per_company`). Es la última
+  // barrera: aunque un código nuevo olvidara cerrar la sesión anterior, la
+  // base se niega a tener dos vivas.
   @@index([userId, revokedAt])
   @@index([companyId])
 }
@@ -663,38 +677,38 @@ model CompanyFeatures {
 }
 
 model CompanySettings {
-  id                         String       @id @default(cuid())
-  companyId                  String       @unique
-  company                    Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  industryType               IndustryType @default(COMMERCE)
-  allowNegativeStock         Boolean      @default(false)
-  ppmRateBasisPoints         Int          @default(100)
+  id                            String          @id @default(cuid())
+  companyId                     String          @unique
+  company                       Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  industryType                  IndustryType    @default(COMMERCE)
+  allowNegativeStock            Boolean         @default(false)
+  ppmRateBasisPoints            Int             @default(100)
   /// Retención de honorarios (2ª categoría) en basis points. Sube ~0.75pp cada
   /// año por cronograma legal (Ley 21.133): 1375 = 13.75% fue el valor de
   /// 2024; el default se actualiza periódicamente, revisar vigencia anual.
-  honorariumRetentionBps     Int          @default(1525)
-  fiscalYear                 Int          @default(2026)
+  honorariumRetentionBps        Int             @default(1525)
+  fiscalYear                    Int             @default(2026)
   /// Cobranza automática: si está activa, el cron diario manda un
   /// recordatorio por documento en cada hito (días respecto del vencimiento;
   /// negativo = antes de vencer).
-  collectionRemindersEnabled Boolean      @default(false)
-  collectionReminderDays     Int[]        @default([])
+  collectionRemindersEnabled    Boolean         @default(false)
+  collectionReminderDays        Int[]           @default([])
   /// Remuneraciones · Ola 4: organismo del seguro de accidentes (Ley 16.744)
   /// de la empresa: `ISL`, `ACHS`, `MUSEG` o `IST`. `null` = ISL.
-  payrollMutualCode          String?
+  payrollMutualCode             String?
   /// Restringe el login (contraseña Y 2FA) a IPs o rangos CIDR configurados.
   /// `false` por defecto: activarlo sin haber agregado la propia IP a la
   /// lista deja a toda la empresa (incluido el Dueño) sin poder entrar.
-  ipAllowlistEnabled         Boolean      @default(false)
+  ipAllowlistEnabled            Boolean         @default(false)
   /// Cada entrada es una IPv4 exacta ("203.0.113.5") o un rango CIDR
   /// ("203.0.113.0/24"). Ver src/lib/auth/ip-allowlist.ts.
-  ipAllowlist                String[]     @default([])
+  ipAllowlist                   String[]        @default([])
   /// CLP entero. `null` = sin umbral configurado (ninguna compra requiere
   /// aprobación). Compras emitidas por sobre este monto quedan `PENDING` en
   /// vez de emitirse directo — ver `PurchaseDocument.approvalStatus`.
-  purchaseApprovalThreshold  Int?
+  purchaseApprovalThreshold     Int?
   /// Token único para la suscripción de eventos y cumpleaños en Google Calendar
-  calendarSyncToken          String?      @unique
+  calendarSyncToken             String?         @unique
   /// Token único para que una automatización externa (n8n, Zapier, un script
   /// propio) llame `POST /api/webhooks` en nombre de esta empresa —
   /// `Authorization: Bearer <token>`. El token ES la identidad de la empresa
@@ -702,71 +716,82 @@ model CompanySettings {
   /// NUNCA se acepta del payload que manda el cliente, siempre se resuelve
   /// buscando este token. `null` hasta que alguien lo genera desde
   /// Configuración → Empresa.
-  n8nWebhookSecret           String?      @unique
+  n8nWebhookSecret              String?         @unique
   /// Texto libre con los datos de transferencia (banco, tipo de cuenta,
   /// número, titular, RUT) que se muestra al comprador en los flujos públicos
   /// de pago manual (entradas, votación) — no hay pasarela de pago integrada,
   /// así que el comprador transfiere fuera del sistema y el staff confirma.
-  bankTransferInfo           String?
-  academyBankTransferInfo    String?
+  bankTransferInfo              String?
+  academyBankTransferInfo       String?
   /// Integración con la API del SII para esta empresa. Almacena la
   /// configuración específica del cliente (endpoint, key y secret), sin
   /// compartir la credencial entre empresas.
-  siiApiEnabled              Boolean      @default(false)
-  siiApiBaseUrl              String?
-  siiApiKey                  String?
-  siiApiSecret               String?
+  siiApiEnabled                 Boolean         @default(false)
+  siiApiBaseUrl                 String?
+  siiApiKey                     String?
+  siiApiSecret                  String?
+  /// Envío de DTE al SII. Ambiente donde está autorizada la empresa: se guarda,
+  /// nunca se deduce (certificación y producción son servidores distintos).
+  /// `null` = aún no configurado: no se envía nada.
+  siiEnvironment                SiiEnvironment?
+  /// Resolución que autoriza a la empresa como emisor electrónico, para la
+  /// carátula del EnvioDTE (en certificación: la fecha y número 0).
+  siiResolutionDate             String?
+  siiResolutionNumber           Int?
+  /// Enviar al SII apenas se emite (después de confirmar la venta, nunca dentro
+  /// de su transacción). Apagado, se envía desde el documento o el cron diario.
+  siiAutoSend                   Boolean         @default(false)
   /// Ítems del menú lateral que la empresa decidió apagar (ids estables de
   /// `src/lib/navigation/workspace-nav.ts`). Es configuración del espacio de
   /// trabajo, no un control de acceso: los permisos siguen en los guards.
-  disabledNavItems           String[]     @default([])
+  disabledNavItems              String[]        @default([])
   /// Token del portal público de pago de cuotas (`/pagar/[token]`). Mismo
   /// patrón que `calendarSyncToken`: el token resuelve la empresa, el
   /// visitante nunca manda un `companyId`. `null` hasta que alguien comparte
   /// el portal desde Cuotas & Mensualidades.
-  installmentPortalToken     String?      @unique
+  installmentPortalToken        String?         @unique
   /// Token del formulario público de solicitudes de derechos sobre datos
   /// personales (`/derechos/[token]`). Mismo patrón que `installmentPortalToken`:
   /// el token resuelve la empresa, el visitante nunca manda un `companyId`.
-  privacyPortalToken         String?      @unique
+  privacyPortalToken            String?         @unique
   /// Token del formulario público de inscripción a la academia
   /// (`/academia/inscripcion/[token]`). El token resuelve la empresa; el
   /// visitante nunca manda un `companyId`.
-  academyEnrollmentToken     String?      @unique
+  academyEnrollmentToken        String?         @unique
   /// Inscripciones del link público: `true` crea la ficha de la alumna al
   /// instante (queda igual en el historial de Inscripciones, como aprobada);
   /// `false` (por defecto) la deja pendiente hasta que el equipo la revise.
-  academyAutoApproveEnrollments Boolean   @default(false)
+  academyAutoApproveEnrollments Boolean         @default(false)
   /// API key de la cuenta de cobro de Khipu de ESTA empresa, cifrada con
   /// AES-256-GCM (`src/lib/payments/crypto.ts`). Decide a qué cuenta llega el
   /// dinero, por eso solo se edita con `settings:company`. El nombre termina
   /// en "Credential" para que el respaldo lo excluya por patrón.
-  khipuApiCredential         String?
+  khipuApiCredential            String?
   /// API key de Brevo de ESTA empresa, cifrada con AES-256-GCM
   /// (`src/lib/integrations/crypto.ts`). Con ella el correo de la empresa
   /// (invitaciones, cobranza, comprobantes, automatizaciones) sale por su
   /// propia cuenta y remitente. `null` = se usa la cuenta de la plataforma.
-  brevoApiCredential         String?
+  brevoApiCredential            String?
   /// Remitente verificado en Brevo (nombre y dirección). Brevo solo envía
   /// desde direcciones verificadas, así que se comprueba al guardar.
-  emailFromName              String?
-  emailFromAddress           String?
+  emailFromName                 String?
+  emailFromAddress              String?
   /// Token de la API de ZapSign de ESTA empresa (contratos de candidatas),
   /// cifrado igual que la de Brevo. `null` = cuenta de la plataforma.
-  zapsignApiCredential       String?
+  zapsignApiCredential          String?
   /// `true` apunta al sandbox de ZapSign (no envía correos reales).
-  zapsignSandbox             Boolean      @default(false)
+  zapsignSandbox                Boolean         @default(false)
   /// Interruptor de la empresa (OWNER/ADMIN, `settings:company`) para el
   /// conector MCP — ver `McpPersonalToken`. `false` por defecto: nadie puede
   /// generarse un token personal hasta que la empresa lo habilite, porque
   /// conectar una IA personal saca datos de la empresa hacia la cuenta de
   /// Anthropic/OpenAI de esa persona, fuera del control de la empresa.
-  mcpConnectorEnabled        Boolean      @default(false)
+  mcpConnectorEnabled           Boolean         @default(false)
   /// Formato de las etiquetas de balanza que lee el POS: largo del PLU y, por
   /// prefijo (20–29), si el valor es peso en gramos o precio en pesos. JSON
   /// validado con `scaleLabelFormatSchema` al guardar y al leer; `null` = el POS
   /// no interpreta etiquetas de balanza. Ver `src/lib/pos/scale-label.ts`.
-  scaleLabelFormat           Json?
+  scaleLabelFormat              Json?
   /// Dominio que la empresa ya compró (ej. `miempresa.cl`, minúsculas y sin
   /// `www.`) y con el que se publican por defecto sus páginas nuevas: cada
   /// certamen, sitio web, tienda o academia que se crea nace en
@@ -774,9 +799,9 @@ model CompanySettings {
   /// base: cada página guarda su propio dominio (`customDomain`) y una página con
   /// dominio comprado aparte lo conserva. Único en la plataforma. `null` = las
   /// páginas nacen en la dirección de la plataforma. Ver `src/lib/hosting/default-domain.ts`.
-  defaultDomain              String?      @unique
-  createdAt                  DateTime     @default(now())
-  updatedAt                  DateTime     @updatedAt
+  defaultDomain                 String?         @unique
+  createdAt                     DateTime        @default(now())
+  updatedAt                     DateTime        @updatedAt
 }
 
 /// Ajustes de Métricas de retail, 1:1 con la empresa. Sin fila = valores de
@@ -856,6 +881,16 @@ model TaxPeriod {
   /// período — obligación separada del IVA/PPM, NO se suma a `determinedTax`.
   /// Ver src/lib/chile/f29.ts.
   honorariumRetentionAmount Int      @default(0)
+  /// Ventas netas + exentas del período (base del PPM). Se guarda para poder
+  /// devolver el F29 congelado sin recalcular nada.
+  netSales                  Int       @default(0)
+  /// Tasa de PPM (puntos base) con la que se calculó `ppmAmount`. Sin ella,
+  /// recalcular un mes pasado usaba la tasa ACTUAL de `CompanySettings`.
+  ppmRateBasisPoints        Int?
+  /// Cuándo quedó congelado: al cerrar el período contable del mes
+  /// (`closeAccountingPeriod`). Congelado, `calculateAndStoreF29` devuelve lo
+  /// guardado y no recalcula; reabrir el período lo descongela.
+  frozenAt                  DateTime?
   calculatedAt              DateTime @default(now())
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
@@ -985,13 +1020,13 @@ model Contact {
   /// Seller de consignación: pone productos a la venta y la mercadería sigue
   /// siendo suya hasta que se vende. No es proveedor (a un proveedor se le
   /// compra); una misma persona puede ser ambas cosas.
-  isConsignor               Boolean                 @default(false)
+  isConsignor               Boolean                    @default(false)
   /// Comisión por defecto de la empresa sobre lo que vende este seller, en
   /// puntos base (1500 = 15 %). Obligatoria si `isConsignor`.
   consignmentCommissionBps  Int?
   /// Productos en consignación de este seller.
-  consignedProducts         Product[]               @relation("ProductConsignor")
-  sellerSettlements    SellerSettlement[] @relation("ConsignmentSettlementConsignor")
+  consignedProducts         Product[]                  @relation("ProductConsignor")
+  sellerSettlements         SellerSettlement[]         @relation("ConsignmentSettlementConsignor")
   /// Portal del cliente (`/cliente/[token]`): se guarda solo el hash SHA-256
   /// del enlace; el enlace en claro se muestra una vez al generarlo.
   portalTokenHash           String?                    @unique
@@ -1051,74 +1086,74 @@ model Warehouse {
 }
 
 model Product {
-  id                   String                     @id @default(cuid())
-  companyId            String
-  company              Company                    @relation(fields: [companyId], references: [id])
-  categoryId           String?
-  category             Category?                  @relation(fields: [categoryId], references: [id])
-  sku                  String
-  name                 String
-  description          String?
-  unit                 String                     @default("UN")
-  isTrackable          Boolean                    @default(true)
+  id                       String                     @id @default(cuid())
+  companyId                String
+  company                  Company                    @relation(fields: [companyId], references: [id])
+  categoryId               String?
+  category                 Category?                  @relation(fields: [categoryId], references: [id])
+  sku                      String
+  name                     String
+  description              String?
+  unit                     String                     @default("UN")
+  isTrackable              Boolean                    @default(true)
   /// Producto exento de IVA. Sin este campo el POS no tenía forma de saberlo y
   /// cobraba 19% sobre todo, sobrecobrando al cliente y distorsionando el F29.
-  isExempt             Boolean                    @default(false)
-  costPricePMP         Float                      @default(0)
-  netPrice             Int                        @default(0)
-  grossPrice           Int                        @default(0)
-  minStock             Int                        @default(0)
+  isExempt                 Boolean                    @default(false)
+  costPricePMP             Float                      @default(0)
+  netPrice                 Int                        @default(0)
+  grossPrice               Int                        @default(0)
+  minStock                 Int                        @default(0)
   /// Código de barras principal (EAN-13, UPC o interno). Único por empresa.
-  barcode              String?
+  barcode                  String?
   /// PLU de balanza: el número con que la balanza imprime la etiqueta de peso o
   /// precio variable (EAN-13 que empieza con 20–29). Solo dígitos y sin ceros a
   /// la izquierda (`scaleCodeKey`). Único por empresa. Ver `src/lib/pos/scale-label.ts`.
-  scaleCode            String?
-  brand                String?
+  scaleCode                String?
+  brand                    String?
   /// Foto del producto (Blob), para catálogo, POS y etiquetas.
-  imageUrl             String?
+  imageUrl                 String?
   /// Maneja lotes con vencimiento: las entradas registran lote y las salidas
   /// consumen primero el que vence antes (FEFO). Ver `InventoryLot`.
-  tracksLots           Boolean                    @default(false)
+  tracksLots               Boolean                    @default(false)
   /// Se vende y recibe por número de serie: la recepción y la venta exigen una serie por unidad.
-  tracksSerials        Boolean                    @default(false)
+  tracksSerials            Boolean                    @default(false)
   /// Meses de garantía desde la venta (aplica a las series). `null` = sin garantía definida.
-  warrantyMonths       Int?
+  warrantyMonths           Int?
   /// Archivado = `false`: sale del POS y de los selectores de venta/compra, pero
   /// conserva su historial. Es la salida para productos que ya no se pueden borrar.
-  isActive             Boolean                    @default(true)
+  isActive                 Boolean                    @default(true)
   /// Dueño del producto cuando está en consignación: la mercadería es de este
   /// seller hasta que se vende. `null` = producto propio. Un producto en
   /// consignación nunca se valoriza: su `costPricePMP` es siempre 0 (no entra al
   /// valor de inventario ni genera costo de venta).
-  consignorId          String?
-  consignor            Contact?                   @relation("ProductConsignor", fields: [consignorId], references: [id], onDelete: SetNull)
+  consignorId              String?
+  consignor                Contact?                   @relation("ProductConsignor", fields: [consignorId], references: [id], onDelete: SetNull)
   /// Comisión propia de este producto (puntos base). `null` = la del seller.
   consignmentCommissionBps Int?
-  packagings           ProductPackaging[]
-  lots                 InventoryLot[]
-  serials              ProductSerial[]
-  inventoryCountLines  InventoryCountLine[]
-  stocks               Stock[]
-  movements            InventoryMovement[]
-  suppliers            ProductSupplier[]
-  storeListings        StoreProduct[]
-  salesDocumentItems   SalesDocumentItem[]
-  salesOrderItems      SalesOrderItem[]
-  priceListItems       PriceListItem[]
-  purchaseItems        PurchaseDocumentItem[]
-  purchaseOrderItems   PurchaseOrderItem[]
-  goodsReceiptItems    GoodsReceiptItem[]
-  journalLines         JournalLine[]
-  purchaseRequestItems PurchaseRequestItem[]
-  importShipmentItems  ImportShipmentItem[]
-  billsOfMaterials     BillOfMaterials[]          @relation("BomOutput")
-  bomComponents        BomComponent[]
-  productionOrders     ProductionOrder[]          @relation("ProductionOutput")
-  productionComponents ProductionOrderComponent[]
-  serviceTicketLines   ServiceTicketLine[]
-  createdAt            DateTime                   @default(now())
-  updatedAt            DateTime                   @updatedAt
+  packagings               ProductPackaging[]
+  lots                     InventoryLot[]
+  serials                  ProductSerial[]
+  inventoryCountLines      InventoryCountLine[]
+  stocks                   Stock[]
+  movements                InventoryMovement[]
+  suppliers                ProductSupplier[]
+  storeListings            StoreProduct[]
+  salesDocumentItems       SalesDocumentItem[]
+  salesOrderItems          SalesOrderItem[]
+  priceListItems           PriceListItem[]
+  purchaseItems            PurchaseDocumentItem[]
+  purchaseOrderItems       PurchaseOrderItem[]
+  goodsReceiptItems        GoodsReceiptItem[]
+  journalLines             JournalLine[]
+  purchaseRequestItems     PurchaseRequestItem[]
+  importShipmentItems      ImportShipmentItem[]
+  billsOfMaterials         BillOfMaterials[]          @relation("BomOutput")
+  bomComponents            BomComponent[]
+  productionOrders         ProductionOrder[]          @relation("ProductionOutput")
+  productionComponents     ProductionOrderComponent[]
+  serviceTicketLines       ServiceTicketLine[]
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
 
   @@unique([companyId, sku])
   @@unique([companyId, barcode])
@@ -1363,11 +1398,11 @@ enum SellerSettlementStatus {
 /// (una anulación, una nota de crédito) aparece como ajuste en la siguiente. No
 /// genera asientos contables ni registra la factura del seller.
 model SellerSettlement {
-  id               String                      @id @default(cuid())
+  id               String                 @id @default(cuid())
   companyId        String
-  company          Company                     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company          Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   consignorId      String
-  consignor        Contact                     @relation("ConsignmentSettlementConsignor", fields: [consignorId], references: [id], onDelete: Restrict)
+  consignor        Contact                @relation("ConsignmentSettlementConsignor", fields: [consignorId], references: [id], onDelete: Restrict)
   /// Correlativo por empresa (`InternalDocumentSequence` `SELLER_SETTLEMENT`).
   number           Int
   status           SellerSettlementStatus @default(CONFIRMED)
@@ -1376,7 +1411,7 @@ model SellerSettlement {
   netSales         Int
   commissionAmount Int
   /// Ajuste manual con signo (p. ej. una nota de crédito por precio); con su motivo.
-  adjustmentAmount Int                         @default(0)
+  adjustmentAmount Int                    @default(0)
   adjustmentNote   String?
   /// Lo que se le debe al seller: líneas + ajuste.
   payoutAmount     Int
@@ -1390,7 +1425,7 @@ model SellerSettlement {
   /// ya creada en vez de generar otra (relevante cuando solo hay un ajuste manual, que no tiene
   /// ventas que el bloqueo del seller pueda repartir).
   idempotencyKey   String?
-  createdAt        DateTime                    @default(now())
+  createdAt        DateTime               @default(now())
   lines            SellerSettlementLine[]
 
   @@unique([companyId, number])
@@ -1401,9 +1436,9 @@ model SellerSettlement {
 /// Una línea de venta dentro de una liquidación, con los montos que tenía al
 /// liquidarse (con signo: una devolución o un ajuste por anulación van en negativo).
 model SellerSettlementLine {
-  id                  String                @id @default(cuid())
+  id                  String           @id @default(cuid())
   companyId           String
-  company             Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company             Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   settlementId        String
   settlement          SellerSettlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
   /// Línea de venta de origen. Sin relación: el documento y su historia no dependen de esta foto.
@@ -1580,20 +1615,26 @@ model SalesDocument {
   // DTE, y las cotizaciones (que no son DTE), no tienen nada de esto.
   /// CAF que autorizó el folio. Permite revalidar el timbre años después,
   /// incluso si ese rango ya se agotó.
-  cafId           String?
-  caf             DteCaf?              @relation(fields: [cafId], references: [id])
+  cafId              String?
+  caf                DteCaf?              @relation(fields: [cafId], references: [id])
   /// `<TED>` firmado, tal como se imprime en el PDF417 del documento.
-  tedXml          String?
+  tedXml             String?
   /// XML completo del DTE ya firmado y enviado. Es el original tributario:
   /// se guarda literal porque cualquier reserialización invalida la firma.
-  signedXml       String?
+  signedXml          String?
   /// Track ID que devuelve el SII al recibir el envío. Es la única forma de
   /// consultar después si el documento fue aceptado.
-  siiTrackId      String?
-  siiStatus       SiiSubmissionStatus?
-  siiStatusAt     DateTime?
+  siiTrackId         String?
+  siiStatus          SiiSubmissionStatus?
+  siiStatusAt        DateTime?
   /// Glosa del SII cuando rechaza u observa; sin esto un rechazo es opaco.
-  siiStatusDetail String?
+  siiStatusDetail    String?
+  /// Reserva del envío en curso: evita que dos clics (o el cron y un clic)
+  /// suban el mismo documento dos veces. Vence sola a los pocos minutos.
+  siiSubmitClaimedAt DateTime?
+  /// Intentos de subida. El cron deja de reintentar solo después de 3: un
+  /// error que se repite necesita que alguien lo mire.
+  siiSubmitAttempts  Int                  @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1613,23 +1654,23 @@ model SalesDocument {
 }
 
 model SalesDocumentItem {
-  id               String          @id @default(cuid())
-  companyId        String
-  company          Company         @relation(fields: [companyId], references: [id])
-  documentId       String
-  document         SalesDocument   @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  productId        String?
-  product          Product?        @relation(fields: [productId], references: [id])
-  sku              String?
-  description      String
-  quantity         Float
-  unitPrice        Int
-  isExempt         Boolean         @default(false)
-  discountPercent  Float           @default(0)
-  subtotal         Int
-  iva              Int
-  total            Int
-  unitCostPMP      Float           @default(0)
+  id                     String          @id @default(cuid())
+  companyId              String
+  company                Company         @relation(fields: [companyId], references: [id])
+  documentId             String
+  document               SalesDocument   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  productId              String?
+  product                Product?        @relation(fields: [productId], references: [id])
+  sku                    String?
+  description            String
+  quantity               Float
+  unitPrice              Int
+  isExempt               Boolean         @default(false)
+  discountPercent        Float           @default(0)
+  subtotal               Int
+  iva                    Int
+  total                  Int
+  unitCostPMP            Float           @default(0)
   /// Seller dueño del producto al momento de vender (consignación) y la comisión
   /// vigente entonces, en puntos base. Es una foto: cambiar el producto o la
   /// comisión después no toca lo ya vendido. `null` en productos propios. Sin
@@ -1641,8 +1682,8 @@ model SalesDocumentItem {
   /// ser otro). `null` = se usa el subtotal de la línea.
   consignorBaseNet       Int?
   /// Línea de la nota de venta que esta línea factura o despacha.
-  salesOrderItemId String?
-  salesOrderItem   SalesOrderItem? @relation(fields: [salesOrderItemId], references: [id], onDelete: SetNull)
+  salesOrderItemId       String?
+  salesOrderItem         SalesOrderItem? @relation(fields: [salesOrderItemId], references: [id], onDelete: SetNull)
 
   @@index([companyId, documentId])
   @@index([companyId, consignorId])
@@ -1914,6 +1955,13 @@ model Payment {
   /// desde los pagos ya registrados en Tesorería, sin duplicar agregación.
   budgetLineId             String?
   budgetLine               BudgetLine?             @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
+  /// Pago original que este movimiento deja sin efecto (`reversePayment`:
+  /// cheque protestado o anulado). Permite cargar a una línea de
+  /// presupuesto el pago y su reversa juntos. `null` en pagos normales y en
+  /// reversas anteriores a esta columna.
+  reversalOfId             String?
+  reversalOf               Payment?                @relation("PaymentReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+  reversals                Payment[]               @relation("PaymentReversal")
   /// Auditoría N-15: el cobro de una cuota de `PaymentPlan` genera su
   /// `Payment` de tesorería para que `getCashFlow` lo vea. `paymentPlanId` se
   /// llena siempre que el cobro venga de un plan (permite abarcar un pago en
@@ -1968,6 +2016,7 @@ model Payment {
   @@index([companyId, purchaseDocumentId])
   @@index([companyId, projectId])
   @@index([companyId, budgetLineId])
+  @@index([reversalOfId])
   @@index([companyId, paymentPlanId])
   @@index([companyId, paymentPlanInstallmentId])
   @@index([companyId, promissoryNoteId])
@@ -2040,23 +2089,23 @@ enum CashMovementType {
 /// Entrada o salida de efectivo ajena a una venta: fondo de cambio adicional,
 /// retiro parcial, pago de un gasto menor con dinero de la caja.
 model CashMovement {
-  id          String           @id @default(cuid())
-  companyId   String
-  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  cashShiftId String
-  cashShift   CashShift        @relation(fields: [cashShiftId], references: [id], onDelete: Cascade)
-  type        CashMovementType
-  amount      Int
-  reason      String
+  id             String           @id @default(cuid())
+  companyId      String
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cashShiftId    String
+  cashShift      CashShift        @relation(fields: [cashShiftId], references: [id], onDelete: Cascade)
+  type           CashMovementType
+  amount         Int
+  reason         String
   /// Reenvío del mismo ingreso/retiro: se confirma una sola vez por empresa.
   idempotencyKey String?
-  userId      String?
-  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt   DateTime         @default(now())
+  userId         String?
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
 
+  @@unique([companyId, idempotencyKey])
   @@index([companyId, cashShiftId])
   @@index([userId])
-  @@unique([companyId, idempotencyKey])
 }
 
 model Invitation {
@@ -2819,8 +2868,10 @@ model Budget {
 
 /// Línea de presupuesto por categoría de texto libre (no un plan de cuentas
 /// formal — a propósito, para no exigir `hasAccounting`). El "real" se suma
-/// desde `Payment.budgetLineId` de los pagos que el staff etiquete a esta
-/// línea al registrarlos en Tesorería.
+/// desde `Payment.budgetLineId` de los pagos a proveedor que el staff etiquete
+/// a esta línea al registrarlos en Tesorería, y desde
+/// `ExpenseReport.budgetLineId` de las rendiciones reembolsadas (que no
+/// generan `Payment`). Una línea es siempre de GASTO.
 model BudgetLine {
   id            String    @id @default(cuid())
   companyId     String
@@ -2829,9 +2880,10 @@ model BudgetLine {
   budget        Budget    @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   category      String
   plannedAmount Int
-  notes         String?
-  payments      Payment[]
-  createdAt     DateTime  @default(now())
+  notes          String?
+  payments       Payment[]
+  expenseReports ExpenseReport[]
+  createdAt      DateTime        @default(now())
 
   @@index([companyId, budgetId])
 }
@@ -4113,6 +4165,52 @@ enum SiiSubmissionStatus {
   /// Aceptado con reparos: es válido, pero el SII observó algo.
   ACCEPTED_WITH_OBJECTIONS
   REJECTED
+  /// La subida falló sin respuesta del SII (corte, timeout) o el SII dijo que
+  /// el sobre era repetido: puede tenerlo o no. No se reenvía ni se anula
+  /// hasta que una persona lo confirme en sii.cl. Cuenta como enviado.
+  UNCONFIRMED
+}
+
+enum SiiEnvironment {
+  /// maullin.sii.cl: pruebas del proceso de certificación.
+  CERTIFICACION
+  /// palena.sii.cl: documentos con validez tributaria.
+  PRODUCCION
+}
+
+/// Certificado digital (firma electrónica) con que la empresa firma sus DTE y
+/// se autentica ante el SII. Es de una PERSONA (el "RUT que envía"). Se guarda
+/// lo extraído del .pfx, nunca el archivo ni su contraseña; la llave privada
+/// va cifrada con AES-256-GCM (llave propia `dte-certificate`). Vigente = el
+/// más reciente sin `revokedAt`. No se borra: queda el historial de quién firmó.
+model DteCertificate {
+  id        String  @id @default(cuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  /// Llave privada RSA (PEM) cifrada. Su nombre la excluye del respaldo.
+  encryptedPrivateKey String
+  /// DER del certificado en base64 (público: viaja en cada firma).
+  certificateBase64   String
+  modulusBase64       String
+  exponentBase64      String
+  /// RUT del titular, formato SII `12345678-9`: el "RUT que envía".
+  holderRut           String
+  holderName          String
+  issuerName          String
+  notBefore           DateTime
+  notAfter            DateTime
+  fingerprintSha1     String
+
+  revokedAt    DateTime?
+  uploadedById String?
+  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, fingerprintSha1])
+  @@index([companyId, revokedAt])
 }
 
 /// Código de Autorización de Folios entregado por el SII.
@@ -4849,12 +4947,17 @@ model ExpenseReport {
   reviewNotes            String?
   reimbursedAt           DateTime?
   reimbursementReference String?
+  /// Línea de presupuesto (módulo `hasBudgets`) a la que se carga el
+  /// reembolso. Se elige al marcar la rendición como reembolsada.
+  budgetLineId           String?
+  budgetLine             BudgetLine?         @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
   items                  ExpenseItem[]
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
   @@index([companyId, status])
   @@index([companyId, submittedByUserId])
+  @@index([companyId, budgetLineId])
 }
 
 model ExpenseItem {
@@ -5078,15 +5181,15 @@ enum ProductSerialEventKind {
 /// mientras está `IN_STOCK` y `null` cuando ya salió. `supplierId`, `salesDocumentId`
 /// y `createdById` son ids simples: el servicio los valida contra la empresa.
 model ProductSerial {
-  id              String              @id @default(cuid())
+  id              String               @id @default(cuid())
   companyId       String
-  company         Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company         Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   productId       String
-  product         Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product         Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
   serial          String
-  status          ProductSerialStatus @default(IN_STOCK)
+  status          ProductSerialStatus  @default(IN_STOCK)
   warehouseId     String?
-  warehouse       Warehouse?          @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  warehouse       Warehouse?           @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
   lotNumber       String?
   supplierId      String?
   salesDocumentId String?
@@ -5094,13 +5197,13 @@ model ProductSerial {
   goodsReceiptId  String?
   /// Fin de la garantía: fecha de venta + `Product.warrantyMonths`. `null` = sin garantía.
   warrantyUntil   DateTime?
-  receivedAt      DateTime            @default(now())
+  receivedAt      DateTime             @default(now())
   soldAt          DateTime?
   notes           String?
   createdById     String?
   events          ProductSerialEvent[]
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@unique([companyId, productId, serial])
   @@index([companyId, status])
@@ -6974,7 +7077,7 @@ model AcademyPaymentAttempt {
   reviewedAt          DateTime?
   reviewedById        String?
   reviewNote          String?
-  createdAt           DateTime              @default(now())
+  createdAt           DateTime             @default(now())
 
   @@index([studentId, period, createdAt])
 }

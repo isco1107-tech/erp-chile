@@ -64,7 +64,7 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
     chapter: 'Contabilidad',
     title: 'Contabilidad',
     summary:
-      'Asientos automáticos desde ventas, compras, pagos, inventario y cierres de caja, con Libro Diario, Libro Mayor, Balance de Comprobación, Cuadraturas y Estados Financieros. No necesitas digitar asientos: se generan solos.',
+      'Asientos automáticos desde ventas, compras, pagos, inventario y cierres de caja, con Libro Diario, Libro Mayor, Balance de Comprobación, Cuadraturas, Cierre de mes y Estados Financieros. No necesitas digitar asientos: se generan solos.',
     route: '/dashboard/financial-statements',
     topics: [
       {
@@ -124,6 +124,20 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'Ve a Contabilidad → Cuadraturas: compara cada saldo del mayor (existencias, clientes, proveedores, IVA, caja) con su fuente operativa.',
           'Si todo cuadra lo dice en verde. Si alguna no cuadra, hay un error real en uno de los dos lados: revisa los asientos del período en el Libro Diario.',
           'Incluye el F29 del período, con enlace al formulario completo.',
+        ],
+      },
+      {
+        id: 'cierre-de-mes',
+        title: 'Cerrar el mes contable',
+        permission: 'accounting:close_period',
+        route: '/dashboard/accounting/closing',
+        steps: [
+          'Ve a Contabilidad → Cierre de mes. Arriba aparece el próximo mes por cerrar con el F29 que va a quedar congelado y la tasa de PPM con que se calcula.',
+          'Presiona "Cerrar" con el nombre del mes y confirma. Desde ese momento ninguna venta, compra, pago ni asiento puede quedar fechado en ese mes: el sistema lo rechaza.',
+          'El F29 del mes queda congelado: aunque después cambies la tasa de PPM en Perfil de Empresa, ese mes ya no se recalcula.',
+          'Los meses se cierran en orden, del más antiguo al más reciente, y nunca el mes en curso.',
+          'Si hay que corregir algo, presiona "Reabrir" en el último mes cerrado y escribe el motivo (queda en la bitácora). Al reabrirlo, su F29 vuelve a calcularse con los documentos y la tasa de ese momento.',
+          'Lo pueden hacer el Dueño y el Contador (permiso "Cerrar y reabrir períodos contables").',
         ],
       },
     ],
@@ -254,9 +268,9 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
     key: 'hasDteBilling',
     permission: 'dte:manage_caf',
     chapter: 'Configuración',
-    title: 'Folios del SII (CAF)',
+    title: 'Folios del SII (CAF) y envío al SII',
     summary:
-      'Los folios autorizados por el SII para cada tipo de documento. Sin un CAF vigente, tus documentos llevan numeración interna y no tienen validez tributaria.',
+      'Los folios autorizados por el SII para cada tipo de documento y el certificado digital con que se envían al SII. Sin un CAF vigente, tus documentos llevan numeración interna y no tienen validez tributaria.',
     route: '/dashboard/settings/folios',
     topics: [
       {
@@ -270,12 +284,15 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         tip: 'El CAF contiene la llave con que se timbran tus documentos: se guarda cifrado y nunca se muestra completo. Pide folios nuevos antes de agotarlos; puedes crear una automatización con el disparador "Folios del SII por agotarse".',
       },
       {
-        id: 'alcance-sii',
-        title: 'Qué hace hoy el sistema con el SII',
+        id: 'envio-sii',
+        title: 'Enviar facturas, notas y guías al SII',
         steps: [
-          'Con CAF cargado, cada documento sale con folio autorizado y timbre electrónico, verificable.',
-          'El envío automático de los documentos al SII aún no está disponible: confírmalo con tu contador para cumplir con la entrega.',
+          'En la sección "Envío al SII", pulsa "Seleccionar archivo (.pfx o .p12)", elige el certificado digital de la persona autorizada ante el SII, escribe su contraseña y pulsa "Cargar certificado". Si el certificado no trae el RUT del titular, escríbelo en "RUT del titular".',
+          'En "Ambiente y resolución" elige el ambiente (Certificación mientras haces las pruebas con el SII, Producción cuando ya estás autorizado), escribe la fecha y el número de la resolución (en certificación el número es 0) y pulsa "Guardar configuración".',
+          'Activa "Enviar al SII al emitir" para que cada factura, nota o guía (desde Ventas, el punto de venta o la tienda en línea) se envíe apenas se emite; lo que no salga se reintenta una vez al día. Si lo dejas apagado, abre el documento en Ventas y pulsa "Enviar al SII".',
+          'En el documento verás su estado ante el SII y su Track ID. Si dice "Enviado, esperando respuesta", pulsa "Consultar estado"; además, el sistema consulta solo una vez al día.',
         ],
+        tip: 'La contraseña del certificado no se guarda y la llave privada queda cifrada. Un documento aceptado por el SII ya no se anula: se corrige con una nota de crédito; uno rechazado se anula y se emite de nuevo. Si la conexión se corta durante el envío, el documento queda "Envío sin confirmar": búscalo en sii.cl y pulsa "Sí está en sii.cl" o "No está en sii.cl". Los folios de certificación solo se envían a certificación y los de producción a producción. Las boletas todavía no se envían desde el sistema.',
       },
     ],
   },

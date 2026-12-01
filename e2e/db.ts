@@ -1,6 +1,7 @@
 import type { BrowserContext } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { hash } from 'bcryptjs';
 import { OWNER_EMAIL } from './support';
 
 /**
@@ -23,6 +24,26 @@ export async function owner(): Promise<{ id: string; companyId: string; name: st
   const user = await db().user.findFirstOrThrow({ where: { email: OWNER_EMAIL }, select: { id: true, companyId: true, name: true } });
   if (!user.companyId) throw new Error('El usuario de pruebas no tiene empresa');
   return { id: user.id, companyId: user.companyId, name: user.name };
+}
+
+/**
+ * Cada persona solo puede tener UN dispositivo activo (iniciar sesión en otro cierra el anterior). Los
+ * recorridos que inician sesión por pantalla NO pueden usar al dueño de `auth.setup.ts`: su sesión es la que
+ * comparten todos los demás, y la cerrarían. Estos usan este usuario propio de la empresa de pruebas.
+ */
+export const SESSION_TEST_EMAIL = 'sesion-e2e@prueba.local';
+export const SESSION_TEST_PASSWORD = 'Sesion-e2e-Prueba-2026!';
+
+export async function ensureSessionTestUser(): Promise<{ id: string; email: string; password: string }> {
+  const { companyId } = await owner();
+  const passwordHash = await hash(SESSION_TEST_PASSWORD, 10);
+  const user = await db().user.upsert({
+    where: { email: SESSION_TEST_EMAIL },
+    update: { passwordHash, isActive: true, companyId, mustChangePassword: false },
+    create: { companyId, email: SESSION_TEST_EMAIL, name: 'Usuario de sesión (e2e)', role: 'ADMIN', passwordHash },
+    select: { id: true },
+  });
+  return { id: user.id, email: SESSION_TEST_EMAIL, password: SESSION_TEST_PASSWORD };
 }
 
 /** Proveedor de la empresa de pruebas; se crea una vez y las corridas siguientes lo reutilizan. */

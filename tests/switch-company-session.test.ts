@@ -16,14 +16,13 @@ jest.mock('@/lib/auth/session', () => ({
   setSessionCookieServer: jest.fn(),
 }));
 jest.mock('@/lib/auth/sessions', () => ({
-  recordSession: jest.fn(),
-  revokeSessionByToken: jest.fn(async () => undefined),
+  recordSession: jest.fn(async () => undefined),
 }));
 jest.mock('@/lib/auth/audit', () => ({ createAuditLog: jest.fn() }));
 // La lista de IP (SEG-07) tiene su propio test; acá la empresa destino no tiene lista.
 jest.mock('@/lib/auth/ip-allowlist-guard', () => ({ checkIpAllowlist: jest.fn(async () => null) }));
 
-import { recordSession, revokeSessionByToken } from '@/lib/auth/sessions';
+import { recordSession } from '@/lib/auth/sessions';
 import { switchActiveCompanyAction } from '@/lib/auth/actions/switch-company.actions';
 
 afterEach(() => {
@@ -32,7 +31,7 @@ afterEach(() => {
 });
 
 describe('switchActiveCompanyAction (SEG-05)', () => {
-  it('registra la sesión nueva en la empresa destino y revoca la anterior', async () => {
+  it('registra la sesión nueva en la empresa destino y le pasa la anterior para cerrarla', async () => {
     jest.spyOn(prisma.user, 'findUnique').mockResolvedValue({
       id: 'u1', role: 'ADMIN', email: 'a@b.cl', companyId: 'home', sessionVersion: 0,
     } as never);
@@ -43,9 +42,8 @@ describe('switchActiveCompanyAction (SEG-05)', () => {
     await switchActiveCompanyAction('filial');
 
     expect(recordSession).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'u1', companyId: 'filial', token: 'token-nuevo', ipAddress: '10.0.0.9' })
+      expect.objectContaining({ userId: 'u1', companyId: 'filial', token: 'token-nuevo', ipAddress: '10.0.0.9', replacesToken: 'token-anterior' })
     );
-    expect(revokeSessionByToken).toHaveBeenCalledWith('token-anterior');
   });
 
   it('sin acceso a la empresa destino no emite ni revoca nada', async () => {
@@ -58,7 +56,6 @@ describe('switchActiveCompanyAction (SEG-05)', () => {
 
     expect(result).toEqual({ success: false, error: 'No tienes acceso a esa empresa' });
     expect(recordSession).not.toHaveBeenCalled();
-    expect(revokeSessionByToken).not.toHaveBeenCalled();
   });
 
   it('no activa una empresa suspendida', async () => {

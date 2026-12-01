@@ -5,6 +5,8 @@ import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } fr
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
+import { moduleEnabled } from '@/lib/auth/modules';
+import { listOpenBudgetLineOptions, type BudgetLineOption } from '@/modules/budgets/services/budgets.service';
 import { expenseItemSchema, expenseReimburseSchema, expenseReportSchema, expenseReviewSchema } from '../schema';
 import * as expensesService from '../services/expenses.service';
 import type { ExpenseReportDetail, ExpenseReportRow, ExpensesSummary, Viewer } from '../services/expenses.service';
@@ -36,20 +38,24 @@ export interface ExpensesBoard {
   currentUserId: string;
   canApprove: boolean;
   canReimburse: boolean;
+  /** Líneas de presupuesto abiertas, solo para quien reembolsa y si la empresa usa Presupuestos. */
+  budgetLines: BudgetLineOption[];
 }
 
 export async function getExpensesBoardAction(): Promise<ActionResult<ExpensesBoard>> {
   try {
     const session = await requireAuthWithPermission('expenses:submit');
     const viewer = viewerOf(session);
-    const [reports, summary, projects] = await Promise.all([
+    const canReimburse = can(session, 'expenses:reimburse');
+    const [reports, summary, projects, budgetLines] = await Promise.all([
       expensesService.listReports(session.companyId, viewer),
       expensesService.getExpensesSummary(session.companyId, viewer),
       session.features.hasEventProjects ? expensesService.listProjectOptions(session.companyId) : Promise.resolve([]),
+      canReimburse && moduleEnabled(session.features, 'hasBudgets') ? listOpenBudgetLineOptions(session.companyId) : Promise.resolve([]),
     ]);
     return {
       success: true,
-      data: { reports, summary, projects, currentUserId: session.id, canApprove: can(session, 'expenses:approve'), canReimburse: can(session, 'expenses:reimburse') },
+      data: { reports, summary, projects, currentUserId: session.id, canApprove: can(session, 'expenses:approve'), canReimburse, budgetLines },
     };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
@@ -159,7 +165,9 @@ export async function reimburseExpenseReportAction(reportId: string, input: unkn
     const session = await requireAuthWithPermission('expenses:reimburse');
     const parsed = expenseReimburseSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: firstIssue(parsed.error) };
-    await expensesService.reimburseReport(session.companyId, reportId, parsed.data.reference);
+    // Sin el módulo de presupuestos la etiqueta no se guarda: nadie podría verla ni corregirla.
+    const budgetLineId = moduleEnabled(session.features, 'hasBudgets') ? parsed.data.budgetLineId : undefined;
+    await expensesService.reimburseReport(session.companyId, reportId, parsed.data.reference, budgetLineId);
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,
@@ -167,9 +175,10 @@ export async function reimburseExpenseReportAction(reportId: string, input: unkn
       action: 'UPDATE',
       entity: 'ExpenseReport',
       entityId: reportId,
-      metadata: { status: 'REIMBURSED', reference: parsed.data.reference },
+      metadata: { status: 'REIMBURSED', reference: parsed.data.reference, budgetLineId },
     });
     revalidateExpenses();
+    if (budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
     return { success: true, data: null, message: 'Reembolso registrado' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };

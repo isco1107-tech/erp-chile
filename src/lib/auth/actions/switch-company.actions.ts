@@ -10,7 +10,7 @@ import { toFeatureFlags } from '@/lib/auth/modules';
 import { isOperationalTenant } from '@/lib/auth/tenant-status';
 import { listAccessibleCompanies } from '@/lib/auth/accessible-companies';
 import { createAuditLog } from '@/lib/auth/audit';
-import { recordSession, revokeSessionByToken } from '@/lib/auth/sessions';
+import { recordSession } from '@/lib/auth/sessions';
 import { captureException } from '@/lib/observability';
 import { checkIpAllowlist } from '@/lib/auth/ip-allowlist-guard';
 import { getClientIp } from '@/lib/security/cloudflare';
@@ -130,23 +130,26 @@ export async function switchActiveCompanyAction(targetCompanyId: string, returnT
     activeCompanyId: targetCompanyId,
     sessionVersion: user.sessionVersion,
   });
-  await setSessionCookieServer(token);
 
   // El JWT nuevo necesita su fila en `UserSession`: sin ella, "Dispositivos
   // activos" no lo muestra ni puede revocarlo, y seguía válido hasta expirar
-  // (SEG-05). La sesión anterior se revoca para no dejar dos tokens vivos.
-  await recordSession({
-    userId: user.id,
-    companyId: targetCompanyId,
-    token,
-    userAgent: headerList.get('user-agent'),
-    ipAddress: getClientIp(headerList),
-  });
-  if (previousToken) {
-    await revokeSessionByToken(previousToken).catch((error: unknown) =>
-      captureException(error, { module: 'auth', userId: user.id, extra: { reason: 'switch-company-revoke-previous' } })
-    );
+  // (SEG-05). `recordSession` cierra además la sesión anterior (la de este mismo
+  // dispositivo, `replacesToken`) y cualquier otra: solo hay una viva. La cookie
+  // se pone DESPUÉS: si no se pudo registrar, el token no serviría de nada.
+  try {
+    await recordSession({
+      userId: user.id,
+      companyId: targetCompanyId,
+      token,
+      userAgent: headerList.get('user-agent'),
+      ipAddress: getClientIp(headerList),
+      replacesToken: previousToken,
+    });
+  } catch (error) {
+    captureException(error, { module: 'auth', userId: user.id, extra: { reason: 'switch-company-record-session' } });
+    return { success: false, error: 'No se pudo cambiar de empresa. Intenta de nuevo' };
   }
+  await setSessionCookieServer(token);
 
   // Auditado en la empresa DESTINO (no en la de origen): es donde alguien
   // revisando "quién entró a mi empresa" va a buscarlo.

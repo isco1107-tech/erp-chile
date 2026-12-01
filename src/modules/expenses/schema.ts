@@ -69,6 +69,8 @@ export const expenseReviewSchema = z
 
 export const expenseReimburseSchema = z.object({
   reference: optionalText(120),
+  /** Línea de presupuesto (módulo `hasBudgets`) a la que se carga el reembolso. */
+  budgetLineId: z.string().trim().min(1).max(40).optional(),
 });
 
 export type ExpenseReportInput = z.infer<typeof expenseReportSchema>;

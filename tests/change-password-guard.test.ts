@@ -25,7 +25,10 @@ describe('completeForcedPasswordChangeAction (SEG-02)', () => {
 
     mockGetAuthContext = jest.fn();
 
-    jest.doMock('next/headers', () => ({ headers: jest.fn().mockResolvedValue(new Map()) }));
+    jest.doMock('next/headers', () => ({
+      headers: jest.fn().mockResolvedValue(new Map()),
+      cookies: jest.fn().mockResolvedValue({ get: () => undefined }),
+    }));
     jest.doMock('@/lib/auth/guards', () => ({
       getAuthContext: (...args: unknown[]) => mockGetAuthContext(...args),
       authErrorMessage: () => null,
