@@ -484,6 +484,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Cobra en línea', 'Con Khipu conectado, comparte el link del portal: las familias pagan por transferencia y la cuota se marca sola.'),
     ],
   },
+  'member-billing': {
+    title: 'Socios y Cobros',
+    steps: [
+      header('Personas y lo que deben', 'Anota a cada persona y controla mensualidades, cuotas y pagos en un solo lugar.'),
+      primary('Botón "Anotar persona"', 'Nombre y correo; desde su ficha creas mensualidades, planes de cuotas o cobros únicos.'),
+      note('Recordatorios', 'Con "Recordatorios" eliges cuántos días antes avisar y cada cuánto repetir el aviso de atraso.'),
+    ],
+  },
   fees: {
     title: 'Boletas de Honorarios',
     steps: [
@@ -506,6 +514,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Diario, Mayor, Balance y Cuadraturas', 'Las vistas de la contabilidad automática, por período.'),
       note('Libro Diario y Mayor', 'Cada asiento enlaza al documento que lo originó; el Mayor muestra el saldo acumulado de una cuenta.'),
       note('Cuadraturas', 'Compara cada saldo contable con su fuente operativa: si algo no cuadra, hay un error real que revisar.'),
+    ],
+  },
+  'accounting-closing': {
+    title: 'Cierre de mes',
+    steps: [
+      header('Cerrar el mes contable', 'Un mes cerrado no admite asientos nuevos y su F29 queda congelado con la tasa de PPM del día del cierre.'),
+      note('Próximo mes por cerrar', 'Los meses se cierran en orden. Revisa el F29 que se va a congelar y presiona "Cerrar" con el nombre del mes.'),
+      note('Reabrir', 'Solo se reabre el último mes cerrado, con "Reabrir" y un motivo que queda en la bitácora. Al reabrir, el F29 vuelve a calcularse.'),
     ],
   },
   'data-analytics': {

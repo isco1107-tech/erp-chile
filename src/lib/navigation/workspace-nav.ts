@@ -53,6 +53,7 @@ export type NavIconKey =
   | 'budgets'
   | 'promissoryNotes'
   | 'paymentPlans'
+  | 'memberBilling'
   | 'ticketing'
   | 'voting'
   | 'help'
@@ -363,6 +364,9 @@ export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAc
   if (features.hasInstallmentPlans && allow('paymentplans:read')) {
     finanzas.push({ id: 'payment-plans', href: '/dashboard/payment-plans', label: 'Cuotas & Mensualidades', icon: 'paymentPlans', keywords: ['cuotas', 'mensualidad'] });
   }
+  if (features.hasMemberBilling && allow('memberbilling:read')) {
+    finanzas.push({ id: 'member-billing', href: '/dashboard/member-billing', label: 'Socios y Cobros', icon: 'memberBilling', keywords: ['mensualidad', 'cuota', 'socios', 'cobros', 'recordatorio de pago', 'morosos', 'estado de cuenta', 'suscripcion', 'personas'] });
+  }
   // Boletas de honorarios: es un gasto de staff, se registra y paga desde Finanzas.
   if (features.hasFeeDocuments && allow('fees:read')) {
     finanzas.push({ id: 'fees', href: '/dashboard/fees', label: 'Boletas de Honorarios', icon: 'fees', keywords: ['honorarios', 'retencion'] });
@@ -382,6 +386,9 @@ export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAc
         { id: 'accounting-trial-balance', href: '/dashboard/accounting/trial-balance', label: 'Balance de Comprobación', icon: 'trialBalance', keywords: ['8 columnas', 'balance tributario', 'sumas y saldos'] },
         { id: 'accounting-reconciliation', href: '/dashboard/accounting/reconciliation', label: 'Cuadraturas', icon: 'reconciliation', keywords: ['conciliacion', 'cuadrar', 'control'] }
       );
+    }
+    if (allow('accounting:close_period')) {
+      contabilidad.push({ id: 'accounting-closing', href: '/dashboard/accounting/closing', label: 'Cierre de mes', icon: 'reconciliation', keywords: ['cierre contable', 'cerrar periodo', 'cerrar mes', 'reabrir', 'f29 congelado'] });
     }
     push('Contabilidad', contabilidad);
   }

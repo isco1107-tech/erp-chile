@@ -178,6 +178,12 @@ model Company {
   qualityTemplates          QualityTemplate[]
   qualityInspections        QualityInspection[]
   teamTasks                 TeamTask[]
+  billingPeople             BillingPerson[]
+  billingSubscriptions      BillingSubscription[]
+  billingCharges            BillingCharge[]
+  billingPayments           BillingPayment[]
+  billingReminders          BillingReminder[]
+  billingSettings           BillingSettings?
   academyGroups             AcademyGroup[]
   academyStudents           AcademyStudent[]
   academyAttendance         AcademyAttendance[]
@@ -648,6 +654,9 @@ model CompanyFeatures {
   /// de pago: antes era transversal. Las empresas que ya tenían conversaciones
   /// la conservan (ver la migración `messaging_module`).
   hasMessaging          Boolean  @default(false)
+  /// Socios y Cobros: fichas de personas, mensualidades y cuotas con recordatorios
+  /// por correo y estado de cuenta. Ver `BillingPerson`.
+  hasMemberBilling      Boolean  @default(false)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }
@@ -846,6 +855,16 @@ model TaxPeriod {
   /// período — obligación separada del IVA/PPM, NO se suma a `determinedTax`.
   /// Ver src/lib/chile/f29.ts.
   honorariumRetentionAmount Int      @default(0)
+  /// Ventas netas + exentas del período (base del PPM). Se guarda para poder
+  /// devolver el F29 congelado sin recalcular nada.
+  netSales                  Int       @default(0)
+  /// Tasa de PPM (puntos base) con la que se calculó `ppmAmount`. Sin ella,
+  /// recalcular un mes pasado usaba la tasa ACTUAL de `CompanySettings`.
+  ppmRateBasisPoints        Int?
+  /// Cuándo quedó congelado: al cerrar el período contable del mes
+  /// (`closeAccountingPeriod`). Congelado, `calculateAndStoreF29` devuelve lo
+  /// guardado y no recalcula; reabrir el período lo descongela.
+  frozenAt                  DateTime?
   calculatedAt              DateTime @default(now())
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
@@ -7134,4 +7153,147 @@ model RateLimitBucket {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Socios y Cobros (`hasMemberBilling`)
+// Personas anotadas por la empresa (socios, alumnos, arrendatarios…) a quienes
+// se les cobra una mensualidad recurrente o cuotas sueltas. Es independiente de
+// `Contact` a propósito: no genera DTE ni asientos; es control de cobranza.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BillingPerson {
+  id               String                @id @default(cuid())
+  companyId        String
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name             String
+  /// RUT con formato y limpio (opcional). Único por empresa cuando existe.
+  rut              String?
+  rutClean         String?
+  email            String?
+  phone            String?
+  notes            String?
+  isActive         Boolean               @default(true)
+  /// Apaga los correos automáticos solo para esta persona.
+  remindersEnabled Boolean               @default(true)
+  subscriptions    BillingSubscription[]
+  charges          BillingCharge[]
+  payments         BillingPayment[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([companyId, rutClean])
+  @@index([companyId, isActive])
+}
+
+/// Mensualidad sin fin: una cuota por mes, generada sola por el cron.
+model BillingSubscription {
+  id         String          @id @default(cuid())
+  companyId  String
+  company    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId   String
+  person     BillingPerson   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  concept    String
+  /// CLP entero por mes.
+  amount     Int
+  /// Día del mes del vencimiento (1-31; en meses más cortos vence el último día).
+  dayOfMonth Int
+  /// Primer vencimiento (medianoche UTC del día calendario).
+  startsOn   DateTime
+  /// Último vencimiento que se genera; `null` = sin fin.
+  endsOn     DateTime?
+  isActive   Boolean         @default(true)
+  charges    BillingCharge[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([companyId, isActive])
+  @@index([personId])
+}
+
+/// Un monto con vencimiento: una mensualidad generada, una cuota o un cobro suelto.
+model BillingCharge {
+  id             String              @id @default(cuid())
+  companyId      String
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId       String
+  person         BillingPerson       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  subscriptionId String?
+  subscription   BillingSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  concept        String
+  /// Cuota "2 de 6" cuando viene de un plan de cuotas; `null` en cobros sueltos y mensualidades.
+  installmentNo    Int?
+  installmentCount Int?
+  amount         Int
+  /// Medianoche UTC del día calendario de vencimiento.
+  dueDate        DateTime
+  paidAmount     Int                 @default(0)
+  paymentStatus  PaymentStatus       @default(UNPAID)
+  paidAt         DateTime?
+  /// Anulado: no se cobra ni se recuerda, pero conserva el historial.
+  cancelledAt    DateTime?
+  payments       BillingPayment[]
+  reminders      BillingReminder[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  /// Impide que el cron genere dos veces la mensualidad de un mismo mes.
+  @@unique([subscriptionId, dueDate])
+  @@index([companyId, paymentStatus, dueDate])
+  @@index([companyId, personId])
+}
+
+model BillingPayment {
+  id          String             @id @default(cuid())
+  companyId   String
+  company     Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId    String
+  person      BillingPerson      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  chargeId    String
+  charge      BillingCharge      @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  amount      Int
+  method      PaymentMethodType  @default(TRANSFERENCIA)
+  /// Día en que la persona pagó (medianoche UTC del día calendario).
+  paidOn      DateTime
+  note        String?
+  createdById String?
+  createdAt   DateTime           @default(now())
+
+  @@index([companyId, paidOn])
+  @@index([chargeId])
+  @@index([personId])
+}
+
+/// Recordatorio ya enviado. El `@@unique` es el candado: dos corridas del cron
+/// (o un reintento) nunca mandan la misma etapa dos veces.
+model BillingReminder {
+  id        String        @id @default(cuid())
+  companyId String
+  company   Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  chargeId  String
+  charge    BillingCharge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  /// 'BEFORE' | 'DUE' | 'OVERDUE:1' | 'OVERDUE:2'…
+  stage     String
+  sentAt    DateTime      @default(now())
+
+  @@unique([chargeId, stage])
+  @@index([companyId, sentAt])
+}
+
+model BillingSettings {
+  id                 String   @id @default(cuid())
+  companyId          String   @unique
+  company            Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  remindersEnabled   Boolean  @default(true)
+  /// Avisar desde N días antes del vencimiento (0 = no avisar antes).
+  daysBefore         Int      @default(3)
+  remindOnDueDay     Boolean  @default(true)
+  /// Repetir el aviso de atraso cada N días (0 = no avisar de atrasos).
+  overdueEveryDays   Int      @default(7)
+  /// Tope de avisos de atraso por cobro.
+  overdueMaxReminders Int     @default(4)
+  /// Cómo pagar (datos de transferencia, etc.); va al pie de cada correo.
+  paymentInstructions String?
+  updatedAt          DateTime @updatedAt
 }

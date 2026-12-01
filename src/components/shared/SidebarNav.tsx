@@ -135,6 +135,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   budgets: PiggyBank,
   promissoryNotes: ScrollText,
   paymentPlans: CalendarClock,
+  memberBilling: HandCoins,
   ticketing: Ticket,
   voting: Vote,
   help: HelpCircle,
