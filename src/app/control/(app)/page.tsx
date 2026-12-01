@@ -3,6 +3,7 @@ import { LayoutGrid } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import {
   AuthError,
+  SessionDisplacedError,
   TenantInactiveError,
   getAuthContext,
 } from '@/lib/auth/guards';
@@ -14,6 +15,7 @@ export default async function ControlPage() {
     context = await getAuthContext();
   } catch (error) {
     if (error instanceof TenantInactiveError) redirect('/suspended');
+    if (error instanceof SessionDisplacedError) redirect('/control/ingresar?reason=displaced');
     if (error instanceof AuthError) redirect('/control/ingresar');
     throw error;
   }

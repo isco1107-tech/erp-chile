@@ -436,10 +436,22 @@ model UserSession {
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
   revokedAt  DateTime?
+  /// Por qué se cerró: `DISPLACED` = otro inicio de sesión de la misma persona
+  /// tomó su lugar (sesión única por usuario, ver `recordSession`); `REPLACED`
+  /// = el mismo dispositivo la reemitió (cambio de empresa o de contraseña).
+  /// `null` = cierre manual (salir, "Dispositivos activos", orden de la
+  /// Supersuite). Solo sirve para explicarle el motivo a quien la perdió.
+  revokedReason String?
   expiresAt  DateTime
 
   pushSubscriptions PushSubscription[]
 
+  // SESIÓN ÚNICA POR USUARIO: la base además tiene un índice único PARCIAL
+  // `UserSession_one_live_per_user` (userId) WHERE revokedAt IS NULL, creado
+  // a mano en la migración 20261201140000 porque Prisma no sabe expresarlo
+  // (mismo caso que `DteCertificate_one_current_per_company`). Es la última
+  // barrera: aunque un código nuevo olvidara cerrar la sesión anterior, la
+  // base se niega a tener dos vivas.
   @@index([userId, revokedAt])
   @@index([companyId])
 }

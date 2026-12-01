@@ -285,7 +285,7 @@ const EXTRA_SCREENS: (NavigationEntry & Gated)[] = [
     label: 'Dispositivos Activos',
     route: '/dashboard/settings/sessions',
     group: 'Configuración',
-    purpose: 'Sesiones abiertas de tu cuenta, para cerrar las que no reconozcas.',
+    purpose: 'El dispositivo con tu sesión vigente (cada usuario solo puede tener uno activo a la vez).',
   },
 ];
 

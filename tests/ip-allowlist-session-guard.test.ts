@@ -60,7 +60,7 @@ describe('getAuthContext revalida la lista de IP en cada lectura (SEG-07)', () =
       verifySessionToken: (...args: unknown[]) => mockVerifySessionToken(...args),
     }));
     jest.doMock('@/lib/auth/sessions', () => ({
-      isSessionRevoked: jest.fn().mockResolvedValue(false),
+      getSessionState: jest.fn().mockResolvedValue('active'),
       touchSession: jest.fn().mockResolvedValue(undefined),
     }));
     jest.doMock('@/lib/prisma', () => ({

@@ -44,6 +44,7 @@ function goTo(router: ReturnType<typeof useRouter>, path: string): void {
 }
 
 const LOGIN_REDIRECT_REASONS: Record<string, string> = {
+  displaced: 'Tu sesión se cerró porque iniciaste sesión en otro dispositivo. Cada usuario solo puede tener un dispositivo activo a la vez: si no fuiste tú, cambia tu contraseña y avisa al administrador de tu empresa.',
   ip: 'Tu sesión sigue activa, pero tu empresa restringió el acceso a ciertas direcciones IP y la tuya no está autorizada. Contacta al administrador de tu empresa.',
 };
 

@@ -13,7 +13,7 @@ import {
   type FeatureKey,
 } from './modules';
 import { resolvePermissions } from './effective-permissions';
-import { isSessionRevoked, touchSession } from './sessions';
+import { getSessionState, touchSession } from './sessions';
 import { isOperationalTenant } from '@/lib/auth/tenant-status';
 import { checkIpAllowlist } from './ip-allowlist-guard';
 import { getClientIp } from '@/lib/security/cloudflare';
@@ -53,6 +53,17 @@ export class AuthError extends Error {
   constructor(message: string, status: 401 | 403) {
     super(message);
     this.status = status;
+  }
+}
+
+/**
+ * Otro inicio de sesión de la MISMA persona tomó el lugar de esta sesión (cada
+ * persona solo puede tener un dispositivo activo). Se distingue para que la
+ * pantalla de acceso diga el motivo en vez de un cierre de sesión mudo.
+ */
+export class SessionDisplacedError extends AuthError {
+  constructor() {
+    super('Tu sesión se cerró porque iniciaste sesión en otro dispositivo. Cada usuario solo puede tener un dispositivo activo', 401);
   }
 }
 
@@ -102,12 +113,15 @@ async function readSessionPayload(): Promise<SessionPayload> {
     throw new AuthError('Sesión inválida o expirada', 401);
   }
 
-  // Cierre por dispositivo: "Dispositivos activos" marca `revokedAt` en la
-  // fila de esta sesión sin poder invalidar el JWT en sí (es sin estado), así
-  // que el corte real pasa por acá.
-  if (await isSessionRevoked(token)) {
-    throw new AuthError('Esta sesión fue cerrada desde otro dispositivo', 401);
-  }
+  // El JWT por sí solo no se puede cerrar (es sin estado): el corte real pasa
+  // por la fila de esta sesión. Falla CERRADO — sin fila viva no se entra — y
+  // es lo que hace cumplir "un solo dispositivo activo por usuario".
+  const userId = payload.userId ?? payload.id;
+  if (!userId) throw new AuthError('Sesión inválida o expirada', 401);
+  const state = await getSessionState(token, userId);
+  if (state === 'displaced') throw new SessionDisplacedError();
+  if (state === 'revoked') throw new AuthError('Esta sesión fue cerrada desde otro dispositivo', 401);
+  if (state !== 'active') throw new AuthError('Sesión inválida o expirada', 401);
   void touchSession(token);
 
   return payload;

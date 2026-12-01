@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import { AuthError, IpNotAllowedError, TenantInactiveError, can, getAuthContext } from '@/lib/auth/guards';
+import { AuthError, IpNotAllowedError, SessionDisplacedError, TenantInactiveError, can, getAuthContext } from '@/lib/auth/guards';
 import { ConfirmProvider } from '@/components/ui/confirm-provider';
 import LogoutButton from '@/components/LogoutButton';
 
@@ -11,6 +11,7 @@ export default async function PosTerminalLayout({ children }: { children: ReactN
   } catch (error) {
     if (error instanceof TenantInactiveError) redirect('/suspended');
     if (error instanceof IpNotAllowedError) redirect('/pos/ingresar?reason=ip');
+    if (error instanceof SessionDisplacedError) redirect('/pos/ingresar?reason=displaced');
     if (error instanceof AuthError) redirect('/pos/ingresar');
     throw error;
   }
