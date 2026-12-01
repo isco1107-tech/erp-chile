@@ -1,11 +1,15 @@
 import { prisma } from '@/lib/prisma';
 import type { Company, CompanySettings } from '@prisma/client';
-import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { isValidIpAllowlistEntry } from '@/lib/auth/ip-allowlist';
 import { encryptSiiCredential } from '@/lib/sii/crypto';
 
 export interface CompanyProfileInput {
+  /** Identificador tributario de la empresa (RUT en Chile; el de su país en el resto). */
   rut: string;
+  /** Tipo del identificador (clave de `identity/documents`); sin valor, el principal del país. */
+  taxIdType?: string;
+  email?: string;
   businessName: string;
   giro?: string;
   address?: string;
@@ -22,13 +26,19 @@ export async function getCompanyProfile(companyId: string): Promise<Company | nu
 }
 
 export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput): Promise<Company> {
-  const rutClean = cleanRut(input.rut);
-  if (!validateRut(rutClean)) throw new Error('RUT inválido');
+  // El país sale de la configuración de la empresa, nunca del formulario.
+  const settings = await prisma.companySettings.findUnique({ where: { companyId }, select: { countryCode: true } });
+  const country = settings?.countryCode ?? 'CL';
+  const taxIdType = input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
+  const taxId = validateIdentity(country, 'COMPANY', taxIdType, input.rut);
+  if (!taxId.ok) throw new Error(taxId.error);
 
   return prisma.company.update({
     where: { id: companyId },
     data: {
-      rut: formatRut(rutClean),
+      rut: taxId.formatted,
+      taxIdType: taxId.type,
+      email: input.email || null,
       businessName: input.businessName,
       giro: input.giro,
       address: input.address,

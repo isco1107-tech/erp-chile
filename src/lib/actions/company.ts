@@ -16,7 +16,9 @@ export type ActionResult<T> =
   | { success: false; error: string };
 
 const companyProfileSchema = z.object({
-  rut: z.string().min(1, 'El RUT es obligatorio'),
+  rut: z.string().min(1, 'El identificador tributario es obligatorio'),
+  taxIdType: z.string().trim().max(20).optional(),
+  email: z.string().trim().email('Correo de la empresa inválido').optional().or(z.literal('')),
   businessName: z.string().min(1, 'La razón social es obligatoria'),
   giro: z.string().optional(),
   address: z.string().optional(),
@@ -50,7 +52,7 @@ function toErrorMessage(error: unknown): string {
   const authMessage = authErrorMessage(error);
   if (authMessage) return authMessage;
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-    return 'Ya existe otra empresa registrada con ese RUT';
+    return 'Ya existe otra empresa registrada con ese identificador tributario';
   }
   return toFriendlyErrorMessage(error);
 }

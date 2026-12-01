@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { validateRut } from '@/lib/chile/rut';
+import { validateIdentity } from '@/lib/identity/documents';
 import { AFP_INSTITUTIONS } from '@/lib/chile/payroll';
 import { TERMINATION_CAUSE_CODES } from '@/lib/chile/settlement';
 import { MUTUAL_OPTIONS } from '@/lib/chile/payroll-deductions';
@@ -50,7 +50,12 @@ const clp = (label: string) => z.number({ error: `${label}: ingresa un monto` })
 
 export const employeeSchema = z
   .object({
-    rut: z.string().trim().refine(validateRut, 'El RUT del trabajador no es válido'),
+    /** Número del documento (RUT por omisión); se valida en el `refine` de abajo según país y tipo. */
+    rut: z.string().trim().min(1, 'Ingresa el documento del trabajador'),
+    /** Tipo de documento (clave de `identity/documents`); sin valor, RUT. */
+    documentType: z.string().trim().max(20).optional(),
+    /** País de residencia (ISO alfa-2); sin valor, Chile. */
+    residenceCountry: z.string().trim().max(2).optional(),
     fullName: z.string().trim().min(3, 'Ingresa el nombre completo').max(160),
     email: z.string().trim().email('Correo inválido').optional().or(z.literal('').transform(() => undefined)),
     phone: optionalText(40),
@@ -75,6 +80,10 @@ export const employeeSchema = z
     /** Nacionalidad (la exige el contrato, art. 10 CT). */
     nationality: optionalText(40),
     notes: optionalText(2000),
+  })
+  .refine((data) => validateIdentity(data.residenceCountry || 'CL', 'PERSON', data.documentType || 'RUT', data.rut).ok, {
+    message: 'El documento del trabajador no es válido para ese país y tipo',
+    path: ['rut'],
   })
   .refine((data) => data.healthInsurance !== 'ISAPRE' || (data.isaprePlanUf !== undefined && data.isaprePlanUf > 0), {
     message: 'Indica el valor del plan de Isapre en UF',
