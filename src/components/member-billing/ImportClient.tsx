@@ -159,7 +159,7 @@ export default function ImportClient() {
             <KpiCard label="Se importan" value={String(preview.toCreate)} icon={FileSpreadsheet} tone="success" />
             <KpiCard label="Ya anotadas (se omiten)" value={String(preview.skipped)} icon={FileSpreadsheet} tone="neutral" />
             <KpiCard label="Con error" value={String(preview.errors)} icon={FileSpreadsheet} tone={preview.errors > 0 ? 'danger' : 'neutral'} />
-            <KpiCard label="Deuda anterior" value={formatCurrency(preview.debtTotal)} icon={FileSpreadsheet} tone="warning" labelExtra={<span className="text-xs text-muted-foreground">{preview.debts} personas</span>} />
+            <KpiCard label="Deuda anterior" value={formatCurrency(preview.debtTotal)} icon={FileSpreadsheet} tone="warning" labelExtra={<span className="text-xs text-muted-foreground">{preview.debts} {preview.debts === 1 ? 'persona' : 'personas'}</span>} />
           </div>
           <p className="text-sm text-muted-foreground">
             {preview.subscriptions} {preview.subscriptions === 1 ? 'persona queda' : 'personas quedan'} con mensualidad.
