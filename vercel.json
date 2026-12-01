@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/agents/models-health/cron",
+      "schedule": "30 7 * * *"
+    },
+    {
       "path": "/api/currency/rates/cron",
       "schedule": "40 1 * * *"
     },
