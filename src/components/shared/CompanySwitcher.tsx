@@ -8,6 +8,7 @@ import {
   switchActiveCompanyAction,
   type SwitchableCompany,
 } from '@/lib/auth/actions/switch-company.actions';
+import { useT } from '@/components/i18n/I18nProvider';
 
 /**
  * Reemplaza el bloque estático que antes mostraba "empresa + plan" a secas
@@ -28,6 +29,7 @@ export function CompanySwitcher({
   const [companies, setCompanies] = useState<SwitchableCompany[] | null>(null);
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   useEffect(() => {
     listSwitchableCompaniesAction().then((r) => {
@@ -51,8 +53,8 @@ export function CompanySwitcher({
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-medium text-white">{companyName}</p>
           <p className="truncate text-[11px] text-sidebar-foreground">
-            Plan {planName}
-            {isTrial ? ' · Prueba' : ''}
+            {t('shell.plan', { name: planName })}
+            {isTrial ? t('shell.trial') : ''}
           </p>
         </div>
         {canSwitch && <ChevronsUpDown className="size-3.5 shrink-0 text-sidebar-foreground" />}
@@ -78,8 +80,8 @@ export function CompanySwitcher({
               className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-white hover:bg-white/[0.06] disabled:cursor-default disabled:opacity-60"
             >
               <span className="truncate">{c.name}</span>
-              {c.isActive && <span className="text-[10px] text-sidebar-primary">Actual</span>}
-              {!c.available && <span className="text-[10px] text-sidebar-foreground">Suspendida</span>}
+              {c.isActive && <span className="text-[10px] text-sidebar-primary">{t('shell.currentCompany')}</span>}
+              {!c.available && <span className="text-[10px] text-sidebar-foreground">{t('shell.suspendedCompany')}</span>}
             </button>
           ))}
         </div>

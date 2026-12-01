@@ -36,12 +36,12 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === 'string' && COUNTRY_SET.has(value);
 }
 
-/** Países ordenados por su nombre en español. */
-export function allCountryCodes(): string[] {
-  const names = new Intl.DisplayNames('es', { type: 'region' });
-  return [...COUNTRY_CODES].sort((a, b) => (names.of(a) ?? a).localeCompare(names.of(b) ?? b, 'es'));
+/** Países ordenados por su nombre en el idioma pedido (español por defecto). */
+export function allCountryCodes(locale = 'es'): string[] {
+  const names = new Intl.DisplayNames(locale, { type: 'region' });
+  return [...COUNTRY_CODES].sort((a, b) => (names.of(a) ?? a).localeCompare(names.of(b) ?? b, locale));
 }
 
-export function countryName(code: string): string {
-  return new Intl.DisplayNames('es', { type: 'region' }).of(code) ?? code;
+export function countryName(code: string, locale = 'es'): string {
+  return new Intl.DisplayNames(locale, { type: 'region' }).of(code) ?? code;
 }

@@ -104,7 +104,7 @@ describe('registerMcpTools — aislamiento y permisos', () => {
     expect(result.content[0].text.length).toBeGreaterThan(0);
   });
 
-  it('registra exactamente las tools esperadas (whoami, search_manual y las 6 de datos)', () => {
+  it('registra exactamente las tools esperadas (whoami, search_manual y las 7 de datos)', () => {
     const server = fakeServer();
     registerMcpTools(server as never);
     expect([...server.handlers.keys()].sort()).toEqual(
@@ -112,6 +112,7 @@ describe('registerMcpTools — aislamiento y permisos', () => {
         'findProducts',
         'getContactBalance',
         'getLowStockProducts',
+        'getMemberBillingSummary',
         'getOverdueBalances',
         'getSalesMarginSummary',
         'getVatProjection',

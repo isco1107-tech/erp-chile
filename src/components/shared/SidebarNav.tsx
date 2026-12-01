@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  ArrowUpRight,
   Route,
   ShieldAlert,
   ArrowLeftRight,
@@ -96,6 +97,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { findNavLinkForPath, type NavGroup, type NavIconKey, type NavLink } from '@/lib/navigation/workspace-nav';
+import { useT } from '@/components/i18n/I18nProvider';
 
 /**
  * Los íconos se resuelven por clave dentro de este componente cliente: una
@@ -166,6 +168,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   banks: Vault,
   cheques: FileCheck2,
   paymentBatches: Send,
+  outflows: ArrowUpRight,
   currency: Coins,
   receivedDte: MailOpen,
   rcv: FileSpreadsheet,
@@ -212,6 +215,7 @@ const NAV_GROUPS_STORAGE_KEY = 'aether.sidebar.groups';
 
 export function SidebarNav({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname();
+  const t = useT();
   const activeHref = findActiveHref(groups, pathname);
   const isLinkActive = (link: NavLink) => link.href === activeHref;
 
@@ -240,7 +244,7 @@ export function SidebarNav({ groups }: { groups: NavGroup[] }) {
     });
 
   return (
-    <nav aria-label="Módulos" data-tutorial="sidebar-nav" className="hud-scroll -mr-2 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-2">
+    <nav aria-label={t('shell.modulesNav')} data-tutorial="sidebar-nav" className="hud-scroll -mr-2 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-2">
       {groups.map((group, index) => {
         const groupHasActiveLink = group.links.some(isLinkActive);
         const expanded = groupHasActiveLink

@@ -143,3 +143,60 @@ export function mapHeadersForSpecs(specs: ColumnSpec[], headers: string[]): Head
 export function mapHeaders(entity: ImportEntity, headers: string[]): HeaderMapping {
   return mapHeadersForSpecs(IMPORT_COLUMNS[entity], headers);
 }
+
+export interface WorkbookSheet {
+  name: string;
+  /** Todas las filas de la hoja (con su encabezado y lo que haya encima), rectangulares. */
+  rows: string[][];
+  truncated: boolean;
+}
+
+/** Tope de columnas: una hoja de 16.000 columnas no es una planilla de personas ni de asientos. */
+const MAX_COLUMNS = 60;
+/** Filas extra sobre el tope de datos: títulos y encabezado que van encima. */
+const HEADER_ROOM = 30;
+
+function rectangular(rows: string[][]): string[][] {
+  const width = Math.min(MAX_COLUMNS, rows.reduce((max, r) => Math.max(max, r.length), 0));
+  return rows.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ''));
+}
+
+/**
+ * Lee TODAS las hojas de un libro (o el CSV como una sola hoja), sin suponer
+ * dónde está el encabezado: ese paso lo decide la persona con ayuda de
+ * `detectHeaderRow`. Las hojas vacías se omiten.
+ */
+export async function readWorkbook(file: { name: string; buffer: Buffer }): Promise<WorkbookSheet[]> {
+  const lower = file.name.toLowerCase();
+  const limit = MAX_IMPORT_ROWS + HEADER_ROOM;
+  if (lower.endsWith('.csv')) {
+    const parsed = Papa.parse<string[]>(file.buffer.toString('utf8'), { skipEmptyLines: 'greedy' });
+    const all = parsed.data.map((row) => row.map((cell) => String(cell ?? '').trim()));
+    if (all.length === 0) throw new Error('El archivo está vacío');
+    return [{ name: 'CSV', rows: rectangular(all.slice(0, limit)), truncated: all.length > limit }];
+  }
+  if (!lower.endsWith('.xlsx')) throw new Error('Formato no soportado. Sube un archivo .xlsx o .csv');
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(file.buffer as unknown as ArrayBuffer);
+  const sheets: WorkbookSheet[] = [];
+  for (const sheet of workbook.worksheets) {
+    const rows: string[][] = [];
+    let truncated = false;
+    for (let r = 1; r <= sheet.rowCount; r++) {
+      if (rows.length >= limit) {
+        truncated = true;
+        break;
+      }
+      const row = sheet.getRow(r);
+      const values: string[] = [];
+      for (let c = 1; c <= Math.min(MAX_COLUMNS, sheet.columnCount); c++) values.push(cellToString(row.getCell(c).value));
+      rows.push(values);
+    }
+    // Quita las filas vacías del final (Excel las arrastra) sin tocar las del medio.
+    while (rows.length > 0 && rows[rows.length - 1]!.every((v) => v === '')) rows.pop();
+    if (rows.length === 0) continue;
+    sheets.push({ name: sheet.name, rows: rectangular(rows), truncated });
+  }
+  if (sheets.length === 0) throw new Error('El archivo no contiene ninguna hoja con datos');
+  return sheets;
+}

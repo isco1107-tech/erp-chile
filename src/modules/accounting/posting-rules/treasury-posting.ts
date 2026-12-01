@@ -77,3 +77,59 @@ export async function postPurchasePaymentEntry(
     ],
   });
 }
+
+/**
+ * Asiento de un egreso manual de Tesorería (`TreasuryOutflow`), con
+ * `sourceType: MANUAL` y `sourceId` = id del egreso (así la anulación lo
+ * encuentra y lo reversa).
+ *
+ * - Pago a un tercero: Debe la cuenta de gasto elegida, Haber Caja o Banco según el medio.
+ * - Depósito de efectivo en una cuenta propia: Debe Banco, Haber Caja.
+ * - Traspaso banco a banco: sin asiento (las dos cuentas son la misma cuenta contable «Banco»).
+ *
+ * Devuelve el id del asiento, o `null` si no corresponde (contabilidad apagada o traspaso sin efecto).
+ */
+export async function postOutflowEntry(
+  tx: TxClient,
+  companyId: string,
+  outflow: { id: string; kind: 'EXPENSE' | 'TRANSFER'; date: string; amount: number; concept: string; method: PaymentMethodType; expenseAccountId: string | null },
+  opts: { createdByUserId?: string } = {}
+): Promise<string | null> {
+  if (!(await isLedgerActive(tx, companyId))) return null;
+  // Mediodía UTC: el día calendario cae en el mismo día en Santiago (medianoche UTC caería el día anterior).
+  const date = new Date(`${outflow.date}T12:00:00Z`);
+
+  if (outflow.kind === 'TRANSFER') {
+    if (outflow.method !== 'EFECTIVO') return null;
+    const [bank, cash] = await Promise.all([resolveMappedAccountId(tx, companyId, 'BANCO'), resolveMappedAccountId(tx, companyId, 'CAJA')]);
+    const entry = await createAndPostEntry(tx, {
+      companyId,
+      date,
+      description: `Depósito de efectivo — ${outflow.concept}`,
+      sourceType: 'MANUAL',
+      sourceId: outflow.id,
+      createdByUserId: opts.createdByUserId,
+      lines: [
+        { accountId: bank, debit: outflow.amount, credit: 0 },
+        { accountId: cash, debit: 0, credit: outflow.amount },
+      ],
+    });
+    return entry.id;
+  }
+
+  if (!outflow.expenseAccountId) return null;
+  const source = await resolveMappedAccountId(tx, companyId, cashOrBankKey(outflow.method));
+  const entry = await createAndPostEntry(tx, {
+    companyId,
+    date,
+    description: `Egreso de Tesorería — ${outflow.concept}`,
+    sourceType: 'MANUAL',
+    sourceId: outflow.id,
+    createdByUserId: opts.createdByUserId,
+    lines: [
+      { accountId: outflow.expenseAccountId, debit: outflow.amount, credit: 0 },
+      { accountId: source, debit: 0, credit: outflow.amount },
+    ],
+  });
+  return entry.id;
+}

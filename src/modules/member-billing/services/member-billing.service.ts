@@ -75,7 +75,7 @@ export interface PersonDetail {
   person: { id: string; name: string; rut: string | null; email: string | null; phone: string | null; notes: string | null; isActive: boolean; remindersEnabled: boolean; groupId: string | null; groupName: string | null };
   subscriptions: Array<{ id: string; concept: string; amount: number; dayOfMonth: number; startsOnIso: string; endsOnIso: string | null; isActive: boolean }>;
   charges: ChargeRow[];
-  payments: Array<{ id: string; chargeConcept: string; amount: number; method: string; paidOnIso: string; note: string | null }>;
+  payments: Array<{ id: string; chargeConcept: string; amount: number; method: string; paidOnIso: string; note: string | null; receiptNo: number | null; operationRef: string | null; bankAccountName: string | null }>;
   totals: { pending: number; overdue: number; paid: number };
 }
 
@@ -270,7 +270,7 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
       group: { select: { name: true } },
       subscriptions: { orderBy: { createdAt: 'desc' } },
       charges: { orderBy: { dueDate: 'asc' } },
-      payments: { orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }], include: { charge: { select: { concept: true } } }, take: 100 },
+      payments: { orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }], include: { charge: { select: { concept: true } }, bankAccount: { select: { name: true } } }, take: 100 },
     },
   });
   if (!person) return null;
@@ -300,7 +300,7 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
     person: { id: person.id, name: person.name, rut: person.rut, email: person.email, phone: person.phone, notes: person.notes, isActive: person.isActive, remindersEnabled: person.remindersEnabled, groupId: person.groupId, groupName: person.group?.name ?? null },
     subscriptions: person.subscriptions.map((s) => ({ id: s.id, concept: s.concept, amount: s.amount, dayOfMonth: s.dayOfMonth, startsOnIso: dueDateToIso(s.startsOn), endsOnIso: s.endsOn ? dueDateToIso(s.endsOn) : null, isActive: s.isActive })),
     charges,
-    payments: person.payments.map((p) => ({ id: p.id, chargeConcept: p.charge.concept, amount: p.amount, method: p.method, paidOnIso: dueDateToIso(p.paidOn), note: p.note })),
+    payments: person.payments.map((p) => ({ id: p.id, chargeConcept: p.charge.concept, amount: p.amount, method: p.method, paidOnIso: dueDateToIso(p.paidOn), note: p.note, receiptNo: p.receiptNo, operationRef: p.operationRef, bankAccountName: p.bankAccount?.name ?? null })),
     totals: { pending, overdue, paid },
   };
 }
@@ -382,7 +382,17 @@ export async function cancelCharge(companyId: string, id: string): Promise<void>
   if (result.count === 0) throw new BillingError('No se puede anular: el cobro no existe, ya está anulado o ya tiene pagos');
 }
 
-export async function registerPayment(companyId: string, userId: string, chargeId: string, data: PaymentData): Promise<{ paymentStatus: 'PARTIAL' | 'PAID' }> {
+export async function registerPayment(
+  companyId: string,
+  userId: string,
+  chargeId: string,
+  data: Omit<PaymentData, 'bankAccountId' | 'operationRef'> & Partial<Pick<PaymentData, 'bankAccountId' | 'operationRef'>>
+): Promise<{ paymentStatus: 'PARTIAL' | 'PAID'; paymentId: string; receiptNo: number }> {
+  // La cuenta bancaria llega del navegador: solo vale si es de esta empresa.
+  if (data.bankAccountId) {
+    const account = await prisma.bankAccount.findFirst({ where: { id: data.bankAccountId, companyId }, select: { id: true } });
+    if (!account) throw new BillingError('La cuenta bancaria no existe');
+  }
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "BillingCharge" WHERE id = ${chargeId} AND "companyId" = ${companyId} FOR UPDATE`;
     const charge = await tx.billingCharge.findFirst({ where: { id: chargeId, companyId } });
@@ -395,15 +405,129 @@ export async function registerPayment(companyId: string, userId: string, chargeI
     } catch {
       throw new BillingError(`El pago supera lo que falta por cobrar (${(await getCompanyMoneyFormatter(companyId))(charge.amount - charge.paidAmount)})`);
     }
-    await tx.billingPayment.create({
-      data: { companyId, personId: charge.personId, chargeId, amount: data.amount, method: data.method, paidOn: isoToDueDate(data.paidOn), note: data.note, createdById: userId },
+    const receiptNo = await takeReceiptNo(tx, companyId);
+    const payment = await tx.billingPayment.create({
+      data: {
+        companyId,
+        personId: charge.personId,
+        chargeId,
+        amount: data.amount,
+        method: data.method,
+        paidOn: isoToDueDate(data.paidOn),
+        note: data.note,
+        createdById: userId,
+        receiptNo,
+        bankAccountId: data.bankAccountId ?? null,
+        operationRef: data.operationRef ?? null,
+      },
+      select: { id: true },
     });
     await tx.billingCharge.updateMany({
       where: { id: chargeId, companyId },
       data: { paidAmount: next.paidAmount, paymentStatus: next.paymentStatus, paidAt: next.paymentStatus === 'PAID' ? new Date() : null },
     });
-    return { paymentStatus: next.paymentStatus };
+    return { paymentStatus: next.paymentStatus, paymentId: payment.id, receiptNo };
   }, LOCKING_TX_OPTIONS);
+}
+
+/**
+ * Siguiente N° de comprobante de la empresa. El `upsert` con `increment` es
+ * atómico (toma el candado de la fila de ajustes), así que dos pagos a la vez
+ * nunca reciben el mismo número; si el pago falla, la transacción deshace el
+ * número y no queda un hueco.
+ */
+export async function takeReceiptNo(tx: Prisma.TransactionClient, companyId: string): Promise<number> {
+  const row = await tx.billingSettings.upsert({
+    where: { companyId },
+    update: { nextReceiptNo: { increment: 1 } },
+    create: { companyId, nextReceiptNo: 2 },
+    select: { nextReceiptNo: true },
+  });
+  return row.nextReceiptNo - 1;
+}
+
+// ─── Comprobante de pago ─────────────────────────────────────────────────────
+
+export interface BillingReceiptData {
+  paymentId: string;
+  receiptNo: number;
+  companyName: string;
+  companyRut: string;
+  personName: string;
+  personRut: string | null;
+  personEmail: string | null;
+  concept: string;
+  installmentLabel: string | null;
+  amount: number;
+  method: string;
+  paidOnIso: string;
+  note: string | null;
+  operationRef: string | null;
+  bankAccountLabel: string | null;
+  /** Lo que quedó pendiente de ese cobro después de este pago, a la fecha del pago. */
+  chargeAmount: number;
+  chargePendingAfter: number;
+  baseCurrency: string;
+}
+
+/**
+ * Datos del comprobante de un pago. Un pago anterior a los comprobantes
+ * (`receiptNo` nulo) se numera aquí la primera vez que se pide, una sola vez.
+ */
+export async function getReceiptData(companyId: string, paymentId: string): Promise<BillingReceiptData | null> {
+  const payment = await prisma.billingPayment.findFirst({
+    where: { id: paymentId, companyId },
+    include: {
+      person: { select: { name: true, rut: true, email: true } },
+      charge: { select: { concept: true, installmentNo: true, installmentCount: true, amount: true } },
+      bankAccount: { select: { name: true, accountNumber: true } },
+    },
+  });
+  if (!payment) return null;
+  let receiptNo = payment.receiptNo;
+  if (receiptNo === null) {
+    receiptNo = await prisma.$transaction(async (tx) => {
+      const fresh = await tx.billingPayment.findFirst({ where: { id: paymentId, companyId }, select: { receiptNo: true } });
+      if (fresh?.receiptNo != null) return fresh.receiptNo;
+      const number = await takeReceiptNo(tx, companyId);
+      await tx.billingPayment.updateMany({ where: { id: paymentId, companyId, receiptNo: null }, data: { receiptNo: number } });
+      return number;
+    }, LOCKING_TX_OPTIONS);
+  }
+  const [company, paidUpTo, baseCurrency] = await Promise.all([
+    companyHeader(companyId),
+    // Lo pagado hasta este pago inclusive (por fecha y luego por creación), para que el saldo del comprobante no cambie después.
+    prisma.billingPayment.aggregate({
+      where: {
+        companyId,
+        chargeId: payment.chargeId,
+        OR: [{ paidOn: { lt: payment.paidOn } }, { paidOn: payment.paidOn, createdAt: { lte: payment.createdAt } }],
+      },
+      _sum: { amount: true },
+    }),
+    getCompanyBaseCurrency(companyId),
+  ]);
+  if (!company) return null;
+  return {
+    paymentId: payment.id,
+    receiptNo,
+    companyName: company.businessName,
+    companyRut: company.rut ?? '',
+    personName: payment.person.name,
+    personRut: payment.person.rut,
+    personEmail: payment.person.email,
+    concept: payment.charge.concept,
+    installmentLabel: installmentLabel(payment.charge.installmentNo, payment.charge.installmentCount),
+    amount: payment.amount,
+    method: payment.method,
+    paidOnIso: dueDateToIso(payment.paidOn),
+    note: payment.note,
+    operationRef: payment.operationRef,
+    bankAccountLabel: payment.bankAccount ? `${payment.bankAccount.name} · ${payment.bankAccount.accountNumber}` : null,
+    chargeAmount: payment.charge.amount,
+    chargePendingAfter: Math.max(0, payment.charge.amount - (paidUpTo._sum.amount ?? 0)),
+    baseCurrency,
+  };
 }
 
 // ─── Correos ─────────────────────────────────────────────────────────────────

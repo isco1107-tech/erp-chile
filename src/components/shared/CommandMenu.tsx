@@ -15,6 +15,9 @@ import type { Permission } from '@/lib/auth/permissions';
 import type { CompanyFeatureFlags } from '@/lib/auth/modules';
 import { buildWorkspaceNav } from '@/lib/navigation/workspace-nav';
 import { NAV_ICONS } from './SidebarNav';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { translateNav } from '@/lib/i18n/nav';
+import type { MessageKey } from '@/lib/i18n/types';
 
 export interface CommandMenuProps {
   permissions: Permission[];
@@ -36,6 +39,8 @@ interface StaticEntry {
 }
 
 interface QuickAction extends StaticEntry {
+  /** Texto traducido; `label` (español) queda como palabra clave de búsqueda. */
+  labelKey: MessageKey;
   visible: (permissions: Permission[], features: CompanyFeatureFlags) => boolean;
   /** Ítem del menú del que depende: si la empresa lo apagó, la acción tampoco se ofrece. */
   navItem?: string;
@@ -45,6 +50,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     id: 'action-new-sale',
     label: 'Nueva venta',
+    labelKey: 'command.actionNewSale',
     href: '/dashboard/sales/new',
     icon: CreditCard,
     keywords: ['factura', 'boleta', 'emitir'],
@@ -54,6 +60,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     id: 'action-new-contact',
     label: 'Nuevo cliente o proveedor',
+    labelKey: 'command.actionNewContact',
     href: '/dashboard/contacts?new=1',
     icon: UserPlus,
     keywords: ['contacto', 'rut'],
@@ -63,6 +70,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     id: 'action-stock-in',
     label: 'Entrada de stock',
+    labelKey: 'command.actionStockIn',
     href: '/dashboard/inventory?openStockForm=1',
     icon: PackagePlus,
     keywords: ['inventario', 'ingreso', 'bodega'],
@@ -72,6 +80,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     id: 'action-new-opportunity',
     label: 'Nueva oportunidad comercial',
+    labelKey: 'command.actionNewOpportunity',
     href: '/dashboard/crm?new=1',
     icon: Target,
     keywords: ['crm', 'lead', 'prospecto', 'negocio'],
@@ -81,6 +90,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   {
     id: 'action-new-expense',
     label: 'Rendir un gasto',
+    labelKey: 'command.actionNewExpense',
     href: '/dashboard/expenses?new=1',
     icon: ReceiptText,
     keywords: ['rendicion', 'reembolso', 'boleta'],
@@ -115,6 +125,7 @@ const OPTION_ID_PREFIX = 'command-option-';
 
 export default function CommandMenu({ permissions, features, isChile = true, disabledNavItems }: CommandMenuProps) {
   const { formatBase: formatCurrency } = useMoney();
+  const { t, messages } = useI18n();
   const router = useRouter();
 
   const [open, setOpen] = React.useState(false);
@@ -131,7 +142,7 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
   // Mismo registro que la barra lateral: todo módulo visible allá se encuentra acá.
   const visibleModules = React.useMemo<StaticEntry[]>(
     () =>
-      buildWorkspaceNav({ permissions, features, isChile, disabledNavItems }).flatMap((group) =>
+      translateNav(buildWorkspaceNav({ permissions, features, isChile, disabledNavItems }), messages).flatMap((group) =>
         group.links.map((link) => ({
           id: `nav-${link.href}`,
           label: link.label,
@@ -141,14 +152,14 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
           keywords: link.keywords,
         }))
       ),
-    [permissions, features, isChile, disabledNavItems]
+    [permissions, features, isChile, disabledNavItems, messages]
   );
-  const visibleActions = React.useMemo(
+  const visibleActions = React.useMemo<StaticEntry[]>(
     () =>
       QUICK_ACTIONS.filter(
         (item) => item.visible(permissions, features) && !(item.navItem && disabledNavItems?.includes(item.navItem))
-      ),
-    [permissions, features, disabledNavItems]
+      ).map((item) => ({ ...item, label: t(item.labelKey), keywords: [...(item.keywords ?? []), item.label.toLowerCase()] })),
+    [permissions, features, disabledNavItems, t]
   );
 
   const canSearchContacts = permissions.includes('contacts:read');
@@ -282,10 +293,10 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
   // activara siempre la última fila construida, y Enter abría otro destino).
   const indexed = flatItems.map((item, index) => ({ item, index }));
   const sections: { heading: string; rows: typeof indexed }[] = [
-    { heading: 'Acciones rápidas', rows: indexed.filter(({ item }) => item.kind === 'static' && item.entry.id.startsWith('action-')) },
-    { heading: 'Módulos', rows: indexed.filter(({ item }) => item.kind === 'static' && item.entry.id.startsWith('nav-')) },
-    { heading: 'Clientes y proveedores', rows: indexed.filter(({ item }) => item.kind === 'contact') },
-    { heading: 'Productos', rows: indexed.filter(({ item }) => item.kind === 'product') },
+    { heading: t('command.quickActions'), rows: indexed.filter(({ item }) => item.kind === 'static' && item.entry.id.startsWith('action-')) },
+    { heading: t('command.modules'), rows: indexed.filter(({ item }) => item.kind === 'static' && item.entry.id.startsWith('nav-')) },
+    { heading: t('command.contacts'), rows: indexed.filter(({ item }) => item.kind === 'contact') },
+    { heading: t('command.products'), rows: indexed.filter(({ item }) => item.kind === 'product') },
   ];
 
   function rowProps(item: FlatItem): { icon: LucideIcon; label: string; hint?: string } {
@@ -298,13 +309,13 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger
         type="button"
-        aria-label="Buscar clientes, productos o módulos (Ctrl+K)"
+        aria-label={t('command.triggerAria')}
         aria-keyshortcuts="Control+K Meta+K"
         data-tutorial="command-search"
         className="flex min-h-11 min-w-11 max-w-[380px] flex-1 items-center gap-2 rounded-xl border border-transparent bg-muted px-2.5 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
       >
         <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-        <span className="truncate font-medium">Buscar<span className="hidden md:inline"> en el ERP</span></span>
+        <span className="truncate font-medium">{t('command.trigger')}<span className="hidden md:inline">{t('command.triggerSuffix')}</span></span>
         <kbd className="ml-auto hidden shrink-0 rounded-md border border-border bg-card px-1.5 py-0.5 font-sans text-[0.7rem] text-muted-foreground pointer-fine:sm:inline-block">
           Ctrl K
         </kbd>
@@ -316,10 +327,8 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
           initialFocus={inputRef}
           className="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-popover outline-none motion-safe:transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 sm:top-[8dvh] sm:max-h-[82dvh] sm:w-[calc(100%-2rem)]"
         >
-          <DialogTitle className="sr-only">Buscar en Aether</DialogTitle>
-          <DialogDescription className="sr-only">
-            Busca módulos, clientes, productos o ejecuta una acción rápida. Usa las flechas para moverte y Enter para abrir.
-          </DialogDescription>
+          <DialogTitle className="sr-only">{t('command.dialogTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('command.dialogDescription')}</DialogDescription>
 
           <div className="flex items-center gap-2 border-b border-border px-4">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -335,28 +344,28 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
                 setQuery(event.target.value);
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Módulos, clientes, productos…"
+              placeholder={t('command.placeholder')}
               autoComplete="off"
               role="combobox"
-              aria-label="Buscar"
+              aria-label={t('command.inputAria')}
               aria-expanded={flatItems.length > 0}
               aria-controls="command-menu-list"
               aria-activedescendant={flatItems.length > 0 ? `${OPTION_ID_PREFIX}${activeIndex}` : undefined}
               className="h-14 min-w-0 flex-1 border-0 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
             <DialogPrimitive.Close
-              aria-label="Cerrar búsqueda"
+              aria-label={t('command.close')}
               className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-5" aria-hidden="true" />
             </DialogPrimitive.Close>
           </div>
-          {searching && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">Buscando registros…</p>}
+          {searching && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">{t('command.searching')}</p>}
 
-          <div ref={listRef} id="command-menu-list" role="listbox" aria-label="Resultados" className="min-h-0 overflow-y-auto overscroll-contain p-2">
+          <div ref={listRef} id="command-menu-list" role="listbox" aria-label={t('command.results')} className="min-h-0 overflow-y-auto overscroll-contain p-2">
             {showEmptyHint && (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                Escribe al menos 2 caracteres para buscar clientes o productos
+                {t('command.minChars')}
               </p>
             )}
 
@@ -397,21 +406,21 @@ export default function CommandMenu({ permissions, features, isChile = true, dis
 
             {searchFailed && (
               <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-                No se pudo buscar clientes ni productos. Revisa tu conexión e inténtalo otra vez.
+                {t('command.searchFailed')}
               </p>
             )}
 
             {showNoResults && (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                Sin resultados para &ldquo;{trimmedQuery}&rdquo;
+                {t('command.noResults', { query: trimmedQuery })}
               </p>
             )}
           </div>
 
           <div className="hidden items-center gap-4 border-t border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground pointer-fine:sm:flex">
-            <span><kbd className="font-sans font-semibold">↑↓</kbd> moverse</span>
-            <span><kbd className="font-sans font-semibold">Enter</kbd> abrir</span>
-            <span><kbd className="font-sans font-semibold">Esc</kbd> cerrar</span>
+            <span><kbd className="font-sans font-semibold">↑↓</kbd> {t('command.move')}</span>
+            <span><kbd className="font-sans font-semibold">Enter</kbd> {t('command.open')}</span>
+            <span><kbd className="font-sans font-semibold">Esc</kbd> {t('command.closeHint')}</span>
           </div>
         </DialogPrimitive.Popup>
       </DialogPortal>

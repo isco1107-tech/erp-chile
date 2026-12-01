@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { FileCheck2, HandCoins, Landmark, Send, TrendingDown, Vault, Wallet } from 'lucide-react';
+import { ArrowUpRight, FileCheck2, HandCoins, Landmark, Send, TrendingDown, Vault, Wallet } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 export const metadata = { title: 'Tesorería & Cobranza' };
@@ -40,6 +40,12 @@ const SECTIONS = [
     icon: FileCheck2,
     title: 'Cheques',
     description: 'Cartera de cheques recibidos y girados: depósitos, cobros y protestos.',
+  },
+  {
+    href: '/dashboard/treasury/outflows',
+    icon: ArrowUpRight,
+    title: 'Egresos',
+    description: 'Registra la plata que sale de la caja o del banco, con su asiento y la trazabilidad de qué cobros la financiaron.',
   },
   {
     href: '/dashboard/treasury/cashflow',

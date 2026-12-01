@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { getModuleKeyForPath } from './tutorial-routes';
 import { TUTORIAL_CONTENT } from './tutorial-content';
 import { TUTORIAL_REOPEN_EVENT } from './ModuleTutorial';
+import { useT } from '@/components/i18n/I18nProvider';
 
 /**
  * Botón "Cómo usar" del header del dashboard: reabre a mano el tutorial del
@@ -16,6 +17,7 @@ import { TUTORIAL_REOPEN_EVENT } from './ModuleTutorial';
  */
 export default function HowToUseButton() {
   const pathname = usePathname();
+  const t = useT();
   const moduleKey = getModuleKeyForPath(pathname);
   if (!moduleKey || !TUTORIAL_CONTENT[moduleKey]) return null;
 
@@ -29,12 +31,12 @@ export default function HowToUseButton() {
       variant="ghost"
       size="sm"
       className="min-h-11 min-w-11 gap-1.5 px-2 text-muted-foreground"
-      aria-label="Cómo usar"
+      aria-label={t('shell.howToUse')}
       data-tutorial="module-help-button"
       onClick={handleClick}
     >
       <HelpCircle className="size-4" aria-hidden="true" />
-      <span className="hidden sm:inline">Cómo usar</span>
+      <span className="hidden sm:inline">{t('shell.howToUse')}</span>
     </Button>
   );
 }

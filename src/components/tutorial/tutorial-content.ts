@@ -412,6 +412,24 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Muévelo', 'Depositar, Cobrado, Protestar o Anular: el documento asociado se actualiza solo.'),
     ],
   },
+  'accounting-import': {
+    title: 'Importar asientos',
+    steps: [
+      header('De tu planilla a la contabilidad', 'Sube el Excel donde llevabas los asientos o los saldos de apertura, sin rehacer nada a mano.'),
+      note('Elige qué importas', '«Asientos del período» o «Saldos de apertura», y sube el archivo (.xlsx o .csv).'),
+      note('Confirma las columnas', 'El sistema propone qué columna es la fecha, la cuenta, el debe y el haber; tú lo corriges si hace falta y ves cómo queda cada asiento.'),
+      note('Confirma y contabiliza', 'Un asiento que no cuadra no entra. Si algo falla, no se importa ninguno. Volver a subir el mismo archivo no duplica.'),
+    ],
+  },
+  'treasury-outflows': {
+    title: 'Egresos',
+    steps: [
+      header('La plata que sale, con su rastro', 'Registra un pago, un traspaso entre tus cuentas o un depósito de efectivo que no tiene un documento de compra detrás.'),
+      note('Registra', '"Registrar egreso": elige el tipo, la fecha, el monto, el medio y de qué cuenta salió. Si llevas Contabilidad, elige la cuenta de gasto y se genera el asiento.'),
+      note('Trazabilidad (opcional)', 'Anota el N° de operación, adjunta el comprobante de la transferencia y marca los cobros de Socios y Cobros de los que salió esa plata.'),
+      note('Si te equivocas', '"Anular" deja el egreso en el historial, reversa el asiento y libera los cobros trazados.'),
+    ],
+  },
   'treasury-currency': {
     title: 'Monedas y tipo de cambio',
     steps: [
@@ -499,7 +517,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Personas y lo que deben', 'Anota a cada persona y controla mensualidades, cuotas y pagos en un solo lugar.'),
       primary('Botón "Anotar persona"', 'Nombre y correo; desde su ficha creas mensualidades, planes de cuotas o cobros únicos.'),
       note('Recordatorios', 'Con "Recordatorios" eliges cuántos días antes avisar y cada cuánto repetir el aviso de atraso.'),
-      note('Importar y grupos', 'Con "Importar" subes tu planilla de Excel con todas las personas de una vez; con "Grupos" las ordenas por curso, sede o categoría.'),
+      note('Importar y grupos', 'Con "Importar" subes tu propia planilla de Excel (personas o historial de pagos), confirmas qué columna es cada dato y ves cómo queda antes de guardar; con "Grupos" las ordenas por curso, sede o categoría.'),
       note('Reportes', 'En "Reportes" ves lo emitido, lo cobrado, la morosidad y lo que viene de cualquier mes o grupo, y lo bajas a Excel. El día 1 llega por correo el del mes anterior.'),
     ],
   },

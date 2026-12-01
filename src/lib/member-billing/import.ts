@@ -203,15 +203,16 @@ function parseRow(raw: RawImportRow, errors: string[], warnings: string[]): Pars
 
 /**
  * Plan de importación. `firstRow` es el número de planilla de la primera fila
- * de datos (2 si la 1 es el encabezado).
+ * de datos (2 si la 1 es el encabezado); `rowNumbers` da el número real de cada
+ * fila cuando se saltaron filas vacías.
  */
-export function planImport(rawRows: RawImportRow[], existing: ExistingPeople, firstRow = 2): ImportPlan {
+export function planImport(rawRows: RawImportRow[], existing: ExistingPeople, firstRow = 2, rowNumbers?: readonly number[]): ImportPlan {
   const seenRut = new Map<string, number>();
   const seenEmail = new Map<string, number>();
   const seenBareName = new Map<string, number>();
   const newGroups = new Map<string, string>();
   const rows: ImportRowResult[] = rawRows.map((raw, i) => {
-    const row = firstRow + i;
+    const row = rowNumbers?.[i] ?? firstRow + i;
     const errors: string[] = [];
     const warnings: string[] = [];
     const person = parseRow(raw, errors, warnings);

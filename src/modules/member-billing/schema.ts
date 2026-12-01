@@ -95,6 +95,15 @@ export const paymentSchema = z.object({
   method: z.enum(PAYMENT_METHODS).default('TRANSFERENCIA'),
   paidOn: isoDay,
   note: optionalText(200),
+  /** Trazabilidad opcional: cuenta bancaria donde cayó el dinero (la comprueba el servicio) y N° de operación. */
+  bankAccountId: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null)),
+  operationRef: optionalText(60),
 });
 export type PaymentInput = z.input<typeof paymentSchema>;
 export type PaymentData = z.output<typeof paymentSchema>;

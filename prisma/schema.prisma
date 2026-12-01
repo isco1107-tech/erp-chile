@@ -94,6 +94,14 @@ model Company {
   giro                      String?
   comuna                    String?
   ciudad                    String?
+  /// Región, estado o provincia (fuera de Chile suele ser parte de la dirección).
+  region                    String?
+  postalCode                String?
+  /// Coordenadas y lugar de Google Places cuando la dirección se eligió del
+  /// buscador (`src/lib/places/`). `null` = escrita a mano.
+  latitude                  Float?
+  longitude                 Float?
+  googlePlaceId             String?
   logoUrl                   String?
   /// Imagen de fondo del dashboard, subida por la empresa (Vercel Blob).
   backgroundUrl             String?
@@ -186,6 +194,8 @@ model Company {
   billingSubscriptions      BillingSubscription[]
   billingCharges            BillingCharge[]
   billingPayments           BillingPayment[]
+  treasuryOutflows          TreasuryOutflow[]
+  treasuryOutflowSources    TreasuryOutflowSource[]
   billingReminders          BillingReminder[]
   billingSettings           BillingSettings?
   billingGroups             BillingGroup[]
@@ -306,6 +316,9 @@ model User {
   /// por el propio usuario desde "Mi Perfil" — sirve para el botón de WhatsApp
   /// que ve el dueño/administrador en el directorio de equipo.
   phone                            String?
+  /// Idioma del panel elegido por la persona (`es`, `en`, `pt`). `null` = el de
+  /// la empresa (`CompanySettings.locale`).
+  locale                           String?
   /// Ficha de identidad (país de residencia + documento). Todo opcional: lo existente no cambia.
   /// `documentType` es una clave de `src/lib/identity/documents.ts`; `documentNumber` va ya normalizado y se muestra con su formato.
   residenceCountry                 String?
@@ -711,6 +724,11 @@ model CompanySettings {
   /// Tasa del impuesto en basis points (1900 = 19%). Solo fuera de Chile se
   /// configura; en Chile es la del SII.
   taxRateBps                    Int             @default(1900)
+  /// Idioma predeterminado del panel para la empresa (`src/lib/i18n/locales.ts`:
+  /// `es`, `en`, `pt`). Cada persona puede elegir otro en Mi Perfil (`User.locale`).
+  locale                        String          @default("es")
+  /// Zona horaria IANA de la empresa (para mostrar fechas y horas).
+  timeZone                      String          @default("America/Santiago")
   /// Cobranza automática: si está activa, el cron diario manda un
   /// recordatorio por documento en cada hito (días respecto del vencimiento;
   /// negativo = antes de vencer).
@@ -2264,6 +2282,7 @@ model Account {
   isActive         Boolean          @default(true)
   mappings         AccountMapping[]
   journalLines     JournalLine[]
+  treasuryOutflows TreasuryOutflow[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -5345,6 +5364,9 @@ model BankAccount {
   payments       Payment[]
   cheques        Cheque[]
   paymentBatches PaymentBatch[]
+  billingPayments BillingPayment[]
+  outflowsFrom   TreasuryOutflow[]   @relation("OutflowFromAccount")
+  outflowsTo     TreasuryOutflow[]   @relation("OutflowToAccount")
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
@@ -7395,11 +7417,22 @@ model BillingPayment {
   paidOn      DateTime
   note        String?
   createdById String?
+  /// N° del comprobante de pago, correlativo por empresa (`BillingSettings.nextReceiptNo`).
+  /// `null` en pagos anteriores al comprobante: se numera al emitirlo la primera vez.
+  receiptNo   Int?
+  /// Trazabilidad opcional: cuenta bancaria donde cayó el dinero y N° de operación.
+  bankAccountId String?
+  bankAccount BankAccount?       @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  operationRef String?
+  /// Egresos de Tesorería que sacaron plata de este cobro.
+  outflowSources TreasuryOutflowSource[]
   createdAt   DateTime           @default(now())
 
+  @@unique([companyId, receiptNo])
   @@index([companyId, paidOn])
   @@index([chargeId])
   @@index([personId])
+  @@index([bankAccountId])
 }
 
 /// Recordatorio ya enviado. El `@@unique` es el candado: dos corridas del cron
@@ -7436,7 +7469,81 @@ model BillingSettings {
   monthlyReportEnabled Boolean @default(true)
   /// Último período "YYYY-MM" cuyo informe ya salió: reserva para enviarlo una sola vez.
   lastMonthlyReport  String?
+  /// Próximo N° de comprobante de pago (correlativo por empresa, sin huecos).
+  nextReceiptNo      Int      @default(1)
   updatedAt          DateTime @updatedAt
+}
+
+enum TreasuryOutflowKind {
+  /// Pago a un tercero (proveedor, honorarios, arriendo…): va contra una cuenta de gasto.
+  EXPENSE
+  /// Traspaso entre cuentas o caja propias (retiro a otra cuenta, depósito de efectivo).
+  TRANSFER
+}
+
+enum TreasuryOutflowStatus {
+  ACTIVE
+  VOIDED
+}
+
+/// Egreso de Tesorería registrado a mano: plata que salió de la caja o del banco
+/// sin un documento de compra detrás (traspaso a otra cuenta, pago de un gasto
+/// menor, reparto). Nunca se borra: se anula y el asiento se reversa.
+model TreasuryOutflow {
+  id                String                  @id @default(cuid())
+  companyId         String
+  company           Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind              TreasuryOutflowKind
+  /// Día calendario del egreso (medianoche UTC).
+  date              DateTime
+  amount            Int
+  concept           String
+  method            PaymentMethodType       @default(TRANSFERENCIA)
+  /// Cuenta bancaria de la que salió el dinero (opcional si fue en efectivo).
+  fromBankAccountId String?
+  fromBankAccount   BankAccount?            @relation("OutflowFromAccount", fields: [fromBankAccountId], references: [id], onDelete: SetNull)
+  /// Solo en TRANSFER: cuenta propia a la que llegó.
+  toBankAccountId   String?
+  toBankAccount     BankAccount?            @relation("OutflowToAccount", fields: [toBankAccountId], references: [id], onDelete: SetNull)
+  /// Solo en EXPENSE: cuenta contable de gasto a la que se carga.
+  expenseAccountId  String?
+  expenseAccount    Account?                @relation(fields: [expenseAccountId], references: [id], onDelete: SetNull)
+  counterpartyName  String?
+  counterpartyRut   String?
+  /// Trazabilidad opcional: N° de operación o de transferencia del banco.
+  operationRef      String?
+  traceNote         String?
+  /// Comprobante adjunto (referencia al almacenamiento privado), opcional.
+  attachmentRef     String?
+  attachmentName    String?
+  status            TreasuryOutflowStatus   @default(ACTIVE)
+  voidedAt          DateTime?
+  voidReason        String?
+  /// Asiento contable generado, si la empresa lleva Contabilidad.
+  journalEntryId    String?
+  createdById       String?
+  sources           TreasuryOutflowSource[]
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([companyId, date])
+  @@index([companyId, status])
+}
+
+/// Trazabilidad del dinero: qué cobros de Socios y Cobros financiaron este egreso
+/// y cuánto de cada uno. Opcional; la suma por pago nunca supera lo que el pago trajo.
+model TreasuryOutflowSource {
+  id               String          @id @default(cuid())
+  companyId        String
+  company          Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  outflowId        String
+  outflow          TreasuryOutflow @relation(fields: [outflowId], references: [id], onDelete: Cascade)
+  billingPaymentId String
+  billingPayment   BillingPayment  @relation(fields: [billingPaymentId], references: [id], onDelete: Cascade)
+  amount           Int
+
+  @@unique([outflowId, billingPaymentId])
+  @@index([companyId, billingPaymentId])
 }
 
 /// Tipos de cambio publicados por el proveedor (referencia GLOBAL, sin
