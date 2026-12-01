@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { formatCurrency } from '@/lib/chile/tax';
 import { formatCompactClp } from '@/lib/intelligence/format';
-import type { BillingReport } from '@/lib/member-billing/report';
+import { NO_GROUP, NO_GROUP_LABEL, type BillingReport } from '@/lib/member-billing/report';
 import { PAYMENT_METHOD_LABELS } from '@/modules/member-billing/schema';
 
 const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
@@ -39,14 +39,18 @@ function Td({ children, right, muted }: { children: React.ReactNode; right?: boo
   return <td className={`px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''} ${muted ? 'text-muted-foreground' : ''}`}>{children}</td>;
 }
 
-export default function BillingReportClient({ report, months }: { report: BillingReport; months: Array<{ value: string; label: string }> }) {
+export default function BillingReportClient({ report, months, groups }: { report: BillingReport; months: Array<{ value: string; label: string }>; groups: Array<{ id: string; name: string }> }) {
   const router = useRouter();
+  const groupParam = report.group?.id ?? '';
+  // La pantalla y el Excel leen el mismo `?mes=&grupo=`: siempre muestran lo mismo.
+  const query = (mes: string, grupo: string) => `mes=${mes}${grupo ? `&grupo=${encodeURIComponent(grupo)}` : ''}`;
   const s = report.summary;
   const hasSeries = report.series.some((m) => m.billed > 0 || m.collected > 0);
   const agingTotal = report.aging.reduce((sum, b) => sum + b.amount, 0);
 
   const details: Array<[string, string]> = [
-    ['De lo emitido, pagado al corte', formatCurrency(s.collectedOfBilled)],
+    ['Ya vencido en el mes (al corte)', formatCurrency(s.dueSoFar)],
+    ['De lo vencido, pagado al corte', formatCurrency(s.collectedOfDue)],
     ['Pagos de deuda de meses anteriores', formatCurrency(s.recoveredFromPrevious)],
     ['Pagos adelantados (vencen después)', formatCurrency(s.collectedInAdvance)],
     [`Anulado en el mes (${s.cancelledCharges} ${s.cancelledCharges === 1 ? 'cobro' : 'cobros'})`, formatCurrency(s.cancelled)],
@@ -62,7 +66,7 @@ export default function BillingReportClient({ report, months }: { report: Billin
     <div className="space-y-6">
       <PageHeader
         eyebrow="Socios y Cobros"
-        title={`Reporte de ${report.periodLabel}`}
+        title={`Reporte de ${report.periodLabel}${report.group ? ` · ${report.group.name}` : ''}`}
         description={
           report.inProgress
             ? `Mes en curso: cifras al ${fmtDay(report.cutoffIso)}. El día 1 de cada mes llega por correo el informe del mes anterior con este mismo Excel.`
@@ -78,7 +82,7 @@ export default function BillingReportClient({ report, months }: { report: Billin
               aria-label="Mes del reporte"
               className={`${nativeSelectClass} w-auto`}
               value={report.period}
-              onChange={(e) => router.push(`/dashboard/member-billing/reports?mes=${e.target.value}`)}
+              onChange={(e) => router.push(`/dashboard/member-billing/reports?${query(e.target.value, groupParam)}`)}
             >
               {months.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -86,7 +90,23 @@ export default function BillingReportClient({ report, months }: { report: Billin
                 </option>
               ))}
             </select>
-            <a href={`/api/member-billing/report?mes=${report.period}`} className={buttonVariants({ variant: 'default' })}>
+            {groups.length > 0 && (
+              <select
+                aria-label="Grupo del reporte"
+                className={`${nativeSelectClass} w-auto`}
+                value={groupParam}
+                onChange={(e) => router.push(`/dashboard/member-billing/reports?${query(report.period, e.target.value)}`)}
+              >
+                <option value="">Todos los grupos</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+                <option value={NO_GROUP}>{NO_GROUP_LABEL}</option>
+              </select>
+            )}
+            <a href={`/api/member-billing/report?${query(report.period, groupParam)}`} className={buttonVariants({ variant: 'default' })}>
               <Download className="size-4" aria-hidden />
               Descargar Excel
             </a>
@@ -95,11 +115,10 @@ export default function BillingReportClient({ report, months }: { report: Billin
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Emitido del mes" value={formatCurrency(s.billed)} icon={FileText} trend={`${s.billedCharges} ${s.billedCharges === 1 ? 'cobro' : 'cobros'}`} hint="con vencimiento en el mes" />
-        <KpiCard label="Cobrado en el mes" value={formatCurrency(s.collected)} icon={HandCoins} tone="success" trend={`${s.payments} ${s.payments === 1 ? 'pago' : 'pagos'}`} hint="con fecha en el mes" />
+        <KpiCard label="Emitido del mes" value={formatCurrency(s.billed)} icon={FileText} trend={`${s.billedCharges} ${s.billedCharges === 1 ? 'cobro' : 'cobros'}`} hint="vencen en el mes" />
+        <KpiCard label="Cobrado en el mes" value={formatCurrency(s.collected)} icon={HandCoins} tone="success" trend={`${s.payments} ${s.payments === 1 ? 'pago' : 'pagos'}`} hint="en el mes" />
         <KpiCard
           label="Tasa de cobranza"
-          labelExtra={<span className="text-xs text-muted-foreground">{s.collectionRate === null ? 'sin vencimientos' : 'de lo emitido'}</span>}
           value={s.collectionRate === null ? '—' : `${s.collectionRate.toLocaleString('es-CL')} %`}
           icon={Percent}
           tone="info"
@@ -255,6 +274,43 @@ export default function BillingReportClient({ report, months }: { report: Billin
           </table>
         </Card>
 
+        {report.byGroup.length > 0 && (
+          <div className="lg:col-span-2">
+            <Card title="Por grupo" subtitle="Emitido y cobranza de lo que venció en el mes, pagos del mes y deuda vencida al corte">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <Th>Grupo</Th>
+                    <Th right>Activas</Th>
+                    <Th right>Emitido</Th>
+                    <Th right>Cobranza</Th>
+                    <Th right>Cobrado en el mes</Th>
+                    <Th right>Vencido</Th>
+                    <Th right>Morosas</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.byGroup.map((g) => (
+                    <tr key={g.groupId ?? NO_GROUP} className="border-t border-border">
+                      <Td>
+                        <Link href={`/dashboard/member-billing/reports?${query(report.period, g.groupId ?? NO_GROUP)}`} className="font-medium hover:underline">
+                          {g.name}
+                        </Link>
+                      </Td>
+                      <Td right muted>{g.activePeople}</Td>
+                      <Td right>{formatCurrency(g.billed)}</Td>
+                      <Td right>{g.collectionRate === null ? '—' : `${g.collectionRate.toLocaleString('es-CL')} %`}</Td>
+                      <Td right>{formatCurrency(g.collected)}</Td>
+                      <Td right>{formatCurrency(g.overdue)}</Td>
+                      <Td right muted>{g.debtors}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </div>
+        )}
+
         <Card title="Por concepto" subtitle="Vencimientos del mes">
           {report.concepts.length === 0 ? (
             <p className="text-sm text-muted-foreground">No venció ningún cobro en este mes.</p>
@@ -307,7 +363,7 @@ export default function BillingReportClient({ report, months }: { report: Billin
                       <Link href={`/dashboard/member-billing/${d.personId}`} className="font-medium hover:underline">
                         {d.name}
                       </Link>
-                      {d.rut && <div className="text-xs text-muted-foreground">{d.rut}</div>}
+                      {(d.rut || d.groupName) && <div className="text-xs text-muted-foreground">{[d.groupName, d.rut].filter(Boolean).join(' · ')}</div>}
                     </Td>
                     <Td muted>{d.email ?? d.phone ?? '—'}</Td>
                     <Td right>{formatCurrency(d.overdue)}</Td>

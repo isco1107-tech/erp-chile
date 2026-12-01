@@ -63,6 +63,8 @@ export interface ReportPerson {
   isActive: boolean;
   /** Día (Santiago) en que se anotó. */
   createdIso: string;
+  groupId: string | null;
+  groupName: string | null;
 }
 
 export interface ReportCharge {
@@ -107,6 +109,24 @@ export interface ReportInput {
   /** Al menos los pagos con `paidOn` desde el inicio de la serie de 12 meses (ver `reportWindow`). */
   payments: ReportPayment[];
   subscriptions: ReportSubscription[];
+  /** Filtro aplicado al cargar (los datos ya vienen solo de ese grupo); solo se informa. */
+  group?: ReportGroupFilter | null;
+}
+
+/** `NONE` = personas sin grupo. */
+export interface ReportGroupFilter {
+  id: string;
+  name: string;
+}
+
+export const NO_GROUP = 'NONE';
+export const NO_GROUP_LABEL = 'Sin grupo';
+
+/** `?grupo=` de la dirección: un id con forma razonable o `NONE`; cualquier otra cosa = sin filtro. */
+export function parseGroupParam(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (raw === NO_GROUP) return NO_GROUP;
+  return /^[A-Za-z0-9_-]{1,40}$/.test(raw) ? raw : null;
 }
 
 /**
@@ -148,6 +168,7 @@ export interface AgingBucket {
 export interface DebtorRow {
   personId: string;
   name: string;
+  groupName: string | null;
   rut: string | null;
   email: string | null;
   phone: string | null;
@@ -161,6 +182,7 @@ export interface DebtorRow {
 export interface PersonReportRow {
   personId: string;
   name: string;
+  groupName: string | null;
   rut: string | null;
   email: string | null;
   phone: string | null;
@@ -196,6 +218,22 @@ export interface ProjectionPoint {
   fromSubscriptions: number;
 }
 
+export interface GroupReportRow {
+  /** `null` = sin grupo. */
+  groupId: string | null;
+  name: string;
+  activePeople: number;
+  billed: number;
+  collectedOfBilled: number;
+  /** Lo que ya venció al corte (en un mes cerrado, todo el mes) y cuánto de eso estaba pagado. */
+  dueSoFar: number;
+  collectedOfDue: number;
+  collectionRate: number | null;
+  collected: number;
+  overdue: number;
+  debtors: number;
+}
+
 export interface ConceptRow {
   concept: string;
   billed: number;
@@ -224,13 +262,17 @@ export interface BillingReport {
   cutoffIso: string;
   /** El mes aún no termina: las cifras son «a la fecha». */
   inProgress: boolean;
+  group: ReportGroupFilter | null;
   summary: {
     billed: number;
     billedCharges: number;
     collected: number;
     payments: number;
     collectedOfBilled: number;
-    /** % de lo vencido en el mes que se pagó al corte; `null` si no venció nada. */
+    /** Del mes, lo que ya venció al corte (en un mes cerrado = `billed`) y lo pagado de eso. */
+    dueSoFar: number;
+    collectedOfDue: number;
+    /** % de lo ya vencido en el mes que se pagó al corte; `null` si aún no vence nada (no se inventa). */
     collectionRate: number | null;
     /** Pagos del mes que saldaron deuda de meses anteriores. */
     recoveredFromPrevious: number;
@@ -253,6 +295,8 @@ export interface BillingReport {
   series: MonthPoint[];
   projection: ProjectionPoint[];
   concepts: ConceptRow[];
+  /** Desglose por grupo; vacío si nadie tiene grupo (no se inventa una fila). */
+  byGroup: GroupReportRow[];
   debtors: DebtorRow[];
   people: PersonReportRow[];
   /** Cobros que vencen en el mes. */
@@ -307,6 +351,8 @@ export function buildBillingReport(input: ReportInput): BillingReport {
   let billed = 0;
   let billedCharges = 0;
   let collectedOfBilled = 0;
+  let dueSoFar = 0;
+  let collectedOfDue = 0;
   let cancelled = 0;
   let cancelledCharges = 0;
   const concepts = new Map<string, ConceptRow>();
@@ -323,6 +369,11 @@ export function buildBillingReport(input: ReportInput): BillingReport {
     billed += c.amount;
     billedCharges++;
     collectedOfBilled += row.paidAtCutoff;
+    // La tasa mide lo que YA venció: un cobro que vence el 20 no baja la tasa del día 5.
+    if (c.dueIso <= cutoff) {
+      dueSoFar += c.amount;
+      collectedOfDue += row.paidAtCutoff;
+    }
     const concept = concepts.get(c.concept) ?? { concept: c.concept, billed: 0, collected: 0, pending: 0, charges: 0 };
     concept.billed += c.amount;
     concept.collected += row.paidAtCutoff;
@@ -379,6 +430,7 @@ export function buildBillingReport(input: ReportInput): BillingReport {
       return {
         personId,
         name: p?.name ?? '',
+        groupName: p?.groupName ?? null,
         rut: p?.rut ?? null,
         email: p?.email ?? null,
         phone: p?.phone ?? null,
@@ -457,10 +509,12 @@ export function buildBillingReport(input: ReportInput): BillingReport {
   for (const p of periodPayments) paidByPerson.set(p.personId, (paidByPerson.get(p.personId) ?? 0) + p.amount);
 
   const people: PersonReportRow[] = input.people
-    .filter((p) => p.createdIso <= cutoff)
+    // Anotada al corte, o con movimiento en este reporte (p. ej. importada hoy con deuda de meses atrás).
+    .filter((p) => p.createdIso <= cutoff || billedByPerson.has(p.id) || paidByPerson.has(p.id) || pendingByPerson.has(p.id))
     .map((p) => ({
       personId: p.id,
       name: p.name,
+      groupName: p.groupName,
       rut: p.rut,
       email: p.email,
       phone: p.phone,
@@ -474,6 +528,42 @@ export function buildBillingReport(input: ReportInput): BillingReport {
     }))
     .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name, 'es'));
 
+  // ─── Por grupo ───
+  const groupKey = (personId: string) => personById.get(personId)?.groupId ?? null;
+  const groupAcc = new Map<string | null, GroupReportRow>();
+  const groupRow = (key: string | null): GroupReportRow => {
+    let row = groupAcc.get(key);
+    if (!row) {
+      const name = key === null ? NO_GROUP_LABEL : (input.people.find((p) => p.groupId === key)?.groupName ?? '');
+      row = { groupId: key, name, activePeople: 0, billed: 0, collectedOfBilled: 0, dueSoFar: 0, collectedOfDue: 0, collectionRate: null, collected: 0, overdue: 0, debtors: 0 };
+      groupAcc.set(key, row);
+    }
+    return row;
+  };
+  for (const p of people) if (p.isActive) groupRow(groupKey(p.personId)).activePeople++;
+  for (const row of periodCharges) {
+    if (row.status === 'CANCELLED') continue;
+    const g = groupRow(groupKey(row.personId));
+    g.billed += row.amount;
+    g.collectedOfBilled += row.paidAtCutoff;
+    if (row.dueIso <= cutoff) {
+      g.dueSoFar += row.amount;
+      g.collectedOfDue += row.paidAtCutoff;
+    }
+  }
+  for (const p of periodPayments) groupRow(groupKey(p.personId)).collected += p.amount;
+  for (const d of debtors) {
+    const g = groupRow(groupKey(d.personId));
+    g.overdue += d.overdue;
+    g.debtors++;
+  }
+  const anyGroup = input.people.some((p) => p.groupId !== null);
+  const byGroup = anyGroup
+    ? [...groupAcc.values()]
+        .map((g) => ({ ...g, collectionRate: g.dueSoFar > 0 ? Math.round((g.collectedOfDue / g.dueSoFar) * 1000) / 10 : null }))
+        .sort((a, b) => (a.groupId === null ? 1 : b.groupId === null ? -1 : a.name.localeCompare(b.name, 'es')))
+    : [];
+
   const overdue = debtors.reduce((sum, d) => sum + d.overdue, 0);
   const pending = [...pendingByPerson.values()].reduce((sum, v) => sum + v, 0);
 
@@ -482,13 +572,16 @@ export function buildBillingReport(input: ReportInput): BillingReport {
     periodLabel: periodLabel(period),
     cutoffIso: cutoff,
     inProgress: cutoff < periodEnd(period),
+    group: input.group ?? null,
     summary: {
       billed,
       billedCharges,
       collected,
       payments,
       collectedOfBilled,
-      collectionRate: billed > 0 ? Math.round((collectedOfBilled / billed) * 1000) / 10 : null,
+      dueSoFar,
+      collectedOfDue,
+      collectionRate: dueSoFar > 0 ? Math.round((collectedOfDue / dueSoFar) * 1000) / 10 : null,
       recoveredFromPrevious,
       collectedInAdvance,
       cancelled,
@@ -507,6 +600,7 @@ export function buildBillingReport(input: ReportInput): BillingReport {
     series,
     projection,
     concepts: [...concepts.values()].sort((a, b) => b.billed - a.billed),
+    byGroup,
     debtors,
     people,
     periodCharges: periodCharges.sort((a, b) => a.dueIso.localeCompare(b.dueIso) || a.personName.localeCompare(b.personName, 'es')),

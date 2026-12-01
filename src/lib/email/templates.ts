@@ -2372,7 +2372,7 @@ export function buildMemberBillingReportEmail(input: MemberBillingReportEmailInp
   const lines: Array<[string, string]> = [
     ['Emitido en el mes', input.billed],
     ['Cobrado en el mes', input.collected],
-    ['Tasa de cobranza', input.collectionRate ?? 'Sin vencimientos en el mes'],
+    ['Tasa de cobranza (de lo vencido)', input.collectionRate ?? 'Sin vencimientos en el mes'],
     ['Vencido e impago al cierre', input.overdue],
     ['Personas morosas', String(input.debtors)],
     ...(input.expectedNextMonth ? ([['Esperado para el próximo mes', input.expectedNextMonth]] as Array<[string, string]>) : []),

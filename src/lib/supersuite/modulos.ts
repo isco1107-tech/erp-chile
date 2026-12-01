@@ -94,7 +94,7 @@ const ENTIDAD_A_MODULO: Record<string, string> = {
   CompetitionRound: 'jurado', ScoreSheet: 'jurado', JudgingCategory: 'jurado', JudgeAssignment: 'jurado',
   PaymentPlan: 'cuotas', PaymentPlanInstallment: 'cuotas',
   PromissoryNote: 'pagares',
-  BillingPerson: 'socios_cobros', BillingSubscription: 'socios_cobros', BillingCharge: 'socios_cobros', BillingPayment: 'socios_cobros', BillingSettings: 'socios_cobros', BillingStatement: 'socios_cobros', BillingReport: 'socios_cobros',
+  BillingPerson: 'socios_cobros', BillingSubscription: 'socios_cobros', BillingCharge: 'socios_cobros', BillingPayment: 'socios_cobros', BillingSettings: 'socios_cobros', BillingStatement: 'socios_cobros', BillingReport: 'socios_cobros', BillingGroup: 'socios_cobros', BillingImport: 'socios_cobros',
   Budget: 'presupuestos', BudgetLine: 'presupuestos',
   CustomerSurvey: 'fidelizacion', CustomerFollowUp: 'fidelizacion', CustomerCareSettings: 'fidelizacion',
   Procedure: 'calidad', QualityInspection: 'calidad', QualityTemplate: 'calidad', SupplierProfile: 'calidad',

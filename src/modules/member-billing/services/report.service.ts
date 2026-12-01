@@ -11,7 +11,7 @@ import { toFeatureFlags } from '@/lib/auth/modules';
 import { captureException } from '@/lib/observability';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import { dueDateToIso, isoToDueDate, todayIso } from '@/lib/member-billing/calc';
-import { buildBillingReport, previousPeriod, reportWindow, type BillingReport } from '@/lib/member-billing/report';
+import { NO_GROUP, NO_GROUP_LABEL, buildBillingReport, previousPeriod, reportWindow, type BillingReport, type ReportGroupFilter } from '@/lib/member-billing/report';
 import { BRAND, CLP_FORMAT, XLSX_CONTENT_TYPE, safeCell, styleHeader } from '@/modules/exports/services/excel';
 import { PAYMENT_METHOD_LABELS } from '../schema';
 
@@ -24,20 +24,29 @@ export const methodLabel = (method: string) => PAYMENT_METHOD_LABELS[method as k
  * cálculo necesita (`reportWindow`): los pagos de la serie de 12 meses y los
  * cobros de esa ventana más los anteriores que hoy siguen impagos o tienen un
  * pago dentro de ella. Toda consulta va filtrada por `companyId`.
+ *
+ * `groupParam` (de `parseGroupParam`): el id de un grupo o `NONE` (sin grupo).
+ * Un id que no es de esta empresa se ignora y el reporte sale de todas las personas.
  */
-export async function loadBillingReport(companyId: string, period: string, now: Date = new Date()): Promise<BillingReport> {
+export async function loadBillingReport(companyId: string, period: string, now: Date = new Date(), groupParam: string | null = null): Promise<BillingReport> {
   const today = todayIso(now);
   const { windowStartIso } = reportWindow(period, today);
   const windowStart = isoToDueDate(windowStartIso);
 
+  let group: ReportGroupFilter | null = null;
+  if (groupParam === NO_GROUP) group = { id: NO_GROUP, name: NO_GROUP_LABEL };
+  else if (groupParam) group = await prisma.billingGroup.findFirst({ where: { id: groupParam, companyId }, select: { id: true, name: true } });
+  const personWhere = group ? { groupId: group.id === NO_GROUP ? null : group.id } : {};
+
   const [people, charges, payments, subscriptions] = await Promise.all([
     prisma.billingPerson.findMany({
-      where: { companyId },
-      select: { id: true, name: true, rut: true, email: true, phone: true, isActive: true, createdAt: true },
+      where: { companyId, ...personWhere },
+      select: { id: true, name: true, rut: true, email: true, phone: true, isActive: true, createdAt: true, groupId: true, group: { select: { name: true } } },
     }),
     prisma.billingCharge.findMany({
       where: {
         companyId,
+        ...(group ? { person: personWhere } : {}),
         OR: [{ dueDate: { gte: windowStart } }, { paymentStatus: { not: 'PAID' } }, { payments: { some: { paidOn: { gte: windowStart } } } }],
       },
       select: {
@@ -54,11 +63,11 @@ export async function loadBillingReport(companyId: string, period: string, now: 
       },
     }),
     prisma.billingPayment.findMany({
-      where: { companyId, paidOn: { gte: windowStart } },
+      where: { companyId, paidOn: { gte: windowStart }, ...(group ? { person: personWhere } : {}) },
       select: { chargeId: true, personId: true, amount: true, method: true, paidOn: true },
     }),
     prisma.billingSubscription.findMany({
-      where: { companyId },
+      where: { companyId, ...(group ? { person: personWhere } : {}) },
       select: { id: true, personId: true, amount: true, startsOn: true, endsOn: true, dayOfMonth: true, isActive: true, person: { select: { isActive: true } } },
     }),
   ]);
@@ -66,7 +75,8 @@ export async function loadBillingReport(companyId: string, period: string, now: 
   return buildBillingReport({
     period,
     todayIso: today,
-    people: people.map((p) => ({ id: p.id, name: p.name, rut: p.rut, email: p.email, phone: p.phone, isActive: p.isActive, createdIso: todayIso(p.createdAt) })),
+    group,
+    people: people.map((p) => ({ id: p.id, name: p.name, rut: p.rut, email: p.email, phone: p.phone, isActive: p.isActive, createdIso: todayIso(p.createdAt), groupId: p.groupId, groupName: p.group?.name ?? null })),
     charges: charges.map((c) => ({
       id: c.id,
       personId: c.personId,
@@ -106,8 +116,17 @@ const STATUS_LABELS: Record<BillingReport['periodCharges'][number]['status'], st
 const excelDay = (iso: string) => isoToDueDate(iso);
 const DAY_FORMAT = 'dd-mm-yyyy';
 
-export function billingReportFilename(period: string): string {
-  return `socios-y-cobros-${period}.xlsx`;
+export function billingReportFilename(period: string, group: ReportGroupFilter | null = null): string {
+  const slug = group
+    ? `-${group.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40)}`
+    : '';
+  return `socios-y-cobros-${period}${slug}.xlsx`;
 }
 
 /**
@@ -126,6 +145,7 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
   const title = summary.addRow([`Socios y Cobros — ${report.periodLabel}`]);
   title.font = { bold: true, size: 14, color: { argb: BRAND } };
   summary.addRow([safeCell(companyName)]);
+  if (report.group) summary.addRow([safeCell(`Solo el grupo: ${report.group.name}`)]);
   summary.addRow([report.inProgress ? `Mes en curso: cifras al ${formatDay(report.cutoffIso)}` : `Cifras al cierre del mes (${formatDay(report.cutoffIso)})`]);
   summary.addRow([]);
 
@@ -144,8 +164,9 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
   section('Resumen del mes', ['Monto']);
   money('Emitido (vencimientos del mes)', s.billed);
   money('Cobrado en el mes (pagos con fecha del mes)', s.collected);
-  money('De lo emitido, pagado al corte', s.collectedOfBilled);
-  summary.addRow(['Tasa de cobranza del mes', s.collectionRate === null ? 'Sin vencimientos' : `${s.collectionRate.toLocaleString('es-CL')} %`]);
+  money('Ya vencido en el mes (al corte)', s.dueSoFar);
+  money('De lo vencido, pagado al corte', s.collectedOfDue);
+  summary.addRow(['Tasa de cobranza (pagado de lo ya vencido)', s.collectionRate === null ? 'Aún no vence nada' : `${s.collectionRate.toLocaleString('es-CL')} %`]);
   money('Pagos de deuda de meses anteriores', s.recoveredFromPrevious);
   money('Pagos adelantados (vencen después)', s.collectedInAdvance);
   money(`Anulado en el mes (${s.cancelledCharges} cobros)`, s.cancelled);
@@ -174,6 +195,15 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
   }
   summary.addRow([]);
 
+  if (report.byGroup.length > 0) {
+    section('Por grupo', ['Emitido', 'Cobrado en el mes', 'Vencido al corte']);
+    for (const g of report.byGroup) {
+      const row = summary.addRow([safeCell(`${g.name} (${g.activePeople} activas, ${g.debtors} morosas, cobranza ${g.collectionRate === null ? '—' : `${g.collectionRate.toLocaleString('es-CL')} %`})`), g.billed, g.collected, g.overdue]);
+      for (const i of [2, 3, 4]) row.getCell(i).numFmt = CLP_FORMAT;
+    }
+    summary.addRow([]);
+  }
+
   section('Por concepto (vencimientos del mes)', ['Emitido', 'Pagado al corte', 'Pendiente']);
   if (report.concepts.length === 0) summary.addRow(['Sin vencimientos en el mes']);
   for (const c of report.concepts) {
@@ -199,6 +229,7 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
   const debtors = wb.addWorksheet('Morosos');
   debtors.columns = [
     { header: 'Persona', key: 'name', width: 32 },
+    { header: 'Grupo', key: 'group', width: 18 },
     { header: 'RUT', key: 'rut', width: 14 },
     { header: 'Correo', key: 'email', width: 30 },
     { header: 'Teléfono', key: 'phone', width: 16 },
@@ -209,7 +240,7 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
     { header: 'Estado', key: 'state', width: 10 },
   ];
   for (const d of report.debtors) {
-    debtors.addRow({ name: safeCell(d.name), rut: safeCell(d.rut), email: safeCell(d.email), phone: safeCell(d.phone), overdue: d.overdue, charges: d.overdueCharges, oldest: excelDay(d.oldestDueIso), days: d.daysLate, state: d.isActive ? 'Activa' : 'De baja' });
+    debtors.addRow({ name: safeCell(d.name), group: safeCell(d.groupName), rut: safeCell(d.rut), email: safeCell(d.email), phone: safeCell(d.phone), overdue: d.overdue, charges: d.overdueCharges, oldest: excelDay(d.oldestDueIso), days: d.daysLate, state: d.isActive ? 'Activa' : 'De baja' });
   }
   styleHeader(debtors);
 
@@ -258,6 +289,7 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
   const people = wb.addWorksheet('Personas');
   people.columns = [
     { header: 'Persona', key: 'name', width: 32 },
+    { header: 'Grupo', key: 'group', width: 18 },
     { header: 'RUT', key: 'rut', width: 14 },
     { header: 'Correo', key: 'email', width: 30 },
     { header: 'Teléfono', key: 'phone', width: 16 },
@@ -270,7 +302,7 @@ export async function buildBillingReportWorkbook(report: BillingReport, companyN
     { header: 'Por cobrar hasta fin de mes', key: 'pending', width: 16, style: { numFmt: CLP_FORMAT } },
   ];
   for (const p of report.people) {
-    people.addRow({ name: safeCell(p.name), rut: safeCell(p.rut), email: safeCell(p.email), phone: safeCell(p.phone), state: p.isActive ? 'Activa' : 'De baja', created: excelDay(p.createdIso), monthly: p.monthlyAmount, billed: p.billedInPeriod, paid: p.paidInPeriod, overdue: p.overdue, pending: p.pending });
+    people.addRow({ name: safeCell(p.name), group: safeCell(p.groupName), rut: safeCell(p.rut), email: safeCell(p.email), phone: safeCell(p.phone), state: p.isActive ? 'Activa' : 'De baja', created: excelDay(p.createdIso), monthly: p.monthlyAmount, billed: p.billedInPeriod, paid: p.paidInPeriod, overdue: p.overdue, pending: p.pending });
   }
   styleHeader(people);
 

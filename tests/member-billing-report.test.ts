@@ -2,6 +2,7 @@ import {
   addPeriods,
   buildBillingReport,
   cutoffFor,
+  parseGroupParam,
   parsePeriod,
   periodEnd,
   periodLabel,
@@ -14,7 +15,7 @@ import {
   type ReportSubscription,
 } from '@/lib/member-billing/report';
 
-const person = (id: string, over: Partial<ReportPerson> = {}): ReportPerson => ({ id, name: id.toUpperCase(), rut: null, email: null, phone: null, isActive: true, createdIso: '2026-01-10', ...over });
+const person = (id: string, over: Partial<ReportPerson> = {}): ReportPerson => ({ id, name: id.toUpperCase(), rut: null, email: null, phone: null, isActive: true, createdIso: '2026-01-10', groupId: null, groupName: null, ...over });
 const charge = (id: string, personId: string, dueIso: string, amount: number, over: Partial<ReportCharge> = {}): ReportCharge => ({
   id,
   personId,
@@ -203,6 +204,32 @@ describe('Socios y Cobros — informe mensual', () => {
     expect(r.summary.billed).toBe(10_000);
     expect(r.summary.overdue).toBe(0);
     expect(r.summary.pending).toBe(10_000);
+    // Nada venció todavía: la tasa no se inventa (antes daba 0 % por un cobro del 20).
+    expect(r.summary.collectionRate).toBeNull();
+  });
+
+  it('mes en curso: la tasa mide solo lo que ya venció', () => {
+    const r = build({
+      period: '2026-12',
+      todayIso: '2026-12-10',
+      people: [person('a'), person('b')],
+      charges: [
+        charge('c1', 'a', '2026-12-05', 10_000, { paidAmount: 10_000 }),
+        charge('c2', 'b', '2026-12-05', 10_000),
+        charge('c3', 'a', '2026-12-20', 30_000),
+      ],
+      payments: [pay('c1', 'a', '2026-12-04', 10_000)],
+    });
+    expect(r.summary.billed).toBe(50_000);
+    expect(r.summary.dueSoFar).toBe(20_000);
+    expect(r.summary.collectionRate).toBe(50);
+  });
+
+  it('una persona anotada después del corte pero con deuda de ese mes sí aparece (importación)', () => {
+    const r = build({ people: [person('a', { createdIso: '2026-12-01' })], charges: [charge('c1', 'a', '2026-10-05', 20_000)] });
+    expect(r.people.map((p) => p.personId)).toEqual(['a']);
+    expect(r.summary.activePeople).toBe(1);
+    expect(r.debtors[0]!.personId).toBe('a');
   });
 
   it('personas: altas del mes y quien se anotó después del corte no aparece', () => {
@@ -211,5 +238,43 @@ describe('Socios y Cobros — informe mensual', () => {
     expect(r.summary.newPeople).toBe(1);
     expect(r.summary.activePeople).toBe(1);
     expect(r.summary.inactivePeople).toBe(1);
+  });
+});
+
+describe('Socios y Cobros — grupos en el reporte', () => {
+  it('sin grupos no se inventa un desglose', () => {
+    const r = build({ people: [person('a')], charges: [charge('c1', 'a', '2026-11-05', 10_000)] });
+    expect(r.byGroup).toEqual([]);
+  });
+
+  it('desglosa emitido, cobranza, cobrado y morosidad por grupo, con «Sin grupo» al final', () => {
+    const r = build({
+      people: [
+        person('a', { groupId: 'g1', groupName: 'Sub-12' }),
+        person('b', { groupId: 'g1', groupName: 'Sub-12' }),
+        person('c', { groupId: 'g2', groupName: 'Adultos' }),
+        person('d'),
+      ],
+      charges: [
+        charge('a1', 'a', '2026-11-05', 20_000, { paidAmount: 20_000 }),
+        charge('b1', 'b', '2026-11-05', 20_000),
+        charge('c1', 'c', '2026-11-05', 30_000, { paidAmount: 30_000 }),
+        charge('d1', 'd', '2026-10-05', 15_000),
+      ],
+      payments: [pay('a1', 'a', '2026-11-03', 20_000), pay('c1', 'c', '2026-11-04', 30_000)],
+    });
+    expect(r.byGroup.map((g) => g.name)).toEqual(['Adultos', 'Sub-12', 'Sin grupo']);
+    expect(r.byGroup[1]).toMatchObject({ groupId: 'g1', activePeople: 2, billed: 40_000, collectedOfBilled: 20_000, collectionRate: 50, collected: 20_000, overdue: 20_000, debtors: 1 });
+    expect(r.byGroup[0]).toMatchObject({ billed: 30_000, collectionRate: 100, overdue: 0, debtors: 0 });
+    expect(r.byGroup[2]).toMatchObject({ groupId: null, billed: 0, collectionRate: null, overdue: 15_000, debtors: 1 });
+    expect(r.debtors.find((d) => d.personId === 'b')?.groupName).toBe('Sub-12');
+  });
+
+  it('el filtro de grupo de la dirección solo acepta un id razonable o «sin grupo»', () => {
+    expect(parseGroupParam('NONE')).toBe('NONE');
+    expect(parseGroupParam('cm4abc123')).toBe('cm4abc123');
+    expect(parseGroupParam("x' OR 1=1")).toBeNull();
+    expect(parseGroupParam('')).toBeNull();
+    expect(parseGroupParam(null)).toBeNull();
   });
 });
