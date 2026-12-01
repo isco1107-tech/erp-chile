@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
 import * as usersService from '@/lib/services/users.service';
 import type { UserActivitySummary } from '@/lib/services/users.service';
 import { phoneSchema } from '@/lib/phone';
+import { resolveIdentity } from '@/lib/identity/resolve';
 import { ROLE_LABELS } from '@/lib/auth/roles';
 import type { Role } from '@prisma/client';
 import { listJobPositions } from '@/modules/org-chart/services/org-chart.service';
@@ -29,6 +30,10 @@ export interface UserProfile {
   name: string;
   email: string;
   phone: string | null;
+  residenceCountry: string | null;
+  documentType: string | null;
+  /** Normalizado; la pantalla lo muestra con el formato de su tipo. */
+  documentNumber: string | null;
   role: Role;
   roleLabel: string;
   customRoleName: string | null;
@@ -72,6 +77,9 @@ export async function getUserProfileAction(userId?: string): Promise<ActionResul
         name: user.name,
         email: user.email,
         phone: user.phone,
+        residenceCountry: user.residenceCountry,
+        documentType: user.documentType,
+        documentNumber: user.documentNumber,
         role: user.role,
         roleLabel: ROLE_LABELS[user.role],
         customRoleName: user.customRole?.name ?? null,
@@ -114,6 +122,47 @@ export async function updateMyPhoneAction(input: unknown): Promise<ActionResult<
 
     revalidatePath('/dashboard/settings/profile');
     return { success: true, data: { phone: updated.phone }, message: 'Teléfono actualizado' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+const updateIdentitySchema = z.object({
+  residenceCountry: z.string().nullable().optional(),
+  documentType: z.string().nullable().optional(),
+  documentNumber: z.string().nullable().optional(),
+});
+
+/** País de residencia y documento de identidad del propio usuario (autoservicio, igual que el teléfono). */
+export async function updateMyIdentityAction(
+  input: unknown
+): Promise<ActionResult<{ residenceCountry: string | null; documentType: string | null; documentNumber: string | null }>> {
+  try {
+    const context = await getAuthContext();
+    const parsed = updateIdentitySchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const identity = resolveIdentity('PERSON', parsed.data);
+    if (!identity.ok) return { success: false, error: identity.error };
+
+    const updated = await usersService.updateOwnIdentity(context.companyId, context.id, identity.value);
+
+    // El número del documento es un dato personal: no viaja a la bitácora.
+    await createAuditLog({
+      companyId: context.companyId,
+      userId: context.id,
+      userEmail: context.email,
+      action: 'UPDATE',
+      entity: 'User',
+      entityId: context.id,
+      metadata: { reason: 'self_update_identity', documentType: identity.value.documentType },
+    });
+
+    revalidatePath('/dashboard/settings/profile');
+    return {
+      success: true,
+      data: { residenceCountry: updated.residenceCountry, documentType: updated.documentType, documentNumber: updated.documentNumber },
+      message: 'Datos de identidad actualizados',
+    };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RutInput } from '@/components/ui/RutInput';
+import { IdentityFields, identityFromStored, type IdentityFieldsValue } from '@/components/ui/IdentityFields';
 import { updateCompanyProfileAction, updateCompanySettingsAction } from '@/lib/actions/company';
 import { extractBrandPalette } from '@/lib/branding/extract-color';
 import type { CompanySettingsView } from '@/lib/services/company.service';
@@ -29,7 +29,11 @@ async function uploadLogo(file: File, brandPalette: string[]): Promise<string> {
 }
 
 export default function CompanyProfileForm({ company, settings }: CompanyProfileFormProps) {
-  const [rut, setRut] = useState(company.rut);
+  // El país es el de la empresa (tarjeta «País y moneda base»); aquí solo se elige el tipo y el número del identificador tributario.
+  const [taxId, setTaxId] = useState<IdentityFieldsValue>(() =>
+    identityFromStored('COMPANY', { country: settings.countryCode, type: company.taxIdType, number: company.rut })
+  );
+  const [email, setEmail] = useState(company.email ?? '');
   const [businessName, setBusinessName] = useState(company.businessName);
   const [giro, setGiro] = useState(company.giro ?? '');
   const [address, setAddress] = useState(company.address ?? '');
@@ -85,7 +89,9 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
     setSaving(true);
     try {
       const result = await updateCompanyProfileAction({
-        rut,
+        rut: taxId.number,
+        taxIdType: taxId.type,
+        email: email.trim() || undefined,
         businessName,
         giro: giro || undefined,
         address: address || undefined,
@@ -140,9 +146,22 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
           <Label htmlFor="businessName">Razón Social</Label>
           <Input id="businessName" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required />
         </div>
+        <div className="sm:col-span-2">
+          <IdentityFields
+            subject="COMPANY"
+            idPrefix="company-tax"
+            countryLabel="País de la empresa"
+            lockCountry
+            value={taxId}
+            onChange={setTaxId}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            El país se cambia en «País y moneda base». En Chile el identificador es el RUT del emisor.
+          </p>
+        </div>
         <div>
-          <Label htmlFor="rut">RUT Emisor</Label>
-          <RutInput id="rut" value={rut} onChange={setRut} required />
+          <Label htmlFor="company-email">Correo de la empresa</Label>
+          <Input id="company-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="giro">Giro Comercial</Label>

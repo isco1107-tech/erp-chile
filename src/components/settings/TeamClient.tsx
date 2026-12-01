@@ -35,6 +35,8 @@ import {
 } from '@/modules/roles/actions/roles.actions';
 import type { CustomRoleWithUsage } from '@/modules/roles/services/roles.service';
 import { ROLES, ROLE_BADGE_CLASS, ROLE_LABELS } from '@/lib/auth/roles';
+import { IdentityFields, type IdentityFieldsValue } from '@/components/ui/IdentityFields';
+import { phoneSchema } from '@/lib/phone';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
 import { publicUrl } from '@/lib/public-url';
@@ -57,6 +59,8 @@ export default function TeamClient() {
   const [inviteCustomRoleId, setInviteCustomRoleId] = useState('');
   const [inviting, setInviting] = useState(false);
   const [directName, setDirectName] = useState('');
+  const [directPhone, setDirectPhone] = useState('');
+  const [directIdentity, setDirectIdentity] = useState<IdentityFieldsValue>({ country: 'CL', type: 'RUT', number: '' });
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
   const [generatedFor, setGeneratedFor] = useState<string | null>(null);
   const [isSelfReset, setIsSelfReset] = useState(false);
@@ -91,6 +95,8 @@ export default function TeamClient() {
     setInviteRole('SALES');
     setInviteCustomRoleId('');
     setDirectName('');
+    setDirectPhone('');
+    setDirectIdentity({ country: 'CL', type: 'RUT', number: '' });
     setGeneratedPassword(null);
     setGeneratedFor(null);
     setIsSelfReset(false);
@@ -127,6 +133,11 @@ export default function TeamClient() {
       toast.error('Ingrese nombre y correo electrónico');
       return;
     }
+    const phoneCheck = phoneSchema.safeParse(directPhone);
+    if (!phoneCheck.success) {
+      toast.error(phoneCheck.error.issues[0]?.message ?? 'Teléfono inválido');
+      return;
+    }
     setInviting(true);
     try {
       const result = await createUserDirectAction({
@@ -134,6 +145,10 @@ export default function TeamClient() {
         name: directName.trim(),
         role: inviteRole,
         customRoleId: inviteCustomRoleId || null,
+        phone: directPhone.trim(),
+        residenceCountry: directIdentity.country,
+        documentType: directIdentity.type,
+        documentNumber: directIdentity.number,
       });
       if (!result.success) {
         toast.error(result.error);
@@ -536,6 +551,18 @@ export default function TeamClient() {
                     <Label htmlFor="direct-name">Nombre completo</Label>
                     <Input id="direct-name" value={directName} onChange={(e) => setDirectName(e.target.value)} />
                   </div>
+                )}
+                {inviteMode === 'direct' && (
+                  <>
+                    <IdentityFields subject="PERSON" idPrefix="direct" value={directIdentity} onChange={setDirectIdentity} />
+                    <div>
+                      <Label htmlFor="direct-phone">Teléfono (opcional)</Label>
+                      <Input id="direct-phone" placeholder="+56912345678" value={directPhone} onChange={(e) => setDirectPhone(e.target.value)} />
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Con código de país. La foto la sube cada persona desde su perfil.
+                      </p>
+                    </div>
+                  </>
                 )}
                 <div>
                   <Label htmlFor="invite-role">Rol base</Label>

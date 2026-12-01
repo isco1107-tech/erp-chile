@@ -7,7 +7,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RutInput } from '@/components/ui/RutInput';
+import { IdentityFields } from '@/components/ui/IdentityFields';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { AFP_INSTITUTIONS, AFP_LABELS, type AfpInstitutionKey } from '@/lib/chile/payroll';
 import { saveEmployeeAction } from '@/modules/hr/actions/hr.actions';
@@ -15,7 +15,10 @@ import { CONTRACT_TYPE_LABELS, CONTRACT_TYPES, GRATIFICATION_MODE_LABELS, GRATIF
 
 export interface EmployeeFormValues {
   id?: string;
+  /** Número del documento (RUT por omisión). */
   rut: string;
+  documentType: string;
+  residenceCountry: string;
   fullName: string;
   email: string;
   phone: string;
@@ -43,6 +46,8 @@ export interface EmployeeFormValues {
 
 export const EMPTY_EMPLOYEE: EmployeeFormValues = {
   rut: '',
+  documentType: 'RUT',
+  residenceCountry: 'CL',
   fullName: '',
   email: '',
   phone: '',
@@ -116,10 +121,13 @@ export function EmployeeFormDialog({ open, onOpenChange, initial, onSaved }: { o
         <form onSubmit={handleSubmit} className="space-y-6">
           <Section title="Datos personales">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="emp-rut">RUT</Label>
-                <RutInput id="emp-rut" value={values.rut} onChange={(rut) => set('rut', rut)} />
-              </div>
+              <IdentityFields
+                subject="PERSON"
+                idPrefix="emp"
+                className="sm:col-span-3"
+                value={{ country: values.residenceCountry, type: values.documentType, number: values.rut }}
+                onChange={(v) => setValues((prev) => ({ ...prev, residenceCountry: v.country, documentType: v.type, rut: v.number }))}
+              />
               <div className="sm:col-span-2">
                 <Label htmlFor="emp-name">Nombre completo</Label>
                 <Input id="emp-name" value={values.fullName} onChange={(e) => set('fullName', e.target.value)} required />

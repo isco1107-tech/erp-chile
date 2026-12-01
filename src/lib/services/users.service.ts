@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import type { AuditAction, Invitation, Prisma, Role } from '@prisma/client';
 import { generateRandomPassword } from '@/lib/auth/password-policy';
 import { TERMS_VERSION } from '@/lib/legal/constants';
+import type { IdentityValue } from '@/lib/identity/resolve';
 
 export const INVITATION_TTL_DAYS = 7;
 const INVITATION_TTL_HOURS = INVITATION_TTL_DAYS * 24;
@@ -25,6 +26,9 @@ export const SAFE_USER_SELECT = {
   email: true,
   name: true,
   phone: true,
+  residenceCountry: true,
+  documentType: true,
+  documentNumber: true,
   role: true,
   companyId: true,
   customRoleId: true,
@@ -208,7 +212,7 @@ export interface CreateUserDirectResult {
  */
 export async function createUserDirect(
   companyId: string,
-  data: { email: string; name: string; role: Role; customRoleId?: string | null }
+  data: { email: string; name: string; role: Role; customRoleId?: string | null; phone?: string | null; identity?: IdentityValue }
 ): Promise<CreateUserDirectResult> {
   const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
   if (existingUser) throw new Error('Ya existe un usuario con ese correo electrónico');
@@ -238,6 +242,8 @@ export async function createUserDirect(
       companyId,
       customRoleId: data.customRoleId ?? null,
       mustChangePassword: true,
+      phone: data.phone ?? null,
+      ...(data.identity ?? {}),
     },
     select: SAFE_USER_SELECT,
   });
@@ -349,6 +355,13 @@ export async function deleteUser(
 
 export async function updateOwnPhone(companyId: string, userId: string, phone: string | null): Promise<SafeUser> {
   const result = await prisma.user.updateMany({ where: { id: userId, companyId }, data: { phone } });
+  if (result.count === 0) throw new Error('Usuario no encontrado');
+  return prisma.user.findFirstOrThrow({ where: { id: userId, companyId }, select: SAFE_USER_SELECT });
+}
+
+/** Ficha de identidad (país de residencia y documento) del propio usuario. */
+export async function updateOwnIdentity(companyId: string, userId: string, identity: IdentityValue): Promise<SafeUser> {
+  const result = await prisma.user.updateMany({ where: { id: userId, companyId }, data: identity });
   if (result.count === 0) throw new Error('Usuario no encontrado');
   return prisma.user.findFirstOrThrow({ where: { id: userId, companyId }, select: SAFE_USER_SELECT });
 }

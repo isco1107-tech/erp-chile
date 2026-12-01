@@ -24,6 +24,8 @@ import { getClientIp } from '@/lib/security/cloudflare';
 import { excessPermissions } from '@/lib/auth/permissions';
 import type { AuthContext } from '@/lib/auth/guards';
 import { grantProblem, manageProblem, type MemberAccess } from '@/lib/auth/team-access';
+import { phoneSchema } from '@/lib/phone';
+import { resolveIdentity } from '@/lib/identity/resolve';
 
 /**
  * Auditoría 2026-09-27 (hallazgo A-1/SEG-02/PER-01): un ADMIN podía crear una
@@ -89,6 +91,11 @@ const createUserDirectSchema = z.object({
   name: z.string().min(2, 'El nombre es obligatorio'),
   role: z.enum(ROLES as [Role, ...Role[]]),
   customRoleId: z.string().nullable().optional(),
+  // Ficha: todo opcional. La foto NO va aquí: es autoservicio (cada persona sube la suya).
+  phone: phoneSchema.optional(),
+  residenceCountry: z.string().nullable().optional(),
+  documentType: z.string().nullable().optional(),
+  documentNumber: z.string().nullable().optional(),
 });
 
 const acceptInvitationSchema = z.object({
@@ -186,7 +193,17 @@ export async function createUserDirectAction(input: unknown): Promise<ActionResu
     const grantError = await assertCanGrantRole(session, parsed.data.role, parsed.data.customRoleId);
     if (grantError) return { success: false, error: grantError };
 
-    const data = await usersService.createUserDirect(session.companyId, parsed.data);
+    const identity = resolveIdentity('PERSON', parsed.data);
+    if (!identity.ok) return { success: false, error: identity.error };
+
+    const data = await usersService.createUserDirect(session.companyId, {
+      email: parsed.data.email,
+      name: parsed.data.name,
+      role: parsed.data.role,
+      customRoleId: parsed.data.customRoleId,
+      phone: parsed.data.phone || null,
+      identity: identity.value,
+    });
 
     await createAuditLog({
       companyId: session.companyId,
