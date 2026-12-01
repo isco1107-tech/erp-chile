@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import type { Company, Role, TenantStatus } from '@prisma/client';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { CHILE } from '@/lib/country';
+import { resolveCompanyTaxId } from '../tax-id';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { ensureChartOfAccounts } from '@/modules/accounting/services/chart-setup.service';
 import { setDisabledNavItems } from '@/modules/workspace/services/workspace.service';
@@ -25,11 +26,13 @@ export async function createTenant(
   input: CompanyCreateInput,
   options: { mustChangePassword?: boolean } = {}
 ): Promise<{ company: Company; linkedExistingUser: boolean }> {
-  const rutClean = cleanRut(input.rut);
-  const rut = formatRut(rutClean);
+  const taxId = resolveCompanyTaxId(input);
+  if (!taxId.ok) throw new Error(taxId.error);
+  const rut = taxId.formatted;
+  const isChile = taxId.countryCode === CHILE;
 
   const existingCompany = await prisma.company.findUnique({ where: { rut } });
-  if (existingCompany) throw new Error('Ya existe una empresa registrada con ese RUT');
+  if (existingCompany) throw new Error('Ya existe una empresa registrada con ese identificador tributario (RUT en Chile)');
 
   // Sin distinguir mayúsculas: "Ana@x.cl" y "ana@x.cl" son la misma persona, y
   // el índice único de la base sí los distingue (crearía una cuenta duplicada).
@@ -53,6 +56,7 @@ export async function createTenant(
     const company = await tx.company.create({
       data: {
         rut,
+        taxIdType: taxId.taxIdType,
         businessName: input.businessName,
         email: input.email || undefined,
         status: input.status,
@@ -68,7 +72,20 @@ export async function createTenant(
         // onboarding, `getCompanySettings`) fallaba o tenía que manejar el
         // caso nulo a mano. Todos los campos tienen default en el schema, así
         // que un `create: {}` basta. El dominio predeterminado (si lo tiene) nace con ella.
-        settings: { create: input.defaultDomain ? { defaultDomain: input.defaultDomain } : {} },
+        settings: {
+          create: {
+            ...(input.defaultDomain ? { defaultDomain: input.defaultDomain } : {}),
+            // País, moneda e impuesto. En Chile el IVA es el del SII: no se toca y solo se guarda lo que se pidió.
+            ...(isChile
+              ? { ...(input.baseCurrency ? { baseCurrency: input.baseCurrency } : {}) }
+              : {
+                  countryCode: taxId.countryCode,
+                  baseCurrency: input.baseCurrency!,
+                  taxName: input.taxName!,
+                  taxRateBps: Math.round(input.taxRatePercent! * 100),
+                }),
+          },
+        },
       },
     });
 
