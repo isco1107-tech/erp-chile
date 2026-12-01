@@ -9,8 +9,8 @@
  * la lista, la ficha y los reportes se vean con datos.
  *
  * Se corre a mano, DESPUÉS de aplicar las migraciones de Socios y Cobros
- * (`20261201120000_member_billing`, `…130000_member_billing_monthly_report` y
- * `…140000_member_billing_groups`). La `DATABASE_URL` del `.env` es la de
+ * (`20261201120000_member_billing`, `20261202120000_member_billing_monthly_report` y
+ * `20261202120100_member_billing_groups`). La `DATABASE_URL` del `.env` es la de
  * producción: simula por defecto y solo escribe con `--commit`. Crea la
  * empresa una sola vez (si el RUT existe, aborta).
  *
