@@ -344,7 +344,7 @@ export async function runReset(
 
 export interface CompanyRef {
   id: string;
-  rut: string;
+  rut: string | null;
   businessName: string;
 }
 
@@ -355,7 +355,7 @@ export function matchCompanies<T extends CompanyRef>(companies: readonly T[], qu
   const byId = companies.filter((company) => company.id === text);
   if (byId.length > 0) return byId;
   const key = rutKey(text);
-  const byRut = key.length >= 2 ? companies.filter((company) => rutKey(company.rut) === key) : [];
+  const byRut = key.length >= 2 ? companies.filter((company) => company.rut !== null && rutKey(company.rut) === key) : [];
   if (byRut.length > 0) return byRut;
   const lower = text.toLocaleLowerCase('es-CL');
   return companies.filter((company) => company.businessName.trim().toLocaleLowerCase('es-CL') === lower);

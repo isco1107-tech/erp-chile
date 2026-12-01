@@ -312,6 +312,29 @@ describe('webhook de órdenes', () => {
       expect(JSON.stringify(bitacora)).not.toContain('Clave-Inicial-2026!');
     });
 
+    it('crea una empresa de Argentina sin RUT: el identificador es opcional y país y moneda viajan al alta', async () => {
+      findUnique.mockResolvedValue(null);
+      auditoria.mockResolvedValue(null);
+      createTenant.mockResolvedValue({ company: { id: 'ar1', businessName: 'Eventos Pampa SA' }, linkedExistingUser: false });
+      const { rut: _sinRut, ...sinRut } = alta;
+      const r = await enviar('empresa.crear', { ...sinRut, razonSocial: 'Eventos Pampa SA', pais: 'AR', monedaBase: 'ARS' }, null);
+      expect(r.cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'ar1' } });
+      expect(createTenant.mock.calls[0][0]).toMatchObject({ rut: undefined, countryCode: 'AR', baseCurrency: 'ARS' });
+      // Sin identificador no hay clave para reconocer una reentrega: no consulta por RUT.
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un RUT chileno mal escrito, pero no uno ausente, y un país o moneda que no existen', async () => {
+      const mala = await enviar('empresa.crear', { ...alta, rut: '11.111.111-2' }, null);
+      expect(mala.cuerpo).toMatchObject({ ok: false });
+      expect(createTenant).not.toHaveBeenCalled();
+      const pais = await enviar('empresa.crear', { ...alta, rut: '', pais: 'ZZ' }, null);
+      expect(pais.cuerpo).toMatchObject({ ok: false });
+      const moneda = await enviar('empresa.crear', { ...alta, rut: '', pais: 'AR', monedaBase: 'XXXX' }, null);
+      expect(moneda.cuerpo).toMatchObject({ ok: false });
+      expect(createTenant).not.toHaveBeenCalled();
+    });
+
     it('el tope de sitios web se puede fijar al crear la empresa; sin él rige el de fábrica', async () => {
       findUnique.mockResolvedValue(null);
       auditoria.mockResolvedValue(null);

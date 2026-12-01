@@ -126,7 +126,7 @@ export async function importReceivedDtes(
     throw new ReceivedDteError(`El archivo trae ${parsed.length} documentos; el máximo por carga es ${MAX_DTES_PER_FILE}`);
   }
 
-  const companyKey = rutKey(company.rut);
+  const companyKey = rutKey(company.rut ?? '');
   const result: ImportReceivedResult = { imported: 0, duplicates: 0, foreign: 0, invalidTed: 0, linked: 0, items: [] };
 
   for (const dte of parsed) {

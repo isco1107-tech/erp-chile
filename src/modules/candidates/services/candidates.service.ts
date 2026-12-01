@@ -861,7 +861,7 @@ export async function getRegistrationPrivacyInfo(token: string): Promise<Registr
   // Una empresa suspendida o cancelada no publica nada más que lo mínimo.
   const operational = company.status === 'ACTIVE' || company.status === 'TRIAL';
   // Solo una persona jurídica publica su RUT y domicilio: el de una persona natural es su dato personal.
-  const publishIdentity = operational && isLegalEntityRut(cleanRut(company.rut));
+  const publishIdentity = operational && isLegalEntityRut(cleanRut(company.rut ?? ''));
   const address = [company.address, company.comuna, company.ciudad].filter(Boolean).join(', ');
   return {
     projectName: project.name,

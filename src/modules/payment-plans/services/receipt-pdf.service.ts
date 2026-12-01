@@ -13,7 +13,7 @@ import { formatReceiptNumber } from '../online-payment-calc';
 
 export interface InstallmentReceiptData {
   companyName: string;
-  companyRut: string;
+  companyRut: string | null;
   receiptNumber: number;
   paidAt: Date;
   payerName: string;
@@ -73,7 +73,7 @@ export async function buildInstallmentReceiptPdf(data: InstallmentReceiptData): 
   page.drawRectangle({ x: 0, y: PAGE_HEIGHT - 110, width: PAGE_WIDTH, height: 110, color: INK });
   page.drawRectangle({ x: 0, y: PAGE_HEIGHT - 114, width: PAGE_WIDTH, height: 4, color: GOLD });
   page.drawText(safe(data.companyName), { x: MARGIN, y: PAGE_HEIGHT - 52, size: 18, font: bold, color: rgb(1, 1, 1) });
-  page.drawText(`RUT ${formatRut(data.companyRut)}`, { x: MARGIN, y: PAGE_HEIGHT - 72, size: 10, font, color: rgb(0.8, 0.82, 0.86) });
+  if (data.companyRut) page.drawText(`RUT ${formatRut(data.companyRut)}`, { x: MARGIN, y: PAGE_HEIGHT - 72, size: 10, font, color: rgb(0.8, 0.82, 0.86) });
   const title = 'COMPROBANTE DE PAGO';
   page.drawText(title, {
     x: PAGE_WIDTH - MARGIN - bold.widthOfTextAtSize(title, 12),

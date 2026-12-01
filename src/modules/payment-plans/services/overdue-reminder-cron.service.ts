@@ -51,7 +51,7 @@ export async function runOverdueInstallmentsReminderCron(): Promise<{ processedC
         const totalDue = contact.installments.reduce((sum, i) => sum + i.amount, 0);
         const email = buildInstallmentReminderEmail({
           companyName: company.businessName,
-          companyRut: company.rut,
+          companyRut: company.rut ?? '',
           companyPhone: company.phone,
           customerName: contact.razonSocial,
           installments: contact.installments,

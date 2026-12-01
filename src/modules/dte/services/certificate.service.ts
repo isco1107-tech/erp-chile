@@ -234,7 +234,7 @@ export async function loadSubmissionContext(companyId: string): Promise<Submissi
 
   return {
     environment: settings.siiEnvironment === 'PRODUCCION' ? 'produccion' : 'certificacion',
-    companyRut: company.rut,
+    companyRut: company.rut ?? '',
     senderRut: certificate.holderRut,
     resolutionDate: settings.siiResolutionDate,
     resolutionNumber: settings.siiResolutionNumber,

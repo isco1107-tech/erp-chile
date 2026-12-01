@@ -142,7 +142,7 @@ async function resolveTarget(args: OrderArgs): Promise<Target> {
     if (matches.length === 0) return fail(`No encontré ninguna empresa para «${args.company}».`);
     if (matches.length > 1) return fail(`«${args.company}» coincide con ${matches.length} empresas. Usa el RUT o --empresa-id.`);
     const company = matches[0];
-    return { id: company.id, label: `${company.businessName} · RUT ${company.rut} · ${company.status}`, businessName: company.businessName };
+    return { id: company.id, label: `${company.businessName} · RUT ${company.rut ?? "sin RUT"} · ${company.status}`, businessName: company.businessName };
   } finally {
     await prisma.$disconnect();
   }

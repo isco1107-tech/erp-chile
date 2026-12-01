@@ -151,7 +151,7 @@ export async function getCustomerPortalView(token: string): Promise<CustomerPort
   return {
     company: {
       name: contact.company.businessName,
-      rut: contact.company.rut,
+      rut: contact.company.rut ?? '',
       logoUrl: contact.company.logoUrl,
       phone: contact.company.phone,
       email: contact.company.email,

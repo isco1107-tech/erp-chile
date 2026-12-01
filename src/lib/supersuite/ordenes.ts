@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFeatureFlags, type CompanyFeatureFlags, type FeatureKey } from '@/lib/auth/modules';
 import { notifyCompany } from '@/lib/notifications/company-notification';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { PLAN_NAMES, PLAN_PRESETS } from '@/lib/pricing/presets';
 import { companyCreateSchema, companyPlanUpdateSchema } from '@/modules/platform/schema';
 import * as platformService from '@/modules/platform/services/platform.service';
@@ -175,6 +175,7 @@ const numeroDe = (valor: unknown): number | undefined => (typeof valor === 'numb
  * La clave inicial viaja en la orden, así que el Dueño queda obligado a
  * cambiarla en su primer ingreso, y la bitácora guarda solo el correo.
  *
+ * `rut` es opcional y `pais`/`monedaBase` (ISO, p. ej. `AR`/`ARS`) fijan el país y la moneda de una empresa que no es chilena.
  * Idempotente: si el RUT ya existe y fue esta misma vía quien lo creó, la
  * reentrega de la orden responde como aplicada en vez de fallar.
  */
@@ -200,7 +201,10 @@ async function crearEmpresa(orden: OrdenRecibida) {
 
   const estado = textoDe(d.estado) || 'ACTIVE';
   const parsed = companyCreateSchema.safeParse({
-    rut: textoDe(d.rut),
+    // `rut` es opcional (empresa de otro país sin identificador tributario); `pais` ('AR') y `monedaBase` ('ARS') son opcionales.
+    rut: textoDe(d.rut) || undefined,
+    countryCode: textoDe(d.pais) || undefined,
+    baseCurrency: textoDe(d.monedaBase) || undefined,
     businessName: textoDe(d.razonSocial),
     email: textoDe(d.correo),
     planName: plan,
@@ -217,7 +221,9 @@ async function crearEmpresa(orden: OrdenRecibida) {
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Datos inválidos para crear la empresa');
   if (parsed.data.status !== 'ACTIVE' && parsed.data.status !== 'TRIAL') throw new Error('Una empresa nueva solo puede nacer activa o en prueba');
 
-  const existente = await prisma.company.findUnique({ where: { rut: formatRut(cleanRut(parsed.data.rut)) }, select: { id: true } });
+  // Sin identificador no hay clave para reconocer una reentrega: la empresa se crea siempre.
+  const rutBuscado = parsed.data.rut ? rutNormalizado(parsed.data.rut, parsed.data.countryCode) : null;
+  const existente = rutBuscado ? await prisma.company.findUnique({ where: { rut: rutBuscado }, select: { id: true } }) : null;
   if (existente) {
     const creadaPorOrden = await prisma.auditLog.findFirst({
       where: { companyId: existente.id, entity: 'Company', entityId: existente.id, action: 'CREATE', userEmail: QUIEN },
@@ -244,6 +250,14 @@ async function crearEmpresa(orden: OrdenRecibida) {
     mensaje: dominio ? `${creada}. Sus páginas nuevas nacerán en ${dominio}: la empresa debe crear en el DNS de ese dominio un registro CNAME «${wildcardRecordName(dominio)}» → ${DEFAULT_CNAME}` : creada,
     datos: { empresaId: company.id, ...(dominio ? { dominio } : {}), ...(leadRef ? { leadRef } : {}) },
   };
+}
+
+/** El identificador tributario como lo guarda `createTenant` (formato canónico del país). */
+function rutNormalizado(rut: string, pais: string | undefined): string {
+  const pa = pais ?? 'CL';
+  const r = validateIdentity(pa, 'COMPANY', defaultDocumentKind(pa, 'COMPANY').type, rut);
+  if (!r.ok) throw new Error(r.error);
+  return r.formatted;
 }
 
 const ACCION: Record<ErasureKind, string> = { RESET: 'reiniciar', DELETE: 'eliminar' };

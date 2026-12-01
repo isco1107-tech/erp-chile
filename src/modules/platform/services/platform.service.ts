@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import type { Company, Role, TenantStatus } from '@prisma/client';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { ensureChartOfAccounts } from '@/modules/accounting/services/chart-setup.service';
 import { setDisabledNavItems } from '@/modules/workspace/services/workspace.service';
@@ -25,11 +25,19 @@ export async function createTenant(
   input: CompanyCreateInput,
   options: { mustChangePassword?: boolean } = {}
 ): Promise<{ company: Company; linkedExistingUser: boolean }> {
-  const rutClean = cleanRut(input.rut);
-  const rut = formatRut(rutClean);
-
-  const existingCompany = await prisma.company.findUnique({ where: { rut } });
-  if (existingCompany) throw new Error('Ya existe una empresa registrada con ese RUT');
+  // Sin identificador tributario la empresa nace con `rut: null` (permitido por la base: varias filas NULL conviven).
+  // Con él, se valida con el documento de empresa del país (RUT en Chile, CUIT en Argentina…).
+  const country = input.countryCode ?? 'CL';
+  let rut: string | null = null;
+  let taxIdType: string | null = null;
+  if (input.rut) {
+    const taxId = validateIdentity(country, 'COMPANY', defaultDocumentKind(country, 'COMPANY').type, input.rut);
+    if (!taxId.ok) throw new Error(taxId.error);
+    rut = taxId.formatted;
+    taxIdType = country === 'CL' ? null : taxId.type;
+    const existingCompany = await prisma.company.findUnique({ where: { rut } });
+    if (existingCompany) throw new Error('Ya existe una empresa registrada con ese identificador tributario');
+  }
 
   // Sin distinguir mayúsculas: "Ana@x.cl" y "ana@x.cl" son la misma persona, y
   // el índice único de la base sí los distingue (crearía una cuenta duplicada).
@@ -53,6 +61,7 @@ export async function createTenant(
     const company = await tx.company.create({
       data: {
         rut,
+        taxIdType,
         businessName: input.businessName,
         email: input.email || undefined,
         status: input.status,
@@ -68,7 +77,13 @@ export async function createTenant(
         // onboarding, `getCompanySettings`) fallaba o tenía que manejar el
         // caso nulo a mano. Todos los campos tienen default en el schema, así
         // que un `create: {}` basta. El dominio predeterminado (si lo tiene) nace con ella.
-        settings: { create: input.defaultDomain ? { defaultDomain: input.defaultDomain } : {} },
+        settings: {
+          create: {
+            ...(input.defaultDomain ? { defaultDomain: input.defaultDomain } : {}),
+            ...(input.countryCode ? { countryCode: input.countryCode } : {}),
+            ...(input.baseCurrency ? { baseCurrency: input.baseCurrency } : {}),
+          },
+        },
       },
     });
 
@@ -86,6 +101,7 @@ export async function createTenant(
           name: input.adminName,
           role: 'OWNER',
           companyId: company.id,
+          ...(input.countryCode ? { residenceCountry: input.countryCode } : {}),
           mustChangePassword: options.mustChangePassword ?? false,
         },
       });

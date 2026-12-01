@@ -81,7 +81,7 @@ export async function runBillingRemindersCron(now: Date = new Date()): Promise<{
           baseCurrency: await getCompanyBaseCurrency(company.id),
           kind,
           companyName: company.businessName,
-          companyRut: company.rut,
+          companyRut: company.rut ?? '',
           companyPhone: company.phone,
           personName: person.name,
           charges: claimed.map(({ charge }) => ({

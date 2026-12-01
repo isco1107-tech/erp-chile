@@ -356,7 +356,7 @@ export function alertaDeSolicitud(solicitud: {
 /** Ficha de una empresa tal como la lee la Supersuite (armada igual al sincronizar y desde los scripts). */
 export function fichaDeEmpresa(empresa: {
   businessName: string;
-  rut: string;
+  rut: string | null;
   ciudad: string | null;
   comuna: string | null;
   planName: string;

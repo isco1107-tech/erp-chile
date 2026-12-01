@@ -349,7 +349,7 @@ export async function closePeriod(companyId: string, periodId: string, userId: s
 export type PayslipDocument = Payslip & {
   employee: Omit<Employee, 'portalTokenHash'>;
   period: PayrollPeriod;
-  company: { businessName: string; rut: string; address: string | null; comuna: string | null; logoUrl: string | null };
+  company: { businessName: string; rut: string | null; address: string | null; comuna: string | null; logoUrl: string | null };
 };
 
 export async function getPayslipDocument(companyId: string, payslipId: string): Promise<PayslipDocument | null> {
@@ -451,7 +451,7 @@ export async function buildPayrollWorkbook(companyId: string, periodId: string):
   });
 
   const buffer = Buffer.from(await wb.xlsx.writeBuffer());
-  const rutForFile = company.rut.replace(/\./g, '');
+  const rutForFile = (company.rut ?? 'sin-rut').replace(/\./g, '');
   return { buffer, filename: `Remuneraciones_${rutForFile}_${period.year}-${String(period.month).padStart(2, '0')}.xlsx` };
 }
 

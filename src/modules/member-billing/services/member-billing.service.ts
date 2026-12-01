@@ -442,7 +442,7 @@ export async function sendStatement(companyId: string, personId: string, now: Da
     baseCurrency: await getCompanyBaseCurrency(companyId),
     kind: 'STATEMENT',
     companyName: company.businessName,
-    companyRut: company.rut,
+    companyRut: company.rut ?? '',
     companyPhone: company.phone,
     personName: person.name,
     charges: toEmailCharges(charges, todayIso(now)),

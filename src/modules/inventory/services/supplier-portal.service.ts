@@ -212,7 +212,7 @@ export interface ConsignmentPortalView {
 }
 
 export interface SupplierPortalView {
-  company: { name: string; rut: string; logoUrl: string | null; phone: string | null; email: string | null };
+  company: { name: string; rut: string | null; logoUrl: string | null; phone: string | null; email: string | null };
   supplier: { name: string; rut: string };
   generatedAt: Date;
   showMovement: boolean;
@@ -288,7 +288,7 @@ export interface PortalSubject {
   contactId: string;
   showMovement: boolean;
   contact: { razonSocial: string; nombreFantasia: string | null; rut: string; isConsignor: boolean; consignmentCommissionBps: number | null };
-  company: { businessName: string; rut: string; logoUrl: string | null; phone: string | null; email: string | null };
+  company: { businessName: string; rut: string | null; logoUrl: string | null; phone: string | null; email: string | null };
 }
 
 /**

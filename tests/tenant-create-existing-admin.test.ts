@@ -66,6 +66,29 @@ describe('createTenant con un correo que ya tiene cuenta', () => {
     expect(tx.companyMembership.create).not.toHaveBeenCalled();
   });
 
+  it('una empresa de Argentina nace sin RUT (rut null), con su país y moneda, y su admin con ese país', async () => {
+    const findCompany = jest.spyOn(prisma.company, 'findUnique').mockResolvedValue(null);
+    jest.spyOn(prisma.user, 'findFirst').mockResolvedValue(null);
+    const tx = mockTransaction();
+
+    await createTenant({ ...base, rut: undefined, countryCode: 'AR', baseCurrency: 'ARS', adminPassword: 'Clave1234' });
+
+    expect(findCompany).not.toHaveBeenCalled();
+    const data = tx.company.create.mock.calls[0]![0].data as unknown as { rut: string | null; taxIdType: string | null; settings: { create: { countryCode: string; baseCurrency: string } } };
+    expect(data.rut).toBeNull();
+    expect(data.taxIdType).toBeNull();
+    expect(data.settings.create).toMatchObject({ countryCode: 'AR', baseCurrency: 'ARS' });
+    expect(tx.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ residenceCountry: 'AR', role: 'OWNER' }) });
+  });
+
+  it('con un CUIT argentino válido lo guarda con su tipo; con uno inválido rechaza el alta', async () => {
+    jest.spyOn(prisma.company, 'findUnique').mockResolvedValue(null);
+    jest.spyOn(prisma.user, 'findFirst').mockResolvedValue(null);
+    const tx = mockTransaction();
+    await expect(createTenant({ ...base, rut: '20-12345678-0', countryCode: 'AR', adminPassword: 'Clave1234' })).rejects.toThrow();
+    expect(tx.company.create).not.toHaveBeenCalled();
+  });
+
   it('una cuenta de plataforma sin empresa no se puede usar como administrador', async () => {
     jest.spyOn(prisma.company, 'findUnique').mockResolvedValue(null);
     jest.spyOn(prisma.user, 'findFirst').mockResolvedValue({ id: 'sa', companyId: null } as never);

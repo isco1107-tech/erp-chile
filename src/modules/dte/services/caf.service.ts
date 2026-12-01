@@ -69,7 +69,7 @@ export async function uploadCaf(
   });
   if (!company) throw new CafError('La empresa no existe');
 
-  if (!cafBelongsTo(parsed, company.rut)) {
+  if (!cafBelongsTo(parsed, company.rut ?? '')) {
     throw new CafError(
       `Este CAF fue emitido para el RUT ${parsed.issuerRut} y tu empresa es ${company.rut}. Descarga el CAF desde el portal del SII con el RUT correcto`
     );

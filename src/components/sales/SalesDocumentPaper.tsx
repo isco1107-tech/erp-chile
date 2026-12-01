@@ -87,13 +87,13 @@ export default function SalesDocumentPaper({
 
         {tributario ? (
           <div className="w-60 shrink-0 border-[3px] border-red-600 px-4 py-3 text-center font-bold leading-snug text-red-600">
-            <p>R.U.T.: {formatRut(doc.company.rut)}</p>
+            {doc.company.rut ? <p>R.U.T.: {formatRut(doc.company.rut)}</p> : null}
             <p className="my-1.5 uppercase">{docLabel}</p>
             <p className="text-base">N° {doc.folio ?? 'S/N'}</p>
           </div>
         ) : (
           <div className="w-60 shrink-0 rounded-md border-2 border-neutral-300 px-4 py-3 text-center font-semibold leading-snug text-neutral-700">
-            <p>R.U.T.: {formatRut(doc.company.rut)}</p>
+            {doc.company.rut ? <p>R.U.T.: {formatRut(doc.company.rut)}</p> : null}
             <p className="my-1.5 uppercase">{docLabel}</p>
             <p className="text-base">N° {doc.folio ?? 'S/N'}</p>
           </div>
@@ -249,7 +249,7 @@ export default function SalesDocumentPaper({
       )}
 
       <footer className="flex items-center justify-between border-t border-neutral-200 pt-3 text-[10px] text-neutral-500">
-        <span>{doc.company.businessName} · R.U.T. {formatRut(doc.company.rut)}</span>
+        <span>{doc.company.businessName}{doc.company.rut ? ` · R.U.T. ${formatRut(doc.company.rut)}` : ''}</span>
         {esCedible && <span className="text-sm font-bold tracking-widest text-neutral-900">CEDIBLE</span>}
       </footer>
     </article>

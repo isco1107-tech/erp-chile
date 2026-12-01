@@ -93,7 +93,7 @@ export async function renderCandidateContractPdf(companyId: string, candidateId:
     candidateRut: candidate.rut,
     projectName: candidate.project.name,
     organizationName: candidate.company.businessName,
-    organizationRut: candidate.company.rut,
+    organizationRut: candidate.company.rut ?? '',
     date: new Date().toLocaleDateString('es-CL'),
   });
 

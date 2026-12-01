@@ -187,7 +187,7 @@ function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
 export interface BackupCompanyProfile {
   id: string;
   businessName: string;
-  rut: string;
+  rut: string | null;
 }
 
 async function readCompanyProfile(companyId: string): Promise<BackupCompanyProfile> {
@@ -258,7 +258,7 @@ export async function* streamCompanyBackup(companyId: string): AsyncGenerator<st
 /** Nombre de archivo estable y ordenable: `respaldo-<rut>-<fecha>.json`. */
 export function backupFileName(profile: BackupCompanyProfile, now: Date = new Date()): string {
   const date = now.toISOString().slice(0, 10);
-  const slug = profile.rut.replace(/[^0-9kK]/g, '') || profile.id;
+  const slug = (profile.rut ?? '').replace(/[^0-9kK]/g, '') || profile.id;
   return `respaldo-${slug}-${date}.json`;
 }
 

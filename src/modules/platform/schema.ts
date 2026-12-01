@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { isCountryCode } from '@/lib/country';
+import { isCurrencyCode } from '@/lib/currency/codes';
 import { validateRut } from '@/lib/chile/rut';
 import { MODULE_KEYS, type FeatureKey } from '@/lib/auth/modules';
 import { passwordPolicySchema } from '@/lib/auth/password-policy';
@@ -34,7 +36,13 @@ const featureShape = Object.fromEntries(MODULE_KEYS.map((key) => [key, z.boolean
 export const companyFeaturesSchema: z.ZodType<Record<FeatureKey, boolean>> = z.object(featureShape);
 
 export const companyCreateSchema = z.object({
-  rut: z.string().refine(validateRut, 'El RUT de la empresa no es válido'),
+  // Opcional: una empresa de otro país puede nacer sin identificador tributario (queda en blanco, nunca inventado).
+  // Con país `CL` o sin país, si viene, debe ser un RUT válido; con otro país lo valida `createTenant` con el documento de ese país.
+  rut: z.string().trim().optional(),
+  /** País de la empresa (ISO 3166-1 alfa-2). Sin valor, Chile como siempre. */
+  countryCode: z.string().trim().toUpperCase().refine(isCountryCode, 'El país de la empresa no es válido').optional(),
+  /** Moneda base (ISO 4217). Sin valor se queda la de siempre (CLP). Cambiarla después exige una empresa sin datos. */
+  baseCurrency: z.string().trim().toUpperCase().refine(isCurrencyCode, 'La moneda base no es válida').optional(),
   businessName: z.string().min(1, 'Ingrese la razón social'),
   email: z.string().email('Correo de la empresa inválido').optional().or(z.literal('')),
   // Al crear solo se ofrecen los planes vigentes. Al editar (más abajo) se
@@ -52,6 +60,10 @@ export const companyCreateSchema = z.object({
   // Opcional solo porque un correo que ya tiene cuenta se vincula con su
   // contraseña actual; para una cuenta nueva `createTenant` la exige.
   adminPassword: passwordPolicySchema.optional().or(z.literal('').transform(() => undefined)),
+}).superRefine((value, ctx) => {
+  if (value.rut && (value.countryCode ?? 'CL') === 'CL' && !validateRut(value.rut)) {
+    ctx.addIssue({ code: 'custom', path: ['rut'], message: 'El RUT de la empresa no es válido' });
+  }
 });
 
 export type CompanyCreateInput = z.infer<typeof companyCreateSchema>;

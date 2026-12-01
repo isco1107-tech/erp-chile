@@ -492,14 +492,15 @@ export async function createSalesDocument(
         },
       });
 
-      if (issuer) {
+      // Sin identificador tributario no hay timbre posible (una empresa de otro país no emite DTE).
+      if (issuer && issuer.rut) {
         stamped = stampDocument({
           siiCode: folioAssignment.stamping.siiCode,
           folio,
           issueDate: issuedAt,
           dueDate: input.dueDate ? new Date(input.dueDate) : null,
           paymentMethod: input.paymentMethod,
-          issuer,
+          issuer: { ...issuer, rut: issuer.rut },
           receiver: {
             rut: contact.rut,
             businessName: contact.razonSocial,

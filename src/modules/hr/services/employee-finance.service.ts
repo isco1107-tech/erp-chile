@@ -251,7 +251,7 @@ export async function cancelSettlement(companyId: string, id: string): Promise<v
 
 export type SettlementDocument = EmployeeSettlement & {
   employee: EmployeeRecord;
-  company: { businessName: string; rut: string; address: string | null; comuna: string | null; logoUrl: string | null };
+  company: { businessName: string; rut: string | null; address: string | null; comuna: string | null; logoUrl: string | null };
 };
 
 export async function getSettlementDocument(companyId: string, id: string): Promise<SettlementDocument | null> {
@@ -267,7 +267,7 @@ export async function getSettlementDocument(companyId: string, id: string): Prom
 
 export interface EmployeeDocumentData {
   employee: EmployeeRecord;
-  company: { businessName: string; rut: string; address: string | null; comuna: string | null; ciudad: string | null; giro: string | null; logoUrl: string | null };
+  company: { businessName: string; rut: string | null; address: string | null; comuna: string | null; ciudad: string | null; giro: string | null; logoUrl: string | null };
   /** Liquidaciones cerradas del año pedido (certificado de remuneraciones). */
   payslips: Array<Pick<Payslip, 'taxableIncome' | 'pensionAmount' | 'healthAmount' | 'unemploymentEmployee' | 'taxBase' | 'incomeTax' | 'netPay'> & { month: number }>;
 }
