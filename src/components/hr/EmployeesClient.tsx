@@ -29,6 +29,8 @@ function toForm(employee: EmployeeRecord): EmployeeFormValues {
   return {
     id: employee.id,
     rut: employee.rut,
+    documentType: employee.documentType ?? 'RUT',
+    residenceCountry: employee.residenceCountry ?? 'CL',
     fullName: employee.fullName,
     email: employee.email ?? '',
     phone: employee.phone ?? '',

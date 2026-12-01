@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { Employee } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { validateIdentity } from '@/lib/identity/documents';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import type { EmployeeInput } from '../schema';
 
@@ -16,10 +16,14 @@ export type EmployeeRecord = Omit<Employee, 'portalTokenHash'>;
 export type EmployeeRow = EmployeeRecord & { _count: { payslips: number } };
 
 function toData(input: EmployeeInput) {
-  const rutClean = cleanRut(input.rut);
+  const country = input.residenceCountry || 'CL';
+  const identity = validateIdentity(country, 'PERSON', input.documentType || 'RUT', input.rut);
+  if (!identity.ok) throw new Error(identity.error);
   return {
-    rut: formatRut(rutClean),
-    rutClean,
+    rut: identity.formatted,
+    rutClean: identity.clean,
+    documentType: identity.type,
+    residenceCountry: country,
     fullName: input.fullName,
     email: input.email ?? null,
     phone: input.phone ?? null,
@@ -47,7 +51,7 @@ function toData(input: EmployeeInput) {
 }
 
 function duplicateRut(error: unknown): never {
-  if (isUniqueConstraintError(error)) throw new Error('Ya existe un trabajador con ese RUT en tu empresa');
+  if (isUniqueConstraintError(error)) throw new Error('Ya existe un trabajador con ese documento en tu empresa');
   throw error;
 }
 

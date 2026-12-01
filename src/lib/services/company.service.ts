@@ -1,11 +1,15 @@
 import { prisma } from '@/lib/prisma';
 import type { Company, CompanySettings } from '@prisma/client';
-import { normalizeCompanyTaxId } from '@/lib/tax-id';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { isValidIpAllowlistEntry } from '@/lib/auth/ip-allowlist';
 import { encryptSiiCredential } from '@/lib/sii/crypto';
 
 export interface CompanyProfileInput {
+  /** Identificador tributario de la empresa (RUT en Chile; el de su país en el resto). */
   rut: string;
+  /** Tipo del identificador (clave de `identity/documents`); sin valor, el principal del país. */
+  taxIdType?: string;
+  email?: string;
   businessName: string;
   giro?: string;
   address?: string;
@@ -27,14 +31,21 @@ export async function getCompanyProfile(companyId: string): Promise<Company | nu
   return prisma.company.findUnique({ where: { id: companyId } });
 }
 
-export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput, options: { isChile?: boolean } = {}): Promise<Company> {
-  const rut = normalizeCompanyTaxId(input.rut, options.isChile ?? true);
+export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput): Promise<Company> {
+  // El país sale de la configuración de la empresa, nunca del formulario.
+  const settings = await prisma.companySettings.findUnique({ where: { companyId }, select: { countryCode: true } });
+  const country = settings?.countryCode ?? 'CL';
+  const taxIdType = input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
+  const taxId = validateIdentity(country, 'COMPANY', taxIdType, input.rut);
+  if (!taxId.ok) throw new Error(taxId.error);
   const hasPoint = input.latitude != null && input.longitude != null;
 
   return prisma.company.update({
     where: { id: companyId },
     data: {
-      rut,
+      rut: taxId.formatted,
+      taxIdType: taxId.type,
+      email: input.email || null,
       region: input.region,
       postalCode: input.postalCode,
       ...(input.latitude !== undefined || input.longitude !== undefined

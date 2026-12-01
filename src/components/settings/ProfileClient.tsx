@@ -12,11 +12,14 @@ import {
   listJobPositionsForSelfAction,
   updateMyJobPositionAction,
   updateMyPhoneAction,
+  updateMyIdentityAction,
   type UserProfile,
 } from '@/lib/actions/profile';
 import type { JobPositionWithUsage } from '@/modules/org-chart/services/org-chart.service';
 import { ACTION_LABELS } from '@/lib/auth/audit-labels';
 import { phoneSchema } from '@/lib/phone';
+import { IdentityFields, identityFromStored, type IdentityFieldsValue } from '@/components/ui/IdentityFields';
+import { validateIdentity } from '@/lib/identity/documents';
 import { formatRelative } from '@/lib/format';
 
 const selectClass =
@@ -51,6 +54,8 @@ export default function ProfileClient() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [phone, setPhone] = useState('');
+  const [identity, setIdentity] = useState<IdentityFieldsValue>({ country: 'CL', type: 'RUT', number: '' });
+  const [savingIdentity, setSavingIdentity] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -68,6 +73,7 @@ export default function ProfileClient() {
     if (result.success) {
       setProfile(result.data);
       setPhone(result.data.phone ?? '');
+      setIdentity(identityFromStored('PERSON', { country: result.data.residenceCountry, type: result.data.documentType, number: result.data.documentNumber }));
       setPhotoUrl(result.data.photoUrl);
       setJobPositionId(result.data.jobPositionId ?? '');
       if (result.data.orgChartEnabled) {
@@ -147,6 +153,33 @@ export default function ProfileClient() {
       load();
     } finally {
       setSaving(false);
+    }
+  }
+
+  const savedIdentity = profile
+    ? identityFromStored('PERSON', { country: profile.residenceCountry, type: profile.documentType, number: profile.documentNumber })
+    : null;
+  const identityChanged =
+    !!savedIdentity &&
+    (identity.country !== savedIdentity.country || identity.type !== savedIdentity.type || identity.number !== savedIdentity.number);
+  const identityOk = identity.number.trim() === '' || validateIdentity(identity.country, 'PERSON', identity.type, identity.number).ok;
+
+  async function handleSaveIdentity() {
+    setSavingIdentity(true);
+    try {
+      const result = await updateMyIdentityAction({
+        residenceCountry: identity.country,
+        documentType: identity.type,
+        documentNumber: identity.number,
+      });
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message ?? 'Datos actualizados');
+      load();
+    } finally {
+      setSavingIdentity(false);
     }
   }
 
@@ -237,6 +270,17 @@ export default function ProfileClient() {
               Con código de país (ej: +56912345678). Se usa para que el Dueño o un Administrador pueda contactarte por WhatsApp.
             </p>
           )}
+        </div>
+
+        <div>
+          <p className="mb-1 text-sm font-medium">País de residencia y documento de identidad</p>
+          <IdentityFields subject="PERSON" idPrefix="me" value={identity} onChange={setIdentity} />
+          <div className="mt-2 flex items-center gap-2">
+            <Button type="button" size="sm" disabled={savingIdentity || !identityChanged || !identityOk} onClick={handleSaveIdentity}>
+              {savingIdentity ? 'Guardando...' : 'Guardar documento'}
+            </Button>
+            <p className="text-xs text-muted-foreground">Solo lo ven quienes administran el equipo de tu empresa.</p>
+          </div>
         </div>
 
         {profile.orgChartEnabled && (

@@ -16,7 +16,9 @@ export type ActionResult<T> =
   | { success: false; error: string };
 
 const companyProfileSchema = z.object({
-  rut: z.string().min(1, 'El RUT es obligatorio'),
+  rut: z.string().min(1, 'El identificador tributario es obligatorio'),
+  taxIdType: z.string().trim().max(20).optional(),
+  email: z.string().trim().email('Correo de la empresa inválido').optional().or(z.literal('')),
   businessName: z.string().min(1, 'La razón social es obligatoria'),
   giro: z.string().optional(),
   address: z.string().optional(),
@@ -55,7 +57,7 @@ function toErrorMessage(error: unknown): string {
   const authMessage = authErrorMessage(error);
   if (authMessage) return authMessage;
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-    return 'Ya existe otra empresa registrada con ese RUT';
+    return 'Ya existe otra empresa registrada con ese identificador tributario';
   }
   return toFriendlyErrorMessage(error);
 }
@@ -76,7 +78,7 @@ export async function updateCompanyProfileAction(input: unknown): Promise<Action
     const session = await requireAuthWithPermission('settings:company');
     const parsed = companyProfileSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
-    const data = await companyService.updateCompanyProfile(session.companyId, parsed.data, { isChile: session.isChile });
+    const data = await companyService.updateCompanyProfile(session.companyId, parsed.data);
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,

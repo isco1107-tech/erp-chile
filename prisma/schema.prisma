@@ -84,6 +84,8 @@ model Company {
   id                        String                        @id @default(cuid())
   archivedInvoices          ArchivedInvoice[]
   rut                       String                        @unique
+  /// Tipo del identificador tributario guardado en `rut` (clave de `src/lib/identity/documents.ts`: RUT, CUIT, CNPJ…). `null` = RUT chileno, como siempre.
+  taxIdType                 String?
   businessName              String
   address                   String?
   phone                     String?
@@ -314,6 +316,11 @@ model User {
   /// Idioma del panel elegido por la persona (`es`, `en`, `pt`). `null` = el de
   /// la empresa (`CompanySettings.locale`).
   locale                           String?
+  /// Ficha de identidad (país de residencia + documento). Todo opcional: lo existente no cambia.
+  /// `documentType` es una clave de `src/lib/identity/documents.ts`; `documentNumber` va ya normalizado y se muestra con su formato.
+  residenceCountry                 String?
+  documentType                     String?
+  documentNumber                   String?
   role                             Role                      @default(SALES)
   companyId                        String?
   company                          Company?                  @relation(fields: [companyId], references: [id])
@@ -4750,6 +4757,10 @@ model Employee {
   company              Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   rut                  String
   rutClean             String
+  /// Tipo del documento guardado en `rut`/`rutClean` (RUT, PASSPORT, CPF…). `null` = RUT chileno, como siempre.
+  documentType         String?
+  /// País de residencia del trabajador (ISO 3166-1 alfa-2).
+  residenceCountry     String?
   fullName             String
   email                String?
   phone                String?
