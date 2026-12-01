@@ -6,7 +6,7 @@ export interface CompanyTaxIdInput {
   countryCode?: string;
   /** Tipo del identificador (clave de `identity/documents`); sin valor, el principal del país. */
   taxIdType?: string;
-  /** Fuera de Chile puede faltar: la empresa nace sin identificador tributario (nunca se inventa uno). */
+  /** Puede faltar (también en Chile): la empresa nace sin identificador tributario, nunca se inventa uno. Si viene, se valida. */
   rut?: string;
 }
 
@@ -22,7 +22,7 @@ export type CompanyTaxIdResult =
 export function resolveCompanyTaxId(input: CompanyTaxIdInput): CompanyTaxIdResult {
   const countryCode = input.countryCode || CHILE;
   if (!isCountryCode(countryCode)) return { ok: false, error: 'País de la empresa no reconocido' };
-  if (!input.rut?.trim() && countryCode !== CHILE) return { ok: true, countryCode, taxIdType: null, formatted: null };
+  if (!input.rut?.trim()) return { ok: true, countryCode, taxIdType: null, formatted: null };
   const taxIdType = input.taxIdType || defaultDocumentKind(countryCode, 'COMPANY').type;
   const result = validateIdentity(countryCode, 'COMPANY', taxIdType, input.rut ?? '');
   if (!result.ok) {

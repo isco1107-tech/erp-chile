@@ -37,7 +37,7 @@ export const companyFeaturesSchema: z.ZodType<Record<FeatureKey, boolean>> = z.o
 
 export const companyCreateSchema = z
   .object({
-  // Identificador tributario: RUT en Chile (obligatorio); el de su país en el resto, donde puede faltar (se valida abajo).
+  // Identificador tributario: RUT en Chile; el de su país en el resto. Puede faltar en cualquier país (la empresa nace sin él); si viene, se valida abajo.
   rut: z.string().trim().optional(),
   /** País de la empresa (ISO alfa-2). Sin valor, Chile. */
   countryCode: z.string().trim().toUpperCase().optional(),
