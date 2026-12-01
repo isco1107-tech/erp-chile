@@ -1,19 +1,24 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { assertModuleEnabled, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
+import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { countryCurrencySchema } from '../schema';
 import { BaseCurrencyLockedError, saveCountryCurrency } from '../services/country.service';
 import type { ActionResult } from './currency.actions';
 
-/** País, moneda base e impuesto de la empresa (solo Dueño o Administrador, con Multimoneda encendido). */
+/**
+ * País, moneda base e impuesto de la empresa (solo Dueño o Administrador).
+ * Cualquier empresa puede elegirlos: ser de otro país y trabajar en su moneda
+ * no es «multimoneda». Multimoneda (`hasMultiCurrency`) sigue siendo el
+ * conversor, los tipos de cambio, la moneda de visualización y los documentos
+ * y pagos en una moneda distinta de la base.
+ */
 export async function saveCountryCurrencyAction(input: unknown): Promise<ActionResult<null>> {
   let companyId: string | undefined;
   try {
     const session = await requireAuthWithPermission('settings:company');
-    assertModuleEnabled(session, 'hasMultiCurrency');
     companyId = session.companyId;
     const parsed = countryCurrencySchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };

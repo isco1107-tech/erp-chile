@@ -22,7 +22,7 @@ interface Props {
 /** Idioma predeterminado y zona horaria de la empresa (Configuración → Perfil de Empresa). */
 export default function LanguageRegionForm(initial: Props) {
   const router = useRouter();
-  const { t, locale: viewerLocale } = useI18n();
+  const { t } = useI18n();
   const [pending, startTransition] = useTransition();
   const [locale, setLocale] = useState<Locale>(initial.locale);
   const [timeZone, setTimeZone] = useState(initial.timeZone);
@@ -37,13 +37,6 @@ export default function LanguageRegionForm(initial: Props) {
       setDeviceZone(null);
     }
   }, []);
-  const countryName = useMemo(() => {
-    try {
-      return new Intl.DisplayNames([viewerLocale], { type: 'region' }).of(initial.countryCode) ?? initial.countryCode;
-    } catch {
-      return initial.countryCode;
-    }
-  }, [viewerLocale, initial.countryCode]);
   const preview = useMemo(() => {
     try {
       // Fecha fija de ejemplo: la misma en el servidor y en el navegador.
@@ -93,10 +86,6 @@ export default function LanguageRegionForm(initial: Props) {
             </button>
           )}
         </div>
-      </div>
-      <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-        <p><span className="text-muted-foreground">{t('region.country')}:</span> <span className="font-medium">{countryName}</span></p>
-        <p className="mt-1 text-xs text-muted-foreground">{t('region.countryHint')}</p>
       </div>
       {preview && <p className="text-xs text-muted-foreground">{t('region.preview', { date: preview })}</p>}
       <Button type="button" disabled={pending} onClick={save}>{pending ? t('common.saving') : t('region.saveButton')}</Button>
