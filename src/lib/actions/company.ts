@@ -22,6 +22,11 @@ const companyProfileSchema = z.object({
   address: z.string().optional(),
   comuna: z.string().optional(),
   ciudad: z.string().optional(),
+  region: z.string().max(120).optional(),
+  postalCode: z.string().max(20).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  googlePlaceId: z.string().regex(/^[A-Za-z0-9_-]{10,300}$/, 'Lugar inválido').nullable().optional(),
   phone: z.string().optional(),
   logoUrl: z.string().optional(),
   backgroundUrl: z.string().nullable().optional(),
@@ -71,7 +76,7 @@ export async function updateCompanyProfileAction(input: unknown): Promise<Action
     const session = await requireAuthWithPermission('settings:company');
     const parsed = companyProfileSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
-    const data = await companyService.updateCompanyProfile(session.companyId, parsed.data);
+    const data = await companyService.updateCompanyProfile(session.companyId, parsed.data, { isChile: session.isChile });
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,

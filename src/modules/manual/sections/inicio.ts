@@ -192,6 +192,16 @@ export const INICIO_SECTIONS: ManualSection[] = [
         ],
       },
       {
+        id: 'mi-idioma',
+        title: 'Elegir el idioma del panel',
+        steps: [
+          'Ve a Configuración → Mi Perfil y baja hasta la tarjeta "Idioma".',
+          'En "Idioma del panel" elige Español, English o Português, o deja "El de la empresa" para usar el idioma que definió tu empresa.',
+          'Haz clic en "Guardar idioma": el menú, la búsqueda y los avisos del panel cambian al instante. Solo cambia para ti, no para tus compañeros.',
+        ],
+        tip: 'Por ahora se traducen el menú, la búsqueda ⌘K, los avisos del panel y la configuración de idioma; el resto de las pantallas sigue en español mientras se traduce.',
+      },
+      {
         id: 'seguridad-2fa',
         title: 'Activar la verificación en dos pasos (2FA)',
         route: '/dashboard/settings/security',

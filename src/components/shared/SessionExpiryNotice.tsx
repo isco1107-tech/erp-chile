@@ -3,7 +3,8 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { santiagoClock, sessionExpiryPlan, SESSION_WARNING_MINUTES } from '@/lib/auth/session-expiry';
+import { sessionExpiryPlan, SESSION_WARNING_MINUTES } from '@/lib/auth/session-expiry';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 /**
  * Avisa antes de que la sesión de 8 horas se cierre y, al cerrarse, ofrece
@@ -12,6 +13,7 @@ import { santiagoClock, sessionExpiryPlan, SESSION_WARNING_MINUTES } from '@/lib
  */
 export default function SessionExpiryNotice({ expiresAt }: { expiresAt: number | null }) {
   const router = useRouter();
+  const { t, formatDate } = useI18n();
 
   useEffect(() => {
     if (!expiresAt) return;
@@ -20,9 +22,9 @@ export default function SessionExpiryNotice({ expiresAt }: { expiresAt: number |
     if (expireInMs > 0) {
       timers.push(
         window.setTimeout(() => {
-          toast.warning(`Tu sesión se cerrará a las ${santiagoClock(new Date(expiresAt))}`, {
+          toast.warning(t('session.warnTitle', { time: formatDate(expiresAt, { hour: '2-digit', minute: '2-digit' }) }), {
             id: 'session-expiry',
-            description: `Faltan ${SESSION_WARNING_MINUTES} minutos o menos. Guarda o emite lo que estés haciendo: después tendrás que volver a ingresar.`,
+            description: t('session.warnDescription', { minutes: SESSION_WARNING_MINUTES }),
             duration: Infinity,
           });
         }, warnInMs)
@@ -30,16 +32,16 @@ export default function SessionExpiryNotice({ expiresAt }: { expiresAt: number |
     }
     timers.push(
       window.setTimeout(() => {
-        toast.error('Tu sesión terminó', {
+        toast.error(t('session.endedTitle'), {
           id: 'session-expiry',
-          description: 'Por seguridad la sesión dura 8 horas. Lo que no alcanzaste a guardar no se envió.',
+          description: t('session.endedDescription'),
           duration: Infinity,
-          action: { label: 'Volver a ingresar', onClick: () => router.push('/login') },
+          action: { label: t('session.signInAgain'), onClick: () => router.push('/login') },
         });
       }, expireInMs)
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [expiresAt, router]);
+  }, [expiresAt, router, t, formatDate]);
 
   return null;
 }

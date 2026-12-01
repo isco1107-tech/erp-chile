@@ -158,7 +158,9 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         route: '/dashboard/settings/company',
         steps: [
           'Ve a Configuración → Perfil de Empresa.',
-          'Completa razón social, RUT, giro, dirección, comuna, ciudad, teléfono, código de actividad económica y sube el logo (también colorea el panel con los tonos de tu marca).',
+          'Completa razón social, RUT (fuera de Chile, la identificación tributaria de tu país: RFC, NIT, CUIT…), giro, dirección, comuna, ciudad, región, código postal, teléfono, código de actividad económica y sube el logo (también colorea el panel con los tonos de tu marca).',
+          'En "Dirección" escribe la calle y el número y elige una de las sugerencias de Google: completa sola la comuna (o distrito), la ciudad, la región y el código postal, y guarda la ubicación ("Ver en el mapa"). Puedes corregir cualquier campo después; si el buscador no está disponible, escribe la dirección a mano.',
+          'En "Idioma y región" elige el idioma predeterminado del panel para todo el equipo y la zona horaria de la empresa, y haz clic en "Guardar idioma y región". El país se cambia en "País y moneda base" (módulo Multimoneda).',
           'En parámetros tributarios revisa la industria, la tasa de PPM, la retención de honorarios y el año fiscal.',
           'Define si permites ventas con stock negativo y el umbral de aprobación de compras.',
           'Si ya compraste un dominio y tienes sitios web, tienda, certámenes o academia, escríbelo en "Dominio predeterminado de la empresa": tus páginas nuevas se publicarán en él en vez de en la dirección de la plataforma.',

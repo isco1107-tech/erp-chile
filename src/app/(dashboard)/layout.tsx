@@ -40,6 +40,10 @@ import { prisma } from '@/lib/prisma';
 import { APPS } from '@/lib/apps/registry';
 import { AppWindowMarker } from '@/components/apps/InstallApplication';
 import DisplayCurrencyScope from '@/components/currency/DisplayCurrencyScope';
+import { I18nProvider } from '@/components/i18n/I18nProvider';
+import { intlLocaleTag } from '@/lib/i18n/locales';
+import { createTranslator, getMessages } from '@/lib/i18n/translate';
+import { translateNav } from '@/lib/i18n/nav';
 
 export const metadata = {
   title: { default: 'Panel', template: '%s · Aether ERP' },
@@ -96,11 +100,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Se arma primero el menú completo (para la puerta de secciones apagadas) y
   // después se le restan los ítems que la empresa desactivó.
   const disabledNavItems = await getDisabledNavItems(context.companyId);
-  const availableGroups = buildAvailableWorkspaceNav({
-    permissions: context.permissions,
-    features,
-    isChile: context.isChile,
-  });
+  // Idioma de la persona: el menú se traduce por `id` (el registro sigue en español).
+  const messages = getMessages(context.locale);
+  const t = createTranslator(messages);
+  const intlTag = intlLocaleTag(context.locale, context.countryCode);
+  const availableGroups = translateNav(
+    buildAvailableWorkspaceNav({
+      permissions: context.permissions,
+      features,
+      isChile: context.isChile,
+    }),
+    messages
+  );
   const groups = applyDisabledNavItems(availableGroups, disabledNavItems);
   const visibleLinks = groups.flatMap((group) => group.links);
   const appDirectory = visibleLinks.find((link) => link.id === 'apps');
@@ -159,14 +170,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
   );
 
   return (
-    <div className="theme-saas-light min-h-dvh bg-background text-foreground" style={brandThemeStyle}>
+    <div lang={context.locale} className="theme-saas-light min-h-dvh bg-background text-foreground" style={brandThemeStyle}>
       <AppWindowMarker app="erp" />
+      <I18nProvider locale={context.locale} timeZone={context.timeZone} intlTag={intlTag} messages={messages}>
       <ConfirmProvider>
        <DisplayCurrencyScope companyId={context.companyId} features={features} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps}>
         <MobileNavProvider>
           <MobileNavDrawer>
             {/* Sidebar: única superficie oscura del tema claro, a propósito (acento de marca). */}
-            <aside aria-label="Navegación principal" className="flex h-full w-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar">
+            <aside aria-label={t('shell.mainNavigation')} className="flex h-full w-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar">
               <div className="shrink-0 px-4 pt-5 pb-4">
                 <div className="flex items-center gap-2.5 pr-10 xl:pr-0">
                   {context.companyLogoUrl ? (
@@ -229,7 +241,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </MobileNavDrawer>
 
           <MobileNavContent>
-            <a href="#contenido-principal" className="skip-link">Ir al contenido</a>
+            <a href="#contenido-principal" className="skip-link">{t('shell.skipToContent')}</a>
             <header className="sticky top-0 z-10 flex min-h-16 shrink-0 items-center gap-0.5 border-b border-border bg-card/95 px-1.5 backdrop-blur-md print:hidden sm:gap-2 sm:px-6 xl:px-8">
               <MobileNavToggle />
               <CommandMenu
@@ -245,7 +257,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <NotificationBell />
               <Link
                 href="/dashboard/settings/profile"
-                aria-label={`Mi perfil: ${displayName}`}
+                aria-label={t('shell.myProfile', { name: displayName })}
                 className="ml-1 hidden min-h-11 items-center gap-2 rounded-xl px-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:flex"
               >
                 {avatar('size-7')}
@@ -277,6 +289,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <ManualAssistantWidget userId={context.id} manualHints={manualHints} />
         <ModuleTutorial userId={context.id} manualHints={manualHints} />
       </ConfirmProvider>
+      </I18nProvider>
     </div>
   );
 }

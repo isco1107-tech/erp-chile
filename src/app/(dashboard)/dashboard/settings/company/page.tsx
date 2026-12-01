@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import CompanyProfileForm from '@/components/settings/CompanyProfileForm';
 import CountryCurrencyForm from '@/components/settings/CountryCurrencyForm';
+import LanguageRegionForm from '@/components/settings/LanguageRegionForm';
+import { resolveLocale } from '@/lib/i18n/locales';
 import { moduleEnabled } from '@/lib/auth/modules';
 import IpAllowlistForm from '@/components/settings/IpAllowlistForm';
 import N8nWebhookForm from '@/components/settings/N8nWebhookForm';
@@ -59,7 +61,8 @@ export default async function CompanySettingsPage() {
       )}
       {allowed && result?.success && settingsResult?.success && (
         <>
-          <CompanyProfileForm company={result.data} settings={settingsResult.data} />
+          <CompanyProfileForm company={result.data} settings={settingsResult.data} isChile={context.isChile} countryCode={context.countryCode} />
+          <LanguageRegionForm locale={resolveLocale(null, settingsResult.data.locale)} timeZone={context.timeZone} countryCode={context.countryCode} />
           {moduleEnabled(context.features, 'hasMultiCurrency') && (
             <CountryCurrencyForm countryCode={context.countryCode} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
           )}

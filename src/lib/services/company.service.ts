@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Company, CompanySettings } from '@prisma/client';
-import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
+import { normalizeCompanyTaxId } from '@/lib/tax-id';
 import { isValidIpAllowlistEntry } from '@/lib/auth/ip-allowlist';
 import { encryptSiiCredential } from '@/lib/sii/crypto';
 
@@ -11,6 +11,12 @@ export interface CompanyProfileInput {
   address?: string;
   comuna?: string;
   ciudad?: string;
+  region?: string;
+  postalCode?: string;
+  /** Punto de Google Places; `null` = la dirección se escribió a mano (se borra el anterior). */
+  latitude?: number | null;
+  longitude?: number | null;
+  googlePlaceId?: string | null;
   phone?: string;
   logoUrl?: string;
   backgroundUrl?: string | null;
@@ -21,14 +27,19 @@ export async function getCompanyProfile(companyId: string): Promise<Company | nu
   return prisma.company.findUnique({ where: { id: companyId } });
 }
 
-export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput): Promise<Company> {
-  const rutClean = cleanRut(input.rut);
-  if (!validateRut(rutClean)) throw new Error('RUT inválido');
+export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput, options: { isChile?: boolean } = {}): Promise<Company> {
+  const rut = normalizeCompanyTaxId(input.rut, options.isChile ?? true);
+  const hasPoint = input.latitude != null && input.longitude != null;
 
   return prisma.company.update({
     where: { id: companyId },
     data: {
-      rut: formatRut(rutClean),
+      rut,
+      region: input.region,
+      postalCode: input.postalCode,
+      ...(input.latitude !== undefined || input.longitude !== undefined
+        ? { latitude: hasPoint ? input.latitude : null, longitude: hasPoint ? input.longitude : null, googlePlaceId: hasPoint ? (input.googlePlaceId ?? null) : null }
+        : {}),
       businessName: input.businessName,
       giro: input.giro,
       address: input.address,

@@ -44,6 +44,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
+import { matchChileRegionComuna } from '@/lib/places/chile-match';
+import type { PlaceDetails } from '@/lib/places/google-places';
 
 const EMPTY_FORM = {
   rut: '',
@@ -530,10 +533,21 @@ export default function ContactForm({
 
         <div className="sm:col-span-2">
           <Label htmlFor="address">Dirección</Label>
-          <Input
+          <AddressAutocomplete
             id="address"
             value={form.address}
-            onChange={(e) => update('address', e.target.value)}
+            country="CL"
+            onChange={(value) => update('address', value)}
+            onSelect={(place: PlaceDetails) => {
+              // La región y comuna del formulario son la lista oficial de Chile:
+              // solo se completan si Google calza con ella, si no quedan para elegir a mano.
+              const match = place.countryCode === 'CL' ? matchChileRegionComuna(place.region, place.comuna) : null;
+              setForm((prev) => ({
+                ...prev,
+                address: place.address || prev.address,
+                ...(match ? { region: match.region, comuna: match.comuna ?? '' } : {}),
+              }));
+            }}
           />
         </div>
       </div>
