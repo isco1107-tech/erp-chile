@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma, type Payment } from '@prisma/client';
 import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
+import { moduleEnabled } from '@/lib/auth/modules';
+import { listOpenBudgetLineOptions, type BudgetLineOption } from '@/modules/budgets/services/budgets.service';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { registerPaymentSchema } from '../schema';
@@ -67,7 +69,9 @@ export async function registerPurchasePaymentAction(
     const session = await requireAuthWithPermission('treasury:write');
     const parsed = registerPaymentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
-    const data = await treasuryService.registerPurchasePayment(session.companyId, purchaseDocumentId, parsed.data);
+    // Sin el módulo de presupuestos la etiqueta no se guarda: nadie podría verla ni corregirla.
+    const budgetLineId = moduleEnabled(session.features, 'hasBudgets') ? parsed.data.budgetLineId : undefined;
+    const data = await treasuryService.registerPurchasePayment(session.companyId, purchaseDocumentId, { ...parsed.data, budgetLineId });
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,
@@ -75,13 +79,29 @@ export async function registerPurchasePaymentAction(
       action: 'CREATE',
       entity: 'Payment',
       entityId: data.id,
-      metadata: { type: 'EXPENSE', purchaseDocumentId, amount: data.amount, paymentMethod: data.paymentMethod },
+      metadata: { type: 'EXPENSE', purchaseDocumentId, amount: data.amount, paymentMethod: data.paymentMethod, budgetLineId: data.budgetLineId },
     });
+    if (data.budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
     revalidatePath('/dashboard/purchases');
     revalidatePath(`/dashboard/purchases/${purchaseDocumentId}`);
     revalidatePath('/dashboard/treasury/cxp');
     revalidatePath('/dashboard/treasury/cashflow');
     return { success: true, data, message: 'Pago registrado correctamente' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Líneas de presupuesto abiertas para cargar un pago a proveedor. Vacío si la
+ * empresa no tiene el módulo de presupuestos (el formulario oculta el campo).
+ */
+export async function listBudgetLineOptionsForPaymentsAction(): Promise<ActionResult<BudgetLineOption[]>> {
+  try {
+    const session = await requireAuthWithPermission('treasury:write');
+    if (!moduleEnabled(session.features, 'hasBudgets')) return { success: true, data: [] };
+    const data = await listOpenBudgetLineOptions(session.companyId);
+    return { success: true, data };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

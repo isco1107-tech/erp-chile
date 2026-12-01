@@ -60,3 +60,9 @@ export const budgetLineUpdateSchema = budgetLineShape.partial();
 
 export type BudgetLineCreateInput = z.infer<typeof budgetLineCreateSchema>;
 export type BudgetLineUpdateInput = z.infer<typeof budgetLineUpdateSchema>;
+
+export const assignSpendingSchema = z.object({
+  kind: z.enum(['payment', 'expenseReport']),
+  id: z.string().trim().min(1).max(40),
+  budgetLineId: z.string().trim().min(1, 'Elige una línea').max(40),
+});

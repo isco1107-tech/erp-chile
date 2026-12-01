@@ -85,8 +85,8 @@ export default function BudgetListClient({ canWrite }: { canWrite: boolean }) {
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
-                      {new Date(budget.periodStart).toLocaleDateString('es-CL')} —{' '}
-                      {new Date(budget.periodEnd).toLocaleDateString('es-CL')}
+                      {new Date(budget.periodStart).toLocaleDateString('es-CL', { timeZone: 'UTC' })} —{' '}
+                      {new Date(budget.periodEnd).toLocaleDateString('es-CL', { timeZone: 'UTC' })}
                     </td>
                     <td className="px-3 py-2">
                       <StatusBadge tone={STATUS_TONE[budget.status] ?? 'neutral'}>{BUDGET_STATUS_LABELS[budget.status]}</StatusBadge>
