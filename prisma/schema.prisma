@@ -1904,6 +1904,13 @@ model Payment {
   /// desde los pagos ya registrados en Tesorería, sin duplicar agregación.
   budgetLineId             String?
   budgetLine               BudgetLine?             @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
+  /// Pago original que este movimiento deja sin efecto (`reversePayment`:
+  /// cheque protestado o anulado). Permite cargar a una línea de
+  /// presupuesto el pago y su reversa juntos. `null` en pagos normales y en
+  /// reversas anteriores a esta columna.
+  reversalOfId             String?
+  reversalOf               Payment?                @relation("PaymentReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+  reversals                Payment[]               @relation("PaymentReversal")
   /// Auditoría N-15: el cobro de una cuota de `PaymentPlan` genera su
   /// `Payment` de tesorería para que `getCashFlow` lo vea. `paymentPlanId` se
   /// llena siempre que el cobro venga de un plan (permite abarcar un pago en
@@ -1958,6 +1965,7 @@ model Payment {
   @@index([companyId, purchaseDocumentId])
   @@index([companyId, projectId])
   @@index([companyId, budgetLineId])
+  @@index([reversalOfId])
   @@index([companyId, paymentPlanId])
   @@index([companyId, paymentPlanInstallmentId])
   @@index([companyId, promissoryNoteId])
@@ -2809,8 +2817,10 @@ model Budget {
 
 /// Línea de presupuesto por categoría de texto libre (no un plan de cuentas
 /// formal — a propósito, para no exigir `hasAccounting`). El "real" se suma
-/// desde `Payment.budgetLineId` de los pagos que el staff etiquete a esta
-/// línea al registrarlos en Tesorería.
+/// desde `Payment.budgetLineId` de los pagos a proveedor que el staff etiquete
+/// a esta línea al registrarlos en Tesorería, y desde
+/// `ExpenseReport.budgetLineId` de las rendiciones reembolsadas (que no
+/// generan `Payment`). Una línea es siempre de GASTO.
 model BudgetLine {
   id            String    @id @default(cuid())
   companyId     String
@@ -2819,9 +2829,10 @@ model BudgetLine {
   budget        Budget    @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   category      String
   plannedAmount Int
-  notes         String?
-  payments      Payment[]
-  createdAt     DateTime  @default(now())
+  notes          String?
+  payments       Payment[]
+  expenseReports ExpenseReport[]
+  createdAt      DateTime        @default(now())
 
   @@index([companyId, budgetId])
 }
@@ -4839,12 +4850,17 @@ model ExpenseReport {
   reviewNotes            String?
   reimbursedAt           DateTime?
   reimbursementReference String?
+  /// Línea de presupuesto (módulo `hasBudgets`) a la que se carga el
+  /// reembolso. Se elige al marcar la rendición como reembolsada.
+  budgetLineId           String?
+  budgetLine             BudgetLine?         @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
   items                  ExpenseItem[]
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
   @@index([companyId, status])
   @@index([companyId, submittedByUserId])
+  @@index([companyId, budgetLineId])
 }
 
 model ExpenseItem {

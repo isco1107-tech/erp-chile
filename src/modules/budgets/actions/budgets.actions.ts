@@ -2,17 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { Prisma, type Budget, type BudgetLine } from '@prisma/client';
-import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
+import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import {
+  assignSpendingSchema,
   budgetCreateSchema,
   budgetLineCreateSchema,
   budgetLineUpdateSchema,
   budgetUpdateSchema,
 } from '../schema';
 import * as budgetsService from '../services/budgets.service';
-import type { BudgetVsActual, BudgetWithLines } from '../services/budgets.service';
+import type { BudgetVsActual, BudgetWithLines, UnassignedSpendingItem } from '../services/budgets.service';
 
 export type ActionResult<T> =
   | { success: true; data: T; message?: string }
@@ -194,6 +195,52 @@ export async function getBudgetVsActualAction(budgetId: string): Promise<ActionR
     const data = await budgetsService.getBudgetVsActual(session.companyId, budgetId);
     if (!data) return { success: false, error: 'Presupuesto no encontrado' };
     return { success: true, data };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * El panel muestra proveedor, folio y montos de pagos y rendiciones: cada
+ * clase de gasto solo a quien ya podía cargarla al registrarla.
+ */
+function spendingScopeOf(session: AuthContext): budgetsService.SpendingScope {
+  return { payments: can(session, 'treasury:write'), expenseReports: can(session, 'expenses:reimburse') };
+}
+
+export async function listUnassignedSpendingAction(budgetId: string): Promise<ActionResult<UnassignedSpendingItem[]>> {
+  try {
+    const session = await requireAuthWithPermission('budgets:write');
+    const data = await budgetsService.listUnassignedSpending(session.companyId, budgetId, spendingScopeOf(session));
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+export async function assignSpendingToLineAction(budgetId: string, input: unknown): Promise<ActionResult<null>> {
+  try {
+    const session = await requireAuthWithPermission('budgets:write');
+    const parsed = assignSpendingSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+
+    const { kind, id, budgetLineId } = parsed.data;
+    const scope = spendingScopeOf(session);
+    if (kind === 'payment' ? !scope.payments : !scope.expenseReports) {
+      return { success: false, error: 'No tienes permiso para cargar este tipo de gasto' };
+    }
+    await budgetsService.assignSpendingToLine(session.companyId, budgetId, { kind, id }, budgetLineId);
+    await createAuditLog({
+      companyId: session.companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'UPDATE',
+      entity: kind === 'payment' ? 'Payment' : 'ExpenseReport',
+      entityId: id,
+      metadata: { budgetId, budgetLineId },
+    });
+    revalidateBudgets(budgetId);
+    return { success: true, data: null, message: 'Gasto cargado a la línea' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }
