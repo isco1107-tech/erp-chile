@@ -107,6 +107,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/accounting/ledger', 'accounting-books'],
   ['/dashboard/accounting/trial-balance', 'accounting-books'],
   ['/dashboard/accounting/reconciliation', 'accounting-books'],
+  ['/dashboard/accounting/import', 'accounting-import'],
   ['/dashboard/accounting/closing', 'accounting-closing'],
   ['/dashboard/hr', 'hr-employees'],
   ['/dashboard/hr/payroll', 'hr-payroll'],

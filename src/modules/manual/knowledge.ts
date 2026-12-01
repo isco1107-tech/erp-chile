@@ -124,6 +124,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'payment-plans': 'Planes de pago en cuotas, cobro de cada cuota, multas, recordatorios y pago en línea.',
   fees: 'Boletas de honorarios con su retención de 2ª categoría.',
   'financial-statements': 'Balance general, estado de resultados y flujo de efectivo desde los asientos contables.',
+  'accounting-import': 'Importar asientos desde Excel: sube tu planilla de contabilidad o los saldos de apertura, confirma qué columna es cada dato y contabiliza solo los asientos que cuadran.',
   'accounting-journal': 'Libro Diario: todos los asientos del período con su documento de origen.',
   'accounting-ledger': 'Libro Mayor: movimientos y saldo acumulado de una cuenta.',
   'accounting-trial-balance': 'Balance de comprobación de 8 columnas al cierre del período.',

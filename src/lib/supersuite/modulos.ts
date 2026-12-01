@@ -79,7 +79,7 @@ const ENTIDAD_A_MODULO: Record<string, string> = {
   PurchaseDocument: 'compras', PurchaseOrder: 'compras', PurchaseRequest: 'compras', GoodsReceipt: 'compras',
   ImportShipment: 'compras', ReceivedDte: 'compras',
   Payment: 'tesoreria', PaymentBatch: 'tesoreria', TreasuryOutflow: 'tesoreria', CompanyExchangeRate: 'multimoneda',
-  JournalEntry: 'contabilidad', MonthlyClosing: 'contabilidad', ChartOfAccounts: 'contabilidad', AccountingPeriod: 'contabilidad',
+  JournalEntry: 'contabilidad', MonthlyClosing: 'contabilidad', ChartOfAccounts: 'contabilidad', JournalImport: 'contabilidad', AccountingPeriod: 'contabilidad',
   Opportunity: 'crm', CrmPerson: 'crm',
   Employee: 'rrhh', PayrollPeriod: 'rrhh', LeaveRequest: 'rrhh', EmployeeLoan: 'rrhh', EmployeeAdvance: 'rrhh', EmployeeSettlement: 'rrhh',
   ExpenseReport: 'gastos',

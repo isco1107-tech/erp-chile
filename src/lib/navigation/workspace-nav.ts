@@ -401,6 +401,9 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
         { id: 'accounting-reconciliation', href: '/dashboard/accounting/reconciliation', label: 'Cuadraturas', icon: 'reconciliation', keywords: ['conciliacion', 'cuadrar', 'control'] }
       );
     }
+    if (allow('accounting:manual_entry')) {
+      contabilidad.push({ id: 'accounting-import', href: '/dashboard/accounting/import', label: 'Importar asientos', icon: 'journal', keywords: ['excel', 'planilla', 'saldos de apertura', 'migrar', 'cargar asientos', 'importar contabilidad'] });
+    }
     if (allow('accounting:close_period')) {
       contabilidad.push({ id: 'accounting-closing', href: '/dashboard/accounting/closing', label: 'Cierre de mes', icon: 'reconciliation', keywords: ['cierre contable', 'cerrar periodo', 'cerrar mes', 'reabrir', 'f29 congelado'] });
     }
