@@ -83,7 +83,8 @@ enum AgentActionConfirmationStatus {
 model Company {
   id                        String                        @id @default(cuid())
   archivedInvoices          ArchivedInvoice[]
-  rut                       String                        @unique
+  /// Identificador tributario de la empresa. `null` = la empresa no tiene (p. ej. una de otro país sin número fiscal): solo se puede crear sin él desde la Supersuite.
+  rut                       String?                       @unique
   /// Tipo del identificador tributario guardado en `rut` (clave de `src/lib/identity/documents.ts`: RUT, CUIT, CNPJ…). `null` = RUT chileno, como siempre.
   taxIdType                 String?
   businessName              String

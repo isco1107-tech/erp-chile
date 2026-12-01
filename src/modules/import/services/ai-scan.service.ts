@@ -288,7 +288,7 @@ export async function loadScanContext(companyId: string): Promise<ScanContext> {
     prisma.product.findMany({ where: { companyId }, select: { id: true, name: true, isExempt: true } }),
   ]);
   if (!company) throw new Error('Empresa no encontrada');
-  return { companyRut: company.rut, companyName: company.businessName, lookup, products };
+  return { companyRut: company.rut ?? '', companyName: company.businessName, lookup, products };
 }
 
 function toAmountString(value: number | null): string {

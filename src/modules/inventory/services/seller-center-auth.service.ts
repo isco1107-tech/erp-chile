@@ -207,7 +207,7 @@ export async function resolveSupplierSession(
     supplierId: membership.supplierId,
     company: {
       name: membership.company.businessName,
-      rut: membership.company.rut,
+      rut: membership.company.rut ?? '',
       logoUrl: membership.company.logoUrl,
       email: membership.company.email,
       phone: membership.company.phone,

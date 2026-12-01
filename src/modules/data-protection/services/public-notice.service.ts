@@ -71,7 +71,7 @@ const companySelect = {
 
 type CompanyRow = {
   businessName: string;
-  rut: string;
+  rut: string | null;
   status: string;
   address: string | null;
   comuna: string | null;
@@ -135,7 +135,7 @@ export async function getPublicNoticeInfo(flow: PublicNoticeFlow, rawToken: stri
   const { company } = source;
   // Una empresa suspendida o cancelada no publica más que su nombre.
   const operational = company.status === 'ACTIVE' || company.status === 'TRIAL';
-  const publishIdentity = operational && isLegalEntityRut(cleanRut(company.rut));
+  const publishIdentity = operational && isLegalEntityRut(cleanRut(company.rut ?? ''));
   const address = [company.address, company.comuna, company.ciudad].filter(Boolean).join(', ');
   return {
     flow,

@@ -302,14 +302,14 @@ export async function createPosSale(
         },
       });
 
-      if (issuer) {
+      if (issuer && issuer.rut) {
         stamped = stampDocument({
           siiCode: folioAssignment.stamping.siiCode,
           folio,
           issueDate: issuedAt,
           dueDate: null,
           paymentMethod: input.paymentMethod,
-          issuer,
+          issuer: { ...issuer, rut: issuer.rut },
           receiver: {
             rut: contact.rut,
             businessName: contact.razonSocial,

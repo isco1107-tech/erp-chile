@@ -50,7 +50,7 @@ export default async function PurchaseDocumentDetailPage({ params }: { params: P
           <div>
             <h2 className="text-lg font-bold">{PURCHASE_DOCUMENT_TYPE_LABELS[doc.documentType]} N° {doc.folio}</h2>
             <p className="text-muted-foreground">Proveedor: {formatRut(doc.contact.rut)} — {doc.contact.razonSocial}</p>
-            <p className="text-xs text-muted-foreground">Registro interno de {doc.company.businessName} (RUT {formatRut(doc.company.rut)}) — no reemplaza el documento tributario del proveedor</p>
+            <p className="text-xs text-muted-foreground">Registro interno de {doc.company.businessName} {doc.company.rut ? `(RUT ${formatRut(doc.company.rut)})` : null} — no reemplaza el documento tributario del proveedor</p>
           </div>
           <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
             {STATUS_LABEL[doc.status]}

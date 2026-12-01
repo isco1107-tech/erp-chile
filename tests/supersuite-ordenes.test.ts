@@ -351,6 +351,21 @@ describe('webhook de órdenes', () => {
         expect((await enviar('empresa.crear', alta, null)).cuerpo.ok).toBe(true);
         expect((await enviar('empresa.crear', { ...alta, pais: 'CL', rut: '11.111.111-2' }, null)).cuerpo.ok).toBe(false);
       });
+      it('una empresa de otro país puede nacer sin identificador tributario (rut null): no se inventa uno ni se consulta por RUT', async () => {
+        findUnique.mockResolvedValue(null);
+        auditoria.mockResolvedValue(null);
+        createTenant.mockResolvedValue({ company: { id: 'sinrut', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+        const { rut: _sinRut, tipoIdentificador: _tipo, ...sinRut } = argentina;
+        expect((await enviar('empresa.crear', sinRut, null)).cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'sinrut' } });
+        expect(createTenant.mock.calls[0][0]).toMatchObject({ countryCode: 'AR', baseCurrency: 'ARS', rut: undefined });
+        expect(findUnique).not.toHaveBeenCalled();
+      });
+
+      it('en Chile el RUT sigue siendo obligatorio', async () => {
+        findUnique.mockResolvedValue(null);
+        expect((await enviar('empresa.crear', { ...alta, rut: '' }, null)).cuerpo.ok).toBe(false);
+        expect(createTenant).not.toHaveBeenCalled();
+      });
     });
 
     it('el tope de sitios web se puede fijar al crear la empresa; sin él rige el de fábrica', async () => {

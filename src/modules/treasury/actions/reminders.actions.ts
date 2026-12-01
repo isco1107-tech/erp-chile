@@ -61,7 +61,7 @@ export async function sendPaymentReminderAction(
     const email = buildPaymentReminderEmail({
       baseCurrency: await getCompanyBaseCurrency(session.companyId),
       companyName: company.businessName,
-      companyRut: formatRut(company.rut),
+      companyRut: company.rut ? formatRut(company.rut) : '',
       companyPhone: company.phone,
       customerName: contact.razonSocial,
       documents,

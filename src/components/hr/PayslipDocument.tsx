@@ -16,7 +16,7 @@ function Line({ label, value, strong, muted }: { label: string; value: number; s
 export interface PayslipDocumentData extends Payslip {
   employee: Omit<Employee, 'portalTokenHash'>;
   period: PayrollPeriod;
-  company: { businessName: string; rut: string; address: string | null; comuna: string | null; logoUrl: string | null };
+  company: { businessName: string; rut: string | null; address: string | null; comuna: string | null; logoUrl: string | null };
 }
 
 /**
@@ -32,7 +32,7 @@ export function PayslipDocument({ slip }: { slip: PayslipDocumentData }) {
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
         <div>
           <p className="text-lg font-semibold text-foreground">{company.businessName}</p>
-          <p className="text-sm text-muted-foreground">RUT {company.rut}</p>
+          {company.rut ? <p className="text-sm text-muted-foreground">RUT {company.rut}</p> : null}
           {company.address && (
             <p className="text-sm text-muted-foreground">
               {company.address}

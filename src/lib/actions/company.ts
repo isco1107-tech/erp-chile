@@ -16,7 +16,7 @@ export type ActionResult<T> =
   | { success: false; error: string };
 
 const companyProfileSchema = z.object({
-  rut: z.string().min(1, 'El identificador tributario es obligatorio'),
+  rut: z.string().trim(),
   taxIdType: z.string().trim().max(20).optional(),
   email: z.string().trim().email('Correo de la empresa inválido').optional().or(z.literal('')),
   businessName: z.string().min(1, 'La razón social es obligatoria'),

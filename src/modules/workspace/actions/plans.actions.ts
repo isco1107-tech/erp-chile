@@ -45,7 +45,7 @@ export async function requestModulesAction(input: unknown): Promise<ActionResult
 
     const email = buildModuleRequestEmail(
       quote,
-      { businessName: company.businessName, rut: company.rut, userName: session.name, userEmail: session.email },
+      { businessName: company.businessName, rut: company.rut ?? '', userName: session.name, userEmail: session.email },
       parsed.data.message
     );
     const result = await sendEmail({ to: getSalesEmail(), replyTo: session.email, ...email });

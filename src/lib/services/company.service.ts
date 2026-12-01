@@ -35,16 +35,20 @@ export async function updateCompanyProfile(companyId: string, input: CompanyProf
   // El país sale de la configuración de la empresa, nunca del formulario.
   const settings = await prisma.companySettings.findUnique({ where: { companyId }, select: { countryCode: true } });
   const country = settings?.countryCode ?? 'CL';
+  // Una empresa creada sin identificador tributario puede seguir sin él; si lo escribe, se valida.
+  const current = await prisma.company.findUnique({ where: { id: companyId }, select: { rut: true } });
+  const blank = !input.rut.trim();
+  if (blank && country === 'CL' && current?.rut) throw new Error('El RUT de la empresa es obligatorio');
   const taxIdType = input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
-  const taxId = validateIdentity(country, 'COMPANY', taxIdType, input.rut);
-  if (!taxId.ok) throw new Error(taxId.error);
+  const taxId = blank ? null : validateIdentity(country, 'COMPANY', taxIdType, input.rut);
+  if (taxId && !taxId.ok) throw new Error(taxId.error);
   const hasPoint = input.latitude != null && input.longitude != null;
 
   return prisma.company.update({
     where: { id: companyId },
     data: {
-      rut: taxId.formatted,
-      taxIdType: taxId.type,
+      rut: taxId?.ok ? taxId.formatted : null,
+      taxIdType: taxId?.ok ? taxId.type : null,
       email: input.email || null,
       region: input.region,
       postalCode: input.postalCode,

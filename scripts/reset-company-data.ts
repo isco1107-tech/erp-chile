@@ -82,7 +82,7 @@ async function listCompanies() {
   console.log(`Base de datos: ${describeDatabase()}\n`);
   console.log('Empresas:');
   for (const company of companies) {
-    console.log(`  ${company.businessName} · RUT ${company.rut} · ${company.status} · ${company._count.users} usuario(s) · id ${company.id}`);
+    console.log(`  ${company.businessName} · RUT ${company.rut ?? "sin RUT"} · ${company.status} · ${company._count.users} usuario(s) · id ${company.id}`);
   }
   console.log('\nElige una con --empresa "<RUT>" para ver qué se borraría.');
 }
@@ -125,7 +125,7 @@ async function main() {
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
 
   console.log(`Base de datos: ${describeDatabase()}`);
-  console.log(`Empresa:       ${company.businessName} · RUT ${company.rut} · ${company.status}\n`);
+  console.log(`Empresa:       ${company.businessName} · RUT ${company.rut ?? "sin RUT"} · ${company.status}\n`);
   console.log(`Se borrarían ${total.toLocaleString('es-CL')} filas en ${Object.keys(counts).length} tablas:`);
   for (const [table, n] of Object.entries(counts).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(8)}  ${table}`);
   console.log('\nSe conserva (no se toca):');
@@ -164,7 +164,7 @@ async function main() {
             data: {
               action: 'company.data_reset',
               companyId: company.id,
-              companyRut: company.rut,
+              companyRut: company.rut ?? '',
               companyBusinessName: company.businessName,
               performedByUserId: 'script:reset-company-data',
               performedByEmail: `${os.userInfo().username}@${os.hostname()}`,

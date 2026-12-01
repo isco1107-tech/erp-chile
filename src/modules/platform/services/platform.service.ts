@@ -31,7 +31,8 @@ export async function createTenant(
   const rut = taxId.formatted;
   const isChile = taxId.countryCode === CHILE;
 
-  const existingCompany = await prisma.company.findUnique({ where: { rut } });
+  // Sin identificador (empresa de otro país) la base guarda NULL: varias conviven y no hay con qué comparar.
+  const existingCompany = rut ? await prisma.company.findUnique({ where: { rut } }) : null;
   if (existingCompany) throw new Error('Ya existe una empresa registrada con ese identificador tributario (RUT en Chile)');
 
   // Sin distinguir mayúsculas: "Ana@x.cl" y "ana@x.cl" son la misma persona, y
@@ -103,6 +104,7 @@ export async function createTenant(
           name: input.adminName,
           role: 'OWNER',
           companyId: company.id,
+          ...(taxId.countryCode !== CHILE ? { residenceCountry: taxId.countryCode } : {}),
           mustChangePassword: options.mustChangePassword ?? false,
         },
       });

@@ -253,7 +253,7 @@ export async function runCollectionRemindersCron(now: Date = new Date()): Promis
         const email = buildPaymentReminderEmail({
           baseCurrency: await getCompanyBaseCurrency(company.id),
           companyName: company.businessName,
-          companyRut: formatRut(company.rut),
+          companyRut: company.rut ? formatRut(company.rut) : '',
           companyPhone: company.phone,
           customerName: entry.name,
           documents: entry.items.map((item) => ({ dteLabel: item.dteLabel, folio: item.folio, dueDate: item.dueDate, amount: item.amount })),

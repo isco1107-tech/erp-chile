@@ -206,7 +206,7 @@ async function crearEmpresa(orden: OrdenRecibida) {
 
   const estado = textoDe(d.estado) || 'ACTIVE';
   const parsed = companyCreateSchema.safeParse({
-    rut: textoDe(d.rut),
+    rut: textoDe(d.rut) || undefined,
     // País y su moneda e impuesto (opcionales: sin ellos, Chile). Fuera de Chile los tres últimos son obligatorios.
     countryCode: textoDe(d.pais) || undefined,
     taxIdType: textoDe(d.tipoIdentificador) || undefined,
@@ -232,7 +232,8 @@ async function crearEmpresa(orden: OrdenRecibida) {
   // El esquema ya validó el identificador: aquí solo se normaliza igual que al guardarlo.
   const taxId = resolveCompanyTaxId(parsed.data);
   if (!taxId.ok) throw new Error(taxId.error);
-  const existente = await prisma.company.findUnique({ where: { rut: taxId.formatted }, select: { id: true } });
+  // Sin identificador no hay clave para reconocer una reentrega: la empresa se crea siempre.
+  const existente = taxId.formatted ? await prisma.company.findUnique({ where: { rut: taxId.formatted }, select: { id: true } }) : null;
   if (existente) {
     const creadaPorOrden = await prisma.auditLog.findFirst({
       where: { companyId: existente.id, entity: 'Company', entityId: existente.id, action: 'CREATE', userEmail: QUIEN },
