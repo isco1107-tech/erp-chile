@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import type { Company, Role, TenantStatus } from '@prisma/client';
-import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
+import { CHILE } from '@/lib/country';
+import { resolveCompanyTaxId } from '../tax-id';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { ensureChartOfAccounts } from '@/modules/accounting/services/chart-setup.service';
 import { setDisabledNavItems } from '@/modules/workspace/services/workspace.service';
@@ -25,19 +26,14 @@ export async function createTenant(
   input: CompanyCreateInput,
   options: { mustChangePassword?: boolean } = {}
 ): Promise<{ company: Company; linkedExistingUser: boolean }> {
-  // Sin identificador tributario la empresa nace con `rut: null` (permitido por la base: varias filas NULL conviven).
-  // Con él, se valida con el documento de empresa del país (RUT en Chile, CUIT en Argentina…).
-  const country = input.countryCode ?? 'CL';
-  let rut: string | null = null;
-  let taxIdType: string | null = null;
-  if (input.rut) {
-    const taxId = validateIdentity(country, 'COMPANY', defaultDocumentKind(country, 'COMPANY').type, input.rut);
-    if (!taxId.ok) throw new Error(taxId.error);
-    rut = taxId.formatted;
-    taxIdType = country === 'CL' ? null : taxId.type;
-    const existingCompany = await prisma.company.findUnique({ where: { rut } });
-    if (existingCompany) throw new Error('Ya existe una empresa registrada con ese identificador tributario');
-  }
+  const taxId = resolveCompanyTaxId(input);
+  if (!taxId.ok) throw new Error(taxId.error);
+  const rut = taxId.formatted;
+  const isChile = taxId.countryCode === CHILE;
+
+  // Sin identificador (empresa de otro país) la base guarda NULL: varias conviven y no hay con qué comparar.
+  const existingCompany = rut ? await prisma.company.findUnique({ where: { rut } }) : null;
+  if (existingCompany) throw new Error('Ya existe una empresa registrada con ese identificador tributario (RUT en Chile)');
 
   // Sin distinguir mayúsculas: "Ana@x.cl" y "ana@x.cl" son la misma persona, y
   // el índice único de la base sí los distingue (crearía una cuenta duplicada).
@@ -61,7 +57,7 @@ export async function createTenant(
     const company = await tx.company.create({
       data: {
         rut,
-        taxIdType,
+        taxIdType: taxId.taxIdType,
         businessName: input.businessName,
         email: input.email || undefined,
         status: input.status,
@@ -80,8 +76,15 @@ export async function createTenant(
         settings: {
           create: {
             ...(input.defaultDomain ? { defaultDomain: input.defaultDomain } : {}),
-            ...(input.countryCode ? { countryCode: input.countryCode } : {}),
-            ...(input.baseCurrency ? { baseCurrency: input.baseCurrency } : {}),
+            // País, moneda e impuesto. En Chile el IVA es el del SII: no se toca y solo se guarda lo que se pidió.
+            ...(isChile
+              ? { ...(input.baseCurrency ? { baseCurrency: input.baseCurrency } : {}) }
+              : {
+                  countryCode: taxId.countryCode,
+                  baseCurrency: input.baseCurrency!,
+                  taxName: input.taxName!,
+                  taxRateBps: Math.round(input.taxRatePercent! * 100),
+                }),
           },
         },
       },
@@ -101,7 +104,7 @@ export async function createTenant(
           name: input.adminName,
           role: 'OWNER',
           companyId: company.id,
-          ...(input.countryCode ? { residenceCountry: input.countryCode } : {}),
+          ...(taxId.countryCode !== CHILE ? { residenceCountry: taxId.countryCode } : {}),
           mustChangePassword: options.mustChangePassword ?? false,
         },
       });

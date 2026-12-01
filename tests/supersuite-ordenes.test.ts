@@ -312,27 +312,60 @@ describe('webhook de órdenes', () => {
       expect(JSON.stringify(bitacora)).not.toContain('Clave-Inicial-2026!');
     });
 
-    it('crea una empresa de Argentina sin RUT: el identificador es opcional y país y moneda viajan al alta', async () => {
-      findUnique.mockResolvedValue(null);
-      auditoria.mockResolvedValue(null);
-      createTenant.mockResolvedValue({ company: { id: 'ar1', businessName: 'Eventos Pampa SA' }, linkedExistingUser: false });
-      const { rut: _sinRut, ...sinRut } = alta;
-      const r = await enviar('empresa.crear', { ...sinRut, razonSocial: 'Eventos Pampa SA', pais: 'AR', monedaBase: 'ARS' }, null);
-      expect(r.cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'ar1' } });
-      expect(createTenant.mock.calls[0][0]).toMatchObject({ rut: undefined, countryCode: 'AR', baseCurrency: 'ARS' });
-      // Sin identificador no hay clave para reconocer una reentrega: no consulta por RUT.
-      expect(findUnique).not.toHaveBeenCalled();
-    });
+    describe('empresas de otros países', () => {
+      const argentina = { ...alta, pais: 'AR', rut: '30-12345678-1', tipoIdentificador: 'CUIT', moneda: 'ars', impuestoNombre: 'IVA', impuestoTasa: 21 };
 
-    it('rechaza un RUT chileno mal escrito, pero no uno ausente, y un país o moneda que no existen', async () => {
-      const mala = await enviar('empresa.crear', { ...alta, rut: '11.111.111-2' }, null);
-      expect(mala.cuerpo).toMatchObject({ ok: false });
-      expect(createTenant).not.toHaveBeenCalled();
-      const pais = await enviar('empresa.crear', { ...alta, rut: '', pais: 'ZZ' }, null);
-      expect(pais.cuerpo).toMatchObject({ ok: false });
-      const moneda = await enviar('empresa.crear', { ...alta, rut: '', pais: 'AR', monedaBase: 'XXXX' }, null);
-      expect(moneda.cuerpo).toMatchObject({ ok: false });
-      expect(createTenant).not.toHaveBeenCalled();
+      it('crea la empresa con su país, su identificador, su moneda y su impuesto', async () => {
+        findUnique.mockResolvedValue(null);
+        auditoria.mockResolvedValue(null);
+        createTenant.mockResolvedValue({ company: { id: 'ar', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+        const r = await enviar('empresa.crear', argentina, null);
+        expect(r.cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'ar' } });
+        expect(createTenant.mock.calls[0][0]).toMatchObject({ countryCode: 'AR', taxIdType: 'CUIT', baseCurrency: 'ARS', taxName: 'IVA', taxRatePercent: 21 });
+        expect((createAuditLog as jest.Mock).mock.calls.at(-1)[0].metadata).toMatchObject({ pais: 'AR' });
+      });
+
+      it('fuera de Chile exige moneda, nombre y tasa del impuesto: no inventa valores', async () => {
+        findUnique.mockResolvedValue(null);
+        for (const faltante of ['moneda', 'impuestoNombre', 'impuestoTasa']) {
+          const datos: Record<string, unknown> = { ...argentina };
+          delete datos[faltante];
+          expect((await enviar('empresa.crear', datos, null)).cuerpo.ok).toBe(false);
+        }
+        expect(createTenant).not.toHaveBeenCalled();
+      });
+
+      it('rechaza un identificador inválido para su país, un país o una moneda inexistentes y un tipo de otro país', async () => {
+        findUnique.mockResolvedValue(null);
+        expect((await enviar('empresa.crear', { ...argentina, rut: '30-12345678-2' }, null)).cuerpo.ok).toBe(false);
+        expect((await enviar('empresa.crear', { ...argentina, pais: 'XX' }, null)).cuerpo.ok).toBe(false);
+        expect((await enviar('empresa.crear', { ...argentina, moneda: 'ZZZ' }, null)).cuerpo.ok).toBe(false);
+        expect((await enviar('empresa.crear', { ...argentina, tipoIdentificador: 'CPF' }, null)).cuerpo.ok).toBe(false);
+        expect(createTenant).not.toHaveBeenCalled();
+      });
+
+      it('sin país sigue siendo Chile: el RUT se valida con módulo 11 y no pide moneda ni impuesto', async () => {
+        findUnique.mockResolvedValue(null);
+        auditoria.mockResolvedValue(null);
+        createTenant.mockResolvedValue({ company: { id: 'cl', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+        expect((await enviar('empresa.crear', alta, null)).cuerpo.ok).toBe(true);
+        expect((await enviar('empresa.crear', { ...alta, pais: 'CL', rut: '11.111.111-2' }, null)).cuerpo.ok).toBe(false);
+      });
+      it('una empresa de otro país puede nacer sin identificador tributario (rut null): no se inventa uno ni se consulta por RUT', async () => {
+        findUnique.mockResolvedValue(null);
+        auditoria.mockResolvedValue(null);
+        createTenant.mockResolvedValue({ company: { id: 'sinrut', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+        const { rut: _sinRut, tipoIdentificador: _tipo, ...sinRut } = argentina;
+        expect((await enviar('empresa.crear', sinRut, null)).cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'sinrut' } });
+        expect(createTenant.mock.calls[0][0]).toMatchObject({ countryCode: 'AR', baseCurrency: 'ARS', rut: undefined });
+        expect(findUnique).not.toHaveBeenCalled();
+      });
+
+      it('en Chile el RUT sigue siendo obligatorio', async () => {
+        findUnique.mockResolvedValue(null);
+        expect((await enviar('empresa.crear', { ...alta, rut: '' }, null)).cuerpo.ok).toBe(false);
+        expect(createTenant).not.toHaveBeenCalled();
+      });
     });
 
     it('el tope de sitios web se puede fijar al crear la empresa; sin él rige el de fábrica', async () => {

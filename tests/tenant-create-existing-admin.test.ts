@@ -190,3 +190,41 @@ describe('createTenant con dominio predeterminado', () => {
     if (!bad.success) expect(bad.error.issues[0]?.message).toContain('dirección IP');
   });
 });
+
+describe('createTenant en otro país', () => {
+  const argentina = { ...base, adminPassword: 'Clave1234', countryCode: 'AR', taxIdType: 'CUIT', rut: '30-12345678-1', baseCurrency: 'ARS', taxName: 'IVA', taxRatePercent: 21 };
+
+  function setup() {
+    jest.spyOn(prisma.company, 'findUnique').mockResolvedValue(null);
+    jest.spyOn(prisma.user, 'findFirst').mockResolvedValue(null);
+    return mockTransaction();
+  }
+
+  it('guarda el identificador con su tipo y la configuración de país, moneda e impuesto', async () => {
+    const tx = setup();
+    await createTenant(argentina);
+    const data = tx.company.create.mock.calls[0]![0].data as unknown as { rut: string; taxIdType: string; settings: { create: unknown } };
+    expect(data).toMatchObject({ rut: '30-12345678-1', taxIdType: 'CUIT' });
+    expect(data.settings.create).toEqual({ countryCode: 'AR', baseCurrency: 'ARS', taxName: 'IVA', taxRateBps: 2100 });
+  });
+
+  it('rechaza un identificador que no es válido para ese país', async () => {
+    setup();
+    await expect(createTenant({ ...argentina, rut: '30-12345678-2' })).rejects.toThrow('CUIT');
+  });
+
+  it('en Chile la configuración nace igual que siempre (sin país ni impuesto)', async () => {
+    const tx = setup();
+    await createTenant({ ...base, adminPassword: 'Clave1234' });
+    const data = tx.company.create.mock.calls[0]![0].data as unknown as { rut: string; taxIdType: string; settings: { create: unknown } };
+    expect(data.rut).toBe('76.086.428-5');
+    expect(data.taxIdType).toBe('RUT');
+    expect(data.settings.create).toEqual({});
+  });
+
+  it('el esquema pide moneda e impuesto fuera de Chile', () => {
+    const { baseCurrency: _b, taxName: _n, taxRatePercent: _t, ...sinImpuesto } = argentina;
+    const issues = companyCreateSchema.safeParse(sinImpuesto).error?.issues.map((i) => i.path.join('.')) ?? [];
+    expect(issues).toEqual(expect.arrayContaining(['baseCurrency', 'taxName', 'taxRatePercent']));
+  });
+});
