@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { listShiftsAction } from '@/modules/pos/actions/pos.actions';
 import type { ShiftHistoryItem } from '@/modules/pos/services/cash.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import CashPanel from './CashPanel';
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 
 /** El servidor limita la lista al propio cajero, salvo el permiso de supervisión. */
 export default function ShiftHistoryPanel({ currentUserId, canSupervise }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [shifts, setShifts] = useState<ShiftHistoryItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

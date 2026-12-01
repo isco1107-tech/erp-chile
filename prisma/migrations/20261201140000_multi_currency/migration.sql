@@ -1,6 +1,12 @@
 -- Multimoneda (dentro de Tesorería): interruptor propio, apagado por defecto.
 ALTER TABLE "CompanyFeatures" ADD COLUMN IF NOT EXISTS "hasMultiCurrency" BOOLEAN NOT NULL DEFAULT false;
 
+-- País, moneda base e impuesto de cada empresa (todo lo existente sigue siendo Chile / CLP / IVA 19%).
+ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "countryCode" TEXT NOT NULL DEFAULT 'CL';
+ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "baseCurrency" TEXT NOT NULL DEFAULT 'CLP';
+ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "taxName" TEXT NOT NULL DEFAULT 'IVA';
+ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "taxRateBps" INTEGER NOT NULL DEFAULT 1900;
+
 -- Tipos de cambio publicados (referencia global, una fila por moneda).
 CREATE TABLE IF NOT EXISTS "ExchangeRateSnapshot" (
     "currency" TEXT NOT NULL,
@@ -11,12 +17,12 @@ CREATE TABLE IF NOT EXISTS "ExchangeRateSnapshot" (
     CONSTRAINT "ExchangeRateSnapshot_pkey" PRIMARY KEY ("currency")
 );
 
--- Tipo de cambio fijado a mano por una empresa (pesos por unidad).
+-- Tipo de cambio fijado a mano por una empresa (moneda base por unidad).
 CREATE TABLE IF NOT EXISTS "CompanyExchangeRate" (
     "id" TEXT NOT NULL,
     "companyId" TEXT NOT NULL,
     "currency" TEXT NOT NULL,
-    "clpPerUnit" DOUBLE PRECISION NOT NULL,
+    "ratePerUnit" DOUBLE PRECISION NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

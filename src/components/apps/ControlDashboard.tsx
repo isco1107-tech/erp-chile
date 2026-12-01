@@ -13,7 +13,7 @@ import {
   Package,
 } from 'lucide-react';
 import type { ControlSnapshot } from '@/modules/control/service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import InstallApplication from './InstallApplication';
 import { useOnline } from './useOnline';
 const sections = [
@@ -22,6 +22,7 @@ const sections = [
   { href: '#control-actividad', label: 'Actividad', Icon: Activity },
 ];
 export default function ControlDashboard() {
+  const { formatBase: formatCurrency } = useMoney();
   const online = useOnline();
   const [kind, setKind] = useState('all');
   const [query, setQuery] = useState('');

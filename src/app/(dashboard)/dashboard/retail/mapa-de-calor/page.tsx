@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { moduleEnabled } from '@/lib/auth/modules';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -36,6 +36,7 @@ const rate = (value: number | null) => (value === null ? '—' : value.toLocaleS
  * qué pasó con la venta cuando cambió el precio cobrado.
  */
 export default async function RetailHeatmapPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const { formatCurrency } = await getBaseMoney();
   const params = await searchParams;
   const context = await getAuthContext();
   if (!moduleEnabled(context.features, 'hasRetailHeatmap') || !can(context, 'retail:read')) return null;

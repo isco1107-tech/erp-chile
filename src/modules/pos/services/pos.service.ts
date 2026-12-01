@@ -1,3 +1,4 @@
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { randomUUID } from 'node:crypto';
 import { normalizeSerial } from '@/lib/inventory/traceability';
 import { sellSerialsTx } from '@/modules/inventory/services/serial-flow.service';
@@ -210,7 +211,7 @@ export async function createPosSale(
       });
     }
 
-    const { items: computedItems, totals } = computeDocument(lines);
+    const { items: computedItems, totals } = computeDocument(lines, await getCompanyTaxRateBps(companyId, tx));
 
     // El esquema ya exige `cashReceived` en efectivo; el `?? 0` deja la guarda
     // cerrada aunque alguien invoque el servicio sin pasar por el esquema.

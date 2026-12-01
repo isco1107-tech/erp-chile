@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { getF29Action } from '@/modules/reports/actions/reports.actions';
 import type { F29Result } from '@/lib/chile/f29';
 
@@ -32,6 +32,7 @@ interface Row {
 }
 
 export default function F29Client() {
+  const { formatBase: formatCurrency } = useMoney();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);

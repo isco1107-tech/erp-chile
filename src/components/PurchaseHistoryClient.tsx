@@ -15,7 +15,7 @@ import {
 } from '@/modules/purchases/actions/purchases.actions';
 import { PURCHASE_DOCUMENT_TYPE_LABELS } from '@/modules/purchases/schema';
 import type { PurchaseDocumentListItem } from '@/modules/purchases/services/purchases.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
 const STATUS_BADGE: Record<string, string> = {
@@ -39,6 +39,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 const DEFAULT_PAGE_SIZE = 25;
 
 export default function PurchaseHistoryClient({ canApprove }: { canApprove: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [rows, setRows] = useState<PurchaseDocumentListItem[]>([]);
   const [total, setTotal] = useState(0);

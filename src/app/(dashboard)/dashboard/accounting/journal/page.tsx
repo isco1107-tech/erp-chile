@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BookOpenText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { listJournalEntries } from '@/modules/accounting/services/books.service';
 import { parseAccountingPeriod } from '@/components/accounting/period';
 import { PeriodFilter } from '@/components/accounting/PeriodFilter';
@@ -23,6 +23,7 @@ export default async function JournalBookPage({
 }: {
   searchParams: Promise<{ year?: string; month?: string; page?: string }>;
 }) {
+  const { formatCurrency } = await getBaseMoney();
   // Sin permiso, ModuleGate (layout) ya muestra el aviso: la página no carga nada.
   const access = await checkPageAccess('accounting:view');
   if (access.denied) return <PageAccessNotice denied={access.denied} />;

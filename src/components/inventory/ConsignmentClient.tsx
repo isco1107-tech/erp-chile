@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Boxes, HandCoins, Hourglass, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { listConsignedStockAction, listSettlementOverviewAction } from '@/modules/inventory/actions/consignment.actions';
 import type { ConsignedStockGroup } from '@/modules/inventory/services/consignment.service';
@@ -22,6 +22,7 @@ interface Props {
 }
 
 export default function ConsignmentClient({ canMoveStock, canSeeSettlements, canManageSettlements }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [tab, setTab] = useState<Tab>('EXISTENCIAS');
   const [stock, setStock] = useState<ConsignedStockGroup[] | null>(null);
   const [overview, setOverview] = useState<SettlementOverviewRow[] | null>(null);

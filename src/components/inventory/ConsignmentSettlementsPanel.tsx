@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatCommission } from '@/lib/consignment/commission';
 import { listSettlementsAction } from '@/modules/inventory/actions/consignment.actions';
 import type { SettlementListItem, SettlementOverviewRow } from '@/modules/inventory/services/consignment-settlement.service';
@@ -29,6 +29,7 @@ const STATUS_FILTERS = [
 ];
 
 export default function ConsignmentSettlementsPanel({ overview, canManage, onChanged }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [history, setHistory] = useState<SettlementListItem[] | null>(null);
   const [historyError, setHistoryError] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(false);

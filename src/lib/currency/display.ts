@@ -1,31 +1,34 @@
-import { BASE_CURRENCY, formatMoney, type CurrencyCode } from './codes';
-import { convertAmount } from './convert';
+import { formatMoney, roundToCurrency, type CurrencyCode } from './codes';
+import { fromMinor } from './minor';
 
 /**
- * Vista de montos en otra moneda. Todo lo guardado está en pesos; esto solo
- * cambia cómo se MUESTRA. Sin tipo de cambio para la moneda elegida, vuelve a
- * pesos en vez de mostrar un número inventado.
+ * Cómo se MUESTRAN los montos. Lo guardado está en la unidad menor de la moneda
+ * BASE de la empresa; la moneda de visualización solo cambia la vista. Sin tipo
+ * de cambio para la moneda elegida vuelve a la base, nunca a un número inventado.
  */
 export interface DisplayMoney {
-  /** Moneda en que realmente se muestra (CLP si no había tipo de cambio). */
+  /** Moneda base de la empresa (en la que está guardado todo). */
+  base: CurrencyCode;
+  /** Moneda en que realmente se muestra (la base si no había tipo de cambio). */
   currency: CurrencyCode;
-  /** Pesos por unidad de `currency` (1 si es CLP). */
-  clpPerUnit: number;
-  /** Misma firma que `formatCurrency` de `lib/chile/tax`: recibe pesos. */
-  formatCurrency: (clp: number) => string;
+  /** Unidades base por unidad de `currency` (1 si es la base). */
+  ratePerUnit: number;
+  /** Recibe un monto guardado (unidad menor de la base) y lo muestra con su símbolo, en la moneda de visualización. */
+  formatCurrency: (stored: number) => string;
+  /** Igual, pero SIEMPRE en la moneda base: para formularios, saldos que se pagan y todo lo que debe cuadrar con el libro. */
+  formatBase: (stored: number) => string;
 }
 
-export function buildDisplayMoney(requested: CurrencyCode, clpPerUnit: number | null): DisplayMoney {
-  if (requested === BASE_CURRENCY || clpPerUnit === null || !(clpPerUnit > 0)) {
-    return { currency: BASE_CURRENCY, clpPerUnit: 1, formatCurrency: (clp) => formatMoney(clp, BASE_CURRENCY) };
+export function buildDisplayMoney(base: CurrencyCode, requested: CurrencyCode, ratePerUnit: number | null): DisplayMoney {
+  const formatBase = (stored: number) => formatMoney(fromMinor(stored, base), base);
+  if (requested === base || ratePerUnit === null || !(ratePerUnit > 0)) {
+    return { base, currency: base, ratePerUnit: 1, formatCurrency: formatBase, formatBase };
   }
-  const rates = { [requested]: clpPerUnit };
   return {
+    base,
     currency: requested,
-    clpPerUnit,
-    formatCurrency: (clp) => {
-      const converted = convertAmount(clp, BASE_CURRENCY, requested, rates);
-      return converted === null ? formatMoney(clp, BASE_CURRENCY) : formatMoney(converted, requested);
-    },
+    ratePerUnit,
+    formatBase,
+    formatCurrency: (stored) => formatMoney(roundToCurrency(fromMinor(stored, base) / ratePerUnit, requested), requested),
   };
 }

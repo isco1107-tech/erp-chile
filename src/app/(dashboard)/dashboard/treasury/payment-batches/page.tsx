@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { buttonVariants } from '@/components/ui/button';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { listPaymentBatchesAction } from '@/modules/treasury/actions/payment-batches.actions';
 import { PAYMENT_BATCH_STATUS_LABELS } from '@/modules/treasury/schema';
 
@@ -19,6 +19,7 @@ function formatDate(value: Date): string {
 }
 
 export default async function PaymentBatchesPage() {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   const canWrite = can(context, 'treasury:write');
   const result = await listPaymentBatchesAction();

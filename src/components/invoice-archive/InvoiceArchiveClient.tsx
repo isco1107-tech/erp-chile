@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { archivedInvoiceSchema, supplierKeyOf } from '@/modules/invoice-archive/schema';
 import {
@@ -247,6 +247,7 @@ function NewInvoiceDialog({ open, onClose, onSaved }: { open: boolean; onClose: 
 }
 
 function SupplierHistory({ supplierKey, canWrite, onChanged }: { supplierKey: string; canWrite: boolean; onChanged: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [invoices, setInvoices] = useState<ArchivedInvoice[] | null>(null);
 
@@ -324,6 +325,7 @@ function SupplierHistory({ supplierKey, canWrite, onChanged }: { supplierKey: st
 }
 
 export default function InvoiceArchiveClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [overview, setOverview] = useState<ArchiveOverview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');

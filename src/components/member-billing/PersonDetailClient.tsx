@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useConfirm } from '@/components/ui/confirm-provider';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { ChargeState } from '@/lib/member-billing/calc';
 import {
   cancelChargeAction,
@@ -40,6 +40,7 @@ const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.sl
 type Panel = null | 'charge' | 'installments' | 'subscription';
 
 export default function PersonDetailClient({ detail, today, canWrite }: { detail: PersonDetail; today: string; canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [busy, startTransition] = useTransition();

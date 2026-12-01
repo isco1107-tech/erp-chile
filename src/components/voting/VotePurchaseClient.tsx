@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Minus, Plus, ShieldCheck } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { publicVotePurchaseSchema, VOTE_PURCHASE_HONEYPOT_FIELD } from '@/modules/public-voting/schema';
 import { getPublicVotingProjectAction } from '@/modules/public-voting/actions/public-voting.actions';
 import type { PublicVotingProjectInfo } from '@/modules/public-voting/services/public-voting.service';
@@ -34,6 +34,7 @@ const VOTE_PRESETS = [1, 5, 10, 25, 50] as const;
 const MAX_VOTES = 10_000;
 
 export default function VotePurchaseClient({ token, initialCandidateId }: { token: string; initialCandidateId?: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [project, setProject] = useState<PublicVotingProjectInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);

@@ -28,7 +28,7 @@ import {
 import { getAuthContext, can } from '@/lib/auth/guards';
 import { MODULES } from '@/lib/auth/modules';
 import { prisma } from '@/lib/prisma';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { addMonthsSantiago, santiagoDateParts, startOfMonthSantiago, startOfTodaySantiago, startOfTomorrowSantiago } from '@/lib/chile/timezone';
 import { KpiCard, type TrendDirection } from '@/components/ui/KpiCard';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -107,6 +107,7 @@ function percentChange(current: number, previous: number): { direction: TrendDir
 }
 
 export default async function DashboardPage() {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   const contracted = MODULES.filter((mod) => context.features[mod.key]);
   const canReadSales = can(context, 'sales:read');

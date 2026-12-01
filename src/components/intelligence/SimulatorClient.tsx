@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatPct, formatSignedPct } from '@/lib/intelligence/format';
 import { NEUTRAL_LEVERS, simulate, type SimulatorBaseline, type SimulatorLevers } from '@/lib/intelligence/simulator';
 import { cn } from '@/lib/utils';
@@ -37,6 +37,7 @@ function formatLever(value: number, unit: LeverDefinition['unit']): string {
  * servidor ni guarda nada.
  */
 export function SimulatorClient({ baseline }: { baseline: SimulatorBaseline }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [levers, setLevers] = useState<SimulatorLevers>(NEUTRAL_LEVERS);
   const result = useMemo(() => simulate(baseline, levers), [baseline, levers]);
   const baseResult = useMemo(() => simulate(baseline, NEUTRAL_LEVERS), [baseline]);
@@ -109,6 +110,7 @@ export function SimulatorClient({ baseline }: { baseline: SimulatorBaseline }) {
 }
 
 function ResultRow({ label, value, delta, emphasis, hideDelta }: { label: string; value: string; delta: number; emphasis?: boolean; hideDelta?: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const tone = delta > 0 ? 'text-success' : delta < 0 ? 'text-danger' : 'text-muted-foreground';
   return (
     <div className={cn('flex items-center justify-between gap-3 rounded-md border px-4 py-3', emphasis ? 'border-primary/20 bg-accent' : 'border-border')}>

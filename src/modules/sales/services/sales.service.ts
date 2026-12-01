@@ -1,3 +1,4 @@
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { randomUUID } from 'node:crypto';
 import { normalizeSerial } from '@/lib/inventory/traceability';
 import { lotsFromAllocations } from '@/lib/inventory/lots';
@@ -148,7 +149,8 @@ export async function createSalesDocument(
       withCost.push({ ...item, isExempt, unitCostPMP });
     }
 
-    const { items: computedItems, totals } = computeDocument(withCost);
+    const taxRateBps = await getCompanyTaxRateBps(companyId, tx);
+    const { items: computedItems, totals } = computeDocument(withCost, taxRateBps);
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
     // Una Factura/Boleta Exenta no puede llevar líneas afectas: el propio

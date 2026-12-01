@@ -1,45 +1,40 @@
 import { z } from 'zod';
-import { BASE_CURRENCY, isCurrencyCode, roundToCurrency, type CurrencyCode } from './codes';
+import { isCurrencyCode, roundToCurrency, type CurrencyCode } from './codes';
 
 /**
- * Tabla de tipos de cambio: pesos chilenos por UNA unidad de cada moneda
- * (`USD: 1031.5` = un dólar vale 1.031,5 pesos). `CLP` siempre vale 1.
+ * Tabla de tipos de cambio de UNA empresa: unidades de su moneda BASE por UNA
+ * unidad de cada moneda (`USD: 1031.5` en una empresa chilena = un dólar vale
+ * 1.031,5 pesos; la moneda base misma vale 1).
  *
- * Convertir entre dos monedas cualesquiera pasa por el peso:
- * `monto × CLP-por-origen ÷ CLP-por-destino`. Si falta el tipo de cambio de
+ * Convertir entre dos monedas cualesquiera pasa por la base:
+ * `monto × base-por-origen ÷ base-por-destino`. Si falta el tipo de cambio de
  * alguna de las dos, NO se inventa uno: la conversión devuelve `null`.
  */
-export type ClpRateTable = Readonly<Record<CurrencyCode, number>>;
+export type RateTable = Readonly<Record<CurrencyCode, number>>;
 
-/** Pesos por unidad de `code`, o `null` si no hay tipo de cambio válido. */
-export function clpPerUnit(code: CurrencyCode, rates: ClpRateTable): number | null {
-  if (code === BASE_CURRENCY) return 1;
+/** Unidades base por unidad de `code`, o `null` si no hay tipo de cambio válido. */
+export function ratePerUnit(code: CurrencyCode, rates: RateTable): number | null {
   const rate = rates[code];
   return typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
-/** Convierte `amount` de una moneda a otra y lo redondea a los decimales de la de destino. */
-export function convertAmount(amount: number, from: CurrencyCode, to: CurrencyCode, rates: ClpRateTable): number | null {
+/** Convierte `amount` (en unidades mayores) de una moneda a otra, redondeado a los decimales de la de destino. */
+export function convertAmount(amount: number, from: CurrencyCode, to: CurrencyCode, rates: RateTable): number | null {
   if (!Number.isFinite(amount)) return null;
   if (from === to) return roundToCurrency(amount, to);
-  const fromRate = clpPerUnit(from, rates);
-  const toRate = clpPerUnit(to, rates);
+  const fromRate = ratePerUnit(from, rates);
+  const toRate = ratePerUnit(to, rates);
   if (fromRate === null || toRate === null) return null;
   return roundToCurrency((amount * fromRate) / toRate, to);
 }
 
-/** Pesos chilenos → moneda de visualización. `null` si falta el tipo de cambio. */
-export function fromClp(clp: number, to: CurrencyCode, rates: ClpRateTable): number | null {
-  return convertAmount(clp, BASE_CURRENCY, to, rates);
-}
-
 /**
- * Equivalente en pesos de un monto en moneda extranjera al tipo de cambio dado
- * (el que queda CONGELADO en el documento o pago). CLP entero, como todo monto
- * contable del sistema.
+ * Equivalente en la moneda base de un monto en moneda extranjera al tipo de
+ * cambio dado (el que queda CONGELADO en el documento o pago), en unidades
+ * mayores de la base y redondeado a sus decimales.
  */
-export function toClp(foreignAmount: number, exchangeRate: number): number {
-  return Math.round(foreignAmount * exchangeRate);
+export function toBaseAmount(foreignAmount: number, exchangeRate: number, base: CurrencyCode): number {
+  return roundToCurrency(foreignAmount * exchangeRate, base);
 }
 
 /** Respuesta de la API pública de tipos de cambio (base USD), validada. */
@@ -64,28 +59,31 @@ export function parseProviderRates(payload: unknown): ParsedRates | null {
   for (const [code, value] of Object.entries(parsed.data.rates)) {
     if (isCurrencyCode(code) && Number.isFinite(value) && value > 0) perUsd[code] = value;
   }
-  // Sin USD ni CLP no hay cómo expresar nada en pesos.
-  if (!perUsd.USD || !perUsd[BASE_CURRENCY]) return null;
+  // Sin el pivote (USD) no hay cómo expresar nada.
+  if (!perUsd.USD) return null;
   return { providerUpdatedAt: new Date(parsed.data.time_last_update_unix * 1000), perUsd };
 }
 
-/** Pesos por unidad de cada moneda, a partir de la tabla «unidades por dólar». */
-export function clpTableFromUsdPivot(perUsd: Readonly<Record<CurrencyCode, number>>): Record<CurrencyCode, number> {
-  const clp = perUsd[BASE_CURRENCY];
-  if (!clp) return {};
+/**
+ * Unidades base por unidad de cada moneda, a partir de la tabla «unidades por
+ * dólar». Sin la moneda base en la tabla no hay forma de expresar nada: `{}`.
+ */
+export function rateTableFromUsdPivot(perUsd: Readonly<Record<CurrencyCode, number>>, base: CurrencyCode): Record<CurrencyCode, number> {
+  const basePerDollar = perUsd[base];
+  if (!basePerDollar) return {};
   const table: Record<string, number> = {};
   for (const [code, perDollar] of Object.entries(perUsd)) {
-    if (perDollar > 0) table[code] = clp / perDollar;
+    if (perDollar > 0) table[code] = basePerDollar / perDollar;
   }
-  table[BASE_CURRENCY] = 1;
+  table[base] = 1;
   return table;
 }
 
-/** Las tasas manuales de la empresa mandan sobre las automáticas, moneda por moneda. */
-export function applyManualRates(auto: ClpRateTable, manual: Readonly<Record<CurrencyCode, number>>): Record<CurrencyCode, number> {
+/** Las tasas manuales de la empresa mandan sobre las automáticas, moneda por moneda (la base siempre vale 1). */
+export function applyManualRates(auto: RateTable, manual: Readonly<Record<CurrencyCode, number>>, base: CurrencyCode): Record<CurrencyCode, number> {
   const merged: Record<string, number> = { ...auto };
   for (const [code, rate] of Object.entries(manual)) {
-    if (code !== BASE_CURRENCY && Number.isFinite(rate) && rate > 0) merged[code] = rate;
+    if (code !== base && Number.isFinite(rate) && rate > 0) merged[code] = rate;
   }
   return merged;
 }

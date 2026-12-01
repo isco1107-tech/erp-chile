@@ -678,6 +678,18 @@ model CompanySettings {
   /// 2024; el default se actualiza periódicamente, revisar vigencia anual.
   honorariumRetentionBps        Int             @default(1525)
   fiscalYear                    Int             @default(2026)
+  /// País de la empresa (ISO 3166-1 alfa-2). `CL` activa todo lo tributario
+  /// chileno (SII, DTE, F29, RCV, honorarios, remuneraciones); cualquier otro
+  /// país trabaja sin ello, en su propia moneda base.
+  countryCode                   String          @default("CL")
+  /// Moneda base (ISO 4217): en ella se guardan TODOS los montos, en su unidad
+  /// menor (pesos enteros para CLP, centavos para USD/EUR).
+  baseCurrency                  String          @default("CLP")
+  /// Nombre del impuesto a las ventas del país (IVA, VAT, ITBIS…).
+  taxName                       String          @default("IVA")
+  /// Tasa del impuesto en basis points (1900 = 19%). Solo fuera de Chile se
+  /// configura; en Chile es la del SII.
+  taxRateBps                    Int             @default(1900)
   /// Cobranza automática: si está activa, el cron diario manda un
   /// recordatorio por documento en cada hito (días respecto del vencimiento;
   /// negativo = antes de vencer).
@@ -7379,13 +7391,13 @@ model ExchangeRateSnapshot {
 }
 
 /// Tipo de cambio fijado a mano por una empresa: pisa al automático de esa
-/// moneda. Pesos chilenos por UNA unidad de `currency`.
+/// moneda. Unidades de la moneda BASE de la empresa por UNA unidad de `currency`.
 model CompanyExchangeRate {
   id         String   @id @default(cuid())
   companyId  String
   company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   currency   String
-  clpPerUnit Float
+  ratePerUnit Float
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

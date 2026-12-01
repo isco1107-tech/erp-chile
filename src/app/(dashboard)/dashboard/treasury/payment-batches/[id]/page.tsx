@@ -5,7 +5,7 @@ import { can, getAuthContext } from '@/lib/auth/guards';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { bankName } from '@/lib/treasury/banks';
 import PaymentBatchActions from '@/components/treasury/PaymentBatchActions';
 import { getPaymentBatchAction } from '@/modules/treasury/actions/payment-batches.actions';
@@ -20,6 +20,7 @@ function formatDate(value: Date | null): string {
 }
 
 export default async function PaymentBatchPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [context, result] = await Promise.all([getAuthContext(), getPaymentBatchAction(id)]);
   if (!result.success) notFound();

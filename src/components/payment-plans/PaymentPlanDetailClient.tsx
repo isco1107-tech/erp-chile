@@ -21,7 +21,7 @@ import {
   PAYMENT_STATUS_LABELS,
 } from '@/modules/payment-plans/schema';
 import type { PaymentPlanWithRelations } from '@/modules/payment-plans/services/payment-plans.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const PAYMENT_STATUS_TONE: Record<'UNPAID' | 'PARTIAL' | 'PAID', Tone> = {
   UNPAID: 'warning',
@@ -38,6 +38,7 @@ interface Props {
 }
 
 export default function PaymentPlanDetailClient({ plan, canWrite }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [payingId, setPayingId] = useState<string | null>(null);
   const [amount, setAmount] = useState(0);

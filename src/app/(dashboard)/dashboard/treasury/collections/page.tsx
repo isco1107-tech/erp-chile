@@ -11,7 +11,7 @@ export const metadata = { title: 'Cobranza' };
 
 export default async function CollectionsPage() {
   const context = await getAuthContext();
-  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features);
+  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features, context.baseCurrency);
   const [overview, settings] = await Promise.all([getCollectionsOverviewAction(), getCollectionSettingsAction()]);
   const data = overview.success ? overview.data : { totals: emptyAging(), customers: [], promisesDueToday: 0, brokenPromises: 0 };
   const { totals } = data;

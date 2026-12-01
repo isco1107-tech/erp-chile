@@ -7,7 +7,7 @@ import { CircleDollarSign, Gift, Scale, Target, Trophy } from 'lucide-react';
 import { ChartCard } from '@/components/ui/ChartCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatCompactClp, formatDays, formatPct } from '@/lib/intelligence/format';
 import type { BreakdownRow, ForecastBucket } from '@/lib/crm/analytics';
 import { getCrmReportAction } from '@/modules/crm/actions/crm.actions';
@@ -15,6 +15,7 @@ import type { CrmReport } from '@/modules/crm/services/crm.service';
 import { cn } from '@/lib/utils';
 
 function ForecastTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: ForecastBucket }> }) {
+  const { formatBase: formatCurrency } = useMoney();
   const bucket = payload?.[0]?.payload;
   if (!active || !bucket) return null;
   return (
@@ -32,6 +33,7 @@ function ForecastTooltip({ active, payload }: { active?: boolean; payload?: Arra
 }
 
 function BreakdownTable({ title, subtitle, rows }: { title: string; subtitle: string; rows: BreakdownRow[] }) {
+  const { formatBase: formatCurrency } = useMoney();
   const max = Math.max(1, ...rows.map((r) => r.openAmount + r.wonAmount));
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-card">
@@ -104,6 +106,7 @@ function BreakdownTable({ title, subtitle, rows }: { title: string; subtitle: st
  * funciones puras de `src/lib/crm/analytics.ts`.
  */
 export function CrmReportsClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const [report, setReport] = useState<CrmReport | null>(null);
   const [mine, setMine] = useState(false);
 

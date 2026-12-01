@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatShortDate } from '@/lib/intelligence/format';
 import { toWhatsappDigits } from '@/lib/phone';
 import {
@@ -59,6 +59,7 @@ interface Props {
 }
 
 export function OpportunityDetailDialog({ opportunityId, canWrite, canConvert, onClose, onChanged, onEdit }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [detail, setDetail] = useState<OpportunityDetail | null>(null);
   const [activityType, setActivityType] = useState<ActivityTypeKey>('CALL');

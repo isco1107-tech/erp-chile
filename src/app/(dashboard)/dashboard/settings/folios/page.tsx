@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import FolioManagerClient from '@/components/dte/FolioManagerClient';
@@ -18,6 +19,8 @@ export const metadata = { title: 'Folios del SII' };
  */
 export default async function FoliosSettingsPage() {
   const context = await getAuthContext();
+  // Lo tributario chileno solo existe para empresas de Chile.
+  if (!context.isChile) redirect('/dashboard');
   const canManage = can(context, 'dte:manage_caf');
   const [availability, siiSetup] = canManage ? await Promise.all([getFolioAvailabilityAction(), getSiiSetupAction()]) : [null, null];
 

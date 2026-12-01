@@ -51,6 +51,7 @@ function fakeTx(deletedDrafts: number) {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     company: { findUnique: jest.fn().mockResolvedValue(null) },
+    companySettings: { findUnique: jest.fn().mockResolvedValue(null) },
     payment: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
   };
   jest.spyOn(prisma, '$transaction').mockImplementation((async (callback: (t: typeof tx) => unknown) => callback(tx)) as never);

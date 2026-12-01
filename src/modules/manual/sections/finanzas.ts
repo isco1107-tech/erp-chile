@@ -183,7 +183,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     chapter: 'Finanzas',
     title: 'Monedas y tipo de cambio',
     summary:
-      'Un conversor entre las monedas del mundo y la moneda en que ves los montos de Tesorería. Los tipos de cambio se leen solos cada día de un proveedor público y puedes fijar el tuyo por moneda. Es una vista: lo guardado, la contabilidad y los documentos tributarios siguen en pesos chilenos.',
+      'Un conversor entre las monedas del mundo y la moneda en que ves los montos de Tesorería. Los tipos de cambio se leen solos cada día de un proveedor público y puedes fijar el tuyo por moneda. Es una vista: lo guardado sigue en la moneda base de tu empresa (en Chile, pesos; el SII, el F29 y los DTE siempre en pesos).',
     route: '/dashboard/treasury/currency',
     screenshot: null,
     topics: [
@@ -205,7 +205,18 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
           'Cuentas por cobrar y por pagar, flujo de caja, cobranza, bancos y cheques se muestran convertidos al tipo de cambio de hoy; arriba aparece un aviso con "Cambiar moneda".',
           'Para volver, elige CLP · peso chileno.',
         ],
-        tip: 'Los formularios de pago, las nóminas y la conciliación bancaria siguen en pesos chilenos para que cuadren con tu banco y tu contabilidad. La preferencia es solo tuya.',
+        tip: 'Los formularios de pago, las nóminas y la conciliación bancaria siguen en la moneda base de tu empresa para que cuadren con tu banco y tu contabilidad. La preferencia es solo tuya.',
+      },
+      {
+        id: 'pais-moneda-base',
+        title: 'Elegir el país, la moneda base y el impuesto de la empresa',
+        permission: 'settings:company',
+        steps: [
+          'Ve a Configuración → Perfil de Empresa y busca la tarjeta "País y moneda base".',
+          'Elige el "País" y la "Moneda base". Si el país es Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones; en cualquier otro país no existen.',
+          'Fuera de Chile escribe el "Nombre del impuesto a las ventas" (IVA, VAT…) y la "Tasa del impuesto (%)" de tu país, y presiona "Guardar país y moneda". En Chile el impuesto es el IVA del SII (19%) y no se edita.',
+        ],
+        tip: 'La moneda base se elige antes de registrar movimientos: una vez que hay documentos, pagos, asientos o productos con precio, ya no se puede cambiar. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
       },
       {
         id: 'fijar-tipo-de-cambio',
@@ -213,7 +224,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         permission: 'treasury:write',
         steps: [
           'En la tabla "Tipos de cambio" busca la moneda y presiona "Fijar valor".',
-          'Escribe cuántos pesos vale una unidad (por ejemplo, 1.050 para el dólar) y presiona "Guardar". Pasa a decir "Fijado por ti" y reemplaza al automático solo en tu empresa.',
+          'Escribe cuántas unidades de tu moneda base vale una unidad de esa moneda (por ejemplo, 1.050 pesos por dólar en una empresa chilena) y presiona "Guardar". Pasa a decir "Fijado por ti" y reemplaza al automático solo en tu empresa.',
           '"Volver al automático" deshace el cambio. "Actualizar ahora" vuelve a pedir los tipos de cambio al proveedor.',
         ],
         tip: 'Los tipos de cambio automáticos son referenciales: confírmalos con tu banco antes de operar.',

@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { calculateGrossPrice, formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import { calculateGrossPrice } from '@/lib/chile/tax';
 import { bpsToInput, formatCommission, parseCommissionPercent } from '@/lib/consignment/commission';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { cn } from '@/lib/utils';
@@ -65,6 +66,7 @@ export default function ProductForm({
   onCancelEdit,
   onCategoryCreated,
 }: ProductFormProps) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -140,7 +142,7 @@ export default function ProductForm({
   const netPriceNumber = Number(form.netPrice);
   const grossPricePreview =
     Number.isFinite(netPriceNumber) && form.netPrice !== ''
-      ? calculateGrossPrice(netPriceNumber, form.isExempt)
+      ? calculateGrossPrice(netPriceNumber, form.isExempt, taxRateBps)
       : null;
 
   async function handleCreateCategory() {

@@ -11,7 +11,7 @@ export const metadata = { title: 'Cheques' };
 
 export default async function ChequesPage() {
   const context = await getAuthContext();
-  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features);
+  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features, context.baseCurrency);
   const [summary, accounts] = await Promise.all([getChequeSummaryAction(), listBankAccountsAction()]);
   const data = summary.success
     ? summary.data

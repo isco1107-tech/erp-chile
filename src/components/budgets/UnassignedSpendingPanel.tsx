@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import { assignSpendingToLineAction, listUnassignedSpendingAction } from '@/modules/budgets/actions/budgets.actions';
 import type { UnassignedSpendingItem } from '@/modules/budgets/services/budgets.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const dateFormat: Intl.DateTimeFormatOptions = { timeZone: 'America/Santiago' };
 
@@ -22,6 +22,7 @@ interface Props {
  * sin elegirla al pagar): se cargan aquí a una línea, uno por uno.
  */
 export default function UnassignedSpendingPanel({ budgetId, lines, onAssigned }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [items, setItems] = useState<UnassignedSpendingItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<Record<string, string>>({});

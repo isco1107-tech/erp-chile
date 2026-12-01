@@ -1,17 +1,30 @@
 import type { ReactNode } from 'react';
-import { getAuthContext } from '@/lib/auth/guards';
+import type { CompanyFeatureFlags } from '@/lib/auth/modules';
 import { getDisplayMoney } from '@/modules/currency/money';
 import { DisplayCurrencyProvider } from './DisplayCurrencyProvider';
 
 /**
- * Envuelve una sección del panel para que sus pantallas de cliente muestren los
- * montos en la moneda elegida (`useMoney`). Sin Multimoneda es transparente.
+ * Da a todo el panel la moneda base de la empresa y, si eligió otra, la de
+ * visualización (`useMoney`). Va en el layout del dashboard.
  */
-export default async function DisplayCurrencyScope({ children }: { children: ReactNode }) {
-  const context = await getAuthContext();
-  const money = await getDisplayMoney(context.companyId, context.features);
+export default async function DisplayCurrencyScope({
+  companyId,
+  features,
+  baseCurrency,
+  taxName,
+  taxRateBps,
+  children,
+}: {
+  companyId: string;
+  features: CompanyFeatureFlags;
+  baseCurrency: string;
+  taxName: string;
+  taxRateBps: number;
+  children: ReactNode;
+}) {
+  const money = await getDisplayMoney(companyId, features, baseCurrency);
   return (
-    <DisplayCurrencyProvider currency={money.currency} clpPerUnit={money.clpPerUnit}>
+    <DisplayCurrencyProvider base={money.base} currency={money.currency} ratePerUnit={money.ratePerUnit} taxName={taxName} taxRateBps={taxRateBps}>
       {children}
     </DisplayCurrencyProvider>
   );

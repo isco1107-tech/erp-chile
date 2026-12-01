@@ -10,7 +10,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { receivedDteLabel } from '@/lib/chile/dte/received-meta';
 import { cn } from '@/lib/utils';
 import { createDraftFromRcvAction, getRcvViewAction } from '@/modules/dte/actions/rcv.actions';
@@ -22,7 +22,7 @@ const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 
 
 const FIELD_LABELS = { totalAmount: 'total', netAmount: 'neto', exemptAmount: 'exento', ivaAmount: 'IVA' } as const;
 
-function signed(value: number): string {
+function signed(formatCurrency: (n: number) => string, value: number): string {
   return value < 0 ? `−${formatCurrency(Math.abs(value))}` : formatCurrency(value);
 }
 
@@ -39,6 +39,7 @@ interface Props {
 }
 
 export default function RcvClient({ initialYear, initialMonth, canCreatePurchases }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<Kind>('PURCHASES');
@@ -182,11 +183,11 @@ export default function RcvClient({ initialYear, initialMonth, canCreatePurchase
               tone={pendingIssues === 0 ? 'success' : 'warning'}
               hint={`${reconciliation.matched.length} documento${reconciliation.matched.length === 1 ? '' : 's'} coinciden`}
             />
-            <KpiCard label={`IVA según SII`} value={signed(reconciliation.totals.sii.ivaAmount)} icon={Scale} tone="info" hint={`${reconciliation.totals.sii.count} documentos en el RCV`} />
-            <KpiCard label="IVA según ERP" value={signed(reconciliation.totals.erp.ivaAmount)} icon={Scale} tone="accent" hint={`${reconciliation.totals.erp.count} documentos del mes`} />
+            <KpiCard label={`IVA según SII`} value={signed(formatCurrency, reconciliation.totals.sii.ivaAmount)} icon={Scale} tone="info" hint={`${reconciliation.totals.sii.count} documentos en el RCV`} />
+            <KpiCard label="IVA según ERP" value={signed(formatCurrency, reconciliation.totals.erp.ivaAmount)} icon={Scale} tone="accent" hint={`${reconciliation.totals.erp.count} documentos del mes`} />
             <KpiCard
               label={kind === 'PURCHASES' ? 'Crédito fiscal por registrar' : 'Débito por revisar'}
-              value={signed(ivaGap)}
+              value={signed(formatCurrency, ivaGap)}
               icon={AlertTriangle}
               tone={ivaGap === 0 ? 'success' : 'danger'}
               hint={ivaGap === 0 ? 'El IVA del mes coincide' : ivaGap > 0 ? 'El SII tiene más IVA que el ERP' : 'El ERP tiene más IVA que el SII'}
@@ -290,6 +291,7 @@ function Row({
   amountTone: 'danger' | 'warning' | 'neutral';
   children: React.ReactNode;
 }) {
+  const { formatBase: formatCurrency } = useMoney();
   return (
     <li className="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">

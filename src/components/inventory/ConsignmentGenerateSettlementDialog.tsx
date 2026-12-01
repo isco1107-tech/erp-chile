@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { parseClpAmount } from '@/lib/consignment/amount';
 import { formatCommission } from '@/lib/consignment/commission';
 import { settlementTotals } from '@/lib/consignment/settlement';
@@ -25,6 +25,7 @@ interface Props {
 
 /** Vista previa de lo que se le va a liquidar al seller y confirmación. Nada se guarda hasta confirmar. */
 export default function ConsignmentGenerateSettlementDialog({ consignorId, onClose, onDone }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [pending, setPending] = useState<PendingSettlement | null>(null);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);

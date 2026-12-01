@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { DELEGATED_DECISIONS, DELEGATED_DECISION_LABELS, type DelegatedDecisionKey } from '@/lib/tasks/delegation';
 import { checkDelegationAction, deleteDelegationRuleAction, listDelegationRulesAction, listTeamAction, saveDelegationRuleAction } from '@/modules/tasks/actions/tasks.actions';
 import type { DelegationRuleRow } from '@/modules/tasks/services/tasks.service';
@@ -24,6 +24,7 @@ const IDEAS: Array<{ decision: DelegatedDecisionKey; title: string }> = [
 ];
 
 export default function DelegationPanel({ canManage, onChanged }: { canManage: boolean; onChanged: () => void }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [rules, setRules] = useState<DelegationRuleRow[]>([]);
   const [team, setTeam] = useState<Array<{ id: string; name: string }>>([]);

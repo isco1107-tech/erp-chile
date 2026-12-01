@@ -17,13 +17,14 @@ import {
   TaxCalendar,
 } from '@/components/intelligence/RadiographySections';
 import { can, getAuthContext } from '@/lib/auth/guards';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { formatDays, formatPct, formatSignedPct } from '@/lib/intelligence/format';
 import { getRadiography } from '@/modules/intelligence/services/radiography.service';
 
 export const metadata = { title: 'Radiografía 360' };
 
 export default async function IntelligencePage() {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   // El layout ya muestra el bloqueo; esto evita además calcular (y exponer en
   // el payload) la radiografía cuando el usuario no puede verla — en App

@@ -5,7 +5,6 @@ import { revalidatePath } from 'next/cache';
 import { assertModuleEnabled, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
-import { BASE_CURRENCY } from '@/lib/currency/codes';
 import { currencyCodeSchema, manualRateSchema } from '../schema';
 import { DISPLAY_CURRENCY_COOKIE } from '../display';
 import { clearManualRate, refreshExchangeRates, setManualRate } from '../services/rates.service';
@@ -27,7 +26,7 @@ export async function setDisplayCurrencyAction(code: string): Promise<ActionResu
     const parsed = currencyCodeSchema.safeParse(code);
     if (!parsed.success) return { success: false, error: 'Moneda no reconocida' };
     const store = await cookies();
-    if (parsed.data === BASE_CURRENCY) {
+    if (parsed.data === session.baseCurrency) {
       store.delete(DISPLAY_CURRENCY_COOKIE);
     } else {
       store.set(DISPLAY_CURRENCY_COOKIE, parsed.data, {
@@ -54,8 +53,8 @@ export async function setManualRateAction(input: unknown): Promise<ActionResult<
     companyId = session.companyId;
     const parsed = manualRateSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
-    if (parsed.data.currency === BASE_CURRENCY) return { success: false, error: 'El peso chileno es la moneda base: su valor siempre es 1' };
-    await setManualRate(session.companyId, parsed.data.currency, parsed.data.clpPerUnit);
+    if (parsed.data.currency === session.baseCurrency) return { success: false, error: 'Esa es la moneda base de tu empresa: su valor siempre es 1' };
+    await setManualRate(session.companyId, session.baseCurrency, parsed.data.currency, parsed.data.ratePerUnit);
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,
@@ -63,7 +62,7 @@ export async function setManualRateAction(input: unknown): Promise<ActionResult<
       action: 'UPDATE',
       entity: 'CompanyExchangeRate',
       entityId: parsed.data.currency,
-      metadata: { currency: parsed.data.currency, clpPerUnit: parsed.data.clpPerUnit },
+      metadata: { currency: parsed.data.currency, ratePerUnit: parsed.data.ratePerUnit, base: session.baseCurrency },
     });
     revalidatePath('/dashboard/treasury/currency');
     return { success: true, data: null, message: `Tipo de cambio de ${parsed.data.currency} fijado` };

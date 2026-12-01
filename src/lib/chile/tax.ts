@@ -1,15 +1,16 @@
-const IVA_RATE = 0.19;
+/** IVA de Chile en basis points. Otro país pasa la tasa que su empresa configuró (`taxRateBps`). */
+export const IVA_RATE_BPS = 1900;
 
-export function calculateNeto(total: number): number {
-  return Math.round(total / (1 + IVA_RATE));
+export function calculateNeto(total: number, taxRateBps: number = IVA_RATE_BPS): number {
+  return Math.round((total * 10_000) / (10_000 + taxRateBps));
 }
 
-export function calculateIva(neto: number): number {
-  return Math.round(neto * IVA_RATE);
+export function calculateIva(neto: number, taxRateBps: number = IVA_RATE_BPS): number {
+  return Math.round((neto * taxRateBps) / 10_000);
 }
 
-export function calculateTotal(neto: number): number {
-  return neto + calculateIva(neto);
+export function calculateTotal(neto: number, taxRateBps: number = IVA_RATE_BPS): number {
+  return neto + calculateIva(neto, taxRateBps);
 }
 
 /**
@@ -20,8 +21,8 @@ export function calculateTotal(neto: number): number {
  * de modo que un exento quedaba guardado con un 19% que nunca se le cobra: el
  * mostrador del POS exhibía un precio y la boleta cobraba otro.
  */
-export function calculateGrossPrice(neto: number, isExempt: boolean): number {
-  return isExempt ? neto : calculateTotal(neto);
+export function calculateGrossPrice(neto: number, isExempt: boolean, taxRateBps: number = IVA_RATE_BPS): number {
+  return isExempt ? neto : calculateTotal(neto, taxRateBps);
 }
 
 export function formatCurrency(amount: number): string {

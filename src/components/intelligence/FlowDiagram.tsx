@@ -1,5 +1,7 @@
+'use client';
+
 import { ChevronRight, Gauge, Timer } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatPct } from '@/lib/intelligence/format';
 import type { BusinessFlow } from '@/lib/intelligence/process-flows';
 import { cn } from '@/lib/utils';
@@ -10,6 +12,7 @@ import { cn } from '@/lib/utils';
  * lee de un vistazo sin necesidad de un gráfico aparte.
  */
 export function FlowDiagram({ flow }: { flow: BusinessFlow }) {
+  const { formatBase: formatCurrency } = useMoney();
   const first = flow.stages[0]?.count ?? 0;
 
   return (

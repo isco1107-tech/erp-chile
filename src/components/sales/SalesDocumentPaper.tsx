@@ -1,6 +1,6 @@
 import type { SalesDocumentWithRelations } from '@/modules/sales/services/sales.service';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { formatCurrency as defaultFormatCurrency } from '@/lib/chile/tax';
 import { formatRut } from '@/lib/chile/rut';
 import { isBoleta, isDte } from '@/lib/chile/dte/codes';
 import { tedPdf417DataUri } from '@/lib/chile/dte/barcode';
@@ -23,7 +23,16 @@ function formatDate(date: Date): string {
  * timbrado). Componente de servidor compartido entre el detalle de Ventas y
  * el portal del cliente, para que ambos muestren exactamente el mismo papel.
  */
-export default function SalesDocumentPaper({ doc, esCedible = false }: { doc: SalesDocumentWithRelations; esCedible?: boolean }) {
+export default function SalesDocumentPaper({
+  doc,
+  esCedible = false,
+  formatCurrency = defaultFormatCurrency,
+}: {
+  doc: SalesDocumentWithRelations;
+  esCedible?: boolean;
+  /** Cómo se muestran los montos guardados (la moneda base de la empresa); por defecto pesos chilenos. */
+  formatCurrency?: (stored: number) => string;
+}) {
   const docLabel = DTE_TYPE_LABELS[doc.dteType];
   const tributario = isDte(doc.dteType);
   const timbre = doc.status === 'ISSUED' && doc.tedXml ? tedPdf417DataUri(doc.tedXml) : null;

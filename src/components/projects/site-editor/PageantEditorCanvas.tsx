@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageantPage } from '@/components/public/pageant/PageantPage';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { applyDraftToSite, pageantEditorDraftSchema, type PageantEditorDraft } from '@/lib/events/pageant-editor-draft';
 import { editorMessage, parseToCanvas, type EditorKey, type InlineField, type ToEditorMessage } from '@/lib/events/pageant-editor-protocol';
 import { PAGEANT_SECTION_INFO, parseItemKey } from '@/lib/events/pageant-layout';
@@ -24,6 +24,7 @@ type Outgoing = ToEditorMessage extends infer M ? (M extends { channel: unknown 
  * formularios no se envían (ni en el modo «Probar»).
  */
 export function PageantEditorCanvas({ base, now, baseUrl }: { base: PublicPageantSite; now: string; baseUrl: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [draft, setDraft] = useState<PageantEditorDraft | null>(null);
   const [audience, setAudience] = useState<PageantAudience | null>(null);
   const [mode, setMode] = useState<'edit' | 'test'>('edit');

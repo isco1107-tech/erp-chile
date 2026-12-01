@@ -17,12 +17,13 @@ import {
   setProductActiveAction,
 } from '@/modules/inventory/actions/products.actions';
 import type { ProductListItem } from '@/modules/inventory/services/products.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
 const DEFAULT_PAGE_SIZE = 25;
 
 export default function ProductsClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();

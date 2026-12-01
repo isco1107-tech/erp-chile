@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CheckCircle2, ListChecks, TriangleAlert } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { runReconciliationWithF29, type ReconciliationCheck } from '@/modules/accounting/services/reconciliation.service';
 import { parseAccountingPeriod } from '@/components/accounting/period';
 import { PeriodFilter } from '@/components/accounting/PeriodFilter';
@@ -27,6 +27,7 @@ export default async function ReconciliationPage({
 }: {
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
+  const { formatCurrency } = await getBaseMoney();
   const access = await checkPageAccess('accounting:view');
   if (access.denied) return <PageAccessNotice denied={access.denied} />;
   const session = access.context;

@@ -150,7 +150,7 @@ export const MODULES: ModuleDefinition[] = [
     key: 'hasMultiCurrency',
     label: 'Multimoneda',
     description:
-      'Dentro de Tesorería: ver los montos en cualquier moneda del mundo, conversor con tipos de cambio que se actualizan solos cada día (y que la empresa puede fijar a mano) y moneda de visualización elegible. La contabilidad y los documentos tributarios siguen en pesos chilenos.',
+      'Dentro de Tesorería: empresas de cualquier país con su propia moneda base e impuesto, conversor entre las monedas del mundo con tipos de cambio que se actualizan solos cada día (y que la empresa puede fijar a mano) y moneda de visualización elegible. Lo tributario chileno (SII, F29, RCV) solo existe para empresas de Chile.',
     permissions: [],
     routes: ['/dashboard/treasury/currency'],
     requires: 'hasTreasury',
@@ -653,4 +653,18 @@ export function blockedModuleForRoute(
   return MODULES.find(
     (mod) => !features[mod.key] && mod.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`))
   );
+}
+
+/**
+ * Módulos que solo existen para empresas de Chile: honorarios (retención del
+ * SII) y remuneraciones (AFP, salud, Previred). Fuera de Chile se apagan sin
+ * tocar su interruptor: si la empresa vuelve a Chile, vuelven como estaban.
+ */
+export const CHILE_ONLY_FEATURES: readonly FeatureKey[] = ['hasFeeDocuments', 'hasPayroll'];
+
+export function withCountryRules(features: CompanyFeatureFlags, isChile: boolean): CompanyFeatureFlags {
+  if (isChile) return features;
+  const adjusted = { ...features };
+  for (const key of CHILE_ONLY_FEATURES) adjusted[key] = false;
+  return adjusted;
 }

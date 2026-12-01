@@ -1,4 +1,10 @@
-import { calculateIva } from '@/lib/chile/tax';
+/** Tasa de IVA de Chile en basis points: la que se usa si la empresa no configuró otra. */
+export const DEFAULT_TAX_RATE_BPS = 1900;
+
+/** Impuesto sobre un neto en unidad menor de la moneda base, redondeado una sola vez. */
+export function taxOnNet(net: number, taxRateBps: number): number {
+  return Math.round((net * taxRateBps) / 10_000);
+}
 
 export interface LineItemInput {
   unitPrice: number;
@@ -41,7 +47,7 @@ export function exceedsCreditLimit(params: {
   return params.outstandingBalance + params.documentTotal > params.creditLimit;
 }
 
-/** Neto de una línea en CLP entero, ya con descuento aplicado. */
+/** Neto de una línea en unidad menor de la moneda base (CLP entero, centavos…), ya con descuento aplicado. */
 export function computeLineSubtotal(item: LineItemInput): number {
   const lineGross = item.unitPrice * item.quantity;
   const discount = lineGross * ((item.discountPercent ?? 0) / 100);
@@ -83,12 +89,12 @@ function distributeIva(subtotals: number[], ivaTotal: number): number[] {
  * produce descuadres (3 líneas de $1.001 daban 570 en vez de 571). El IVA por
  * línea que se persiste es el reparto de ese total, y suma exactamente igual.
  */
-export function computeDocument<T extends LineItemInput>(lines: T[]): ComputedDocument<T> {
+export function computeDocument<T extends LineItemInput>(lines: T[], taxRateBps: number = DEFAULT_TAX_RATE_BPS): ComputedDocument<T> {
   const subtotals = lines.map(computeLineSubtotal);
 
   const netAmount = subtotals.reduce((sum, s, i) => (lines[i]!.isExempt ? sum : sum + s), 0);
   const exemptAmount = subtotals.reduce((sum, s, i) => (lines[i]!.isExempt ? sum + s : sum), 0);
-  const ivaAmount = calculateIva(netAmount);
+  const ivaAmount = taxOnNet(netAmount, taxRateBps);
 
   // Solo las líneas afectas participan del reparto; las exentas quedan en 0.
   const affectedSubtotals = subtotals.map((s, i) => (lines[i]!.isExempt ? 0 : s));

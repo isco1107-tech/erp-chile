@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
 import { BarcodeSvg } from '@/components/inventory/BarcodeSvg';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { addMaintenanceAction, deleteMaintenanceAction } from '@/modules/fixed-assets/actions/fixed-assets.actions';
 import { DEPRECIATION_METHOD_LABELS, MAINTENANCE_KIND_LABELS, MAINTENANCE_KINDS } from '@/modules/fixed-assets/schema';
 import type { AssetDetail } from '@/modules/fixed-assets/services/fixed-assets.service';
@@ -26,6 +26,7 @@ function formatDay(value: Date | string | null): string {
 }
 
 export default function AssetSheetClient({ asset, canWrite, today }: { asset: AssetDetail; canWrite: boolean; today: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [adding, setAdding] = useState(false);

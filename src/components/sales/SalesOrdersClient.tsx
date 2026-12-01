@@ -13,7 +13,7 @@ import type { Tone } from '@/components/ui/tone';
 import { listSalesOrdersAction } from '@/modules/sales/actions/sales-orders.actions';
 import type { SalesOrderListItem } from '@/modules/sales/services/sales-orders.service';
 import { SALES_ORDER_STATUS_LABELS } from '@/modules/sales/orders';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 
 type Filter = 'OPEN' | SalesOrderStatus | 'ALL';
@@ -45,6 +45,7 @@ function progress(order: SalesOrderListItem): number {
 }
 
 export default function SalesOrdersClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [filter, setFilter] = useState<Filter>('OPEN');
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<SalesOrderListItem[]>([]);

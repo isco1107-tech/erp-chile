@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import type { ExpiryStatus } from '@/lib/inventory/lots';
 import { listLotsAction } from '@/modules/inventory/actions/inventory-count.actions';
@@ -46,6 +46,7 @@ interface Props {
 }
 
 export default function LotsClient({ warehouses, canSeeCosts, initialFilter }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [filter, setFilter] = useState<LotFilter>(initialFilter);
   const [warehouseId, setWarehouseId] = useState('all');
   const [query, setQuery] = useState('');

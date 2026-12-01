@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getSponsorshipComplianceBoardAction } from '@/modules/sponsorships/actions/sponsorships.actions';
 import type { AgreementStatus } from '@/modules/sponsorships/services/sponsorships.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { ProgressRow } from '@/components/ui/ProgressRow';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -30,6 +30,7 @@ function progressColor(percent: number): string {
 }
 
 export default async function SponsorshipComplianceBoardPage() {
+  const { formatCurrency } = await getBaseMoney();
   const result = await getSponsorshipComplianceBoardAction();
   const rows = result.success ? result.data : [];
 

@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { ContractChecklistItem, ContractKind, ContractState } from '@/lib/events/contracts-checklist';
 import { cn } from '@/lib/utils';
 
@@ -70,6 +70,7 @@ export default function ContractsChecklist({
   /** Solo si la empresa ve ambos tipos: si no, la columna sobra. */
   showKind: boolean;
 }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [stateFilter, setStateFilter] = useState<StateFilter>('open');
   const [projectId, setProjectId] = useState('');
   const [kind, setKind] = useState<ContractKind | ''>('');

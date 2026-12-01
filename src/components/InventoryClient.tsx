@@ -17,7 +17,7 @@ import {
 import { listProductsAction } from '@/modules/inventory/actions/products.actions';
 import type { StockByWarehouseRow } from '@/modules/inventory/services/stock.service';
 import type { ProductWithStock } from '@/modules/inventory/services/products.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { KardexRow } from '@/modules/inventory/services/stock.service';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
@@ -31,6 +31,7 @@ const MOVEMENT_LABELS: Record<InventoryMovement['type'], string> = {
 };
 
 export default function InventoryClient() {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const searchParams = useSearchParams();
 

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banknote, CalendarDays, CreditCard, Upload } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { ACADEMY_RECEIPT_ACCEPT, ACADEMY_RECEIPT_MAX_BYTES } from '@/lib/academy/payments';
 import { PublicBadge, PublicButton, PublicCard, PublicCardHeader, PublicField, PublicPage, PublicShell, PublicTopBar, PublicTotal } from '@/components/public/PublicShell';
 import type { AcademyPaymentPortal } from '@/modules/academy/services/academy-payment.service';
@@ -14,6 +14,7 @@ type PaymentAction = 'transfer' | 'online' | 'sync';
 type PaymentResponse = { success: true; data: { checkoutUrl: string } | null } | { success: false; error: string };
 
 export default function AcademyPaymentForm({ portal, token, initialPeriod }: { portal: AcademyPaymentPortal; token: string; initialPeriod?: string }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [period, setPeriod] = useState(() => initialPeriod ?? portal.periods.find((item) => item.paidAmount === null)?.period ?? portal.periods[0]?.period ?? '');
   const [busy, setBusy] = useState(false);

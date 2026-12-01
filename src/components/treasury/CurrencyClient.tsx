@@ -10,11 +10,13 @@ import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { BASE_CURRENCY, currencyDecimals, currencyName, formatMoney } from '@/lib/currency/codes';
-import { clpPerUnit, convertAmount } from '@/lib/currency/convert';
+import { currencyDecimals, currencyName, formatMoney } from '@/lib/currency/codes';
+import { convertAmount, ratePerUnit } from '@/lib/currency/convert';
 import { clearManualRateAction, refreshRatesAction, setDisplayCurrencyAction, setManualRateAction } from '@/modules/currency/actions/currency.actions';
 
 interface Props {
+  /** Moneda base de la empresa: los tipos de cambio están expresados en ella. */
+  base: string;
   rates: Record<string, number>;
   manual: string[];
   providerUpdatedAt: string | null;
@@ -33,22 +35,22 @@ function parseNumber(raw: string): number {
   return Number(normalized);
 }
 
-export default function CurrencyClient({ rates, manual, providerUpdatedAt, displayCurrency, canWrite }: Props) {
+export default function CurrencyClient({ base, rates, manual, providerUpdatedAt, displayCurrency, canWrite }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const codes = useMemo(() => [...new Set([BASE_CURRENCY, ...Object.keys(rates)])].sort(), [rates]);
+  const codes = useMemo(() => [...new Set([base, ...Object.keys(rates)])].sort(), [base, rates]);
   const manualSet = useMemo(() => new Set(manual), [manual]);
 
   const [amount, setAmount] = useState('100');
-  const [from, setFrom] = useState(codes.includes('USD') ? 'USD' : BASE_CURRENCY);
-  const [to, setTo] = useState(BASE_CURRENCY);
+  const [from, setFrom] = useState(codes.includes('USD') && base !== 'USD' ? 'USD' : codes.find((c) => c !== base) ?? base);
+  const [to, setTo] = useState(base);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
 
   const converted = convertAmount(parseNumber(amount), from, to, rates);
   const unitRate = convertAmount(1, from, to, rates);
-  const visible = codes.filter((code) => code !== BASE_CURRENCY && (`${code} ${currencyName(code)}`).toLowerCase().includes(query.trim().toLowerCase()));
+  const visible = codes.filter((code) => code !== base && (`${code} ${currencyName(code)}`).toLowerCase().includes(query.trim().toLowerCase()));
 
   function run(task: () => Promise<{ success: boolean; error?: string; message?: string }>) {
     startTransition(async () => {
@@ -69,7 +71,7 @@ export default function CurrencyClient({ rates, manual, providerUpdatedAt, displ
       return;
     }
     run(async () => {
-      const result = await setManualRateAction({ currency: code, clpPerUnit: value });
+      const result = await setManualRateAction({ currency: code, ratePerUnit: value });
       if (result.success) setEditing(null);
       return result;
     });
@@ -133,7 +135,7 @@ export default function CurrencyClient({ rates, manual, providerUpdatedAt, displ
       <section className="rounded-xl border border-border bg-card p-4 sm:p-6" aria-labelledby="visualizacion-titulo">
         <h2 id="visualizacion-titulo" className="text-base font-semibold">Moneda de visualización</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Los montos de Tesorería se muestran convertidos a la moneda que elijas, con el tipo de cambio de hoy. Es solo una vista: lo que está guardado sigue en pesos chilenos.
+          Los montos de Tesorería se muestran convertidos a la moneda que elijas, con el tipo de cambio de hoy. Es solo una vista: lo que está guardado sigue en {currencyName(base)}.
         </p>
         <div className="mt-3 max-w-sm space-y-1.5">
           <Label htmlFor="display-currency">Ver los montos en</Label>
@@ -156,7 +158,7 @@ export default function CurrencyClient({ rates, manual, providerUpdatedAt, displ
           <div>
             <h2 id="tasas-titulo" className="text-base font-semibold">Tipos de cambio</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pesos chilenos por una unidad de cada moneda.{' '}
+              {currencyName(base)} por una unidad de cada moneda.{' '}
               {providerUpdatedAt
                 ? `Actualizados por el proveedor el ${new Date(providerUpdatedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Santiago' })}.`
                 : 'Todavía no se ha leído ninguno.'}{' '}
@@ -181,14 +183,14 @@ export default function CurrencyClient({ rates, manual, providerUpdatedAt, displ
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground uppercase">
                 <th className="py-2 pr-3 font-medium">Moneda</th>
-                <th className="py-2 pr-3 text-right font-medium">Pesos por unidad</th>
+                <th className="py-2 pr-3 text-right font-medium">Valor de 1 unidad en {base}</th>
                 <th className="py-2 pr-3 font-medium">Origen</th>
                 {canWrite && <th className="py-2 text-right font-medium">Acciones</th>}
               </tr>
             </thead>
             <tbody>
               {visible.map((code) => {
-                const rate = clpPerUnit(code, rates);
+                const rate = ratePerUnit(code, rates);
                 const isManual = manualSet.has(code);
                 return (
                   <tr key={code} className="border-b border-border/60 last:border-0">

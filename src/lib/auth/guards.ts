@@ -9,6 +9,7 @@ import {
   moduleEnabled,
   moduleForPermission,
   toFeatureFlags,
+  withCountryRules,
   type CompanyFeatureFlags,
   type FeatureKey,
 } from './modules';
@@ -16,6 +17,7 @@ import { resolvePermissions } from './effective-permissions';
 import { isSessionRevoked, touchSession } from './sessions';
 import { isOperationalTenant } from '@/lib/auth/tenant-status';
 import { checkIpAllowlist } from './ip-allowlist-guard';
+import { isChileCountry } from '@/lib/country';
 import { getClientIp } from '@/lib/security/cloudflare';
 
 export { resolvePermissions };
@@ -39,6 +41,15 @@ export interface AuthContext extends AuthSession {
   maxUsers: number;
   maxWarehouses: number;
   features: CompanyFeatureFlags;
+  /** País de la empresa (ISO 3166). `CL` activa lo tributario chileno; el resto trabaja sin SII/F29. */
+  countryCode: string;
+  /** `true` solo para empresas de Chile (SII, DTE, F29, RCV, honorarios, remuneraciones). */
+  isChile: boolean;
+  /** Moneda base: en su unidad menor se guarda TODO monto de la empresa. */
+  baseCurrency: string;
+  /** Impuesto a las ventas del país (nombre y tasa en basis points). */
+  taxName: string;
+  taxRateBps: number;
   /** Permisos ya cruzados con los módulos que la empresa tiene contratados. */
   permissions: Permission[];
   customRoleId: string | null;
@@ -137,7 +148,7 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
-      company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true } } } },
+      company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true } } } },
       customRole: { select: { id: true, name: true, permissions: true } },
     },
   });
@@ -157,7 +168,7 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
     const membership = await prisma.companyMembership.findUnique({
       where: { userId_companyId: { userId, companyId: activeCompanyId } },
       include: {
-        company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true } } } },
+        company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true } } } },
         customRole: { select: { id: true, name: true, permissions: true } },
       },
     });
@@ -179,7 +190,11 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
   const ipError = await checkIpAllowlist(effectiveCompanyId, clientIp, effectiveCompany.settings);
   if (ipError) throw new IpNotAllowedError(ipError);
 
-  const features = toFeatureFlags(effectiveCompany.features);
+  const countryCode = effectiveCompany.settings?.countryCode ?? 'CL';
+  const isChile = isChileCountry(countryCode);
+  // Fuera de Chile no existen los módulos tributarios y laborales chilenos:
+  // se apagan en el contexto, así menú, páginas y acciones los ven apagados.
+  const features = withCountryRules(toFeatureFlags(effectiveCompany.features), isChile);
 
   return {
     id: user.id,
@@ -196,6 +211,11 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
     maxUsers: effectiveCompany.maxUsers,
     maxWarehouses: effectiveCompany.maxWarehouses,
     features,
+    countryCode,
+    isChile,
+    baseCurrency: effectiveCompany.settings?.baseCurrency ?? 'CLP',
+    taxName: effectiveCompany.settings?.taxName ?? 'IVA',
+    taxRateBps: effectiveCompany.settings?.taxRateBps ?? 1900,
     permissions: resolvePermissions({
       role: effectiveRole,
       customRolePermissions: effectiveCustomRolePermissions,
@@ -280,6 +300,11 @@ export async function requireAuthWithPermission(permission: Permission): Promise
  */
 export function assertModuleEnabled(context: Pick<AuthContext, 'features'>, key: FeatureKey): void {
   if (!moduleEnabled(context.features, key)) throw new ModuleNotEnabledError(key);
+}
+
+/** Lo tributario chileno (SII, DTE, CAF, RCV, F29) solo existe para empresas de Chile. */
+export function assertChile(context: Pick<AuthContext, 'isChile'>): void {
+  if (!context.isChile) throw new AuthError('Esta función solo está disponible para empresas de Chile', 403);
 }
 
 /** Por qué una página no se puede mostrar a este usuario. */

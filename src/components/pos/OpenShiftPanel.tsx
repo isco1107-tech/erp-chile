@@ -13,7 +13,7 @@ import {
   openShiftAction,
 } from '@/modules/pos/actions/pos.actions';
 import type { CashRegisterStatus } from '@/modules/pos/services/cash.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { PosDesktopDownload } from './PosDesktopDownload';
 
 const selectClass =
@@ -34,6 +34,7 @@ interface Props {
  * descuadre real de la plata con la que se partió.
  */
 export default function OpenShiftPanel({ cashierName, cashierEmail, canManageRegisters, warehouses }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
 
   const [registers, setRegisters] = useState<CashRegisterStatus[]>([]);

@@ -2,7 +2,7 @@ import { AlertOctagon, CalendarClock } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import LotsClient from '@/components/inventory/LotsClient';
 import { getExpirySummaryAction } from '@/modules/inventory/actions/inventory-count.actions';
 import { listWarehousesAction } from '@/modules/inventory/actions/inventory.actions';
@@ -11,6 +11,7 @@ import { EXPIRY_SOON_DAYS } from '@/modules/inventory/services/lots.service';
 export const metadata = { title: 'Lotes y vencimientos' };
 
 export default async function LotsPage() {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   const canSeeCosts = can(context, 'products:costs');
   const [summary, warehouses] = await Promise.all([getExpirySummaryAction(), listWarehousesAction()]);

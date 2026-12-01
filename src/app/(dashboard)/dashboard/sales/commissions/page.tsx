@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { BadgePercent, ChevronLeft, ChevronRight, CircleDollarSign, UserX } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { santiagoDateParts } from '@/lib/chile/timezone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -31,6 +31,7 @@ function shift(year: number, month: number, offset: number): string {
 }
 
 export default async function CommissionsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   // Las comisiones son remuneración variable: las ve quien ve reportes.
   if (!can(context, 'reports:read')) redirect('/dashboard/sales');

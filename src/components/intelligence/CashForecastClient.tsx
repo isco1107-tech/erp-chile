@@ -7,7 +7,7 @@ import { ChartCard, ChartLegendItem, ChartTooltip } from '@/components/ui/ChartC
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { FORECAST_KIND_LABEL, INFLOW_KINDS, runningBalance, type ForecastFlowKind, type WeeklyForecast } from '@/lib/intelligence/cash-forecast';
 import { formatCompactClp, formatShortDate } from '@/lib/intelligence/format';
 import type { CashForecastData } from '@/modules/intelligence/services/cash-forecast.service';
@@ -24,6 +24,7 @@ function toForecast(data: CashForecastData): WeeklyForecast {
 }
 
 export function CashForecastClient({ data }: { data: CashForecastData }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [opening, setOpening] = useState(0);
   const [recoveryPct, setRecoveryPct] = useState(50);
 

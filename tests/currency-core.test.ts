@@ -1,7 +1,9 @@
 import { allCurrencyCodes, currencyDecimals, currencyName, formatMoney, isCurrencyCode, roundToCurrency } from '@/lib/currency/codes';
-import { applyManualRates, clpTableFromUsdPivot, convertAmount, fromClp, parseProviderRates, toClp } from '@/lib/currency/convert';
+import { applyManualRates, convertAmount, parseProviderRates, rateTableFromUsdPivot, toBaseAmount } from '@/lib/currency/convert';
+import { buildDisplayMoney } from '@/lib/currency/display';
+import { fromMinor, minorFactor, toMinor } from '@/lib/currency/minor';
 
-const RATES = { USD: 1000, ARS: 0.8, EUR: 1100, JPY: 6.5, KWD: 3300 };
+const RATES = { CLP: 1, USD: 1000, ARS: 0.8, EUR: 1100, JPY: 6.5, KWD: 3300 };
 
 describe('catálogo de monedas', () => {
   it('reconoce códigos ISO y rechaza basura', () => {
@@ -30,8 +32,8 @@ describe('catálogo de monedas', () => {
 
 describe('conversión', () => {
   it('convierte pasando por el peso, con los decimales del destino', () => {
-    expect(fromClp(1_031_000, 'USD', RATES)).toBe(1031);
-    expect(fromClp(1000, 'ARS', RATES)).toBe(1250);
+    expect(convertAmount(1_031_000, 'CLP', 'USD', RATES)).toBe(1031);
+    expect(convertAmount(1000, 'CLP', 'ARS', RATES)).toBe(1250);
     expect(convertAmount(100, 'USD', 'EUR', RATES)).toBe(90.91);
     expect(convertAmount(100, 'USD', 'CLP', RATES)).toBe(100000);
     expect(convertAmount(1000, 'CLP', 'JPY', RATES)).toBe(154);
@@ -39,7 +41,7 @@ describe('conversión', () => {
 
   it('no inventa un tipo de cambio que no existe', () => {
     expect(convertAmount(100, 'USD', 'GBP', RATES)).toBeNull();
-    expect(fromClp(1000, 'GBP', RATES)).toBeNull();
+    expect(convertAmount(1000, 'CLP', 'GBP', RATES)).toBeNull();
     expect(convertAmount(Number.NaN, 'USD', 'CLP', RATES)).toBeNull();
     expect(convertAmount(1, 'USD', 'ARS', { ...RATES, ARS: 0 })).toBeNull();
   });
@@ -49,8 +51,9 @@ describe('conversión', () => {
   });
 
   it('el equivalente en pesos de un monto extranjero es un entero', () => {
-    expect(toClp(1234.56, 1031.37)).toBe(1_273_288);
-    expect(Number.isInteger(toClp(0.01, 1031.37))).toBe(true);
+    expect(toBaseAmount(1234.56, 1031.37, 'CLP')).toBe(1_273_288);
+    expect(Number.isInteger(toBaseAmount(0.01, 1031.37, 'CLP'))).toBe(true);
+    expect(toBaseAmount(10, 1.0825, 'USD')).toBe(10.83);
   });
 });
 
@@ -74,7 +77,7 @@ describe('tasas del proveedor y manuales', () => {
   });
 
   it('expresa todo en pesos por unidad', () => {
-    const table = clpTableFromUsdPivot({ USD: 1, CLP: 1000, ARS: 1500, EUR: 0.9 });
+    const table = rateTableFromUsdPivot({ USD: 1, CLP: 1000, ARS: 1500, EUR: 0.9 }, 'CLP');
     expect(table.CLP).toBe(1);
     expect(table.USD).toBe(1000);
     expect(table.ARS).toBeCloseTo(0.6667, 4);
@@ -82,10 +85,38 @@ describe('tasas del proveedor y manuales', () => {
   });
 
   it('la tasa manual de la empresa pisa a la automática y nunca al peso', () => {
-    const merged = applyManualRates(RATES, { USD: 1050, CLP: 5, GBP: 0, EUR: -1 });
+    const merged = applyManualRates(RATES, { USD: 1050, CLP: 5, GBP: 0, EUR: -1 }, 'CLP');
     expect(merged.USD).toBe(1050);
     expect(merged.EUR).toBe(1100);
     expect(merged.GBP).toBeUndefined();
-    expect(merged.CLP).toBeUndefined();
+    expect(merged.CLP).toBe(1);
+  });
+});
+
+describe('moneda base de otro país', () => {
+  it('la tabla se expresa en la moneda base de la empresa', () => {
+    const table = rateTableFromUsdPivot({ USD: 1, CLP: 1000, MXN: 20, EUR: 0.9 }, 'MXN');
+    expect(table.MXN).toBe(1);
+    expect(table.USD).toBe(20);
+    expect(table.CLP).toBe(0.02);
+    expect(rateTableFromUsdPivot({ USD: 1, CLP: 1000 }, 'MXN')).toEqual({});
+  });
+
+  it('unidad menor: centavos en USD, pesos enteros en CLP', () => {
+    expect(minorFactor('USD')).toBe(100);
+    expect(minorFactor('CLP')).toBe(1);
+    expect(toMinor(12.34, 'USD')).toBe(1234);
+    expect(toMinor(19.99, 'USD')).toBe(1999);
+    expect(toMinor(1250000, 'CLP')).toBe(1250000);
+    expect(fromMinor(1234, 'USD')).toBe(12.34);
+  });
+
+  it('muestra lo guardado en la moneda base, o convertido a otra', () => {
+    expect(buildDisplayMoney('CLP', 'CLP', null).formatCurrency(1250000)).toBe('$1.250.000');
+    expect(buildDisplayMoney('USD', 'USD', null).formatCurrency(123456)).toContain('1.234,56');
+    // 10.000,00 USD guardados (1.000.000 centavos) vistos en pesos a 1.000 por dólar.
+    expect(buildDisplayMoney('USD', 'CLP', 1 / 1000).formatCurrency(1_000_000)).toBe('$10.000.000');
+    // Sin tipo de cambio vuelve a la base.
+    expect(buildDisplayMoney('USD', 'ARS', null).currency).toBe('USD');
   });
 });

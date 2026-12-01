@@ -9,7 +9,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { toWhatsappDigits } from '@/lib/phone';
 import { ACQUISITION_CHANNELS } from '@/lib/customer-care/channels';
 import { DEFAULT_DELIVERY_MESSAGE, formatLeadTime, renderMessage } from '@/lib/customer-care/messages';
@@ -47,6 +47,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 export default function CustomerCareClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const [tab, setTab] = useState<Tab>('RESUMEN');
   const [loading, setLoading] = useState(true);

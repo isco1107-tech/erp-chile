@@ -14,7 +14,7 @@ import { SPONSORSHIP_TIER_LABELS, SPONSORSHIP_STATUS_LABELS } from '@/modules/sp
 import { PROMISSORY_NOTE_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/modules/promissory-notes/schema';
 import { PAYMENT_STATUS_LABELS as INSTALLMENT_PAYMENT_STATUS_LABELS } from '@/modules/payment-plans/schema';
 import { DTE_TYPE_LABELS } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { formatRut } from '@/lib/chile/rut';
 import WhatsAppButton from '@/components/shared/WhatsAppButton';
 import CustomerPortalCard from '@/components/contacts/CustomerPortalCard';
@@ -64,6 +64,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const context = await getAuthContext();
   if (!can(context, 'contacts:read')) notFound();

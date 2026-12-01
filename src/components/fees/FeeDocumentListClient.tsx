@@ -9,7 +9,7 @@ import { DataTable, DataTablePrimaryCell, type DataTableColumn } from '@/compone
 import { usePaginatedList } from '@/hooks/use-paginated-list';
 import { listFeeDocumentsAction } from '@/modules/fees/actions/fees.actions';
 import type { FeeDocumentWithRelations } from '@/modules/fees/services/fees.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatRut } from '@/lib/chile/rut';
 import DeleteFeeDocumentButton from './DeleteFeeDocumentButton';
 
@@ -33,6 +33,7 @@ const FILTER_OPTIONS: Array<{ value: PaymentStatus | 'ALL'; label: string }> = [
 ];
 
 export default function FeeDocumentListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [rows, setRows] = useState<FeeDocumentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<PaymentStatus | 'ALL'>('ALL');

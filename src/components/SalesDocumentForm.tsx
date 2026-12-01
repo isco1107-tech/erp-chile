@@ -29,7 +29,7 @@ import {
   PAYMENT_METHOD_LABELS,
   salesDocumentCreateSchema,
 } from '@/modules/sales/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
 
@@ -87,6 +87,7 @@ interface SalesDocumentFormProps {
 }
 
 export default function SalesDocumentForm({ orderId, initialType, draftId, creditFromId }: SalesDocumentFormProps = {}) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const idempotency = useRef(createIdempotencyTracker());
@@ -324,7 +325,8 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
       quantity: Number(item.quantity) || 0,
       discountPercent: Number(item.discountPercent) || 0,
       isExempt: item.isExempt,
-    }))
+    })),
+    taxRateBps
   );
 
   function updateItem<K extends keyof LineItemDraft>(key: string, field: K, value: LineItemDraft[K]) {

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { FULFILLMENT_ACTION_LABELS, type FulfillmentAction } from '@/lib/ecommerce/order-state';
 import { PAYMENT_PROVIDER_INFO } from '@/lib/ecommerce/payment';
 import {
@@ -55,6 +55,7 @@ export interface OrderDialogProps {
 
 /** Detalle de un pedido con su historial y las acciones que el equipo puede hacer (según su permiso y el estado). */
 export default function OrderDialog({ orderId, onClose, onChanged, canWrite, canFulfill, canManage }: OrderDialogProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [order, setOrder] = useState<StoreOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

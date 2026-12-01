@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { ShiftSummary } from '@/modules/pos/services/cash.service';
 
 interface Props {
@@ -26,6 +26,7 @@ const date = (value: string) => new Date(value).toLocaleString('es-CL', { timeZo
 
 /** El comprobante vive fuera del panel: imprimir no incluye la última boleta del terminal. */
 export default function CashShiftReceipt(props: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 

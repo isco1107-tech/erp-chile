@@ -11,7 +11,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import { PaymentStatusBadge } from '@/components/ui/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import VotingLinkButton from './VotingLinkButton';
 import {
   confirmVotePaymentAction,
@@ -23,6 +23,7 @@ import {
 import type { ProjectSelectOption, VoteLeaderboardRow, VoteOrderWithCandidate } from '@/modules/public-voting/services/public-voting.service';
 
 export default function VotingDashboardClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [projects, setProjects] = useState<ProjectSelectOption[]>([]);
   const [projectId, setProjectId] = useState('');
   const [currentPrice, setCurrentPrice] = useState<number | null>(null);

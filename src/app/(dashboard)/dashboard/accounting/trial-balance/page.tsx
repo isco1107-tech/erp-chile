@@ -1,7 +1,7 @@
 import { Sheet } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { getEightColumnBalance } from '@/modules/accounting/services/books.service';
 import { parseAccountingPeriod } from '@/components/accounting/period';
 import { PeriodFilter } from '@/components/accounting/PeriodFilter';
@@ -12,7 +12,7 @@ import PrintButton from '@/components/PrintButton';
 
 export const metadata = { title: 'Balance de Comprobación' };
 
-function amount(value: number): string {
+function amount(formatCurrency: (n: number) => string, value: number): string {
   return value ? formatCurrency(value) : '';
 }
 
@@ -21,6 +21,7 @@ export default async function TrialBalancePage({
 }: {
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
+  const { formatCurrency } = await getBaseMoney();
   const access = await checkPageAccess('accounting:view');
   if (access.denied) return <PageAccessNotice denied={access.denied} />;
   const session = access.context;
@@ -104,14 +105,14 @@ export default async function TrialBalancePage({
                   <td className="px-3 py-1.5">
                     <span className="text-muted-foreground">{row.code}</span> {row.name}
                   </td>
-                  <td className={`${cell} border-l border-border/60`}>{amount(row.sumDebit)}</td>
-                  <td className={cell}>{amount(row.sumCredit)}</td>
-                  <td className={`${cell} border-l border-border/60`}>{amount(row.balanceDebit)}</td>
-                  <td className={cell}>{amount(row.balanceCredit)}</td>
-                  <td className={`${cell} border-l border-border/60`}>{amount(row.assets)}</td>
-                  <td className={cell}>{amount(row.liabilities)}</td>
-                  <td className={`${cell} border-l border-border/60`}>{amount(row.losses)}</td>
-                  <td className={cell}>{amount(row.gains)}</td>
+                  <td className={`${cell} border-l border-border/60`}>{amount(formatCurrency, row.sumDebit)}</td>
+                  <td className={cell}>{amount(formatCurrency, row.sumCredit)}</td>
+                  <td className={`${cell} border-l border-border/60`}>{amount(formatCurrency, row.balanceDebit)}</td>
+                  <td className={cell}>{amount(formatCurrency, row.balanceCredit)}</td>
+                  <td className={`${cell} border-l border-border/60`}>{amount(formatCurrency, row.assets)}</td>
+                  <td className={cell}>{amount(formatCurrency, row.liabilities)}</td>
+                  <td className={`${cell} border-l border-border/60`}>{amount(formatCurrency, row.losses)}</td>
+                  <td className={cell}>{amount(formatCurrency, row.gains)}</td>
                 </tr>
               ))}
             </tbody>

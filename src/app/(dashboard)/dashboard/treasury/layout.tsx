@@ -1,11 +1,12 @@
 import React from 'react';
 import ModuleGate from '@/components/ModuleGate';
-import DisplayCurrencyScope from '@/components/currency/DisplayCurrencyScope';
+import { DisplayCurrencyBanner } from '@/components/currency/DisplayCurrencyProvider';
 
 export default function TreasuryLayout({ children }: { children: React.ReactNode }) {
   return (
     <ModuleGate moduleKey="hasTreasury" permission="treasury:read">
-      <DisplayCurrencyScope>{children}</DisplayCurrencyScope>
+      <DisplayCurrencyBanner />
+      {children}
     </ModuleGate>
   );
 }

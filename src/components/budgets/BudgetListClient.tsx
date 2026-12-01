@@ -10,7 +10,7 @@ import type { Tone } from '@/components/ui/tone';
 import { listBudgetsAction } from '@/modules/budgets/actions/budgets.actions';
 import { BUDGET_STATUS_LABELS } from '@/modules/budgets/schema';
 import type { BudgetWithLines } from '@/modules/budgets/services/budgets.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import DeleteBudgetButton from './DeleteBudgetButton';
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -20,6 +20,7 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 export default function BudgetListClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const [budgets, setBudgets] = useState<BudgetWithLines[]>([]);
   const [loading, setLoading] = useState(true);
 

@@ -136,6 +136,8 @@ export interface NavGroup {
 export interface NavAccess {
   permissions: readonly Permission[];
   features: CompanyFeatureFlags;
+  /** `false` oculta lo exclusivo de Chile (F29, RCV). Por defecto `true`. */
+  isChile?: boolean;
   /** Ítems que la empresa apagó en Configuración → Módulos y menú. */
   disabledNavItems?: readonly string[];
 }
@@ -162,7 +164,7 @@ const SETTINGS_PERMISSIONS: Permission[] = [
  * apagó. Lo usan la pantalla de configuración del menú (para listar también
  * lo apagado) y el guard de rutas (para saber a qué ítem pertenece una URL).
  */
-export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAccess, 'disabledNavItems'>): NavGroup[] {
+export function buildAvailableWorkspaceNav({ permissions, features, isChile = true }: Omit<NavAccess, 'disabledNavItems'>): NavGroup[] {
   const allow = (permission: Permission) => permissions.includes(permission);
   const groups: NavGroup[] = [];
   const push = (label: string, links: NavLink[], collapsedByDefault?: boolean) => {
@@ -350,9 +352,14 @@ export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAc
   if (features.hasAdvancedReports && allow('reports:read')) {
     reportes.push(
       { id: 'reports', href: '/dashboard/reports', label: 'Reportes Excel', icon: 'reports', keywords: ['excel', 'libro de ventas', 'libro de compras', 'exportar'] },
-      { id: 'reports-f29', href: '/dashboard/reports/f29', label: 'Formulario 29 (F29)', icon: 'reports', keywords: ['f29', 'iva', 'sii', 'ppm', 'impuestos'] },
-      { id: 'reports-rcv', href: '/dashboard/reports/rcv', label: 'Registro de Compras y Ventas', icon: 'rcv', keywords: ['rcv', 'sii', 'libro de compras', 'libro de ventas', 'cuadratura', 'credito fiscal'] }
     );
+    // Lo tributario chileno solo existe para empresas de Chile.
+    if (isChile) {
+      reportes.push(
+        { id: 'reports-f29', href: '/dashboard/reports/f29', label: 'Formulario 29 (F29)', icon: 'reports', keywords: ['f29', 'iva', 'sii', 'ppm', 'impuestos'] },
+        { id: 'reports-rcv', href: '/dashboard/reports/rcv', label: 'Registro de Compras y Ventas', icon: 'rcv', keywords: ['rcv', 'sii', 'libro de compras', 'libro de ventas', 'cuadratura', 'credito fiscal'] }
+      );
+    }
   }
   if (features.hasBudgets && allow('budgets:read')) {
     finanzas.push({ id: 'budgets', href: '/dashboard/budgets', label: 'Presupuestos', icon: 'budgets', keywords: ['propuesta'] });

@@ -47,6 +47,11 @@ export function currencyName(code: CurrencyCode): string {
   return name;
 }
 
+/** Símbolo corto de la moneda (`$`, `€`, `US$`…) en el formato del sistema. */
+export function currencySymbol(code: CurrencyCode): string {
+  return new Intl.NumberFormat('es-CL', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((part) => part.type === 'currency')?.value ?? code;
+}
+
 /** Redondea al número de decimales de la moneda (aritmético, como el resto del sistema). */
 export function roundToCurrency(amount: number, code: CurrencyCode): number {
   const factor = 10 ** currencyDecimals(code);

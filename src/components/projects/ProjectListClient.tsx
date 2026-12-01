@@ -11,7 +11,7 @@ import { ProgressRow } from '@/components/ui/ProgressRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { listProjectsAction } from '@/modules/projects/actions/projects.actions';
 import { PROJECT_STATUS_LABELS } from '@/modules/projects/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { Tone } from '@/components/ui/tone';
 import { Globe, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,6 +33,7 @@ interface ProjectListClientProps {
 }
 
 export default function ProjectListClient({ canWrite }: ProjectListClientProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<ListView>('active');

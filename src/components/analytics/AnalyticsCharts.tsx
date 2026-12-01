@@ -14,7 +14,7 @@ import {
 import type { AnalyticsSnapshot } from '@/lib/analytics/types';
 import { ChartCard, ChartLegendItem, ChartTooltip } from '@/components/ui/ChartCard';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const dayLabel = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const compactClp = (value: number) => new Intl.NumberFormat('es-CL', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -32,6 +32,7 @@ function chartAxes() {
 }
 
 export function AnalyticsCharts({ snapshot }: { snapshot: AnalyticsSnapshot }) {
+  const { formatBase: formatCurrency } = useMoney();
   const hasTrading = snapshot.sources.sales || snapshot.sources.purchases;
   const hasTradingActivity = snapshot.daily.some((day) => day.documents > 0 || day.netSales !== 0 || day.purchases !== 0);
   const hasCashActivity = snapshot.daily.some((day) => day.income !== 0 || day.expense !== 0);
@@ -98,6 +99,7 @@ export function AnalyticsCharts({ snapshot }: { snapshot: AnalyticsSnapshot }) {
 }
 
 export function ScienceCharts({ snapshot }: { snapshot: AnalyticsSnapshot }) {
+  const { formatBase: formatCurrency } = useMoney();
   const science = snapshot.science;
   if (!science || science.status !== 'ready') return null;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: snapshot.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(snapshot.generatedAt));

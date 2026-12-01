@@ -16,7 +16,7 @@ import {
 } from '@/modules/fees/actions/fees.actions';
 import { feeDocumentCreateSchema } from '@/modules/fees/schema';
 import { calculateFeeAmounts } from '@/lib/services/fees';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const FALLBACK_RETENTION_RATE_BPS = 1525;
 
@@ -24,6 +24,7 @@ const selectClass =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30';
 
 export default function FeeDocumentForm() {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
 
   const [contacts, setContacts] = useState<Contact[]>([]);

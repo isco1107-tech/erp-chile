@@ -1,3 +1,4 @@
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { prisma } from '@/lib/prisma';
 import type { Contact, DteType, Prisma, SalesDocument, SalesOrder, SalesOrderItem, SalesOrderStatus, User, Warehouse } from '@prisma/client';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
@@ -67,7 +68,7 @@ export async function createSalesOrder(companyId: string, userId: string, input:
       ...item,
       isExempt: item.productId ? (exemptById.get(item.productId) ?? false) : (item.isExempt ?? false),
     }));
-    const { items: computed, totals } = computeDocument(lines);
+    const { items: computed, totals } = computeDocument(lines, await getCompanyTaxRateBps(companyId, tx));
 
     const seq = await tx.internalDocumentSequence.upsert({
       where: { companyId_kind: { companyId, kind: 'SALES_ORDER' } },

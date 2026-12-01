@@ -31,7 +31,7 @@ Este archivo contiene las reglas arquitectónicas, estándares de seguridad y l�
   - **Fidelización, calidad y equipo** (`customer-care/`, `quality/`, `tasks/`, cada uno con su flag): la encuesta pública admite una sola respuesta, el resultado de una inspección lo calcula SIEMPRE el servidor y las reglas de delegación orientan pero NO reemplazan al RBAC. → `.claude/rules/fidelizacion-calidad-tareas.md`
   - **Academia** (`academy/`, `hasAcademy`): el sitio público se arma campo por campo (jamás RUT, contactos, asistencia ni pagos); la asistencia con QR solo vale para la clase de HOY en Santiago y solo llena marcas vacías; una clase por grupo y día. → `.claude/rules/academia.md`
   - **Socios y Cobros** (`member-billing/`, `hasMemberBilling`): personas propias (no `Contact`) con mensualidad sin fin, cuotas y cobros únicos; es control de cobranza (sin DTE ni asientos); los recordatorios salen UNA vez por (cobro, etapa) —reserva única en `BillingReminder`— y las fechas son día calendario con «hoy» en Santiago. → `.claude/rules/socios-cobros.md`
-  - **Multimoneda** (dentro de Tesorería, `hasMultiCurrency`; `src/lib/currency/`): la base del libro es SIEMPRE el peso chileno; otras monedas son una vista o un atributo congelado del documento, y sin tipo de cambio nunca se inventa uno. → `.claude/rules/multimoneda.md`
+  - **Multimoneda, país e impuesto por empresa** (`hasMultiCurrency`, dentro de Tesorería; `src/lib/currency/`, `src/lib/country.ts`): cada empresa tiene país y moneda base y guarda TODO en la unidad menor de esa moneda (CLP por defecto); solo `isChile` tiene SII/DTE/F29/RCV/honorarios/remuneraciones; el impuesto de otros países lo configura la empresa (nunca una tasa en código); sin tipo de cambio nunca se inventa uno. → `.claude/rules/multimoneda.md`
   - **Cobranza y documentos:** `fees/` (boletas de honorarios), `promissory-notes/` (pagarés), `payment-plans/` (cuotas), `documents/`.
   - **Pago en línea de cuotas** (`/pagar/[token]`, Khipu): una orden SOLO pasa a `PAID` en `syncOrderWithProvider`, tras consultar el cobro a Khipu; ni la notificación ni el retorno del navegador se creen. → `.claude/rules/pagos-de-cuotas.md`
   - **Tarifario y planes** (`src/lib/pricing/`): fuente única de precios, recalculada siempre en el servidor; pedir módulos no activa ni cobra nada (los enciende la Supersuite); nunca costos ni márgenes en el catálogo, que viaja al navegador. → `.claude/rules/tarifario.md`
@@ -84,7 +84,7 @@ Cada punto ya es una regla de este archivo o de `.claude/rules/`; se juntan aqu�
 
 ## 3. Localización Chilena & Reglas Tributarias (SII)
 
-- **Moneda:** CLP en enteros (sin decimales). Formato estándar: `$1.250.000` (sin espacio tras el `$` — así lo produce `formatCurrency` en `src/lib/chile/tax.ts`, usado consistentemente en toda la app).
+- **Moneda:** en empresas de Chile, CLP en enteros (sin decimales); otras empresas guardan en la unidad menor de su moneda base (ver Multimoneda). Formato estándar en Chile: `$1.250.000` (sin espacio tras el `$` — así lo produce `formatCurrency` en `src/lib/chile/tax.ts`, usado consistentemente en toda la app).
 - **RUT Chileno:** Validación estricta mediante algoritmo Módulo 11 en `src/lib/chile/rut.ts`. Formato canónico: `12.345.678-K`.
 - **Impuestos (IVA 19%):**
   - IVA General: 19% aplicado sobre líneas afectas. Helpers simples en `src/lib/chile/tax.ts` (`calculateIva`, `calculateTotal`); redondeo con `Math.round` (aritmético estándar, no bancario) de forma consistente en todo el código.

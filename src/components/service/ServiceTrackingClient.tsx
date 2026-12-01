@@ -18,7 +18,7 @@ import {
   PublicTopBar,
   PublicTotal,
 } from '@/components/public/PublicShell';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { PUBLIC_STEPS, publicStepIndex, SERVICE_STATUS_LABELS } from '@/lib/service/tickets';
 import { decideServiceEstimateAction } from '@/modules/service-desk/actions/service-portal.actions';
 import type { PublicServiceView } from '@/modules/service-desk/services/service-tickets.service';
@@ -36,6 +36,7 @@ function formatDay(value: Date | string): string {
  * diagnóstico y presupuesto, que el cliente aprueba o rechaza desde aquí.
  */
 export default function ServiceTrackingClient({ token, view }: { token: string; view: PublicServiceView }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [decision, setDecision] = useState<boolean | null>(null);
   const [comment, setComment] = useState('');

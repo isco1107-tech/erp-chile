@@ -26,7 +26,7 @@ import PhotosSection from '@/components/candidates/PhotosSection';
 import PhotoViewer from '@/components/candidates/PhotoViewer';
 import { PROMISSORY_NOTE_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/modules/promissory-notes/schema';
 import { PAYMENT_STATUS_LABELS as INSTALLMENT_PAYMENT_STATUS_LABELS } from '@/modules/payment-plans/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 
 export const metadata = { title: 'Ficha de Candidata' };
 
@@ -95,6 +95,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default async function CandidateDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const context = await getAuthContext();
   const canWrite = can(context, 'candidates:write');

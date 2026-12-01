@@ -13,7 +13,7 @@ import {
 } from '@/modules/treasury/actions/treasury.actions';
 import { listBankAccountsAction } from '@/modules/treasury/actions/banks.actions';
 import { PAYMENT_METHOD_TYPES, PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30';
@@ -39,6 +39,7 @@ export default function RegisterPaymentDialog({
   size = 'sm',
   onRegistered,
 }: RegisterPaymentDialogProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<(typeof PAYMENT_METHOD_TYPES)[number]>('EFECTIVO');

@@ -17,7 +17,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { Tone } from '@/components/ui/tone';
 import { nativeSelectClass, textareaClass } from '@/components/ui/field-classes';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatShortDate } from '@/lib/intelligence/format';
 import {
   createWardrobeItemAction,
@@ -88,6 +88,7 @@ function needsReturn(item: WardrobeItemWithRelations): boolean {
 }
 
 export default function WardrobeClient({ canWrite }: { canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const confirm = useConfirm();
   const searchParams = useSearchParams();
   const [projects, setProjects] = useState<ProductionProjectOption[]>([]);

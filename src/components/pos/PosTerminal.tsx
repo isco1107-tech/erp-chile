@@ -25,7 +25,7 @@ import {
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
 import { POS_PAYMENT_METHOD_LABELS, type PosPaymentMethod } from '@/modules/pos/schema';
 import { computeDocument } from '@/modules/sales/calc';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatRut } from '@/lib/chile/rut';
 import {
   addSerial,
@@ -93,6 +93,7 @@ function printBrowserTicket() {
  * Enter/F9 → cobrar con el teclado → vuelto a la vista y cajón abierto.
  */
 export default function PosTerminal(props: Props) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const hardware = usePosHardware();
@@ -234,8 +235,8 @@ export default function PosTerminal(props: Props) {
   const matches = useMemo(() => searchProducts(products, query), [query, products]);
 
   const computed = useMemo(
-    () => computeDocument(cart.map((line) => ({ ...line, unitPrice: line.netPrice }))),
-    [cart],
+    () => computeDocument(cart.map((line) => ({ ...line, unitPrice: line.netPrice })), taxRateBps),
+    [cart, taxRateBps],
   );
 
   const total = computed.totals.totalAmount;

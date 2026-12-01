@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { markSettlementPaidAction, voidSettlementAction } from '@/modules/inventory/actions/consignment.actions';
 import { settlementPaySchema, settlementVoidSchema } from '@/modules/inventory/schema';
 
@@ -30,6 +30,7 @@ function todayInChile(): string {
 
 /** Registra que la liquidación ya se pagó al seller (el pago en sí se hace fuera: transferencia, efectivo…). */
 export function PaySettlementDialog({ settlement, onClose, onDone }: DialogProps) {
+  const { formatBase: formatCurrency } = useMoney();
   const [paidAt, setPaidAt] = useState(todayInChile);
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');

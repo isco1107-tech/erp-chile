@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Banknote, FileText, Receipt, XCircle } from 'lucide-react';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { describeRange, type RangePresetId } from '@/lib/exports/ranges';
 import {
   SALES_GROUPS,
@@ -30,6 +30,7 @@ function when(date: Date): string {
  * GET): la vista se puede compartir y el botón de Excel descarga exactamente lo que se ve.
  */
 export async function SalesExportPanel({ companyId, read }: { companyId: string; read: ParamReader }) {
+  const { formatCurrency } = await getBaseMoney();
   const today = santiagoDateParts(new Date());
   const filter = readSalesFilter(read, today);
   const { preset } = readRange(read, today);

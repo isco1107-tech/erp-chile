@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getPromissoryNoteAction } from '@/modules/promissory-notes/actions/promissory-notes.actions';
 import { PROMISSORY_NOTE_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '@/modules/promissory-notes/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { formatRut } from '@/lib/chile/rut';
 import { buttonVariants } from '@/components/ui/button';
 import { can, getAuthContext } from '@/lib/auth/guards';
@@ -19,6 +19,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default async function PromissoryNoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { formatCurrency } = await getBaseMoney();
   const { id } = await params;
   const [result, context] = await Promise.all([getPromissoryNoteAction(id), getAuthContext()]);
   if (!result.success) notFound();

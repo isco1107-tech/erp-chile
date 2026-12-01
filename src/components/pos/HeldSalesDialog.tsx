@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { computeDocument } from '@/modules/sales/calc';
 import { countUnits, formatQuantity } from '@/lib/pos/cart';
 import { clockLabel } from '@/lib/retail/live-metrics';
@@ -20,6 +20,7 @@ interface Props {
 
 /** Ventas dejadas a un lado para atender a otro cliente. Una venta en espera no reserva ni descuenta stock. */
 export default function HeldSalesDialog({ open, held, currentHasItems, onResume, onDiscard, onClose }: Props) {
+  const { formatBase: formatCurrency, taxRateBps } = useMoney();
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent className="theme-saas-light max-w-xl">
@@ -34,7 +35,7 @@ export default function HeldSalesDialog({ open, held, currentHasItems, onResume,
         ) : (
           <ul className="space-y-2">
             {held.map((sale) => {
-              const total = computeDocument(sale.lines.map((line) => ({ ...line, unitPrice: line.netPrice }))).totals.totalAmount;
+              const total = computeDocument(sale.lines.map((line) => ({ ...line, unitPrice: line.netPrice })), taxRateBps).totals.totalAmount;
               return (
                 <li key={sale.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
                   <div className="min-w-0">

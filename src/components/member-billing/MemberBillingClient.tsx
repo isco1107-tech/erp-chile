@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { textareaClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { createPersonAction, saveSettingsAction } from '@/modules/member-billing/actions/member-billing.actions';
 import type { BillingOverview, PersonRow } from '@/modules/member-billing/services/member-billing.service';
 import type { ReminderSettings } from '@/lib/member-billing/calc';
@@ -33,6 +33,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
 
 export default function MemberBillingClient({ overview, people, settings, canWrite }: { overview: BillingOverview; people: PersonRow[]; settings: Settings; canWrite: boolean }) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<Filter>('ALL');

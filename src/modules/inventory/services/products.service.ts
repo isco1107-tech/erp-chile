@@ -1,3 +1,4 @@
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { prisma } from '@/lib/prisma';
 import type { Category, Prisma, Product, ProductPackaging } from '@prisma/client';
 import { calculateGrossPrice } from '@/lib/chile/tax';
@@ -211,7 +212,7 @@ export async function createProduct(companyId: string, input: ProductCreateInput
       isTrackable: input.isTrackable ?? true,
       isExempt: input.isExempt ?? false,
       netPrice: input.netPrice,
-      grossPrice: calculateGrossPrice(input.netPrice, input.isExempt ?? false),
+      grossPrice: calculateGrossPrice(input.netPrice, input.isExempt ?? false, await getCompanyTaxRateBps(companyId)),
       minStock: input.minStock ?? 0,
       barcode: input.barcode || undefined,
       scaleCode: scaleCode ?? undefined,
@@ -276,7 +277,7 @@ export async function updateProduct(companyId: string, id: string, input: Produc
     const netPrice = input.netPrice ?? current.netPrice;
     const isExempt = input.isExempt ?? current.isExempt;
     data.netPrice = netPrice;
-    data.grossPrice = calculateGrossPrice(netPrice, isExempt);
+    data.grossPrice = calculateGrossPrice(netPrice, isExempt, await getCompanyTaxRateBps(companyId));
   }
 
   if (input.consignorId === undefined && input.consignmentCommissionBps === undefined) {

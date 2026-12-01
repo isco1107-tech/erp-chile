@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useConfirm } from '@/components/ui/confirm-provider';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { lineDifference, summarizeCount } from '@/lib/inventory/count';
 import { cn } from '@/lib/utils';
 import {
@@ -47,6 +47,7 @@ interface Props {
 }
 
 export default function InventoryCountClient({ count, canWrite, canSeeCosts }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [lines, setLines] = useState<InventoryCountLineView[]>(count.lines);

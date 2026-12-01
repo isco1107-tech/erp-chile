@@ -2,7 +2,7 @@ import { CalendarCheck2 } from 'lucide-react';
 import type { AccountingPeriodStatus } from '@prisma/client';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 import { MONTH_LABELS } from '@/components/accounting/period';
 import { getClosingOverview, type YearMonth } from '@/modules/accounting/services/period-closing.service';
 import { ClosePeriodButton, ReopenPeriodForm } from '@/components/accounting/PeriodClosingActions';
@@ -28,6 +28,7 @@ function formatRate(basisPoints: number): string {
 }
 
 export default async function AccountingClosingPage() {
+  const { formatCurrency } = await getBaseMoney();
   const access = await checkPageAccess('accounting:close_period');
   if (access.denied) return <PageAccessNotice denied={access.denied} />;
   const { plan, rows, pendingF29 } = await getClosingOverview(access.context.companyId);

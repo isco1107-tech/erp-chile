@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { cn } from '@/lib/utils';
 import { createPaymentBatchAction } from '@/modules/treasury/actions/payment-batches.actions';
 import type { PayableOption } from '@/modules/treasury/services/payment-batches.service';
@@ -30,6 +30,7 @@ interface Props {
 }
 
 export default function PaymentBatchForm({ payables, bankAccounts }: Props) {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const [bankAccountId, setBankAccountId] = useState((bankAccounts.find((account) => account.isDefault) ?? bankAccounts[0])?.id ?? '');
   const [paymentDate, setPaymentDate] = useState(todayIso);

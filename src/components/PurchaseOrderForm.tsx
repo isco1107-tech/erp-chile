@@ -11,7 +11,7 @@ import { listContactsAction } from '@/modules/contacts/actions/contacts.actions'
 import { listProductsAction } from '@/modules/inventory/actions/products.actions';
 import type { ProductWithStock } from '@/modules/inventory/services/products.service';
 import { createPurchaseOrderAction } from '@/modules/purchases/actions/purchase-order.actions';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 let keyCounter = 0;
 function newKey(): string {
@@ -29,6 +29,7 @@ interface LineItemDraft {
 }
 
 export default function PurchaseOrderForm() {
+  const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
 
   const [contacts, setContacts] = useState<Contact[]>([]);

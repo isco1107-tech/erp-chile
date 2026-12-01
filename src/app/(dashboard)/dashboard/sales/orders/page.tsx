@@ -6,11 +6,12 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { buttonVariants } from '@/components/ui/button';
 import SalesOrdersClient from '@/components/sales/SalesOrdersClient';
 import { getSalesOrderSummary } from '@/modules/sales/services/sales-orders.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getBaseMoney } from '@/modules/currency/server-money';
 
 export const metadata = { title: 'Notas de venta' };
 
 export default async function SalesOrdersPage() {
+  const { formatCurrency } = await getBaseMoney();
   const context = await getAuthContext();
   const canWrite = can(context, 'sales:write');
   const summary = await getSalesOrderSummary(context.companyId);

@@ -1,7 +1,9 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import type { TooltipContentProps } from 'recharts';
 import { cn } from '@/lib/utils';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 export interface ChartCardProps {
   title: string;
@@ -56,6 +58,7 @@ export function ChartLegendItem({ color, label, value }: { color: string; label:
  * tooltip tal cual.
  */
 export function ChartTooltip({ active, payload, label }: TooltipContentProps) {
+  const { formatBase: formatCurrency } = useMoney();
   if (!active || !payload || payload.length === 0) return null;
 
   return (

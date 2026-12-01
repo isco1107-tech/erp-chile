@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { BASE_CURRENCY, isCurrencyCode, type CurrencyCode } from '@/lib/currency/codes';
-import { applyManualRates, clpTableFromUsdPivot, parseProviderRates } from '@/lib/currency/convert';
+import { isCurrencyCode, type CurrencyCode } from '@/lib/currency/codes';
+import { applyManualRates, parseProviderRates, rateTableFromUsdPivot } from '@/lib/currency/convert';
 
 /**
  * Proveedor público de tipos de cambio (sin llave, ~160 monedas, una
@@ -40,16 +40,18 @@ export async function refreshExchangeRates(fetchImpl: typeof fetch = fetch): Pro
 }
 
 export interface RateBook {
-  /** Pesos por unidad de cada moneda, con las tasas manuales de la empresa ya aplicadas. */
-  clpPerUnit: Record<CurrencyCode, number>;
+  /** Moneda base de la empresa: la tabla está expresada en ella. */
+  base: CurrencyCode;
+  /** Unidades de la moneda base por UNA unidad de cada moneda, con las tasas manuales ya aplicadas. */
+  ratePerUnit: Record<CurrencyCode, number>;
   /** Monedas cuya tasa fijó la empresa a mano. */
   manual: CurrencyCode[];
   /** Última actualización del proveedor; `null` si todavía no se ha leído ninguna. */
   providerUpdatedAt: Date | null;
 }
 
-/** Tipos de cambio vigentes para una empresa: automáticos + los que ella fijó. */
-export async function getRateBook(companyId: string): Promise<RateBook> {
+/** Tipos de cambio vigentes para una empresa, en su moneda base: automáticos + los que ella fijó. */
+export async function getRateBook(companyId: string, base: CurrencyCode): Promise<RateBook> {
   const [snapshots, overrides] = await Promise.all([
     prisma.exchangeRateSnapshot.findMany(),
     prisma.companyExchangeRate.findMany({ where: { companyId } }),
@@ -61,22 +63,23 @@ export async function getRateBook(companyId: string): Promise<RateBook> {
     if (!providerUpdatedAt || row.providerUpdatedAt > providerUpdatedAt) providerUpdatedAt = row.providerUpdatedAt;
   }
   const manual: Record<string, number> = {};
-  for (const row of overrides) manual[row.currency] = row.clpPerUnit;
+  for (const row of overrides) manual[row.currency] = row.ratePerUnit;
   return {
-    clpPerUnit: applyManualRates(clpTableFromUsdPivot(perUsd), manual),
-    manual: Object.keys(manual).filter((code) => manual[code] > 0),
+    base,
+    ratePerUnit: applyManualRates(rateTableFromUsdPivot(perUsd, base), manual, base),
+    manual: Object.keys(manual).filter((code) => manual[code] > 0 && code !== base),
     providerUpdatedAt,
   };
 }
 
-export async function setManualRate(companyId: string, currency: CurrencyCode, clpPerUnit: number): Promise<void> {
-  if (currency === BASE_CURRENCY) throw new Error('El peso chileno es la moneda base: su valor siempre es 1');
+export async function setManualRate(companyId: string, base: CurrencyCode, currency: CurrencyCode, ratePerUnit: number): Promise<void> {
+  if (currency === base) throw new Error('La moneda base de la empresa siempre vale 1');
   if (!isCurrencyCode(currency)) throw new Error('Moneda no reconocida');
-  if (!Number.isFinite(clpPerUnit) || clpPerUnit <= 0) throw new Error('El tipo de cambio debe ser mayor que cero');
+  if (!Number.isFinite(ratePerUnit) || ratePerUnit <= 0) throw new Error('El tipo de cambio debe ser mayor que cero');
   await prisma.companyExchangeRate.upsert({
     where: { companyId_currency: { companyId, currency } },
-    create: { companyId, currency, clpPerUnit },
-    update: { clpPerUnit },
+    create: { companyId, currency, ratePerUnit },
+    update: { ratePerUnit },
   });
 }
 

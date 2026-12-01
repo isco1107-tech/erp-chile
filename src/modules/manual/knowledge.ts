@@ -110,7 +110,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'treasury-banks': 'Cuentas bancarias y conciliación de la cartola con tus cobros y pagos.',
   'treasury-cheques': 'Cartera de cheques recibidos y girados: depositar, cobrar o protestar.',
   'treasury-currency':
-    'Monedas y tipo de cambio: conversor entre las monedas del mundo, tipos de cambio que se actualizan solos cada día (y que puedes fijar a mano) y la moneda en que ves los montos de Tesorería. La contabilidad y los documentos tributarios siguen en pesos chilenos.',
+    'Monedas y tipo de cambio: conversor entre las monedas del mundo, tipos de cambio que se actualizan solos cada día (y que puedes fijar a mano) y la moneda en que ves los montos de Tesorería. Lo guardado y la contabilidad siguen en la moneda base de tu empresa; el SII, el F29 y el RCV solo existen en empresas de Chile.',
   'treasury-payment-batches': 'Nóminas de pago a proveedores: archivo para el banco y registro del pago de cada factura.',
   reports: 'Excel del período con libro de ventas y compras, Kardex valorizado, márgenes y pagos.',
   'reports-f29': 'F29 del mes: IVA débito y crédito, remanente, PPM, retenciones e impuesto determinado.',

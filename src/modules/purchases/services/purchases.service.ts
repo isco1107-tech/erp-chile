@@ -1,3 +1,4 @@
+import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/chile/tax';
@@ -119,7 +120,8 @@ export async function createPurchaseDocument(
         unitPrice: item.unitCost,
         quantity: item.quantity,
         isExempt: item.isExempt,
-      }))
+      })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
@@ -541,7 +543,8 @@ export async function enrichPurchaseDocumentWithItems(
     // humana en vez de dejarlo pasar en silencio, mismo criterio que ya usa
     // el resto del importador para el detalle de productos.
     const { items: computedItems, totals } = computeDocument(
-      items.map((item) => ({ ...item, unitPrice: item.unitCost, quantity: item.quantity, isExempt: item.isExempt }))
+      items.map((item) => ({ ...item, unitPrice: item.unitCost, quantity: item.quantity, isExempt: item.isExempt })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
@@ -644,7 +647,8 @@ export async function updatePurchaseDocument(
         unitPrice: item.unitCost,
         quantity: item.quantity,
         isExempt: item.isExempt,
-      }))
+      })),
+      await getCompanyTaxRateBps(companyId, tx)
     );
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
