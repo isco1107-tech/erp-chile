@@ -68,6 +68,7 @@ const FULL: CompanyFeatureFlags = {
   hasShrinkageLiability: true,
   hasSellerCenter: true,
   hasMessaging: true,
+  hasMemberBilling: true,
 };
 
 const STARTER: CompanyFeatureFlags = { ...DEFAULT_FEATURES };

@@ -144,4 +144,4 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
  *   independientes se administran por empresa en Módulos y menú, solo por
  *   dueños y administradores; no se agregan automáticamente a los planes.
  */
-export const UNPRICED_FEATURES: readonly FeatureKey[] = ['hasDteBilling', 'hasFeeDocuments', 'hasAcademy', 'hasEcommerce', 'hasRetailMetrics', 'hasDeadStock', 'hasRetailHeatmap', 'hasBasketAnalysis', 'hasSmartReorder', 'hasShrinkageLiability', 'hasSellerCenter', 'hasMessaging', 'hasDataAnalytics', 'hasDataScience'];
+export const UNPRICED_FEATURES: readonly FeatureKey[] = ['hasDteBilling', 'hasFeeDocuments', 'hasAcademy', 'hasEcommerce', 'hasRetailMetrics', 'hasDeadStock', 'hasRetailHeatmap', 'hasBasketAnalysis', 'hasSmartReorder', 'hasShrinkageLiability', 'hasSellerCenter', 'hasMessaging', 'hasMemberBilling', 'hasDataAnalytics', 'hasDataScience'];

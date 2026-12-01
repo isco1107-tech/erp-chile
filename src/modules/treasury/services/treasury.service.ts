@@ -12,6 +12,7 @@ import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { startOfMonthSantiago } from '@/lib/chile/timezone';
 import { postPurchasePaymentEntry, postSalesPaymentEntry } from '@/modules/accounting/posting-rules/treasury-posting';
 import { reverseDocumentEntries } from '@/modules/accounting/posting-rules/shared';
+import { resolveOpenBudgetLineId } from '@/modules/budgets/services/budgets.service';
 import type { RegisterPaymentInput } from '../schema';
 
 interface RegisterPaymentData extends RegisterPaymentInput {
@@ -143,6 +144,7 @@ export async function registerPurchasePayment(
     const newPaidAmount = doc.paidAmount + data.amount;
     const paymentStatus: PaymentStatus = newPaidAmount >= doc.totalAmount ? 'PAID' : 'PARTIAL';
     const bankAccountId = await resolveBankAccountId(tx, companyId, data.bankAccountId);
+    const budgetLineId = await resolveOpenBudgetLineId(tx, companyId, data.budgetLineId);
 
     const payment = await tx.payment.create({
       data: {
@@ -150,6 +152,7 @@ export async function registerPurchasePayment(
         type: 'EXPENSE',
         contactId: doc.contactId,
         purchaseDocumentId: doc.id,
+        budgetLineId,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
         paymentDate: data.paymentDate ? new Date(data.paymentDate) : undefined,
@@ -215,6 +218,10 @@ export async function reversePayment(tx: Prisma.TransactionClient, companyId: st
       contactId: payment.contactId,
       salesDocumentId: payment.salesDocumentId,
       purchaseDocumentId: payment.purchaseDocumentId,
+      // La reversa lleva la misma línea de presupuesto: así el gasto real
+      // de esa línea descuenta el pago que quedó sin efecto.
+      budgetLineId: payment.budgetLineId,
+      reversalOfId: payment.id,
       amount: payment.amount,
       paymentMethod: payment.paymentMethod,
       paymentDate: new Date(),

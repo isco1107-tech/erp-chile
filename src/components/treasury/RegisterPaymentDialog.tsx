@@ -6,7 +6,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { registerPurchasePaymentAction, registerSalesPaymentAction } from '@/modules/treasury/actions/treasury.actions';
+import {
+  listBudgetLineOptionsForPaymentsAction,
+  registerPurchasePaymentAction,
+  registerSalesPaymentAction,
+} from '@/modules/treasury/actions/treasury.actions';
 import { listBankAccountsAction } from '@/modules/treasury/actions/banks.actions';
 import { PAYMENT_METHOD_TYPES, PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
 import { formatCurrency } from '@/lib/chile/tax';
@@ -46,6 +50,9 @@ export default function RegisterPaymentDialog({
   // Cuenta bancaria propia (Tesorería → Bancos): deja el movimiento listo para conciliar.
   const [ownAccounts, setOwnAccounts] = useState<{ id: string; name: string; isDefault: boolean }[] | null>(null);
   const [bankAccountId, setBankAccountId] = useState('none');
+  // Línea de presupuesto (solo pagos a proveedor y si la empresa usa Presupuestos).
+  const [budgetLines, setBudgetLines] = useState<{ id: string; label: string }[] | null>(null);
+  const [budgetLineId, setBudgetLineId] = useState('none');
 
   useEffect(() => {
     if (!open || ownAccounts !== null) return;
@@ -59,6 +66,17 @@ export default function RegisterPaymentDialog({
     };
   }, [open, ownAccounts]);
 
+  useEffect(() => {
+    if (!open || kind !== 'purchase' || budgetLines !== null) return;
+    let cancelled = false;
+    void listBudgetLineOptionsForPaymentsAction().then((result) => {
+      if (!cancelled) setBudgetLines(result.success ? result.data : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, kind, budgetLines]);
+
   const usesBank = paymentMethod !== 'EFECTIVO';
 
   const pendingBalance = totalAmount - paidAmount;
@@ -71,6 +89,7 @@ export default function RegisterPaymentDialog({
     setReferenceNumber('');
     setBankAccount('');
     setBankAccountId('none');
+    setBudgetLineId('none');
     setNotes('');
   }
 
@@ -93,6 +112,7 @@ export default function RegisterPaymentDialog({
         referenceNumber: referenceNumber || undefined,
         bankAccount: bankAccount || undefined,
         bankAccountId: usesBank && bankAccountId !== 'none' ? bankAccountId : undefined,
+        budgetLineId: kind === 'purchase' && budgetLineId !== 'none' ? budgetLineId : undefined,
         notes: notes || undefined,
       };
       const result =
@@ -203,6 +223,19 @@ export default function RegisterPaymentDialog({
                   ))}
                 </select>
                 <p className="mt-1 text-xs text-muted-foreground">Así se concilia solo al importar la cartola.</p>
+              </div>
+            )}
+
+            {kind === 'purchase' && budgetLines && budgetLines.length > 0 && (
+              <div>
+                <Label htmlFor="payment-budget-line">Línea de presupuesto</Label>
+                <select id="payment-budget-line" className={selectClass} value={budgetLineId} onChange={(e) => setBudgetLineId(e.target.value)}>
+                  <option value="none">Sin asignar</option>
+                  {budgetLines.map((line) => (
+                    <option key={line.id} value={line.id}>{line.label}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">El pago se suma al gasto real de esa línea en Presupuestos.</p>
               </div>
             )}
 

@@ -69,6 +69,7 @@ const ALL_FEATURES_ON: CompanyFeatureFlags = {
   hasSmartReorder: true,
   hasShrinkageLiability: true,
   hasMessaging: true,
+  hasMemberBilling: true,
   hasSellerCenter: true,
 };
 

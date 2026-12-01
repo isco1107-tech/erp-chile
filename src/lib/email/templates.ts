@@ -2242,3 +2242,111 @@ export function buildSupplierAccountResetEmail(input: SupplierAccountResetEmailI
   ].join('\n');
   return { subject, html, text };
 }
+
+export interface BillingEmailCharge {
+  concept: string;
+  /** "Cuota 2 de 6" o `null`. */
+  installmentLabel: string | null;
+  dueDate: Date;
+  /** Lo que falta por pagar de este cobro (CLP). */
+  pending: number;
+  overdue: boolean;
+}
+
+export interface BillingEmailInput {
+  kind: 'BEFORE' | 'DUE' | 'OVERDUE' | 'STATEMENT';
+  companyName: string;
+  companyRut: string;
+  companyPhone?: string | null;
+  personName: string;
+  charges: BillingEmailCharge[];
+  totalPending: number;
+  paymentInstructions?: string | null;
+}
+
+/**
+ * Recordatorio o estado de cuenta de Socios y Cobros. Mismo formato que los
+ * demás correos de cobranza; los datos de la persona y el texto libre de la
+ * empresa (instrucciones de pago) siempre van escapados.
+ */
+export function buildBillingEmail(input: BillingEmailInput): { subject: string; html: string; text: string } {
+  const n = input.charges.length;
+  const subject =
+    input.kind === 'STATEMENT'
+      ? `Estado de cuenta — ${input.companyName}`
+      : input.kind === 'OVERDUE'
+        ? `Pago atrasado — ${input.companyName}`
+        : input.kind === 'DUE'
+          ? `Tu pago vence hoy — ${input.companyName}`
+          : `Recordatorio: ${n === 1 ? 'tu pago vence pronto' : 'tus pagos vencen pronto'} — ${input.companyName}`;
+  const intro =
+    input.kind === 'STATEMENT'
+      ? 'Este es el detalle de lo que tienes pendiente de pago:'
+      : input.kind === 'OVERDUE'
+        ? 'Tienes pagos atrasados. Te pedimos regularizarlos lo antes posible:'
+        : input.kind === 'DUE'
+          ? 'Te recordamos que hoy vence el siguiente pago:'
+          : 'Te recordamos que se acerca el vencimiento del siguiente pago:';
+
+  const label = (c: BillingEmailCharge) => (c.installmentLabel ? `${c.concept} (${c.installmentLabel})` : c.concept);
+  const rows = input.charges
+    .map(
+      (c) => `<tr>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(label(c))}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;${c.overdue ? 'color:#b91c1c;' : ''}">${escapeHtml(c.dueDate.toLocaleDateString('es-CL', { timeZone: 'UTC' }))}${c.overdue ? ' (vencido)' : ''}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${escapeHtml(formatCurrency(c.pending))}</td>
+      </tr>`
+    )
+    .join('');
+  const instructions = input.paymentInstructions?.trim();
+
+  const html = `<!doctype html>
+<html lang="es">
+<body style="margin:0;padding:0;background:#f4f6f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+        <tr><td style="background:${BRAND};padding:20px 24px;">
+          <p style="margin:0;color:#ffffff;font-size:18px;font-weight:700;">${escapeHtml(input.companyName)}</p>
+          <p style="margin:2px 0 0;color:#cbd5e1;font-size:12px;">RUT ${escapeHtml(input.companyRut)}</p>
+        </td></tr>
+        <tr><td style="padding:24px;color:#1f2933;font-size:15px;line-height:1.6;">
+          <p style="margin:0 0 12px;">Hola <strong>${escapeHtml(input.personName)}</strong>,</p>
+          <p style="margin:0 0 16px;">${escapeHtml(intro)}</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
+            <tr style="background:#f8fafc;">
+              <th style="padding:6px 8px;text-align:left;color:#64748b;">Detalle</th>
+              <th style="padding:6px 8px;text-align:left;color:#64748b;">Vencimiento</th>
+              <th style="padding:6px 8px;text-align:right;color:#64748b;">Falta pagar</th>
+            </tr>
+            ${rows}
+          </table>
+          <p style="margin:16px 0 0;font-size:16px;"><strong>Total pendiente: ${escapeHtml(formatCurrency(input.totalPending))}</strong></p>
+          ${instructions ? `<p style="margin:16px 0 4px;font-weight:600;">Cómo pagar</p><p style="margin:0;white-space:pre-line;">${escapeHtml(instructions)}</p>` : ''}
+          <p style="margin:16px 0 0;">Si ya realizaste el pago, puedes ignorar este mensaje${input.companyPhone ? `. Dudas: ${escapeHtml(input.companyPhone)}` : ''}.</p>
+        </td></tr>
+        <tr><td style="padding:16px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;line-height:1.5;">
+          Mensaje automático enviado por ${escapeHtml(input.companyName)}.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    `${input.companyName} (RUT ${input.companyRut})`,
+    '',
+    `Hola ${input.personName},`,
+    '',
+    intro,
+    ...input.charges.map((c) => `- ${label(c)} — vence ${c.dueDate.toLocaleDateString('es-CL', { timeZone: 'UTC' })}${c.overdue ? ' (vencido)' : ''} — ${formatCurrency(c.pending)}`),
+    '',
+    `Total pendiente: ${formatCurrency(input.totalPending)}`,
+    ...(instructions ? ['', 'Cómo pagar:', instructions] : []),
+    '',
+    'Si ya realizaste el pago, puedes ignorar este mensaje.',
+  ].join('\n');
+
+  return { subject, html, text };
+}

@@ -77,6 +77,7 @@ export function ExpensesClient() {
   const [item, setItem] = useState(EMPTY_ITEM);
   const [reviewNotes, setReviewNotes] = useState('');
   const [reference, setReference] = useState('');
+  const [budgetLineId, setBudgetLineId] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -107,6 +108,7 @@ export function ExpensesClient() {
     setItem(EMPTY_ITEM);
     setReviewNotes('');
     setReference('');
+    setBudgetLineId('');
   }
 
   async function refreshDetail() {
@@ -289,6 +291,11 @@ export function ExpensesClient() {
                 </p>
               )}
               {detail.reimbursementReference && <p className="mt-2 text-xs text-muted-foreground">Reembolso: {detail.reimbursementReference}</p>}
+              {detail.budgetLine && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Cargada al presupuesto: {detail.budgetLine.budget.name} · {detail.budgetLine.category}
+                </p>
+              )}
 
               <div className="mt-4 overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-sm">
@@ -397,6 +404,23 @@ export function ExpensesClient() {
                 <div className="mt-4 space-y-2">
                   <Label htmlFor="reimburse-ref">Referencia del reembolso (N° transferencia, cheque…)</Label>
                   <Input id="reimburse-ref" value={reference} onChange={(e) => setReference(e.target.value)} />
+                  {board.budgetLines.length > 0 && (
+                    <>
+                      <Label htmlFor="reimburse-budget-line">Línea de presupuesto</Label>
+                      <select
+                        id="reimburse-budget-line"
+                        className={nativeSelectClass}
+                        value={budgetLineId}
+                        onChange={(e) => setBudgetLineId(e.target.value)}
+                      >
+                        <option value="">Sin asignar</option>
+                        {board.budgetLines.map((line) => (
+                          <option key={line.id} value={line.id}>{line.label}</option>
+                        ))}
+                      </select>
+                      <p className="text-xs text-muted-foreground">El reembolso se suma al gasto real de esa línea en Presupuestos.</p>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -438,7 +462,7 @@ export function ExpensesClient() {
                 )}
                 {detail.status === 'SUBMITTED' && isMine && <p className="mr-auto text-xs text-muted-foreground">Esperando revisión de otra persona.</p>}
                 {detail.status === 'APPROVED' && board.canReimburse && (
-                  <Button type="button" disabled={busy} onClick={() => void run(() => reimburseExpenseReportAction(detail.id, { reference }), refreshDetail)}>
+                  <Button type="button" disabled={busy} onClick={() => void run(() => reimburseExpenseReportAction(detail.id, { reference, budgetLineId: budgetLineId || undefined }), refreshDetail)}>
                     <CheckCircle2 aria-hidden="true" />
                     Marcar reembolsada
                   </Button>

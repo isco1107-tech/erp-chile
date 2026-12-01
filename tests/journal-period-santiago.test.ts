@@ -16,6 +16,7 @@ function fakeTx(overrides: Partial<Record<string, unknown>> = {}) {
         id: `period-${where.companyId_year_month.year}-${where.companyId_year_month.month}`,
         status: 'OPEN',
       })),
+      findFirst: jest.fn(async () => null),
     },
     account: {
       findMany: jest.fn(async () => [{ id: 'acc-1', code: '1', name: 'Cuenta', isPostable: true, isActive: true }]),

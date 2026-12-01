@@ -20,6 +20,10 @@ const MONTHS = [
 
 const MONTH_ITEMS = Object.fromEntries(MONTHS.map((label, index) => [String(index + 1), label]));
 
+function formatRate(basisPoints: number): string {
+  return `${(basisPoints / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
+}
+
 interface Row {
   label: string;
   value: number;
@@ -108,18 +112,28 @@ export default function F29Client() {
               <Loader2 className="size-4 animate-spin" /> Calculando…
             </p>
           ) : result ? (
-            <div className="divide-y divide-border rounded-xl border border-border">
-              {rows.map((row) => (
-                <div key={row.label} className="flex items-center justify-between px-4 py-3">
-                  <span className={row.emphasis ? 'text-sm font-semibold text-foreground' : 'text-sm text-muted-foreground'}>
-                    {row.label}
-                    {row.glossary && <InfoTooltip text={row.glossary} />}
-                  </span>
-                  <span className={row.emphasis ? 'text-base font-semibold text-foreground' : 'text-sm text-foreground'}>
-                    {formatCurrency(row.value)}
-                  </span>
-                </div>
-              ))}
+            <div className="space-y-3">
+              <p
+                role="status"
+                className={result.frozenAt ? 'rounded-lg bg-success-soft px-3 py-2 text-sm text-success' : 'text-xs text-muted-foreground'}
+              >
+                {result.frozenAt
+                  ? `Mes cerrado: cifras congeladas al cierre, con PPM de ${formatRate(result.ppmRateBasisPoints)}. Para recalcularlo hay que reabrir el mes en Contabilidad → Cierre de mes.`
+                  : `Calculado ahora con PPM de ${formatRate(result.ppmRateBasisPoints)}.`}
+              </p>
+              <div className="divide-y divide-border rounded-xl border border-border">
+                {rows.map((row) => (
+                  <div key={row.label} className="flex items-center justify-between px-4 py-3">
+                    <span className={row.emphasis ? 'text-sm font-semibold text-foreground' : 'text-sm text-muted-foreground'}>
+                      {row.label}
+                      {row.glossary && <InfoTooltip text={row.glossary} />}
+                    </span>
+                    <span className={row.emphasis ? 'text-base font-semibold text-foreground' : 'text-sm text-foreground'}>
+                      {formatCurrency(row.value)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No se pudo calcular el período seleccionado.</p>

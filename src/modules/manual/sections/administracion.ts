@@ -64,7 +64,7 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
     chapter: 'Contabilidad',
     title: 'Contabilidad',
     summary:
-      'Asientos automáticos desde ventas, compras, pagos, inventario y cierres de caja, con Libro Diario, Libro Mayor, Balance de Comprobación, Cuadraturas y Estados Financieros. No necesitas digitar asientos: se generan solos.',
+      'Asientos automáticos desde ventas, compras, pagos, inventario y cierres de caja, con Libro Diario, Libro Mayor, Balance de Comprobación, Cuadraturas, Cierre de mes y Estados Financieros. No necesitas digitar asientos: se generan solos.',
     route: '/dashboard/financial-statements',
     topics: [
       {
@@ -124,6 +124,20 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'Ve a Contabilidad → Cuadraturas: compara cada saldo del mayor (existencias, clientes, proveedores, IVA, caja) con su fuente operativa.',
           'Si todo cuadra lo dice en verde. Si alguna no cuadra, hay un error real en uno de los dos lados: revisa los asientos del período en el Libro Diario.',
           'Incluye el F29 del período, con enlace al formulario completo.',
+        ],
+      },
+      {
+        id: 'cierre-de-mes',
+        title: 'Cerrar el mes contable',
+        permission: 'accounting:close_period',
+        route: '/dashboard/accounting/closing',
+        steps: [
+          'Ve a Contabilidad → Cierre de mes. Arriba aparece el próximo mes por cerrar con el F29 que va a quedar congelado y la tasa de PPM con que se calcula.',
+          'Presiona "Cerrar" con el nombre del mes y confirma. Desde ese momento ninguna venta, compra, pago ni asiento puede quedar fechado en ese mes: el sistema lo rechaza.',
+          'El F29 del mes queda congelado: aunque después cambies la tasa de PPM en Perfil de Empresa, ese mes ya no se recalcula.',
+          'Los meses se cierran en orden, del más antiguo al más reciente, y nunca el mes en curso.',
+          'Si hay que corregir algo, presiona "Reabrir" en el último mes cerrado y escribe el motivo (queda en la bitácora). Al reabrirlo, su F29 vuelve a calcularse con los documentos y la tasa de ese momento.',
+          'Lo pueden hacer el Dueño y el Contador (permiso "Cerrar y reabrir períodos contables").',
         ],
       },
     ],

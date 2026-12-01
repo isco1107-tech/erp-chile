@@ -198,7 +198,9 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         title: 'Seguir el avance',
         steps: [
           'Cada línea muestra planificado, real, desviación y avance. Arriba ves los totales.',
-          'La columna Real suma los pagos de Tesorería asociados a cada línea. Una desviación positiva significa que se gastó más de lo planificado.',
+          'Para que un gasto cuente, al pagar una factura de proveedor elige su "Línea de presupuesto" en "Registrar Pago a Proveedor", y al marcar una rendición como reembolsada elige su línea en "Línea de presupuesto".',
+          'La columna Real suma esos pagos y rendiciones (con cuántos movimientos lleva) y Ejecutado muestra el porcentaje gastado. Un pago reversado (cheque protestado o anulado) se descuenta solo. Una desviación positiva significa que se gastó más de lo planificado.',
+          'Abajo, "Gastos del período sin línea" lista los pagos a proveedor (también los de nóminas y cheques), de honorarios y las rendiciones reembolsadas dentro de las fechas del presupuesto que no tienen línea: elige la línea y presiona "Cargar". Un pago se carga junto con sus reversas.',
         ],
       },
     ],
@@ -226,7 +228,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         title: 'Aprobar y reembolsar',
         steps: [
           'Quien aprueba (permiso de aprobar rendiciones) abre la rendición y usa "Aprobar" o "Rechazar" (el comentario es obligatorio si rechazas).',
-          'Finanzas abre las aprobadas y usa "Marcar reembolsada" con la referencia del reembolso (N° de transferencia o cheque).',
+          'Finanzas abre las aprobadas y usa "Marcar reembolsada" con la referencia del reembolso (N° de transferencia o cheque). Si la empresa usa Presupuestos, elige también la "Línea de presupuesto" a la que se carga.',
           'Arriba ves lo que espera aprobación, lo aprobado por reembolsar y lo reembolsado este mes, y el gasto por categoría de los últimos 90 días.',
         ],
       },
@@ -349,6 +351,61 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         steps: [
           'El sistema envía un recordatorio por correo cuando una cuota vence y sigue impaga.',
           'Si definiste multa por atraso, se aplica sola sobre las cuotas vencidas y se ve en la columna "Multa aplicada".',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'socios-cobros',
+    key: 'hasMemberBilling',
+    permission: 'memberbilling:read',
+    chapter: 'Finanzas',
+    title: 'Socios y cobros',
+    summary: 'Anota personas (socios, alumnos, arrendatarios), cóbrales mensualidades o cuotas, registra sus pagos y envíales recordatorios y su estado de cuenta por correo.',
+    route: '/dashboard/member-billing',
+    screenshot: null,
+    topics: [
+      {
+        id: 'anotar-persona',
+        title: 'Anotar una persona',
+        permission: 'memberbilling:write',
+        steps: [
+          'Ve a Finanzas → Socios y Cobros y haz clic en "Anotar persona".',
+          'Escribe el nombre. El RUT es opcional (si lo pones, se valida y no puede repetirse). Sin correo, la persona no recibe recordatorios automáticos.',
+          'Guarda: se abre su ficha para crearle cobros. Para dejar de cobrarle usa "Dar de baja": se conserva todo el historial.',
+        ],
+      },
+      {
+        id: 'mensualidad-cuotas',
+        title: 'Crear una mensualidad, un plan de cuotas o un cobro único',
+        permission: 'memberbilling:write',
+        steps: [
+          'En la ficha de la persona elige "Nueva mensualidad", "Plan de cuotas" o "Cobro único".',
+          'Mensualidad: monto y primer vencimiento; vence el mismo día de cada mes, sin fin salvo que pongas un último vencimiento, y cada mes se genera sola su cobro. Puedes pausarla o reanudarla.',
+          'Plan de cuotas: total y número de cuotas; se reparte sin perder pesos y vence una por mes.',
+          'Cobro único: un concepto, un monto y una fecha.',
+        ],
+      },
+      {
+        id: 'registrar-pago-socios',
+        title: 'Registrar un pago o abono',
+        permission: 'memberbilling:write',
+        steps: [
+          'En la tabla de Cobros usa "Registrar pago" en el cobro correspondiente.',
+          'Indica monto (puede ser un abono), fecha, medio y una nota opcional, y guarda con "Guardar pago".',
+          'No se puede pagar más de lo que falta. Un cobro sin pagos se puede "Anular"; con pagos se conserva.',
+        ],
+        tip: 'Este módulo es control de cobranza: no emite boletas ni facturas ni genera asientos contables.',
+      },
+      {
+        id: 'recordatorios-socios',
+        title: 'Recordatorios y estado de cuenta',
+        permission: 'memberbilling:write',
+        steps: [
+          'En "Recordatorios" defines desde cuántos días antes avisar, si avisar el día del vencimiento, cada cuántos días repetir el aviso de atraso y cuántas veces como máximo.',
+          'En "Cómo pagar" escribes los datos de transferencia: van al pie de cada correo.',
+          'Una vez al día el sistema envía un solo correo por persona con lo que le toca; cada aviso sale una sola vez.',
+          'En la ficha, "Enviar estado de cuenta" manda al instante todo lo que la persona tiene pendiente.',
         ],
       },
     ],
