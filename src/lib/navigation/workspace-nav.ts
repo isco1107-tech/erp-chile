@@ -383,6 +383,9 @@ export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAc
         { id: 'accounting-reconciliation', href: '/dashboard/accounting/reconciliation', label: 'Cuadraturas', icon: 'reconciliation', keywords: ['conciliacion', 'cuadrar', 'control'] }
       );
     }
+    if (allow('accounting:close_period')) {
+      contabilidad.push({ id: 'accounting-closing', href: '/dashboard/accounting/closing', label: 'Cierre de mes', icon: 'reconciliation', keywords: ['cierre contable', 'cerrar periodo', 'cerrar mes', 'reabrir', 'f29 congelado'] });
+    }
     push('Contabilidad', contabilidad);
   }
 
