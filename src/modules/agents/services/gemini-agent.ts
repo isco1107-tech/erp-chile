@@ -5,6 +5,7 @@ import { GoogleGenAI, type Content, type FunctionDeclaration, type Part } from '
 import { captureException, captureMessage } from '@/lib/observability';
 
 import { resolveAgentModel, resolveExtraLlmTarget, resolveNvidiaTarget, type AgentModelTier, type NvidiaTarget } from './model-tiers';
+import { fetchNvidiaCatalog, rankGeminiTextModels, rankNvidiaChatModels } from './model-catalog';
 import { generateNvidiaText, generateNvidiaWithTools, isNvidiaModelRetired, markIfModelRetired } from './nvidia-agent';
 
 /**
@@ -102,6 +103,100 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Auto-recuperación de modelos retirados. Google también da de baja IDs
+ * (404 NOT_FOUND): se consulta el catálogo, se elige el `flash` vigente más
+ * nuevo y se recuerda en esta instancia para no volver a pisar el caído.
+ */
+const geminiReplacements = new Map<string, string>();
+
+function activeGeminiModel(model: string): string {
+  return geminiReplacements.get(model) ?? model;
+}
+
+function isGeminiModelGone(error: unknown): boolean {
+  const status = (error as { status?: number; code?: number })?.status ?? (error as { code?: number })?.code;
+  if (status === 404) return true;
+  const message = error instanceof Error ? error.message : '';
+  return status === 400 && /no longer available|not found|retired|deprecated/i.test(message);
+}
+
+async function discoverGeminiReplacement(dead: string): Promise<string | null> {
+  try {
+    const entries: Array<{ name?: string | null; supportedActions?: string[] | null }> = [];
+    const pager = await getClient().models.list({ config: { pageSize: 100 } });
+    for await (const model of pager) entries.push({ name: model.name, supportedActions: model.supportedActions });
+    return rankGeminiTextModels(entries, new Set([dead]))[0] ?? null;
+  } catch (error) {
+    captureException(error, { module: 'agents', extra: { provider: 'gemini', call: 'list-models', dead } });
+    return null;
+  }
+}
+
+async function withGeminiModelRecovery<T>(model: string, run: (model: string) => Promise<T>): Promise<T> {
+  const current = activeGeminiModel(model);
+  try {
+    return await run(current);
+  } catch (error) {
+    if (!isGeminiModelGone(error)) throw error;
+    const replacement = await discoverGeminiReplacement(current);
+    if (!replacement) throw error;
+    geminiReplacements.set(model, replacement);
+    captureMessage(
+      `Gemini retiró el modelo ${current}: se usa ${replacement} automáticamente. Define GEMINI_MODEL_* con un modelo vigente para dejarlo fijo.`,
+      'warn',
+      { module: 'agents', extra: { provider: 'gemini', dead: current, replacement } }
+    );
+    return run(replacement);
+  }
+}
+
+/**
+ * Prueba un modelo de NVIDIA y, si fue retirado (404/410), el catálogo del
+ * proveedor aporta el siguiente mejor (hasta 3 en total). Devuelve `null` si
+ * ninguno respondió: el caller sigue con Gemini. El que funcionó se recuerda
+ * para las próximas llamadas de esta instancia.
+ */
+const nvidiaReplacements = new Map<string, string>();
+const MAX_NVIDIA_MODELS_TRIED = 3;
+
+async function nextNvidiaTarget(target: NvidiaTarget, tried: Set<string>): Promise<NvidiaTarget | null> {
+  // Un proveedor adicional (`url` propia) tiene otro catálogo: no se adivina.
+  if (target.url) return null;
+  const ids = await fetchNvidiaCatalog(target.apiKey);
+  const exclude = new Set([...tried].filter(Boolean));
+  for (const id of rankNvidiaChatModels(ids, exclude)) {
+    if (!isNvidiaModelRetired(id)) return { ...target, model: id };
+  }
+  return null;
+}
+
+async function runWithNvidia<T>(
+  target: NvidiaTarget,
+  call: 'text' | 'tools',
+  run: (target: NvidiaTarget) => Promise<T>
+): Promise<{ value: T; model: string } | null> {
+  const remembered = nvidiaReplacements.get(target.model);
+  let current: NvidiaTarget | null = remembered && !isNvidiaModelRetired(remembered) ? { ...target, model: remembered } : target;
+  const tried = new Set<string>([target.model]);
+  for (let attempt = 0; attempt < MAX_NVIDIA_MODELS_TRIED && current; attempt++) {
+    tried.add(current.model);
+    if (!isNvidiaModelRetired(current.model)) {
+      try {
+        const value = await run(current);
+        if (current.model !== target.model) nvidiaReplacements.set(target.model, current.model);
+        return { value, model: current.model };
+      } catch (error) {
+        reportNvidiaFallback(error, current, call);
+        // Un error que no es "el modelo ya no existe" (cuota, timeout) no se arregla cambiando de modelo.
+        if (!isNvidiaModelRetired(current.model)) return null;
+      }
+    }
+    current = await nextNvidiaTarget(target, tried);
+  }
+  return null;
+}
+
 interface GenerateContentRequest {
   model: string;
   contents: Array<{ role: string; parts: Array<{ text: string }> }>;
@@ -115,7 +210,9 @@ interface GenerateContentRequest {
 
 async function callWithRetry(request: GenerateContentRequest): Promise<string | undefined> {
   const client = getClient();
-  const response = await withRetry(() => client.models.generateContent(request));
+  const response = await withGeminiModelRecovery(request.model, (model) =>
+    withRetry(() => client.models.generateContent({ ...request, model }))
+  );
   return response.text;
 }
 
@@ -148,16 +245,15 @@ export async function generateAgentText(
   // administrador): Gemini queda de respaldo y solo gasta su cuota si ambos fallan.
   const targets = [resolveNvidiaTarget(tier), options?.extraProvider ? resolveExtraLlmTarget() : null];
   for (const target of targets) {
-    if (!target || isNvidiaModelRetired(target.model)) continue;
-    try {
-      return await generateNvidiaText(
-        options?.maxOutputTokens ? { ...target, maxTokens: options.maxOutputTokens } : target,
+    if (!target) continue;
+    const result = await runWithNvidia(target, 'text', (candidate) =>
+      generateNvidiaText(
+        options?.maxOutputTokens ? { ...candidate, maxTokens: options.maxOutputTokens } : candidate,
         systemPrompt,
         userPrompt
-      );
-    } catch (error) {
-      reportNvidiaFallback(error, target, 'text');
-    }
+      )
+    );
+    if (result) return result.value;
   }
 
   const text = await callWithRetry({
@@ -220,12 +316,14 @@ export async function generateGroundedText(
   tier: AgentModelTier = 'standard'
 ): Promise<{ text: string; sources: string[] }> {
   const client = getClient();
-  const response = await withRetry(() =>
-    client.models.generateContent({
-      model: resolveAgentModel(tier),
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      config: { systemInstruction: systemPrompt, tools: [{ googleSearch: {} }] },
-    })
+  const response = await withGeminiModelRecovery(resolveAgentModel(tier), (model) =>
+    withRetry(() =>
+      client.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        config: { systemInstruction: systemPrompt, tools: [{ googleSearch: {} }] },
+      })
+    )
   );
   const text = response.text?.trim();
   if (!text) throw new Error('El modelo no devolvió una respuesta');
@@ -254,12 +352,11 @@ export async function generateAgentWithTools(
   tier: AgentModelTier = 'standard'
 ): Promise<string> {
   const nvidia = resolveNvidiaTarget(tier);
-  if (nvidia && !isNvidiaModelRetired(nvidia.model)) {
-    try {
-      return await generateNvidiaWithTools(nvidia, systemPrompt, initialContents, tools, executors, MAX_TOOL_ITERATIONS);
-    } catch (error) {
-      reportNvidiaFallback(error, nvidia, 'tools');
-    }
+  if (nvidia) {
+    const result = await runWithNvidia(nvidia, 'tools', (candidate) =>
+      generateNvidiaWithTools(candidate, systemPrompt, initialContents, tools, executors, MAX_TOOL_ITERATIONS)
+    );
+    if (result) return result.value;
   }
 
   const client = getClient();
@@ -273,20 +370,22 @@ export async function generateAgentWithTools(
     // Manual y el cron de agentes CEO/CFO/COO de TODAS las empresas) tumbaba
     // la respuesta de inmediato en vez de reintentar. Con `withRetry` (hasta
     // 4 reintentos con backoff exponencial) absorbe ráfagas normales de uso.
-    const response = await withRetry(() =>
-      client.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt,
-          // Solo se manda `tools` cuando hay funciones reales que ofrecer — el
-          // asistente del Manual de Usuario reusa esta función únicamente por
-          // el soporte de historial multi-turno (`initialContents`), sin
-          // ninguna tool, y no vale la pena arriesgarse a que la API rechace
-          // `functionDeclarations: []` como config inválida.
-          ...(tools.length > 0 ? { tools: [{ functionDeclarations: tools }] } : {}),
-        },
-      })
+    const response = await withGeminiModelRecovery(model, (activeModel) =>
+      withRetry(() =>
+        client.models.generateContent({
+          model: activeModel,
+          contents,
+          config: {
+            systemInstruction: systemPrompt,
+            // Solo se manda `tools` cuando hay funciones reales que ofrecer — el
+            // asistente del Manual de Usuario reusa esta función únicamente por
+            // el soporte de historial multi-turno (`initialContents`), sin
+            // ninguna tool, y no vale la pena arriesgarse a que la API rechace
+            // `functionDeclarations: []` como config inválida.
+            ...(tools.length > 0 ? { tools: [{ functionDeclarations: tools }] } : {}),
+          },
+        })
+      )
     );
 
     const calls = response.functionCalls;
@@ -318,4 +417,43 @@ export async function generateAgentWithTools(
   }
 
   throw new Error('El copiloto no pudo terminar de responder tras varias consultas a los datos — intenta reformular la pregunta');
+}
+
+export interface ModelProbe {
+  configured: boolean;
+  ok: boolean;
+  model?: string;
+}
+
+/**
+ * Prueba real (una llamada mínima) de cada proveedor del nivel `reasoning`,
+ * el del Asistente. Pasa por las mismas rutas de auto-recuperación: si un
+ * modelo fue retirado, la sonda ya deja elegido el reemplazo y lo informa.
+ * La usa el cron diario `/api/agents/models-health/cron`.
+ */
+export async function probeAgentModels(): Promise<{ nvidia: ModelProbe; gemini: ModelProbe }> {
+  const nvidiaTarget = resolveNvidiaTarget('reasoning');
+  let nvidia: ModelProbe = { configured: false, ok: false };
+  if (nvidiaTarget) {
+    const result = await runWithNvidia(nvidiaTarget, 'text', (candidate) =>
+      generateNvidiaText({ ...candidate, maxTokens: 768 }, 'Responde solo: OK', 'OK')
+    );
+    nvidia = { configured: true, ok: result !== null, model: result?.model ?? nvidiaTarget.model };
+  }
+
+  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY);
+  let gemini: ModelProbe = { configured: geminiConfigured, ok: false };
+  if (geminiConfigured) {
+    const configuredModel = resolveAgentModel('reasoning');
+    try {
+      await withGeminiModelRecovery(configuredModel, (model) =>
+        withRetry(() => getClient().models.generateContent({ model, contents: 'Responde solo: OK', config: { maxOutputTokens: 16 } }))
+      );
+      gemini = { configured: true, ok: true, model: activeGeminiModel(configuredModel) };
+    } catch (error) {
+      captureException(error, { module: 'agents', extra: { provider: 'gemini', call: 'probe', model: activeGeminiModel(configuredModel) } });
+      gemini = { configured: true, ok: false, model: activeGeminiModel(configuredModel) };
+    }
+  }
+  return { nvidia, gemini };
 }

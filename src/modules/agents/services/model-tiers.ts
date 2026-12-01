@@ -39,7 +39,7 @@ export function resolveAgentModel(
  * cuando no se define `NVIDIA_MODEL_REASONING`. Los IDs del catálogo cambian:
  * confirmar el vigente con `GET https://integrate.api.nvidia.com/v1/models`.
  */
-export const DEFAULT_NVIDIA_REASONING_MODEL = 'deepseek-ai/deepseek-v4-pro';
+export const DEFAULT_NVIDIA_REASONING_MODEL = 'mistralai/mistral-large-4-1t-a52b';
 
 export interface NvidiaTarget {
   apiKey: string;
