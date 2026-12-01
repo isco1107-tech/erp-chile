@@ -1,3 +1,4 @@
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, getAppUrl } from '@/lib/email/mailer';
 import { buildMonthlyClosingEmail } from '@/lib/email/templates';
@@ -48,6 +49,7 @@ export async function runMonthlyClosingCron(): Promise<{ processedCompanies: num
       });
 
       const email = buildMonthlyClosingEmail({
+        baseCurrency: await getCompanyBaseCurrency(company.id),
         companyName: company.businessName,
         year,
         month,

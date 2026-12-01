@@ -18,7 +18,7 @@ const DAY = (d: number) => new Date(2026, 7, d);
 
 function dataset(): ReportDataset {
   return {
-    empresa: { razonSocial: 'Comercial Prueba SpA', rut: '76.543.210-K' },
+    empresa: { razonSocial: 'Comercial Prueba SpA', rut: '76.543.210-K', baseCurrency: 'CLP', taxName: 'IVA', isChile: true },
     rango: { from: DAY(1), to: DAY(31) },
     generadoEn: DAY(17),
     productos: [
@@ -302,5 +302,55 @@ describe('Panel — los valores resueltos cuadran con el dataset', () => {
     const col = columnOf('Inventario', 'Bajo mínimo');
     expect(ws.getCell(`${col}2`).value).toBe(false);
     expect(ws.getCell(`${col}3`).value).toBe(true);
+  });
+});
+
+describe('Libro Excel — empresa fuera de Chile con moneda base de dos decimales', () => {
+  let usd: ExcelJS.Workbook;
+  let usdPanel: ExcelJS.Worksheet;
+
+  beforeAll(async () => {
+    // Los montos del dataset están en centavos: 100.000 centavos = 1.000,00 dólares.
+    const buffer = await buildWorkbook({ ...dataset(), empresa: { razonSocial: 'Acme Inc', rut: 'EIN 12-3456789', baseCurrency: 'USD', taxName: 'VAT', isChile: false } });
+    usd = new ExcelJS.Workbook();
+    await usd.xlsx.load(buffer as unknown as ArrayBuffer);
+    usdPanel = usd.getWorksheet('Panel')!;
+  });
+
+  function value(label: string): number | null {
+    for (let r = 1; r <= usdPanel.rowCount; r++) {
+      if (usdPanel.getCell(`A${r}`).value === label) {
+        const v = usdPanel.getCell(`D${r}`).value;
+        return typeof v === 'number' ? v : null;
+      }
+    }
+    return null;
+  }
+
+  it('escribe los montos en dólares (unidad mayor), no en centavos', () => {
+    expect(value('Ventas netas (emitidas)')).toBe(1500);
+    expect(value('Ventas exentas')).toBe(100);
+    expect(value('Margen bruto')).toBe(600);
+    const ventas = usd.getWorksheet('Ventas')!;
+    const header = ventas.getRow(1);
+    let netoCol = 0;
+    for (let c = 1; c <= header.cellCount; c++) if (header.getCell(c).value === 'Neto') netoCol = c;
+    expect(ventas.getRow(2).getCell(netoCol).value).toBe(1000);
+    expect(ventas.getColumn(netoCol).numFmt).toBe('#,##0.00');
+  });
+
+  it('usa el nombre del impuesto de la empresa y no muestra el PPM del SII', () => {
+    expect(value('VAT débito fiscal (ventas)')).toBe(285);
+    expect(value('VAT a pagar / (a favor)')).toBe(133);
+    expect(value('PPM estimado del período')).toBeNull();
+  });
+
+  it('el libro de una empresa en pesos no se contamina con la escala anterior', async () => {
+    const pesos = new ExcelJS.Workbook();
+    await pesos.xlsx.load((await buildWorkbook(dataset())) as unknown as ArrayBuffer);
+    const sheet = pesos.getWorksheet('Panel')!;
+    let found: unknown = null;
+    for (let r = 1; r <= sheet.rowCount; r++) if (sheet.getCell(`A${r}`).value === 'Ventas netas (emitidas)') found = sheet.getCell(`D${r}`).value;
+    expect(found).toBe(150000);
   });
 });

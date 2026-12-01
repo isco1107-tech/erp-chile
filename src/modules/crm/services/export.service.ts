@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -6,7 +8,6 @@ import { DEAL_TYPE_LABELS, PRIORITY_LABELS, STAGE_LABELS, type PipelineFilters }
 import { listAllOpportunities } from './crm.service';
 
 const BRAND = 'FF12161F';
-const CLP_FORMAT = '"$"#,##0';
 
 /**
  * Embudo comercial a Excel (todas las oportunidades que calzan con los
@@ -73,7 +74,7 @@ export async function buildOpportunitiesWorkbook(companyId: string, filters: Pip
     });
   }
 
-  for (const key of ['amount', 'barter', 'weighted']) ws.getColumn(key).numFmt = CLP_FORMAT;
+  applyMoneyColumns(ws, ['amount', 'barter', 'weighted'], (await getCompanyMoneySettings(companyId)).baseCurrency);
   ws.getColumn('probability').numFmt = '0%';
   if (opportunities.length > 0) {
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } };

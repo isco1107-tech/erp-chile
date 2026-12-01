@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -7,7 +9,6 @@ import { listShrinkage, type ShrinkageFilter } from './shrinkage.service';
 
 const BRAND = 'FF12161F';
 const QTY = '#,##0.###';
-const CLP = '#,##0';
 
 /** Pérdidas de UNA bodega con su responsable, para la liquidación. Valores como datos, nunca fórmulas. */
 export async function buildShrinkageWorkbook(
@@ -61,7 +62,7 @@ export async function buildShrinkageWorkbook(
     });
   }
   ws.getColumn('quantity').numFmt = QTY;
-  if (options.includeCosts) ws.getColumn('cost').numFmt = CLP;
+  if (options.includeCosts) applyMoneyColumns(ws, ['cost'], (await getCompanyMoneySettings(companyId)).baseCurrency);
 
   ws.addRow({});
   const totals = [

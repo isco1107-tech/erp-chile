@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -5,7 +7,6 @@ import { LOG_KIND_LABELS, listMovementLog, summarizeOutflows, type MovementLogFi
 
 const BRAND = 'FF12161F';
 const QTY = '#,##0.###';
-const CLP = '#,##0';
 
 /** Tope de filas de un archivo: un registro más largo se acota con las fechas. */
 export const MAX_EXPORT_ROWS = 10_000;
@@ -82,7 +83,8 @@ export async function buildMovementLogWorkbook(companyId: string, warehouseName:
   }
   ws.getColumn('quantity').numFmt = QTY;
   ws.getColumn('after').numFmt = QTY;
-  if (options.includeCosts) ws.getColumn('cost').numFmt = CLP;
+  const { baseCurrency } = await getCompanyMoneySettings(companyId);
+  if (options.includeCosts) applyMoneyColumns(ws, ['cost'], baseCurrency);
 
   const summary = await summarizeOutflows(companyId, filter, { includeCosts: options.includeCosts });
   const sheet = wb.addWorksheet('Salidas por motivo', { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -97,7 +99,7 @@ export async function buildMovementLogWorkbook(companyId: string, warehouseName:
   sheetHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND } };
   for (const row of summary) sheet.addRow({ reason: row.reasonLabel, movements: row.movements, units: row.units, cost: row.totalCost ?? undefined });
   sheet.getColumn('units').numFmt = QTY;
-  if (options.includeCosts) sheet.getColumn('cost').numFmt = CLP;
+  if (options.includeCosts) applyMoneyColumns(sheet, ['cost'], baseCurrency);
   sheet.addRow({});
   const note = sheet.addRow({ reason: `${warehouseName} · ${LOG_KIND_LABELS[filter.kind ?? 'ALL']}${filter.from ? ` · desde ${filter.from}` : ''}${filter.to ? ` · hasta ${filter.to}` : ''}` });
   note.font = { italic: true, color: { argb: 'FF666666' } };

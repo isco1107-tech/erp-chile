@@ -1,3 +1,4 @@
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import type {
@@ -177,6 +178,7 @@ export async function notifySponsorTierChanged(
     const portalToken = await getOrCreatePortalToken(companyId, contractId);
     const contact = pageantContact(contract.project);
     const email = buildSponsorTierChangedEmail({
+      baseCurrency: await getCompanyBaseCurrency(companyId),
       contactName: contract.contact.nombreFantasia ?? contract.contact.razonSocial,
       projectName: contract.project.name,
       companyName: contract.company.businessName,
@@ -330,6 +332,7 @@ export async function updateSponsorshipPayment(
       to: contract.contact.email,
       companyId,
       ...buildSponsorshipPaymentConfirmationEmail({
+        baseCurrency: await getCompanyBaseCurrency(companyId),
         contactName: contract.contact.razonSocial,
         projectName: contract.project.name,
         companyName: company?.businessName ?? '',

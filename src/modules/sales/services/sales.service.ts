@@ -1,3 +1,4 @@
+import { baseMoneyFormatter } from '@/modules/currency/company-money';
 import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import { getRateBook } from '@/modules/currency/services/rates.service';
 import { foreignMinorToBaseMinor } from '@/lib/currency/amounts';
@@ -6,7 +7,6 @@ import { normalizeSerial } from '@/lib/inventory/traceability';
 import { lotsFromAllocations } from '@/lib/inventory/lots';
 import { releaseSoldSerialsTx, sellSerialsTx } from '@/modules/inventory/services/serial-flow.service';
 import { prisma } from '@/lib/prisma';
-import { formatCurrency } from '@/lib/chile/tax';
 import type {
   Company,
   Contact,
@@ -138,6 +138,7 @@ export async function createSalesDocument(
     // empresa (el navegador nunca fija el tipo de cambio). Todo lo demás —
     // IVA, totales, stock, asientos, DTE— sigue trabajando en la moneda base.
     const { baseCurrency, taxRateBps } = await getCompanyMoneySettings(companyId, tx);
+    const formatMoneyBase = baseMoneyFormatter(baseCurrency);
     let docCurrency: string | null = null;
     let docRate: number | null = null;
     if (input.currency && input.currency !== baseCurrency) {
@@ -202,7 +203,7 @@ export async function createSalesDocument(
       if (exceedsCreditLimit({ creditLimit: contact.creditLimit, outstandingBalance: outstanding, documentTotal: totalAmount })) {
         const projected = outstanding + totalAmount;
         throw new Error(
-          `Venta rechazada: supera el límite de crédito del cliente. Deuda actual ${formatCurrency(outstanding)} + esta venta ${formatCurrency(totalAmount)} = ${formatCurrency(projected)}, límite ${formatCurrency(contact.creditLimit ?? 0)}`
+          `Venta rechazada: supera el límite de crédito del cliente. Deuda actual ${formatMoneyBase(outstanding)} + esta venta ${formatMoneyBase(totalAmount)} = ${formatMoneyBase(projected)}, límite ${formatMoneyBase(contact.creditLimit ?? 0)}`
         );
       }
     }
@@ -328,7 +329,7 @@ export async function createSalesDocument(
       if (totalAfterThisNote > creditableCeiling) {
         const remaining = Math.max(0, creditableCeiling - totalPreviouslyCredited);
         throw new Error(
-          `Esta Nota de Crédito de ${formatCurrency(totalAmount)} supera lo que queda por acreditar del documento original: ya se emitieron ${formatCurrency(totalPreviouslyCredited)} en notas de crédito previas sobre un total de ${formatCurrency(creditableCeiling)} (original ${formatCurrency(referencedDocument.totalAmount)} + notas de débito ${formatCurrency(totalDebited)}; quedan ${formatCurrency(remaining)} disponibles)`
+          `Esta Nota de Crédito de ${formatMoneyBase(totalAmount)} supera lo que queda por acreditar del documento original: ya se emitieron ${formatMoneyBase(totalPreviouslyCredited)} en notas de crédito previas sobre un total de ${formatMoneyBase(creditableCeiling)} (original ${formatMoneyBase(referencedDocument.totalAmount)} + notas de débito ${formatMoneyBase(totalDebited)}; quedan ${formatMoneyBase(remaining)} disponibles)`
         );
       }
     }

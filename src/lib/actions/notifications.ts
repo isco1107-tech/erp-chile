@@ -1,9 +1,9 @@
 'use server';
 
+import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
 import { can, getAuthContext, authErrorMessage } from '@/lib/auth/guards';
 import { prisma } from '@/lib/prisma';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
-import { formatCurrency } from '@/lib/chile/tax';
 import { getCxCSummary } from '@/modules/treasury/services/treasury.service';
 import { listPendingApprovals } from '@/modules/purchases/services/purchases.service';
 import { getTotalUnreadCount } from '@/modules/messaging/services/messaging.service';
@@ -61,7 +61,7 @@ export async function getNotificationSummaryAction(): Promise<ActionResult<Notif
           id: 'cxc-overdue',
           severity: 'critical',
           title: 'Cuentas por cobrar vencidas',
-          description: `${formatCurrency(cxc.overdueAmount)} en documentos vencidos`,
+          description: `${(await getCompanyMoneyFormatter(context.companyId))(cxc.overdueAmount)} en documentos vencidos`,
           href: '/dashboard/treasury/cxc',
         });
       }

@@ -23,6 +23,10 @@ const spy = (model: string, method: string): Mock =>
 const COMPANY = 'company-a';
 const p2002 = () => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'test' });
 
+// La moneda base de la empresa (sin configuración: pesos chilenos) se lee para formatear los montos de los mensajes y correos.
+beforeEach(() => {
+  jest.spyOn(prisma.companySettings, 'findUnique').mockResolvedValue(null as never);
+});
 afterEach(() => jest.restoreAllMocks());
 
 describe('registerPayment', () => {

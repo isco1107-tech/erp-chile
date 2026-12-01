@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -9,7 +11,7 @@ import type { MovementsExportFilter } from '@/lib/exports/filters';
 import { KIND_TYPES, LOG_KIND_LABELS, MOVEMENT_TYPE_LABELS } from '@/lib/inventory/movement-kinds';
 import { wasteReasonLabel } from '@/lib/warehouse-mobile/modes';
 import { dateRange } from '@/modules/inventory/services/movement-log.service';
-import { CLP_FORMAT, DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader } from './excel';
+import { DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader } from './excel';
 
 /**
  * Movimientos de inventario de TODAS las bodegas de la empresa (o de una), con
@@ -230,7 +232,7 @@ export async function buildMovementsWorkbook(
   }
   sheet.getColumn('date').numFmt = DATETIME_FORMAT;
   for (const key of ['quantity', 'before', 'after']) sheet.getColumn(key).numFmt = QTY_FORMAT;
-  if (options.includeCosts) sheet.getColumn('cost').numFmt = CLP_FORMAT;
+  if (options.includeCosts) applyMoneyColumns(sheet, ['cost'], (await getCompanyMoneySettings(companyId)).baseCurrency);
 
   const resume = wb.addWorksheet('Resumen');
   resume.columns = [

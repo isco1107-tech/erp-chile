@@ -1,3 +1,5 @@
+import { applyMoneyColumns } from '@/lib/currency/excel';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
 import 'server-only';
 
 import ExcelJS from 'exceljs';
@@ -7,7 +9,6 @@ import { ordersForExport, ORDERS_EXPORT_LIMIT } from './store-orders.service';
 import type { OrderListQuery } from '../schema';
 
 const BRAND = 'FF12161F';
-const CLP = '"$"#,##0';
 
 /** Texto escrito por el comprador: nunca se interpreta como fórmula de Excel. */
 const safe = (value: string): string => (/^[=+\-@\t\r]/.test(value) ? `'${value}` : value);
@@ -83,7 +84,7 @@ export async function buildOrdersWorkbook(companyId: string, query: Pick<OrderLi
       tracking: safe(order.trackingNumber ?? ''),
     });
   }
-  for (const key of ['subtotal', 'shipping', 'total']) ws.getColumn(key).numFmt = CLP;
+  applyMoneyColumns(ws, ['subtotal', 'shipping', 'total'], (await getCompanyMoneySettings(companyId)).baseCurrency);
   ws.eachRow((row, index) => {
     if (index > 1) row.alignment = { vertical: 'top', wrapText: true };
   });

@@ -1,8 +1,9 @@
+import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
+import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { constraintInvolves } from '@/lib/prisma-errors';
-import { formatCurrency } from '@/lib/chile/tax';
 import { sendEmail } from '@/lib/email/mailer';
 import { buildBillingEmail } from '@/lib/email/templates';
 import {
@@ -319,7 +320,7 @@ export async function registerPayment(companyId: string, userId: string, chargeI
     try {
       next = applyPayment(charge, data.amount);
     } catch {
-      throw new BillingError(`El pago supera lo que falta por cobrar (${formatCurrency(charge.amount - charge.paidAmount)})`);
+      throw new BillingError(`El pago supera lo que falta por cobrar (${(await getCompanyMoneyFormatter(companyId))(charge.amount - charge.paidAmount)})`);
     }
     await tx.billingPayment.create({
       data: { companyId, personId: charge.personId, chargeId, amount: data.amount, method: data.method, paidOn: isoToDueDate(data.paidOn), note: data.note, createdById: userId },
@@ -365,6 +366,7 @@ export async function sendStatement(companyId: string, personId: string, now: Da
   });
   if (charges.length === 0) throw new BillingError('No tiene nada pendiente de pago');
   const mail = buildBillingEmail({
+    baseCurrency: await getCompanyBaseCurrency(companyId),
     kind: 'STATEMENT',
     companyName: company.businessName,
     companyRut: company.rut,
