@@ -36,6 +36,13 @@ export class SiiServiceError extends Error {
   }
 }
 
+/**
+ * El SII respondió la subida con un `STATUS` distinto de 0: NO recibió el
+ * sobre. A diferencia de un corte o un timeout, acá se sabe que el documento
+ * no entró y se puede volver a intentar sin riesgo de duplicarlo.
+ */
+export class SiiUploadRejectedError extends SiiServiceError {}
+
 /** Operación RPC de Axis en el namespace de sus WSDL (`http://DefaultNamespace`). */
 function operation(name: string, params = ''): string {
   return `<ns1:${name} xmlns:ns1="http://DefaultNamespace">${params}</ns1:${name}>`;
@@ -161,7 +168,11 @@ export async function uploadEnvioDte(
   const status = tagText(answer, 'STATUS');
   const trackId = tagText(answer, 'TRACKID');
   if (status !== '0' || !trackId) {
-    throw new SiiServiceError(UPLOAD_STATUS[status ?? ''] ?? 'El SII no aceptó el envío', status ?? undefined);
+    if (status !== null && status !== '0') {
+      throw new SiiUploadRejectedError(UPLOAD_STATUS[status] ?? 'El SII no aceptó el envío', status);
+    }
+    // Sin STATUS o sin Track ID: la respuesta no permite saber si lo recibió.
+    throw new SiiServiceError('El SII respondió la subida sin Track ID', status ?? undefined);
   }
   return trackId;
 }

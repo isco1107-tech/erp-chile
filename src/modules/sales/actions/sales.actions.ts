@@ -7,6 +7,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { salesDocumentCreateSchema } from '../schema';
 import * as salesService from '../services/sales.service';
+import { scheduleSiiAutoSubmit } from '@/modules/dte/services/sii-submission.service';
 import type {
   ListSalesDocumentsResult,
   SalesDocumentWithItems,
@@ -125,6 +126,10 @@ export async function createSalesDocumentAction(
     revalidatePath('/dashboard/sales');
     revalidatePath('/dashboard/inventory');
     revalidatePath('/dashboard/products');
+    // Envío al SII después de responder: la venta ya está confirmada y un SII
+    // lento o caído no puede demorarla ni deshacerla. Si la empresa no pidió
+    // envío automático, no hace nada.
+    scheduleSiiAutoSubmit(session.companyId, data);
     return {
       success: true,
       data: can(session, 'products:costs') ? data : redactSalesCosts(data),

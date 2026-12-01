@@ -1,13 +1,16 @@
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import FolioManagerClient from '@/components/dte/FolioManagerClient';
+import SiiSubmissionSettings from '@/components/dte/SiiSubmissionSettings';
 import { getFolioAvailabilityAction } from '@/modules/dte/actions/caf.actions';
+import { getSiiSetupAction } from '@/modules/dte/actions/sii.actions';
 import { can, getAuthContext } from '@/lib/auth/guards';
 
 export const metadata = { title: 'Folios del SII' };
 
 /**
- * Administración de CAF (folios autorizados por el SII).
+ * Administración de CAF (folios autorizados por el SII) y del envío al SII
+ * (certificado digital, ambiente y resolución).
  *
  * Vive bajo Configuración y no dentro de Ventas a propósito: cargar folios es
  * un trámite tributario que hace administración o el contador una vez cada
@@ -16,7 +19,7 @@ export const metadata = { title: 'Folios del SII' };
 export default async function FoliosSettingsPage() {
   const context = await getAuthContext();
   const canManage = can(context, 'dte:manage_caf');
-  const availability = canManage ? await getFolioAvailabilityAction() : null;
+  const [availability, siiSetup] = canManage ? await Promise.all([getFolioAvailabilityAction(), getSiiSetupAction()]) : [null, null];
 
   return (
     <div className="space-y-4">
@@ -40,6 +43,12 @@ export default async function FoliosSettingsPage() {
       {canManage && availability?.success && (
         <FolioManagerClient initialAvailability={availability.data} canManage={canManage} />
       )}
+
+      {canManage && siiSetup && !siiSetup.success && (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{siiSetup.error}</p>
+      )}
+
+      {canManage && siiSetup?.success && <SiiSubmissionSettings initialSetup={siiSetup.data} />}
     </div>
   );
 }

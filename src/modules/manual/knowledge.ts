@@ -242,7 +242,7 @@ const EXTRA_SCREENS: (NavigationEntry & Gated)[] = [
     group: 'Configuración',
     requires: 'hasDteBilling',
     permission: 'dte:manage_caf',
-    purpose: 'Cargar los CAF del SII y ver cuántos folios quedan por tipo de documento.',
+    purpose: 'Cargar los CAF del SII, ver cuántos folios quedan por tipo de documento y configurar el certificado digital para enviar facturas, notas y guías al SII.',
   },
   {
     label: 'Equipo & Colaboradores',

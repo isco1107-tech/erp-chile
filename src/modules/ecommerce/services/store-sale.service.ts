@@ -1,4 +1,5 @@
 import 'server-only';
+import { scheduleSiiAutoSubmit } from '@/modules/dte/services/sii-submission.service';
 
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -172,6 +173,8 @@ export async function issueSaleForOrder(companyId: string, orderId: string): Pro
         data: { companyId, orderId, type: 'SALE_ISSUED', message: `Venta emitida en el ERP (${dteType === 'FACTURA_33' || dteType === 'FACTURA_EXENTA_34' ? 'factura' : 'boleta'} ${document.folio ? `N° ${document.folio}` : 'sin folio'}). El stock ya se descontó.` },
       });
     });
+    // Una factura de la tienda se envía al SII después de responder (las boletas no).
+    scheduleSiiAutoSubmit(companyId, document);
     return { status: 'ISSUED', salesDocumentId: document.id };
   } catch (error) {
     // Lo que se guarda en el pedido lo lee el equipo: un mensaje de negocio pasa tal cual; un error de base de datos se traduce (el detalle técnico va a observabilidad).
