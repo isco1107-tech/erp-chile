@@ -109,6 +109,8 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'treasury-collections': 'Cobranza: antigüedad de la deuda por cliente, gestiones, promesas de pago y recordatorios automáticos.',
   'treasury-banks': 'Cuentas bancarias y conciliación de la cartola con tus cobros y pagos.',
   'treasury-cheques': 'Cartera de cheques recibidos y girados: depositar, cobrar o protestar.',
+  'treasury-currency':
+    'Monedas y tipo de cambio: conversor entre las monedas del mundo, tipos de cambio que se actualizan solos cada día (y que puedes fijar a mano) y la moneda en que ves los montos de Tesorería. La contabilidad y los documentos tributarios siguen en pesos chilenos.',
   'treasury-payment-batches': 'Nóminas de pago a proveedores: archivo para el banco y registro del pago de cada factura.',
   reports: 'Excel del período con libro de ventas y compras, Kardex valorizado, márgenes y pagos.',
   'reports-f29': 'F29 del mes: IVA débito y crédito, remanente, PPM, retenciones e impuesto determinado.',

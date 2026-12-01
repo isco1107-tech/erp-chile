@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass } from '@/components/ui/field-classes';
 import type { Tone } from '@/components/ui/tone';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { CHILEAN_BANKS, bankName } from '@/lib/treasury/banks';
 import { cn } from '@/lib/utils';
 import { bounceChequeAction, clearChequeAction, createChequeAction, depositChequeAction, listChequesAction, voidChequeAction } from '@/modules/treasury/actions/cheques.actions';
@@ -49,6 +49,7 @@ interface Props {
 }
 
 export default function ChequesClient({ bankAccounts, canWrite }: Props) {
+  const { formatCurrency } = useMoney();
   const router = useRouter();
   const [direction, setDirection] = useState<ChequeDirection>('RECEIVED');
   const [filter, setFilter] = useState<StatusFilter>('OPEN');
@@ -226,6 +227,7 @@ function ChequeFormDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { formatCurrency } = useMoney();
   const [direction, setDirection] = useState<ChequeDirection>(initialDirection);
   const [docs, setDocs] = useState<DocOption[]>([]);
   const [docQuery, setDocQuery] = useState('');
@@ -405,6 +407,7 @@ function ChequeFormDialog({
 }
 
 function ChequeActionDialog({ action, bankAccounts, onClose, onDone }: { action: NonNullable<Action>; bankAccounts: Props['bankAccounts']; onClose: () => void; onDone: () => void }) {
+  const { formatCurrency } = useMoney();
   const { kind, cheque } = action;
   const [bankAccountId, setBankAccountId] = useState((bankAccounts.find((account) => account.isDefault) ?? bankAccounts[0])?.id ?? '');
   const [date, setDate] = useState(todayIso);

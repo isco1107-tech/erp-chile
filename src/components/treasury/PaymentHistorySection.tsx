@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Payment } from '@prisma/client';
 import { listPaymentsForPurchaseDocumentAction, listPaymentsForSalesDocumentAction } from '@/modules/treasury/actions/treasury.actions';
 import { PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 interface PaymentHistorySectionProps {
   kind: 'sales' | 'purchase';
@@ -13,6 +13,7 @@ interface PaymentHistorySectionProps {
 }
 
 export default function PaymentHistorySection({ kind, documentId, refreshKey }: PaymentHistorySectionProps) {
+  const { formatCurrency } = useMoney();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
 

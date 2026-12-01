@@ -175,6 +175,52 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: 'monedas-tipo-de-cambio',
+    key: 'hasMultiCurrency',
+    // Vive dentro de Tesorería: se documenta solo con los dos interruptores encendidos.
+    anyOfFeatures: ['hasTreasury'],
+    permission: 'treasury:read',
+    chapter: 'Finanzas',
+    title: 'Monedas y tipo de cambio',
+    summary:
+      'Un conversor entre las monedas del mundo y la moneda en que ves los montos de Tesorería. Los tipos de cambio se leen solos cada día de un proveedor público y puedes fijar el tuyo por moneda. Es una vista: lo guardado, la contabilidad y los documentos tributarios siguen en pesos chilenos.',
+    route: '/dashboard/treasury/currency',
+    screenshot: null,
+    topics: [
+      {
+        id: 'convertir-monedas',
+        title: 'Convertir un monto entre dos monedas',
+        steps: [
+          'Ve a Finanzas → Monedas y tipo de cambio.',
+          'En "Conversor" escribe el monto, elige la moneda en "De" y la moneda en "A". El botón de flechas las invierte.',
+          'Debajo ves el resultado con los decimales propios de la moneda de destino y el valor de una unidad.',
+        ],
+        tip: 'Si falta el tipo de cambio de una moneda, la pantalla lo avisa en vez de inventar un número.',
+      },
+      {
+        id: 'ver-tesoreria-en-otra-moneda',
+        title: 'Ver Tesorería en otra moneda',
+        steps: [
+          'En "Moneda de visualización" elige la moneda en "Ver los montos en".',
+          'Cuentas por cobrar y por pagar, flujo de caja, cobranza, bancos y cheques se muestran convertidos al tipo de cambio de hoy; arriba aparece un aviso con "Cambiar moneda".',
+          'Para volver, elige CLP · peso chileno.',
+        ],
+        tip: 'Los formularios de pago, las nóminas y la conciliación bancaria siguen en pesos chilenos para que cuadren con tu banco y tu contabilidad. La preferencia es solo tuya.',
+      },
+      {
+        id: 'fijar-tipo-de-cambio',
+        title: 'Fijar tu propio tipo de cambio',
+        permission: 'treasury:write',
+        steps: [
+          'En la tabla "Tipos de cambio" busca la moneda y presiona "Fijar valor".',
+          'Escribe cuántos pesos vale una unidad (por ejemplo, 1.050 para el dólar) y presiona "Guardar". Pasa a decir "Fijado por ti" y reemplaza al automático solo en tu empresa.',
+          '"Volver al automático" deshace el cambio. "Actualizar ahora" vuelve a pedir los tipos de cambio al proveedor.',
+        ],
+        tip: 'Los tipos de cambio automáticos son referenciales: confírmalos con tu banco antes de operar.',
+      },
+    ],
+  },
+  {
     id: 'presupuestos',
     key: 'hasBudgets',
     permission: 'budgets:read',

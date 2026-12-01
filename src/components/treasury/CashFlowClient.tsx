@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getCashFlowAction } from '@/modules/treasury/actions/treasury.actions';
 import { PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
 import type { CashFlowResult } from '@/modules/treasury/services/treasury.service';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 
 const INCOME_COLOR = '#2563eb';
 const EXPENSE_COLOR = '#d97706';
@@ -48,6 +48,7 @@ function toCsv(result: CashFlowResult): string {
 }
 
 export default function CashFlowClient() {
+  const { formatCurrency } = useMoney();
   const [preset, setPreset] = useState<RangePreset>('this-month');
   const [result, setResult] = useState<CashFlowResult | null>(null);
   const [loading, setLoading] = useState(true);

@@ -2,7 +2,7 @@ import { AlertOctagon, CalendarClock, FileCheck2, Send } from 'lucide-react';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
-import { formatCurrency } from '@/lib/chile/tax';
+import { getDisplayMoney } from '@/modules/currency/money';
 import ChequesClient from '@/components/treasury/ChequesClient';
 import { getChequeSummaryAction } from '@/modules/treasury/actions/cheques.actions';
 import { listBankAccountsAction } from '@/modules/treasury/actions/banks.actions';
@@ -11,6 +11,7 @@ export const metadata = { title: 'Cheques' };
 
 export default async function ChequesPage() {
   const context = await getAuthContext();
+  const { formatCurrency } = await getDisplayMoney(context.companyId, context.features);
   const [summary, accounts] = await Promise.all([getChequeSummaryAction(), listBankAccountsAction()]);
   const data = summary.success
     ? summary.data

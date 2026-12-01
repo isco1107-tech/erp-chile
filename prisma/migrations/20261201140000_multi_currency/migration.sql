@@ -1,0 +1,32 @@
+-- Multimoneda (dentro de Tesorería): interruptor propio, apagado por defecto.
+ALTER TABLE "CompanyFeatures" ADD COLUMN IF NOT EXISTS "hasMultiCurrency" BOOLEAN NOT NULL DEFAULT false;
+
+-- Tipos de cambio publicados (referencia global, una fila por moneda).
+CREATE TABLE IF NOT EXISTS "ExchangeRateSnapshot" (
+    "currency" TEXT NOT NULL,
+    "perUsd" DOUBLE PRECISION NOT NULL,
+    "providerUpdatedAt" TIMESTAMP(3) NOT NULL,
+    "fetchedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ExchangeRateSnapshot_pkey" PRIMARY KEY ("currency")
+);
+
+-- Tipo de cambio fijado a mano por una empresa (pesos por unidad).
+CREATE TABLE IF NOT EXISTS "CompanyExchangeRate" (
+    "id" TEXT NOT NULL,
+    "companyId" TEXT NOT NULL,
+    "currency" TEXT NOT NULL,
+    "clpPerUnit" DOUBLE PRECISION NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CompanyExchangeRate_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "CompanyExchangeRate_companyId_currency_key" ON "CompanyExchangeRate"("companyId", "currency");
+
+DO $$ BEGIN
+    ALTER TABLE "CompanyExchangeRate" ADD CONSTRAINT "CompanyExchangeRate_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;

@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { nativeSelectClass } from '@/components/ui/field-classes';
-import { formatCurrency } from '@/lib/chile/tax';
+import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { BANK_ACCOUNT_TYPES, BANK_ACCOUNT_TYPE_LABELS, CHILEAN_BANKS, bankName, type BankAccountType } from '@/lib/treasury/banks';
 import { cn } from '@/lib/utils';
 import { saveBankAccountAction } from '@/modules/treasury/actions/banks.actions';
@@ -37,6 +37,7 @@ function formatDate(value: Date | string | null): string {
 }
 
 export default function BankAccountsClient({ accounts, canWrite }: { accounts: BankAccountRow[]; canWrite: boolean }) {
+  const { formatCurrency } = useMoney();
   const router = useRouter();
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);

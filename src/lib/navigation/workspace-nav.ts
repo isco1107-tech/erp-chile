@@ -89,6 +89,7 @@ export type NavIconKey =
   | 'banks'
   | 'cheques'
   | 'paymentBatches'
+  | 'currency'
   | 'receivedDte'
   | 'rcv'
   | 'purchaseRequests'
@@ -340,6 +341,10 @@ export function buildAvailableWorkspaceNav({ permissions, features }: Omit<NavAc
       { id: 'treasury-cheques', href: '/dashboard/treasury/cheques', label: 'Cheques', icon: 'cheques', keywords: ['cheque a fecha', 'cartera', 'protesto', 'deposito'] },
       { id: 'treasury-payment-batches', href: '/dashboard/treasury/payment-batches', label: 'Nóminas de pago', icon: 'paymentBatches', keywords: ['pago masivo', 'transferencias', 'proveedores', 'nomina'] }
     );
+    // Funcionalidad con su propio interruptor dentro de Tesorería.
+    if (moduleEnabled(features, 'hasMultiCurrency')) {
+      finanzas.push({ id: 'treasury-currency', href: '/dashboard/treasury/currency', label: 'Monedas y tipo de cambio', icon: 'currency', keywords: ['dolar', 'dólar', 'euro', 'peso argentino', 'conversor', 'divisas', 'moneda extranjera', 'tipo de cambio', 'usd', 'ars', 'multimoneda'] });
+    }
   }
   const reportes: NavLink[] = [];
   if (features.hasAdvancedReports && allow('reports:read')) {

@@ -89,6 +89,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/treasury/banks', 'treasury-banks'],
   ['/dashboard/treasury/cheques', 'treasury-cheques'],
   ['/dashboard/treasury/payment-batches', 'treasury-payment-batches'],
+  ['/dashboard/treasury/currency', 'treasury-currency'],
   ['/dashboard/reports', 'reports'],
   ['/dashboard/reports/f29', 'reports-f29'],
   ['/dashboard/reports/rcv', 'reports-rcv'],

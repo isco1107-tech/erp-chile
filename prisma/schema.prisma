@@ -158,6 +158,7 @@ model Company {
   supplierQuotes            SupplierQuote[]
   supplierQuoteLines        SupplierQuoteLine[]
   importShipments           ImportShipment[]
+  exchangeRates             CompanyExchangeRate[]
   importShipmentItems       ImportShipmentItem[]
   importShipmentCosts       ImportShipmentCost[]
   billsOfMaterials          BillOfMaterials[]
@@ -599,6 +600,8 @@ model CompanyFeatures {
   hasDataAnalytics      Boolean  @default(false)
   /// Tendencias, anomalías y proyecciones estadísticas sobre datos propios.
   hasDataScience        Boolean  @default(false)
+  /// Multimoneda (dentro de Tesorería): conversor, tipos de cambio y moneda de visualización.
+  hasMultiCurrency      Boolean  @default(false)
   /// CRM comercial: embudo de oportunidades y actividades de seguimiento.
   /// (`hasCrm` es, por historia, el módulo de Agentes — ver arriba.)
   hasSalesPipeline      Boolean  @default(false)
@@ -7361,4 +7364,30 @@ model BillingSettings {
   /// Cómo pagar (datos de transferencia, etc.); va al pie de cada correo.
   paymentInstructions String?
   updatedAt          DateTime @updatedAt
+}
+
+/// Tipos de cambio publicados por el proveedor (referencia GLOBAL, sin
+/// `companyId`: no es dato de ninguna empresa). Una fila por moneda, la última
+/// que se leyó; `perUsd` son unidades de esa moneda por 1 dólar (el pivote).
+/// Los refresca el cron diario `/api/currency/rates/cron`.
+model ExchangeRateSnapshot {
+  currency          String   @id
+  perUsd            Float
+  /// Cuándo actualizó sus tasas el proveedor (no cuándo las leímos).
+  providerUpdatedAt DateTime
+  fetchedAt         DateTime @default(now())
+}
+
+/// Tipo de cambio fijado a mano por una empresa: pisa al automático de esa
+/// moneda. Pesos chilenos por UNA unidad de `currency`.
+model CompanyExchangeRate {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  currency   String
+  clpPerUnit Float
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([companyId, currency])
 }

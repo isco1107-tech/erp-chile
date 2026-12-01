@@ -40,6 +40,7 @@ export type FeatureKey = keyof Pick<
   | 'hasIntelligence'
   | 'hasDataAnalytics'
   | 'hasDataScience'
+  | 'hasMultiCurrency'
   | 'hasSalesPipeline'
   | 'hasPayroll'
   | 'hasFixedAssets'
@@ -144,6 +145,15 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Cuentas por cobrar y pagar, pagos y flujo de caja.',
     permissions: ['treasury:read', 'treasury:write'],
     routes: ['/dashboard/treasury'],
+  },
+  {
+    key: 'hasMultiCurrency',
+    label: 'Multimoneda',
+    description:
+      'Dentro de Tesorería: ver los montos en cualquier moneda del mundo, conversor con tipos de cambio que se actualizan solos cada día (y que la empresa puede fijar a mano) y moneda de visualización elegible. La contabilidad y los documentos tributarios siguen en pesos chilenos.',
+    permissions: [],
+    routes: ['/dashboard/treasury/currency'],
+    requires: 'hasTreasury',
   },
   {
     key: 'hasAdvancedReports',
@@ -494,6 +504,7 @@ export const DEFAULT_FEATURES: CompanyFeatureFlags = {
   hasIntelligence: false,
   hasDataAnalytics: false,
   hasDataScience: false,
+  hasMultiCurrency: false,
   hasSalesPipeline: false,
   hasPayroll: false,
   hasFixedAssets: false,
@@ -574,6 +585,7 @@ export function toFeatureFlags(features: CompanyFeatures | null): CompanyFeature
     hasIntelligence: features.hasIntelligence,
     hasDataAnalytics: features.hasDataAnalytics ?? false,
     hasDataScience: features.hasDataScience ?? false,
+    hasMultiCurrency: features.hasMultiCurrency ?? false,
     hasSalesPipeline: features.hasSalesPipeline,
     hasPayroll: features.hasPayroll,
     hasFixedAssets: features.hasFixedAssets,

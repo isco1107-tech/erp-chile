@@ -48,6 +48,7 @@ const FULL: CompanyFeatureFlags = {
   hasIntelligence: true,
   hasDataAnalytics: true,
   hasDataScience: true,
+  hasMultiCurrency: true,
   hasSalesPipeline: true,
   hasPayroll: true,
   hasFixedAssets: true,
