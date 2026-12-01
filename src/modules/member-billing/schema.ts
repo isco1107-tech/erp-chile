@@ -91,5 +91,6 @@ export const settingsSchema = z.object({
   overdueEveryDays: z.number().int().min(0).max(60, 'Máximo 60 días'),
   overdueMaxReminders: z.number().int().min(1).max(12, 'Máximo 12 avisos'),
   paymentInstructions: optionalText(600),
+  monthlyReportEnabled: z.boolean().default(true),
 });
-export type SettingsInput = z.infer<typeof settingsSchema>;
+export type SettingsInput = z.output<typeof settingsSchema>;

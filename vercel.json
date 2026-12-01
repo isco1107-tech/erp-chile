@@ -41,6 +41,10 @@
       "schedule": "5 10 * * *"
     },
     {
+      "path": "/api/member-billing/report/cron",
+      "schedule": "20 11 1-5 * *"
+    },
+    {
       "path": "/api/treasury/collections/cron",
       "schedule": "30 13 * * *"
     },

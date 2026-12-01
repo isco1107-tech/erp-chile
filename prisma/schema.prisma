@@ -7269,5 +7269,9 @@ model BillingSettings {
   overdueMaxReminders Int     @default(4)
   /// Cómo pagar (datos de transferencia, etc.); va al pie de cada correo.
   paymentInstructions String?
+  /// Informe del mes anterior por correo (con Excel) a quienes pueden ver el módulo.
+  monthlyReportEnabled Boolean @default(true)
+  /// Último período "YYYY-MM" cuyo informe ya salió: reserva para enviarlo una sola vez.
+  lastMonthlyReport  String?
   updatedAt          DateTime @updatedAt
 }

@@ -4,8 +4,8 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { AlertTriangle, CalendarClock, HandCoins, Wallet } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { AlertTriangle, BarChart3, CalendarClock, HandCoins, Wallet } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -16,10 +16,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { textareaClass } from '@/components/ui/field-classes';
 import { formatCurrency } from '@/lib/chile/tax';
 import { createPersonAction, saveSettingsAction } from '@/modules/member-billing/actions/member-billing.actions';
-import type { BillingOverview, PersonRow } from '@/modules/member-billing/services/member-billing.service';
-import type { ReminderSettings } from '@/lib/member-billing/calc';
+import type { BillingOverview, BillingSettingsView, PersonRow } from '@/modules/member-billing/services/member-billing.service';
 
-type Settings = ReminderSettings & { paymentInstructions: string | null };
+type Settings = BillingSettingsView;
 type Filter = 'ALL' | 'OVERDUE' | 'PENDING' | 'UP_TO_DATE' | 'INACTIVE';
 
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -85,12 +84,18 @@ export default function MemberBillingClient({ overview, people, settings, canWri
         title="Socios y Cobros"
         description="Personas anotadas con sus mensualidades y cuotas, pagos registrados y recordatorios automáticos por correo."
         actions={
-          canWrite && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setShowCfg((v) => !v)}>Recordatorios</Button>
-              <Button onClick={() => setShowForm((v) => !v)} data-tutorial="module-primary-action">Anotar persona</Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/member-billing/reports" className={buttonVariants({ variant: 'outline' })}>
+              <BarChart3 className="size-4" aria-hidden />
+              Reportes
+            </Link>
+            {canWrite && (
+              <>
+                <Button variant="outline" onClick={() => setShowCfg((v) => !v)}>Recordatorios</Button>
+                <Button onClick={() => setShowForm((v) => !v)} data-tutorial="module-primary-action">Anotar persona</Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -131,6 +136,13 @@ export default function MemberBillingClient({ overview, people, settings, canWri
           <div className="space-y-1.5">
             <Label htmlFor="instructions">Cómo pagar (va al pie de cada correo)</Label>
             <textarea id="instructions" className={textareaClass} maxLength={600} placeholder="Ej.: Transferir a Banco X, cuenta corriente N° …, RUT …, correo …" value={cfg.paymentInstructions} onChange={(e) => setCfg({ ...cfg, paymentInstructions: e.target.value })} />
+          </div>
+          <div className="space-y-1 border-t border-border pt-4">
+            <div className="flex items-center gap-3">
+              <Switch checked={cfg.monthlyReportEnabled} onCheckedChange={(v) => setCfg({ ...cfg, monthlyReportEnabled: v })} label="Enviar el informe mensual al equipo" />
+              <span className="text-sm">Enviar el informe mensual al equipo</span>
+            </div>
+            <p className="text-xs text-muted-foreground">El día 1 de cada mes llega por correo el informe del mes anterior, con el Excel adjunto, a quienes pueden ver Socios y Cobros.</p>
           </div>
           <div className="flex gap-2">
             <Button type="submit" disabled={pending}>Guardar</Button>

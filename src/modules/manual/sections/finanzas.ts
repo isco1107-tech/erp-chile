@@ -406,6 +406,19 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
           'En la ficha, "Enviar estado de cuenta" manda al instante todo lo que la persona tiene pendiente.',
         ],
       },
+      {
+        id: 'reportes-socios',
+        title: 'Reportes mensuales y Excel',
+        permission: 'memberbilling:read',
+        steps: [
+          'En Socios y Cobros haz clic en "Reportes". Se abre el reporte del mes en curso; elige otro mes en el selector de arriba.',
+          'Arriba ves lo emitido (lo que vencía en el mes), lo cobrado (pagos con fecha en el mes), la tasa de cobranza y lo vencido al corte con la cantidad de personas morosas.',
+          'Más abajo: el gráfico de los últimos 12 meses (con su tabla en "Ver la tabla de los 12 meses"), la antigüedad de la deuda por tramos de atraso, lo cobrado por medio de pago, lo que viene en los próximos 3 meses, el detalle por concepto y la lista de morosos con enlace a su ficha.',
+          '"Descargar Excel" baja el mismo reporte con las hojas Resumen, Morosos, Deuda vencida, Cobros del mes, Pagos del mes y Personas. Cada descarga queda en la bitácora.',
+          'Un mes ya cerrado se calcula a su último día: un pago registrado después, con fecha posterior, no cambia el reporte de ese mes.',
+        ],
+        tip: 'El día 1 de cada mes llega por correo el informe del mes anterior, con el Excel adjunto, a quienes pueden ver Socios y Cobros. Se apaga en "Recordatorios" → "Enviar el informe mensual al equipo".',
+      },
     ],
   },
   {

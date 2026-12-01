@@ -490,6 +490,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Personas y lo que deben', 'Anota a cada persona y controla mensualidades, cuotas y pagos en un solo lugar.'),
       primary('Botón "Anotar persona"', 'Nombre y correo; desde su ficha creas mensualidades, planes de cuotas o cobros únicos.'),
       note('Recordatorios', 'Con "Recordatorios" eliges cuántos días antes avisar y cada cuánto repetir el aviso de atraso.'),
+      note('Reportes', 'En "Reportes" ves lo emitido, lo cobrado, la morosidad y lo que viene de cualquier mes, y lo bajas a Excel. El día 1 llega por correo el del mes anterior.'),
     ],
   },
   fees: {

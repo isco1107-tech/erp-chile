@@ -72,9 +72,11 @@ const installmentLabel = (no: number | null, count: number | null) => (no && cou
 
 // ─── Configuración ───────────────────────────────────────────────────────────
 
-export async function getSettings(companyId: string): Promise<ReminderSettings & { paymentInstructions: string | null }> {
+export type BillingSettingsView = ReminderSettings & { paymentInstructions: string | null; monthlyReportEnabled: boolean };
+
+export async function getSettings(companyId: string): Promise<BillingSettingsView> {
   const row = await prisma.billingSettings.findUnique({ where: { companyId } });
-  if (!row) return { ...DEFAULT_REMINDER_SETTINGS, paymentInstructions: null };
+  if (!row) return { ...DEFAULT_REMINDER_SETTINGS, paymentInstructions: null, monthlyReportEnabled: true };
   return {
     remindersEnabled: row.remindersEnabled,
     daysBefore: row.daysBefore,
@@ -82,6 +84,7 @@ export async function getSettings(companyId: string): Promise<ReminderSettings &
     overdueEveryDays: row.overdueEveryDays,
     overdueMaxReminders: row.overdueMaxReminders,
     paymentInstructions: row.paymentInstructions,
+    monthlyReportEnabled: row.monthlyReportEnabled,
   };
 }
 
