@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma, type Payment } from '@prisma/client';
-import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
+import { assertModuleEnabled, requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
+import { prisma } from '@/lib/prisma';
+import { getRateBook } from '@/modules/currency/services/rates.service';
 import { moduleEnabled } from '@/lib/auth/modules';
 import { listOpenBudgetLineOptions, type BudgetLineOption } from '@/modules/budgets/services/budgets.service';
 import { createAuditLog } from '@/lib/auth/audit';
@@ -41,6 +43,8 @@ export async function registerSalesPaymentAction(
     const session = await requireAuthWithPermission('treasury:write');
     const parsed = registerPaymentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    // Cobrar en otra moneda es parte de Multimoneda (interruptor propio).
+    if (parsed.data.currency) assertModuleEnabled(session, 'hasMultiCurrency');
     const data = await treasuryService.registerSalesPayment(session.companyId, salesDocumentId, parsed.data);
     await createAuditLog({
       companyId: session.companyId,
@@ -49,7 +53,7 @@ export async function registerSalesPaymentAction(
       action: 'CREATE',
       entity: 'Payment',
       entityId: data.id,
-      metadata: { type: 'INCOME', salesDocumentId, amount: data.amount, paymentMethod: data.paymentMethod },
+      metadata: { type: 'INCOME', salesDocumentId, amount: data.amount, paymentMethod: data.paymentMethod, ...(data.currency ? { currency: data.currency, foreignAmount: data.foreignAmount, exchangeRate: data.exchangeRate } : {}) },
     });
     revalidatePath('/dashboard/sales');
     revalidatePath(`/dashboard/sales/${salesDocumentId}`);
@@ -69,6 +73,7 @@ export async function registerPurchasePaymentAction(
     const session = await requireAuthWithPermission('treasury:write');
     const parsed = registerPaymentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    if (parsed.data.currency) assertModuleEnabled(session, 'hasMultiCurrency');
     // Sin el módulo de presupuestos la etiqueta no se guarda: nadie podría verla ni corregirla.
     const budgetLineId = moduleEnabled(session.features, 'hasBudgets') ? parsed.data.budgetLineId : undefined;
     const data = await treasuryService.registerPurchasePayment(session.companyId, purchaseDocumentId, { ...parsed.data, budgetLineId });
@@ -79,7 +84,7 @@ export async function registerPurchasePaymentAction(
       action: 'CREATE',
       entity: 'Payment',
       entityId: data.id,
-      metadata: { type: 'EXPENSE', purchaseDocumentId, amount: data.amount, paymentMethod: data.paymentMethod, budgetLineId: data.budgetLineId },
+      metadata: { type: 'EXPENSE', purchaseDocumentId, amount: data.amount, paymentMethod: data.paymentMethod, budgetLineId: data.budgetLineId, ...(data.currency ? { currency: data.currency, foreignAmount: data.foreignAmount, exchangeRate: data.exchangeRate } : {}) },
     });
     if (data.budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
     revalidatePath('/dashboard/purchases');
@@ -182,6 +187,38 @@ export async function listPaymentsForPurchaseDocumentAction(purchaseDocumentId: 
     const session = await requireAuthWithPermission('purchases:read');
     const data = await treasuryService.listPaymentsForPurchaseDocument(session.companyId, purchaseDocumentId);
     return { success: true, data };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+export interface PaymentCurrencyContext {
+  /** Moneda base de la empresa. */
+  base: string;
+  /** Moneda del documento si no es la base, con su tipo de cambio congelado. */
+  documentCurrency: string | null;
+  documentRate: number | null;
+  /** Unidades base por unidad de cada moneda con tipo de cambio vigente. */
+  rates: Record<string, number>;
+}
+
+/**
+ * Qué monedas se pueden usar para cobrar o pagar un documento. `null` si la
+ * empresa no tiene Multimoneda: el diálogo cobra solo en la moneda base.
+ */
+export async function getPaymentCurrencyContextAction(kind: 'sales' | 'purchase', documentId: string): Promise<ActionResult<PaymentCurrencyContext | null>> {
+  try {
+    const session = await requireAuthWithPermission('treasury:write');
+    if (!moduleEnabled(session.features, 'hasMultiCurrency')) return { success: true, data: null };
+    const book = await getRateBook(session.companyId, session.baseCurrency);
+    let documentCurrency: string | null = null;
+    let documentRate: number | null = null;
+    if (kind === 'sales') {
+      const doc = await prisma.salesDocument.findFirst({ where: { id: documentId, companyId: session.companyId }, select: { currency: true, exchangeRate: true } });
+      documentCurrency = doc?.currency ?? null;
+      documentRate = doc?.exchangeRate ?? null;
+    }
+    return { success: true, data: { base: session.baseCurrency, documentCurrency, documentRate, rates: book.ratePerUnit } };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

@@ -113,7 +113,7 @@ export default async function SalesDocumentDetailPage({
         </p>
       )}
 
-      <SalesDocumentPaper doc={doc} esCedible={esCedible} formatCurrency={formatCurrency} />
+      <SalesDocumentPaper doc={doc} esCedible={esCedible} formatCurrency={formatCurrency} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
 
       {doc.status === 'ISSUED' && (
         <div className="mx-auto max-w-[210mm] print:hidden">

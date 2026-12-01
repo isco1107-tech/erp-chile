@@ -9,11 +9,16 @@ import { Label } from '@/components/ui/label';
 import {
   listBudgetLineOptionsForPaymentsAction,
   registerPurchasePaymentAction,
+  getPaymentCurrencyContextAction,
   registerSalesPaymentAction,
+  type PaymentCurrencyContext,
 } from '@/modules/treasury/actions/treasury.actions';
 import { listBankAccountsAction } from '@/modules/treasury/actions/banks.actions';
 import { PAYMENT_METHOD_TYPES, PAYMENT_METHOD_TYPE_LABELS } from '@/modules/treasury/schema';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import { allCurrencyCodes, currencyName, formatMoney } from '@/lib/currency/codes';
+import { fromMinor, toMinor } from '@/lib/currency/minor';
+import { baseMinorToForeignMinor, foreignMinorToBaseMinor, resolveForeignPayment } from '@/lib/currency/amounts';
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30';
@@ -39,8 +44,11 @@ export default function RegisterPaymentDialog({
   size = 'sm',
   onRegistered,
 }: RegisterPaymentDialogProps) {
-  const { formatBase: formatCurrency } = useMoney();
+  const { formatBase: formatCurrency, base } = useMoney();
   const [open, setOpen] = useState(false);
+  // Multimoneda: en qué moneda se cobra o paga (por defecto la del documento, si tiene una).
+  const [currencyContext, setCurrencyContext] = useState<PaymentCurrencyContext | null | undefined>(undefined);
+  const [payCurrency, setPayCurrency] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<(typeof PAYMENT_METHOD_TYPES)[number]>('EFECTIVO');
   const [paymentDate, setPaymentDate] = useState('');
@@ -68,6 +76,18 @@ export default function RegisterPaymentDialog({
   }, [open, ownAccounts]);
 
   useEffect(() => {
+    if (!open || currencyContext !== undefined) return;
+    let cancelled = false;
+    void getPaymentCurrencyContextAction(kind, documentId).then((result) => {
+      if (cancelled) return;
+      setCurrencyContext(result.success ? result.data : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, currencyContext, kind, documentId]);
+
+  useEffect(() => {
     if (!open || kind !== 'purchase' || budgetLines !== null) return;
     let cancelled = false;
     void listBudgetLineOptionsForPaymentsAction().then((result) => {
@@ -81,10 +101,20 @@ export default function RegisterPaymentDialog({
   const usesBank = paymentMethod !== 'EFECTIVO';
 
   const pendingBalance = totalAmount - paidAmount;
-  const parsedAmount = Math.round(Number(amount)) || 0;
+  const currency = payCurrency ?? currencyContext?.documentCurrency ?? base;
+  const isForeign = currency !== base;
+  const isDocumentCurrency = isForeign && currencyContext?.documentCurrency === currency;
+  const rate = isForeign ? (isDocumentCurrency ? currencyContext?.documentRate : currencyContext?.rates[currency]) ?? null : null;
+  // Lo que se escribe está en unidades mayores de la moneda elegida (12,50), se guarda en su unidad menor.
+  const typed = Number(amount.replace(',', '.'));
+  const parsedAmount = Number.isFinite(typed) && typed > 0 ? toMinor(typed, currency) : 0;
+  const amountInBase = !isForeign ? parsedAmount : rate ? Math.min(foreignMinorToBaseMinor(parsedAmount, currency, base, rate), Number.MAX_SAFE_INTEGER) : 0;
+  const pendingInCurrency = !isForeign ? pendingBalance : rate ? baseMinorToForeignMinor(pendingBalance, base, currency, rate) : 0;
+  const currencyChoices = currencyContext ? [...new Set([base, ...(currencyContext.documentCurrency ? [currencyContext.documentCurrency] : []), ...allCurrencyCodes().filter((code) => currencyContext.rates[code])])] : [base];
 
   function resetForm() {
     setAmount('');
+    setPayCurrency(null);
     setPaymentMethod('EFECTIVO');
     setPaymentDate('');
     setReferenceNumber('');
@@ -99,7 +129,18 @@ export default function RegisterPaymentDialog({
       toast.error('Ingrese un monto válido');
       return;
     }
-    if (parsedAmount > pendingBalance) {
+    if (isForeign) {
+      if (!rate) {
+        toast.error(`No hay tipo de cambio para ${currency}`);
+        return;
+      }
+      try {
+        resolveForeignPayment({ pendingBase: pendingBalance, base, currency, foreignMinor: parsedAmount, rate, isDocumentCurrency });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Monto inválido');
+        return;
+      }
+    } else if (parsedAmount > pendingBalance) {
       toast.error('El monto no puede superar el saldo pendiente');
       return;
     }
@@ -107,7 +148,7 @@ export default function RegisterPaymentDialog({
     setSaving(true);
     try {
       const payload = {
-        amount: parsedAmount,
+        ...(isForeign ? { currency, foreignAmount: parsedAmount } : { amount: parsedAmount }),
         paymentMethod,
         paymentDate: paymentDate || undefined,
         referenceNumber: referenceNumber || undefined,
@@ -162,19 +203,45 @@ export default function RegisterPaymentDialog({
               <span className="font-semibold">{formatCurrency(pendingBalance)}</span>
             </div>
 
+            {currencyChoices.length > 1 && (
+              <div>
+                <Label htmlFor="payment-currency">Moneda del {kind === 'sales' ? 'cobro' : 'pago'}</Label>
+                <select
+                  id="payment-currency"
+                  className={selectClass}
+                  value={currency}
+                  onChange={(e) => {
+                    setPayCurrency(e.target.value);
+                    setAmount('');
+                  }}
+                >
+                  {currencyChoices.map((code) => (
+                    <option key={code} value={code}>
+                      {code} · {currencyName(code)}
+                    </option>
+                  ))}
+                </select>
+                {isForeign && rate && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {isDocumentCurrency ? 'Tipo de cambio del documento' : 'Tipo de cambio de hoy'}: 1 {currency} = {new Intl.NumberFormat('es-CL', { maximumFractionDigits: 6 }).format(rate)} {base}. Saldo en {currency}: {formatMoney(fromMinor(pendingInCurrency, currency), currency)}.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div>
-              <Label htmlFor="payment-amount">Monto a {kind === 'sales' ? 'cobrar' : 'pagar'}</Label>
+              <Label htmlFor="payment-amount">Monto a {kind === 'sales' ? 'cobrar' : 'pagar'}{isForeign ? ` (en ${currency})` : ''}</Label>
               <Input
                 id="payment-amount"
-                type="number"
-                min={0}
-                max={pendingBalance}
+                type="text"
+                inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
               {parsedAmount > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Saldo restante tras el movimiento: {formatCurrency(Math.max(pendingBalance - parsedAmount, 0))}
+                  {isForeign && <>Equivale a {formatCurrency(amountInBase)}. </>}
+                  Saldo restante tras el movimiento: {formatCurrency(Math.max(pendingBalance - amountInBase, 0))}
                 </p>
               )}
             </div>

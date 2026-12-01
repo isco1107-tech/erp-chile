@@ -1,4 +1,6 @@
-import { getCompanyTaxRateBps } from '@/modules/sales/tax-rate';
+import { getCompanyMoneySettings } from '@/modules/sales/tax-rate';
+import { getRateBook } from '@/modules/currency/services/rates.service';
+import { foreignMinorToBaseMinor } from '@/lib/currency/amounts';
 import { randomUUID } from 'node:crypto';
 import { normalizeSerial } from '@/lib/inventory/traceability';
 import { lotsFromAllocations } from '@/lib/inventory/lots';
@@ -131,6 +133,22 @@ export async function createSalesDocument(
     const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, companyId } });
     if (!warehouse) throw new Error('Bodega no encontrada');
 
+    // Moneda del documento: si no es la base, el precio de cada línea viene en
+    // la unidad menor de esa moneda y se convierte AQUÍ, al tipo de cambio de la
+    // empresa (el navegador nunca fija el tipo de cambio). Todo lo demás —
+    // IVA, totales, stock, asientos, DTE— sigue trabajando en la moneda base.
+    const { baseCurrency, taxRateBps } = await getCompanyMoneySettings(companyId, tx);
+    let docCurrency: string | null = null;
+    let docRate: number | null = null;
+    if (input.currency && input.currency !== baseCurrency) {
+      const rate = (await getRateBook(companyId, baseCurrency)).ratePerUnit[input.currency];
+      if (!rate || !(rate > 0)) {
+        throw new Error(`No hay tipo de cambio para ${input.currency}. Revísalo en Tesorería → Monedas y tipo de cambio`);
+      }
+      docCurrency = input.currency;
+      docRate = rate;
+    }
+
     const withCost = [];
     for (const item of input.items) {
       let unitCostPMP = 0;
@@ -146,10 +164,10 @@ export async function createSalesDocument(
         // resolvía así; esta ruta había quedado atrás.
         isExempt = product.isExempt;
       }
-      withCost.push({ ...item, isExempt, unitCostPMP });
+      const unitPrice = docCurrency && docRate ? foreignMinorToBaseMinor(item.unitPrice, docCurrency, baseCurrency, docRate) : item.unitPrice;
+      withCost.push({ ...item, unitPrice, isExempt, unitCostPMP });
     }
 
-    const taxRateBps = await getCompanyTaxRateBps(companyId, tx);
     const { items: computedItems, totals } = computeDocument(withCost, taxRateBps);
     const { netAmount, exemptAmount, ivaAmount, totalAmount } = totals;
 
@@ -547,6 +565,8 @@ export async function createSalesDocument(
         siiStatus: stamped ? 'PENDING' : undefined,
         dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
         paymentMethod: input.paymentMethod,
+        currency: docCurrency ?? undefined,
+        exchangeRate: docRate ?? undefined,
         netAmount,
         exemptAmount,
         ivaAmount,
@@ -918,6 +938,8 @@ export async function duplicateSalesDocument(companyId: string, id: string): Pro
         dteType: original.dteType,
         status: 'DRAFT',
         paymentMethod: original.paymentMethod,
+        currency: original.currency ?? undefined,
+        exchangeRate: original.exchangeRate ?? undefined,
         netAmount: original.netAmount,
         exemptAmount: original.exemptAmount,
         ivaAmount: original.ivaAmount,

@@ -1,3 +1,4 @@
+import { isCurrencyCode } from '@/lib/currency/codes';
 import { z } from 'zod';
 import { BANK_ACCOUNT_TYPES, BANK_CODES } from '@/lib/treasury/banks';
 
@@ -13,7 +14,12 @@ export const PAYMENT_METHOD_TYPE_LABELS: Record<(typeof PAYMENT_METHOD_TYPES)[nu
 };
 
 export const registerPaymentSchema = z.object({
-  amount: z.number().int('El monto debe ser un número entero').positive('El monto debe ser mayor a cero'),
+  /** Monto en la unidad menor de la moneda base. Se omite cuando se paga en otra moneda (`currency` + `foreignAmount`). */
+  amount: z.number().int('El monto debe ser un número entero').positive('El monto debe ser mayor a cero').optional(),
+  /** Moneda en que se paga si NO es la base; el servidor valoriza el monto y fija el tipo de cambio. */
+  currency: z.string().refine(isCurrencyCode, 'Moneda no reconocida').optional(),
+  /** Monto pagado en la unidad menor de `currency`. */
+  foreignAmount: z.number().int('El monto debe ser un número entero').positive('El monto debe ser mayor a cero').optional(),
   paymentMethod: z.enum(PAYMENT_METHOD_TYPES, 'Selecciona una forma de pago'),
   paymentDate: z.string().optional(),
   referenceNumber: z.string().optional(),
@@ -26,6 +32,12 @@ export const registerPaymentSchema = z.object({
    */
   budgetLineId: z.string().trim().min(1).max(40).optional(),
   notes: z.string().optional(),
+}).superRefine((value, ctx) => {
+  if (value.currency) {
+    if (!value.foreignAmount) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['foreignAmount'], message: 'Ingrese el monto en esa moneda' });
+  } else if (value.amount === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['amount'], message: 'Ingrese un monto válido' });
+  }
 });
 
 export type RegisterPaymentInput = z.infer<typeof registerPaymentSchema>;

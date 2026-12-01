@@ -123,6 +123,8 @@ function makeDb(state: DbState, control: FailureControl) {
         return payment;
       }),
     },
+    // La moneda base de la empresa (sin configuración: pesos chilenos).
+    companySettings: { findUnique: jest.fn().mockResolvedValue(null) },
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
 }

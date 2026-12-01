@@ -1,3 +1,4 @@
+import { isCurrencyCode } from '@/lib/currency/codes';
 import { z } from 'zod';
 
 export const DTE_TYPES = [
@@ -91,10 +92,19 @@ export const salesDocumentCreateSchema = z.object({
   sellerId: z.string().optional(),
   /** Borrador que este documento reemplaza (se retoma, se edita y se emite o se vuelve a guardar). */
   replacesDraftId: z.string().optional(),
+  /**
+   * Moneda en que se emite, si NO es la base de la empresa. Entonces el precio
+   * de cada línea (`unitPrice`) va en la unidad menor de ESTA moneda y el
+   * servidor lo convierte al tipo de cambio vigente, que queda congelado.
+   */
+  currency: z.string().refine(isCurrencyCode, 'Moneda no reconocida').optional(),
   items: z.array(salesDocumentItemSchema).min(1, 'Agregue al menos un ítem'),
 }).superRefine((value, ctx) => {
   if ((value.dteType === 'NOTA_CREDITO_61' || value.dteType === 'NOTA_DEBITO_56') && (!value.referenceFolio || !value.referenceType)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['referenceFolio'], message: 'Las notas de crédito y débito requieren referencia al DTE original' });
+  }
+  if (value.currency && (value.dteType === 'NOTA_CREDITO_61' || value.dteType === 'NOTA_DEBITO_56')) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['currency'], message: 'Las notas de crédito y débito se emiten en la moneda base de la empresa' });
   }
 });
 

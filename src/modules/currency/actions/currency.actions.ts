@@ -7,7 +7,8 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { currencyCodeSchema, manualRateSchema } from '../schema';
 import { DISPLAY_CURRENCY_COOKIE } from '../display';
-import { clearManualRate, refreshExchangeRates, setManualRate } from '../services/rates.service';
+import { clearManualRate, getRateBook, refreshExchangeRates, setManualRate } from '../services/rates.service';
+import { moduleEnabled } from '@/lib/auth/modules';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
 
@@ -115,5 +116,24 @@ export async function refreshRatesAction(): Promise<ActionResult<{ currencies: n
     return { success: true, data: { currencies: result.currencies }, message: `Tipos de cambio actualizados (${result.currencies} monedas)` };
   } catch (error) {
     return fail(error, companyId);
+  }
+}
+
+export interface DocumentCurrencyOptions {
+  /** Moneda base de la empresa. */
+  base: string;
+  /** Unidades base por unidad de cada moneda con tipo de cambio vigente. */
+  rates: Record<string, number>;
+}
+
+/** Monedas en que se puede emitir un documento. `null` si la empresa no tiene Multimoneda (se emite solo en la base). */
+export async function getDocumentCurrencyOptionsAction(): Promise<ActionResult<DocumentCurrencyOptions | null>> {
+  try {
+    const session = await requireAuthWithPermission('sales:write');
+    if (!moduleEnabled(session.features, 'hasMultiCurrency')) return { success: true, data: null };
+    const book = await getRateBook(session.companyId, session.baseCurrency);
+    return { success: true, data: { base: session.baseCurrency, rates: book.ratePerUnit } };
+  } catch (error) {
+    return fail(error);
   }
 }

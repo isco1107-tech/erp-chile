@@ -30,6 +30,10 @@ import {
   salesDocumentCreateSchema,
 } from '@/modules/sales/schema';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import { currencyName, formatMoney, roundToCurrency } from '@/lib/currency/codes';
+import { fromMinor, toMinor } from '@/lib/currency/minor';
+import { foreignMinorToBaseMinor } from '@/lib/currency/amounts';
+import { getDocumentCurrencyOptionsAction, type DocumentCurrencyOptions } from '@/modules/currency/actions/currency.actions';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { TAX_GLOSSARY } from '@/lib/chile/glossary';
 
@@ -87,7 +91,12 @@ interface SalesDocumentFormProps {
 }
 
 export default function SalesDocumentForm({ orderId, initialType, draftId, creditFromId }: SalesDocumentFormProps = {}) {
-  const { formatBase: formatCurrency, taxRateBps } = useMoney();
+  const { formatBase: formatCurrency, base, taxName, taxRateBps } = useMoney();
+  // Multimoneda: moneda en que se emite el documento (por defecto la base). Los
+  // precios de las líneas se escriben en unidades mayores de ESA moneda (12,50);
+  // el servidor los convierte a la base con el tipo de cambio que queda congelado.
+  const [docCurrency, setDocCurrency] = useState<string>(base);
+  const [currencyOptions, setCurrencyOptions] = useState<DocumentCurrencyOptions | null>(null);
   const confirm = useConfirm();
   const router = useRouter();
   const idempotency = useRef(createIdempotencyTracker());
@@ -124,6 +133,10 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
   const [sourceSalesOrderId, setSourceSalesOrderId] = useState<string | undefined>(undefined);
   /** Documento corregido por la Nota de Crédito precargada. */
   const [creditSource, setCreditSource] = useState<{ label: string; folio: number } | null>(null);
+
+  useEffect(() => {
+    getDocumentCurrencyOptionsAction().then((r) => { if (r.success) setCurrencyOptions(r.data); });
+  }, []);
 
   useEffect(() => {
     listSellersAction().then((r) => { if (r.success) setSellers(r.data); });
@@ -165,7 +178,7 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
             sku: line.sku ?? undefined,
             description: line.description,
             quantity: String(orderQuantityFor(line, type)),
-            unitPrice: String(line.unitPrice),
+            unitPrice: String(fromMinor(line.unitPrice, base)),
             isExempt: line.isExempt,
             discountPercent: String(line.discountPercent),
             salesOrderItemId: line.salesOrderItemId,
@@ -173,6 +186,8 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
           }))
       );
     });
+    // `base` es estable durante la vida del formulario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId, initialType]);
 
   // Borrador retomado o Nota de Crédito desde el documento que corrige: se
@@ -200,6 +215,11 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
       setSelectedContact(doc.contact);
       setWarehouseId(doc.warehouseId);
       setPaymentMethod(doc.paymentMethod as PaymentMethod);
+      // Un borrador emitido en otra moneda se retoma en ella: los precios se
+      // recuperan con el tipo de cambio con que se guardó.
+      const sourceCurrency = draftId && doc.currency && doc.exchangeRate ? doc.currency : base;
+      const sourceRate = sourceCurrency === base ? 1 : doc.exchangeRate ?? 1;
+      setDocCurrency(sourceCurrency);
       setItems(
         doc.items.map((item) => ({
           key: newKey(),
@@ -207,7 +227,7 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
           sku: item.sku ?? undefined,
           description: item.description,
           quantity: String(item.quantity),
-          unitPrice: String(item.unitPrice),
+          unitPrice: baseMinorToTyped(item.unitPrice, sourceCurrency, sourceRate),
           isExempt: item.isExempt,
           discountPercent: String(item.discountPercent),
           salesOrderItemId: draftId ? item.salesOrderItemId ?? undefined : undefined,
@@ -234,6 +254,8 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
     return () => {
       cancelled = true;
     };
+    // Solo al abrir el borrador o el documento de origen; los conversores usan la moneda base, que no cambia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftId, creditFromId, orderId]);
 
   /** Elegir cliente: si tiene días de crédito pactados y aún no se eligió forma de pago, se propone crédito. */
@@ -318,16 +340,37 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
   // Mismo cálculo que el servidor: el IVA se redondea una vez sobre el neto
   // agregado y se reparte entre líneas, para que el total mostrado en pantalla
   // coincida exactamente con el que se persiste.
+  const docRate = docCurrency === base ? 1 : currencyOptions?.rates[docCurrency] ?? 0;
+  /** Lo escrito (unidades mayores de la moneda del documento) → unidad menor de esa moneda. */
+  const typedToDocMinor = (typed: string, currency: string = docCurrency) => toMinor(Number(typed.replace(',', '.')) || 0, currency);
+  /** Lo escrito → unidad menor de la moneda base, al tipo de cambio con que se emitiría hoy. */
+  const typedToBaseMinor = (typed: string, currency: string = docCurrency, rate: number = docRate) =>
+    currency === base ? typedToDocMinor(typed, currency) : foreignMinorToBaseMinor(typedToDocMinor(typed, currency), currency, base, rate);
+  /** Precio guardado en la base → lo que se escribe en la moneda del documento. */
+  const baseMinorToTyped = (baseMinor: number, currency: string = docCurrency, rate: number = docRate) =>
+    String(roundToCurrency(currency === base ? fromMinor(baseMinor, base) : fromMinor(baseMinor, base) / (rate || 1), currency));
+
   const { items: computedItems, totals: documentTotals } = computeDocument(
     items.map((item) => ({
       ...item,
-      unitPrice: Number(item.unitPrice) || 0,
+      unitPrice: typedToBaseMinor(item.unitPrice),
       quantity: Number(item.quantity) || 0,
       discountPercent: Number(item.discountPercent) || 0,
       isExempt: item.isExempt,
     })),
     taxRateBps
   );
+
+  /** Cambia la moneda del documento reexpresando los precios ya escritos (misma plata, otra moneda). */
+  function changeCurrency(next: string) {
+    const nextRate = next === base ? 1 : currencyOptions?.rates[next] ?? 0;
+    if (next !== base && !nextRate) {
+      toast.error(`No hay tipo de cambio para ${next}`);
+      return;
+    }
+    setItems((prev) => prev.map((i) => ({ ...i, unitPrice: baseMinorToTyped(typedToBaseMinor(i.unitPrice), next, nextRate) })));
+    setDocCurrency(next);
+  }
 
   function updateItem<K extends keyof LineItemDraft>(key: string, field: K, value: LineItemDraft[K]) {
     setItems((prev) =>
@@ -338,7 +381,7 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
         // Precio por volumen: si el precio lo puso la lista, se recalcula con la cantidad.
         if (field === 'quantity' && i.priceAuto && i.productId && pricing?.tiers[i.productId]) {
           const product = products.find((p) => p.id === i.productId);
-          next.unitPrice = String(resolveUnitPrice(product?.netPrice ?? Number(i.unitPrice), pricing.tiers[i.productId], Number(value) || 0));
+          next.unitPrice = baseMinorToTyped(resolveUnitPrice(product?.netPrice ?? typedToBaseMinor(i.unitPrice), pricing.tiers[i.productId], Number(value) || 0));
         }
         return next;
       })
@@ -377,7 +420,7 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
         sku: product.sku,
         description: product.name,
         quantity: String(units),
-        unitPrice: String(resolveUnitPrice(product.netPrice, listTiers(product.id), units)),
+        unitPrice: baseMinorToTyped(resolveUnitPrice(product.netPrice, listTiers(product.id), units)),
         priceAuto: listTiers(product.id).length > 0,
         // La exención la fija el catálogo (el servidor la vuelve a leer de ahí):
         // la previsualización tiene que mostrar el mismo IVA que se va a guardar.
@@ -419,13 +462,15 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
       salesOrderId: orderPrefill?.orderId ?? sourceSalesOrderId,
       sellerId: sellerId !== 'self' ? sellerId : undefined,
       replacesDraftId,
+      currency: docCurrency !== base ? docCurrency : undefined,
       items: items.map((i) => ({
         salesOrderItemId: i.salesOrderItemId,
         productId: i.productId,
         sku: i.sku,
         description: i.description,
         quantity: Number(i.quantity) || 0,
-        unitPrice: Number(i.unitPrice) || 0,
+        // En la moneda del documento (unidad menor); el servidor la convierte a la base.
+        unitPrice: typedToDocMinor(i.unitPrice),
         isExempt: i.isExempt,
         discountPercent: Number(i.discountPercent) || 0,
         serials: i.serialsText ? parseSerialList(i.serialsText).serials : undefined,
@@ -590,6 +635,26 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
               ))}
             </SelectContent>
           </Select>
+          {currencyOptions && dteType !== 'NOTA_CREDITO_61' && dteType !== 'NOTA_DEBITO_56' && !orderPrefill && !creditFromId && (
+            <div className="mt-3">
+              <Label htmlFor="docCurrency">Moneda del documento</Label>
+              <select
+                id="docCurrency"
+                className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                value={docCurrency}
+                onChange={(e) => changeCurrency(e.target.value)}
+              >
+                {[base, ...Object.keys(currencyOptions.rates).filter((code) => code !== base).sort()].map((code) => (
+                  <option key={code} value={code}>{code} · {currencyName(code)}</option>
+                ))}
+              </select>
+              {docCurrency !== base && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Los precios se escriben en {docCurrency}. Tipo de cambio de hoy: 1 {docCurrency} = {new Intl.NumberFormat('es-CL', { maximumFractionDigits: 6 }).format(docRate)} {base}; queda congelado al emitir. Los impuestos y la contabilidad van en {base}.
+                </p>
+              )}
+            </div>
+          )}
           {paymentMethod && dteType !== 'COTIZACION' && dteType !== 'NOTA_CREDITO_61' && (
             <p className="mt-1 text-xs text-muted-foreground">
               {paymentMethod === 'CREDITO_30'
@@ -804,7 +869,7 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
                     <Input
                       type="number"
                       min={0}
-                      step={1}
+                      step="any"
                       value={item.unitPrice}
                       onChange={(e) => updateItem(item.key, 'unitPrice', e.target.value)}
                       className="h-7 w-24"
@@ -863,10 +928,16 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
       <div className="flex flex-col items-end gap-1 rounded-xl border border-border p-4 text-sm sm:ml-auto sm:w-80">
         <div className="flex w-full justify-between"><span>Subtotal Neto</span><span>{formatCurrency(documentTotals.netAmount)}</span></div>
         <div className="flex w-full justify-between"><span>Monto Exento</span><span>{formatCurrency(documentTotals.exemptAmount)}</span></div>
-        <div className="flex w-full justify-between"><span>IVA (19%)</span><span>{formatCurrency(documentTotals.ivaAmount)}</span></div>
+        <div className="flex w-full justify-between"><span>{taxName} ({taxRateBps / 100}%)</span><span>{formatCurrency(documentTotals.ivaAmount)}</span></div>
         <div className="flex w-full justify-between border-t border-border pt-1 text-base font-semibold">
           <span>Total</span><span>{formatCurrency(documentTotals.totalAmount)}</span>
         </div>
+        {docCurrency !== base && docRate > 0 && (
+          <div className="flex w-full justify-between text-muted-foreground">
+            <span>Total en {docCurrency}</span>
+            <span>{formatMoney(roundToCurrency(fromMinor(documentTotals.totalAmount, base) / docRate, docCurrency), docCurrency)}</span>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">

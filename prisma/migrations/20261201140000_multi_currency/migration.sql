@@ -7,6 +7,13 @@ ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "baseCurrency" TEXT NOT N
 ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "taxName" TEXT NOT NULL DEFAULT 'IVA';
 ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "taxRateBps" INTEGER NOT NULL DEFAULT 1900;
 
+-- Documentos de venta y pagos en una moneda distinta de la base (los montos de siempre quedan en la base).
+ALTER TABLE "SalesDocument" ADD COLUMN IF NOT EXISTS "currency" TEXT;
+ALTER TABLE "SalesDocument" ADD COLUMN IF NOT EXISTS "exchangeRate" DOUBLE PRECISION;
+ALTER TABLE "Payment" ADD COLUMN IF NOT EXISTS "currency" TEXT;
+ALTER TABLE "Payment" ADD COLUMN IF NOT EXISTS "foreignAmount" INTEGER;
+ALTER TABLE "Payment" ADD COLUMN IF NOT EXISTS "exchangeRate" DOUBLE PRECISION;
+
 -- Tipos de cambio publicados (referencia global, una fila por moneda).
 CREATE TABLE IF NOT EXISTS "ExchangeRateSnapshot" (
     "currency" TEXT NOT NULL,

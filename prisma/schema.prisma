@@ -1582,6 +1582,13 @@ model SalesDocument {
   totalAmount            Int                     @default(0)
   paidAmount             Int                     @default(0)
   paymentStatus          PaymentStatus           @default(UNPAID)
+  /// Moneda en que se emitió el documento cuando NO es la base de la empresa
+  /// (`null` = la base). Los montos de arriba y de las líneas están siempre en
+  /// la unidad menor de la moneda base, calculados al `exchangeRate` congelado
+  /// (unidades base por una unidad de `currency`); este par solo sirve para
+  /// mostrar el documento en su moneda y cobrarlo en ella.
+  currency               String?
+  exchangeRate           Float?
   referenceFolio         Int?
   referenceType          DteType?
   notes                  String?
@@ -1993,6 +2000,12 @@ model Payment {
   feeDocumentId            String?
   feeDocument              FeeDocument?            @relation(fields: [feeDocumentId], references: [id], onDelete: SetNull)
   amount                   Int
+  /// Pago hecho en una moneda distinta de la base: la moneda, el monto en su
+  /// unidad menor y el tipo de cambio con que se valorizó. `amount` es siempre
+  /// el equivalente en la base, que es lo que abona al documento y al libro.
+  currency                 String?
+  foreignAmount            Int?
+  exchangeRate             Float?
   paymentMethod            PaymentMethodType
   paymentDate              DateTime                @default(now())
   referenceNumber          String?
