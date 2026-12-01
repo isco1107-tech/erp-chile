@@ -312,6 +312,22 @@ describe('webhook de órdenes', () => {
       expect(JSON.stringify(bitacora)).not.toContain('Clave-Inicial-2026!');
     });
 
+    it('crea una empresa argentina con su CUIT, moneda e impuesto; sin impuesto no la crea y la reentrega la reconoce por el CUIT', async () => {
+      findUnique.mockResolvedValue(null);
+      auditoria.mockResolvedValue(null);
+      createTenant.mockResolvedValue({ company: { id: 'ar', businessName: 'Logia Sur' }, linkedExistingUser: false });
+      const ar = { ...alta, rut: '30-71234567-1', razonSocial: 'Logia Sur', pais: 'ar', moneda: 'ars', impuestoNombre: 'IVA', impuestoPorcentaje: 21 };
+      expect((await enviar('empresa.crear', ar, null)).cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'ar' } });
+      expect(createTenant.mock.calls[0][0]).toMatchObject({ rut: '30-71234567-1', countryCode: 'AR', baseCurrency: 'ARS', taxName: 'IVA', taxRateBps: 2100 });
+      expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { rut: '30-71234567-1' } }));
+
+      createTenant.mockClear();
+      const { impuestoPorcentaje, ...sinTasa } = ar;
+      void impuestoPorcentaje;
+      expect((await enviar('empresa.crear', sinTasa, null)).cuerpo).toMatchObject({ ok: false, mensaje: expect.stringContaining('tasa del impuesto') });
+      expect(createTenant).not.toHaveBeenCalled();
+    });
+
     it('el tope de sitios web se puede fijar al crear la empresa; sin él rige el de fábrica', async () => {
       findUnique.mockResolvedValue(null);
       auditoria.mockResolvedValue(null);

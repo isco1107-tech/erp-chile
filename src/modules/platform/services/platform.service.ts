@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import type { Company, Role, TenantStatus } from '@prisma/client';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { CHILE } from '@/lib/country';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { ensureChartOfAccounts } from '@/modules/accounting/services/chart-setup.service';
 import { setDisabledNavItems } from '@/modules/workspace/services/workspace.service';
@@ -25,8 +26,19 @@ export async function createTenant(
   input: CompanyCreateInput,
   options: { mustChangePassword?: boolean } = {}
 ): Promise<{ company: Company; linkedExistingUser: boolean }> {
-  const rutClean = cleanRut(input.rut);
-  const rut = formatRut(rutClean);
+  // El identificador tributario se valida con el país de la empresa (RUT en Chile, CUIT en Argentina…).
+  const country = input.countryCode ?? CHILE;
+  const taxId = validateIdentity(country, 'COMPANY', input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type, input.rut);
+  if (!taxId.ok) throw new Error(taxId.error);
+  const rut = taxId.formatted;
+  // Chile conserva su alta de siempre (ajustes con sus valores por defecto: CLP, IVA 19%); otro país trae moneda e impuesto explícitos.
+  const countrySettings =
+    country === CHILE
+      ? { ...(input.baseCurrency ? { baseCurrency: input.baseCurrency } : {}) }
+      : { countryCode: country, baseCurrency: input.baseCurrency, taxName: input.taxName, taxRateBps: input.taxRateBps };
+  if (country !== CHILE && (!input.baseCurrency || !input.taxName || input.taxRateBps === undefined)) {
+    throw new Error('Una empresa fuera de Chile necesita moneda base, nombre y tasa del impuesto');
+  }
 
   const existingCompany = await prisma.company.findUnique({ where: { rut } });
   if (existingCompany) throw new Error('Ya existe una empresa registrada con ese RUT');
@@ -53,6 +65,7 @@ export async function createTenant(
     const company = await tx.company.create({
       data: {
         rut,
+        ...(country !== CHILE ? { taxIdType: taxId.type } : {}),
         businessName: input.businessName,
         email: input.email || undefined,
         status: input.status,
@@ -68,7 +81,7 @@ export async function createTenant(
         // onboarding, `getCompanySettings`) fallaba o tenía que manejar el
         // caso nulo a mano. Todos los campos tienen default en el schema, así
         // que un `create: {}` basta. El dominio predeterminado (si lo tiene) nace con ella.
-        settings: { create: input.defaultDomain ? { defaultDomain: input.defaultDomain } : {} },
+        settings: { create: { ...countrySettings, ...(input.defaultDomain ? { defaultDomain: input.defaultDomain } : {}) } },
       },
     });
 

@@ -6,7 +6,8 @@ import { prisma } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFeatureFlags, type CompanyFeatureFlags, type FeatureKey } from '@/lib/auth/modules';
 import { notifyCompany } from '@/lib/notifications/company-notification';
-import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { CHILE } from '@/lib/country';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { PLAN_NAMES, PLAN_PRESETS } from '@/lib/pricing/presets';
 import { companyCreateSchema, companyPlanUpdateSchema } from '@/modules/platform/schema';
 import * as platformService from '@/modules/platform/services/platform.service';
@@ -199,8 +200,15 @@ async function crearEmpresa(orden: OrdenRecibida) {
   if (leadRef && !LEAD_REF_RE.test(leadRef)) throw new Error('La referencia del lead debe ser como L-ABCD2345 (viene en el correo de la solicitud de demo o cotización)');
 
   const estado = textoDe(d.estado) || 'ACTIVE';
+  // País y datos fiscales: opcionales (sin `pais` = Chile, como siempre). Fuera de Chile el esquema exige moneda, nombre y tasa del impuesto.
+  const porcentaje = numeroDe(d.impuestoPorcentaje);
   const parsed = companyCreateSchema.safeParse({
     rut: textoDe(d.rut),
+    countryCode: textoDe(d.pais).toUpperCase() || undefined,
+    taxIdType: textoDe(d.tipoDocumento).toUpperCase() || undefined,
+    baseCurrency: textoDe(d.moneda).toUpperCase() || undefined,
+    taxName: textoDe(d.impuestoNombre) || undefined,
+    taxRateBps: porcentaje === undefined ? undefined : Math.round(porcentaje * 100),
     businessName: textoDe(d.razonSocial),
     email: textoDe(d.correo),
     planName: plan,
@@ -217,7 +225,11 @@ async function crearEmpresa(orden: OrdenRecibida) {
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Datos inválidos para crear la empresa');
   if (parsed.data.status !== 'ACTIVE' && parsed.data.status !== 'TRIAL') throw new Error('Una empresa nueva solo puede nacer activa o en prueba');
 
-  const existente = await prisma.company.findUnique({ where: { rut: formatRut(cleanRut(parsed.data.rut)) }, select: { id: true } });
+  // Mismo identificador normalizado que guarda `createTenant` (ya validado por el esquema).
+  const pais = parsed.data.countryCode ?? CHILE;
+  const idTributario = validateIdentity(pais, 'COMPANY', parsed.data.taxIdType ?? defaultDocumentKind(pais, 'COMPANY').type, parsed.data.rut);
+  if (!idTributario.ok) throw new Error(idTributario.error);
+  const existente = await prisma.company.findUnique({ where: { rut: idTributario.formatted }, select: { id: true } });
   if (existente) {
     const creadaPorOrden = await prisma.auditLog.findFirst({
       where: { companyId: existente.id, entity: 'Company', entityId: existente.id, action: 'CREATE', userEmail: QUIEN },

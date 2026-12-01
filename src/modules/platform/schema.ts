@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { validateRut } from '@/lib/chile/rut';
+import { CHILE, isCountryCode } from '@/lib/country';
+import { isCurrencyCode } from '@/lib/currency/codes';
+import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
 import { MODULE_KEYS, type FeatureKey } from '@/lib/auth/modules';
 import { passwordPolicySchema } from '@/lib/auth/password-policy';
 import { MAX_WAREHOUSES, PLAN_NAMES } from '@/lib/pricing/presets';
@@ -33,8 +35,19 @@ const featureShape = Object.fromEntries(MODULE_KEYS.map((key) => [key, z.boolean
 
 export const companyFeaturesSchema: z.ZodType<Record<FeatureKey, boolean>> = z.object(featureShape);
 
-export const companyCreateSchema = z.object({
-  rut: z.string().refine(validateRut, 'El RUT de la empresa no es válido'),
+const companyCreateBase = z.object({
+  /** Identificador tributario de la empresa: RUT en Chile, CUIT en Argentina, etc. (se valida con el país más abajo). */
+  rut: z.string().trim().min(1, 'Ingrese el identificador tributario de la empresa'),
+  /** País de la empresa (ISO). Sin valor = Chile, como siempre. */
+  countryCode: z.string().refine(isCountryCode, 'País no reconocido').optional(),
+  /** Tipo del identificador (`RUT`, `CUIT`…); sin valor, el principal del país. */
+  taxIdType: z.string().trim().max(20).optional(),
+  /** Moneda base (ISO 4217). Fuera de Chile es obligatoria: no se adivina desde el país. */
+  baseCurrency: z.string().refine(isCurrencyCode, 'Moneda no reconocida').optional(),
+  /** Nombre del impuesto al consumo del país (IVA, VAT…). */
+  taxName: z.string().trim().min(1).max(20, 'Máximo 20 caracteres').optional(),
+  /** Tasa en basis points (2100 = 21%). Fuera de Chile es obligatoria: nunca hay una tasa escrita en código. */
+  taxRateBps: z.number().int().min(0, 'La tasa no puede ser negativa').max(10000, 'La tasa no puede superar 100%').optional(),
   businessName: z.string().min(1, 'Ingrese la razón social'),
   email: z.string().email('Correo de la empresa inválido').optional().or(z.literal('')),
   // Al crear solo se ofrecen los planes vigentes. Al editar (más abajo) se
@@ -52,6 +65,24 @@ export const companyCreateSchema = z.object({
   // Opcional solo porque un correo que ya tiene cuenta se vincula con su
   // contraseña actual; para una cuenta nueva `createTenant` la exige.
   adminPassword: passwordPolicySchema.optional().or(z.literal('').transform(() => undefined)),
+});
+
+/** El país decide qué identificador vale y qué datos fiscales hay que traer: fuera de Chile, moneda e impuesto vienen explícitos. */
+export const companyCreateSchema = companyCreateBase.superRefine((data, ctx) => {
+  const country = data.countryCode ?? CHILE;
+  const type = data.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
+  const taxId = validateIdentity(country, 'COMPANY', type, data.rut);
+  if (!taxId.ok) ctx.addIssue({ code: 'custom', path: ['rut'], message: country === CHILE ? 'El RUT de la empresa no es válido' : taxId.error });
+
+  if (country === CHILE) {
+    if (data.taxName !== undefined || data.taxRateBps !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['taxRateBps'], message: 'En Chile el impuesto es el IVA de siempre: no se configura al crear la empresa' });
+    }
+    return;
+  }
+  if (!data.baseCurrency) ctx.addIssue({ code: 'custom', path: ['baseCurrency'], message: 'Indica la moneda base de la empresa (por ejemplo ARS)' });
+  if (!data.taxName) ctx.addIssue({ code: 'custom', path: ['taxName'], message: 'Indica cómo se llama el impuesto del país (IVA, VAT…)' });
+  if (data.taxRateBps === undefined) ctx.addIssue({ code: 'custom', path: ['taxRateBps'], message: 'Indica la tasa del impuesto: Aether no trae una tasa escrita para otros países' });
 });
 
 export type CompanyCreateInput = z.infer<typeof companyCreateSchema>;
