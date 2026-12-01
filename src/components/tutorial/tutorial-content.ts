@@ -874,6 +874,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Carga tu CAF', 'Sube el XML que entrega el SII con el rango de folios para cada tipo de documento.'),
       note('Folio y timbre automáticos', 'Cada documento toma su folio del rango y se timbra solo. Sin CAF, la numeración es interna y sin validez tributaria.'),
       note('Que no se agoten', 'Revisa cuántos quedan y crea una automatización que te avise.'),
+      note('Envío al SII', 'Carga el certificado digital, elige el ambiente y la resolución, y decide si cada factura se envía al emitirla.'),
     ],
   },
   automation: {

@@ -29,7 +29,7 @@ import { isExemptDocument, siiCode } from '@/lib/chile/dte/codes';
 import { assignSalesFolio, stampDocument, type FolioAssignment } from '@/modules/dte/services/stamping.service';
 import { computeDocument, exceedsCreditLimit } from '../calc';
 import { applyOrderProgress, assertSellerInCompany } from './sales-orders.service';
-import { isSubmittedToSii, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
+import { isSiiSubmissionInProgress, isSubmittedToSii, SII_SUBMISSION_IN_PROGRESS_CANCEL_ERROR, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
 import { CASH_ELIGIBLE_DTE_TYPES, DTE_TYPE_LABELS, NON_FOLIO_DTE_TYPES, STOCK_AFFECTING_DTE_TYPES } from '../schema';
 import type { SalesDocumentCreateInput } from '../schema';
 
@@ -715,6 +715,11 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
     // que la venta no existió mientras el SII la tiene vigente.
     if (isSubmittedToSii(document)) {
       throw new Error(SUBMITTED_TO_SII_CANCEL_ERROR);
+    }
+    // Con la fila bloqueada: si el envío ya la reservó, la subida puede estar
+    // en curso; si todavía no, su reserva (que exige ISSUED) fallará después.
+    if (isSiiSubmissionInProgress(document)) {
+      throw new Error(SII_SUBMISSION_IN_PROGRESS_CANCEL_ERROR);
     }
 
     const dteLabel = DTE_TYPE_LABELS[document.dteType];

@@ -51,3 +51,31 @@ export function decryptCafXml(stored: string): string {
   });
   return decrypted.toString('utf8');
 }
+
+/**
+ * Llave privada del certificado digital de la empresa. Con ella se firma a
+ * nombre de una persona ante el SII, así que tiene su propia llave derivada
+ * (dominio `dte-certificate`): comprometer la del CAF no abre esta.
+ */
+const CERTIFICATE_KEYS = domainKeyring(
+  'dte-certificate',
+  ['DTE_ENCRYPTION_KEY', 'TOTP_ENCRYPTION_KEY'],
+  'DTE_ENCRYPTION_KEY (o TOTP_ENCRYPTION_KEY) no está configurada; sin ella no se puede guardar ni usar el certificado digital'
+);
+
+export function encryptCertificateKey(privateKeyPem: string): string {
+  const iv = crypto.randomBytes(IV_BYTES);
+  const cipher = crypto.createCipheriv(ALGORITHM, CERTIFICATE_KEYS.encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(privateKeyPem, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((buffer) => buffer.toString('base64')).join('.');
+}
+
+export function decryptCertificateKey(stored: string): string {
+  const [ivB64, tagB64, dataB64] = stored.split('.');
+  if (!ivB64 || !tagB64 || !dataB64) throw new Error('Formato inválido de certificado cifrado');
+  return decryptWithKeyring(CERTIFICATE_KEYS, (key) => {
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, 'base64'));
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+    return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
+  }).toString('utf8');
+}

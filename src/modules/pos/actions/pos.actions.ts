@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { scheduleSiiAutoSubmit } from '@/modules/dte/services/sii-submission.service';
 import { Prisma, type CashMovement, type CashRegister, type CashShift } from '@prisma/client';
 import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
@@ -268,6 +269,8 @@ export async function createPosSaleAction(shiftId: string, input: unknown): Prom
     });
     refreshPos();
     revalidatePath('/dashboard/inventory');
+    // Una factura emitida en caja se envía al SII igual que desde Ventas (las boletas no).
+    scheduleSiiAutoSubmit(session.companyId, sale);
     return { success: true, data: can(session, 'products:costs') ? sale : redactPosCosts(sale), message: `Boleta #${sale.folio} emitida` };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };

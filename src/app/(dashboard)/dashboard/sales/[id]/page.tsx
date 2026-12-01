@@ -4,13 +4,13 @@ import { ArrowLeft, ClipboardList, FileCheck2, FilePen, Undo2 } from 'lucide-rea
 import { getSalesDocumentAction } from '@/modules/sales/actions/sales.actions';
 import { isBoleta, isDte } from '@/lib/chile/dte/codes';
 import { getAuthContext, can } from '@/lib/auth/guards';
-import { isSubmittedToSii } from '@/modules/sales/cancellation';
 import { CREDITABLE_DTE_TYPES } from '@/modules/sales/schema';
 import PrintButton from '@/components/PrintButton';
 import SalesDocumentPaper from '@/components/sales/SalesDocumentPaper';
 import { buttonVariants } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import DocumentPaymentsPanel from '@/components/treasury/DocumentPaymentsPanel';
+import SiiDocumentStatus from '@/components/dte/SiiDocumentStatus';
 
 export const metadata = { title: 'Documento de Venta' };
 
@@ -39,8 +39,9 @@ export default async function SalesDocumentDetailPage({
   const context = await getAuthContext();
   const canWrite = can(context, 'sales:write');
   const puedeAcreditar = canWrite && doc.status === 'ISSUED' && doc.folio !== null && CREDITABLE_DTE_TYPES.has(doc.dteType);
-  // Timbrado con folio del SII pero sin envío: Aether todavía no despacha al SII.
-  const timbradoSinEnviar = doc.status === 'ISSUED' && Boolean(doc.tedXml) && !isSubmittedToSii(doc);
+  // Estado ante el SII: solo para documentos timbrados con folio de un CAF
+  // (`siiStatus` es null en la numeración interna, que no se envía).
+  const estadoSii = doc.status === 'ISSUED' && doc.tedXml ? doc.siiStatus : null;
 
   return (
     <div className="space-y-5">
@@ -91,12 +92,17 @@ export default async function SalesDocumentDetailPage({
           Borrador: no es un documento tributario válido hasta que se emita.
         </p>
       )}
-      {timbradoSinEnviar && (
-        <p className="mx-auto max-w-[210mm] rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning print:hidden">
-          <span className="font-semibold">Timbrado, pero aún no enviado al SII.</span> Aether todavía no envía documentos al SII:
-          hasta que se envíe, el SII no lo conoce y tu cliente no podrá verificarlo en sii.cl. Consulta con tu contador cómo
-          informarlo.
-        </p>
+      {estadoSii && (
+        <SiiDocumentStatus
+          documentId={doc.id}
+          status={estadoSii}
+          trackId={doc.siiTrackId}
+          statusAt={doc.siiStatusAt?.toISOString() ?? null}
+          detail={doc.siiStatusDetail}
+          isBoleta={isBoleta(doc.dteType)}
+          canSend={canWrite}
+          canConfigure={can(context, 'dte:manage_caf')}
+        />
       )}
 
       {doc.status === 'CANCELLED' && (

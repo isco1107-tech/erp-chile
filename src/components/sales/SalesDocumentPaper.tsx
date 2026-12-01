@@ -27,9 +27,9 @@ export default function SalesDocumentPaper({ doc, esCedible = false }: { doc: Sa
   const docLabel = DTE_TYPE_LABELS[doc.dteType];
   const tributario = isDte(doc.dteType);
   const timbre = doc.status === 'ISSUED' && doc.tedXml ? tedPdf417DataUri(doc.tedXml) : null;
-  // Aether timbra pero todavía no envía al SII: mientras el documento no tenga
-  // envío registrado, invitar a verificarlo en sii.cl haría creer al receptor
-  // que el SII ya lo tiene.
+  // Mientras el documento no tenga envío registrado (o si el SII lo rechazó),
+  // invitar a verificarlo en sii.cl haría creer al receptor que el SII ya lo
+  // tiene.
   const enviadoAlSii = isSubmittedToSii(doc);
   const emisorLocalidad = [doc.company.comuna, doc.company.ciudad].filter(Boolean).join(', ');
   const receptorEsConsumidorFinal = isBoleta(doc.dteType) && doc.contact.rut.replace(/\D/g, '').startsWith('66666666');
