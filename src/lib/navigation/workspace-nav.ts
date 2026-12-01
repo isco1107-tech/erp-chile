@@ -89,6 +89,7 @@ export type NavIconKey =
   | 'banks'
   | 'cheques'
   | 'paymentBatches'
+  | 'outflows'
   | 'currency'
   | 'receivedDte'
   | 'rcv'
@@ -341,7 +342,8 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
       { id: 'treasury-collections', href: '/dashboard/treasury/collections', label: 'Cobranza', icon: 'collections', keywords: ['morosidad', 'antiguedad', 'recordatorio', 'promesa de pago', 'deudores'] },
       { id: 'treasury-banks', href: '/dashboard/treasury/banks', label: 'Bancos y conciliación', icon: 'banks', keywords: ['cartola', 'conciliacion bancaria', 'cuenta corriente', 'banco', 'extracto'] },
       { id: 'treasury-cheques', href: '/dashboard/treasury/cheques', label: 'Cheques', icon: 'cheques', keywords: ['cheque a fecha', 'cartera', 'protesto', 'deposito'] },
-      { id: 'treasury-payment-batches', href: '/dashboard/treasury/payment-batches', label: 'Nóminas de pago', icon: 'paymentBatches', keywords: ['pago masivo', 'transferencias', 'proveedores', 'nomina'] }
+      { id: 'treasury-payment-batches', href: '/dashboard/treasury/payment-batches', label: 'Nóminas de pago', icon: 'paymentBatches', keywords: ['pago masivo', 'transferencias', 'proveedores', 'nomina'] },
+      { id: 'treasury-outflows', href: '/dashboard/treasury/outflows', label: 'Egresos', icon: 'outflows', keywords: ['egreso', 'transferir dinero', 'traspaso', 'retiro', 'trazabilidad', 'salida de dinero', 'deposito de efectivo'] }
     );
     // Funcionalidad con su propio interruptor dentro de Tesorería.
     if (moduleEnabled(features, 'hasMultiCurrency')) {

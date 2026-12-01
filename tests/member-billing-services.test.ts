@@ -34,7 +34,8 @@ describe('registerPayment', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       billingCharge: { findFirst: jest.fn().mockResolvedValue(charge), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      billingPayment: { create: jest.fn().mockResolvedValue({}) },
+      billingPayment: { create: jest.fn().mockResolvedValue({ id: 'pay1' }) },
+      billingSettings: { upsert: jest.fn().mockResolvedValue({ nextReceiptNo: 8 }) },
     };
     jest.spyOn(prisma, '$transaction').mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
     return tx;
@@ -43,10 +44,10 @@ describe('registerPayment', () => {
 
   it('abona, deja el cobro parcial y filtra por empresa', async () => {
     const tx = setup({ id: 'c1', personId: 'p1', amount: 30_000, paidAmount: 0, paymentStatus: 'UNPAID', cancelledAt: null });
-    await expect(registerPayment(COMPANY, 'u1', 'c1', data)).resolves.toEqual({ paymentStatus: 'PARTIAL' });
+    await expect(registerPayment(COMPANY, 'u1', 'c1', data)).resolves.toEqual({ paymentStatus: 'PARTIAL', paymentId: 'pay1', receiptNo: 7 });
     expect(tx.billingCharge.findFirst).toHaveBeenCalledWith({ where: { id: 'c1', companyId: COMPANY } });
     expect(tx.billingCharge.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1', companyId: COMPANY }, data: expect.objectContaining({ paidAmount: 10_000, paymentStatus: 'PARTIAL' }) }));
-    expect(tx.billingPayment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ companyId: COMPANY, personId: 'p1', amount: 10_000, createdById: 'u1' }) });
+    expect(tx.billingPayment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ companyId: COMPANY, personId: 'p1', amount: 10_000, createdById: 'u1', receiptNo: 7 }) }));
   });
 
   it('rechaza pagar de más, un cobro ajeno, anulado o ya pagado', async () => {

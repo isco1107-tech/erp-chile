@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  ArrowUpRight,
   Route,
   ShieldAlert,
   ArrowLeftRight,
@@ -166,6 +167,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   banks: Vault,
   cheques: FileCheck2,
   paymentBatches: Send,
+  outflows: ArrowUpRight,
   currency: Coins,
   receivedDte: MailOpen,
   rcv: FileSpreadsheet,

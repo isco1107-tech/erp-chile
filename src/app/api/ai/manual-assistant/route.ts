@@ -15,6 +15,7 @@ import {
   formatToolResultForPrompt,
   getContactBalance,
   getLowStockProducts,
+  getMemberBillingSummary,
   getOverdueBalances,
   getSalesMarginSummary,
   getVatProjection,
@@ -176,6 +177,7 @@ export async function POST(req: Request) {
       findProducts: (args) => findProducts(companyId, args as { query: string }),
       getLowStockProducts: (args) => getLowStockProducts(companyId, args as { limit?: number }),
       getContactBalance: (args) => getContactBalance(companyId, args as { query: string }),
+      getMemberBillingSummary: (args) => getMemberBillingSummary(companyId, args as { query?: string }),
     };
     for (const name of dataToolNames) {
       executors[name] = async (args) => ({ resumen: formatToolResultForPrompt(name, await dataExecutors[name](args), { includeMargin }) });
@@ -198,6 +200,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     }
     captureException(error, { module: 'ai' });
+    // Sin la llave de Gemini el asistente no puede responder en NINGÚN entorno (p. ej. una cuenta demo
+    // en un despliegue sin configurar): decirlo claro en vez de un error genérico que parece una falla pasajera.
+    if (!process.env.GEMINI_API_KEY) {
+      return NextResponse.json({ success: false, error: 'El asistente no está activado en este entorno todavía. Avisa al administrador de la plataforma' }, { status: 503 });
+    }
     return NextResponse.json({ success: false, error: 'El asistente no pudo responder en este momento' }, { status: 500 });
   }
 }

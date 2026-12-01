@@ -145,3 +145,45 @@ export const collectionSettingsSchema = z.object({
   enabled: z.boolean(),
   days: z.array(z.number().int().min(-30, 'Máximo 30 días antes').max(180, 'Máximo 180 días después')).max(8, 'Máximo 8 recordatorios'),
 });
+
+// ─── Egresos de Tesorería ────────────────────────────────────────────────────
+
+const outflowId = z
+  .string()
+  .trim()
+  .max(40)
+  .nullable()
+  .optional()
+  .transform((v) => (v ? v : null));
+const outflowText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => (v ? v : undefined));
+
+export const outflowSchema = z.object({
+  kind: z.enum(['EXPENSE', 'TRANSFER'], { message: 'Elige el tipo de egreso' }),
+  /** Día calendario "YYYY-MM-DD". */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
+  amount: z.number({ message: 'Escribe el monto' }).int('El monto debe ser un número entero').min(1, 'El monto debe ser mayor a 0').max(2_147_483_647, 'Monto demasiado alto'),
+  concept: z.string().trim().min(3, 'Escribe el motivo del egreso').max(160),
+  method: z.enum(PAYMENT_METHOD_TYPES).default('TRANSFERENCIA'),
+  fromBankAccountId: outflowId,
+  toBankAccountId: outflowId,
+  expenseAccountId: outflowId,
+  counterpartyName: outflowText(120),
+  counterpartyRut: outflowText(20),
+  /** Trazabilidad opcional. */
+  operationRef: outflowText(60),
+  traceNote: outflowText(300),
+  sources: z
+    .array(z.object({ billingPaymentId: z.string().trim().min(1).max(40), amount: z.number().int().min(1).max(2_147_483_647) }))
+    .max(200, 'Máximo 200 cobros por egreso')
+    .default([]),
+});
+export type OutflowInput = z.input<typeof outflowSchema>;
+export type OutflowData = z.output<typeof outflowSchema>;
+
+export const voidOutflowSchema = z.object({ reason: z.string().trim().min(3, 'Cuenta brevemente por qué se anula').max(200) });

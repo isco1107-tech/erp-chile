@@ -20,6 +20,7 @@ import {
   createChargesAction,
   createSubscriptionAction,
   registerPaymentAction,
+  sendReceiptAction,
   sendStatementAction,
   setPersonActiveAction,
   setPersonGroupAction,
@@ -40,14 +41,14 @@ const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.sl
 
 type Panel = null | 'charge' | 'installments' | 'subscription';
 
-export default function PersonDetailClient({ detail, groups, today, canWrite }: { detail: PersonDetail; groups: Array<{ id: string; name: string }>; today: string; canWrite: boolean }) {
+export default function PersonDetailClient({ detail, groups, bankAccounts, today, canWrite }: { detail: PersonDetail; groups: Array<{ id: string; name: string }>; bankAccounts: Array<{ id: string; label: string }>; today: string; canWrite: boolean }) {
   const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
   const [busy, startTransition] = useTransition();
   const [panel, setPanel] = useState<Panel>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
-  const [pay, setPay] = useState({ amount: 0, method: 'TRANSFERENCIA', paidOn: today, note: '' });
+  const [pay, setPay] = useState({ amount: 0, method: 'TRANSFERENCIA', paidOn: today, note: '', bankAccountId: '', operationRef: '' });
   const [one, setOne] = useState({ concept: '', amount: 0, dueDate: today });
   const [inst, setInst] = useState({ concept: '', totalAmount: 0, count: 6, firstDueDate: today });
   const [sub, setSub] = useState({ concept: 'Mensualidad', amount: 0, firstDueDate: today, endsOn: '' });
@@ -64,7 +65,7 @@ export default function PersonDetailClient({ detail, groups, today, canWrite }: 
 
   function startPaying(chargeId: string, pending: number) {
     setPayingId(chargeId);
-    setPay({ amount: pending, method: 'TRANSFERENCIA', paidOn: today, note: '' });
+    setPay({ amount: pending, method: 'TRANSFERENCIA', paidOn: today, note: '', bankAccountId: '', operationRef: '' });
   }
 
   return (
@@ -214,11 +215,13 @@ export default function PersonDetailClient({ detail, groups, today, canWrite }: 
                           </div>
                         )}
                         {payingId === c.id && (
-                          <form className="mt-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-left sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => registerPaymentAction(person.id, c.id, { ...pay, note: pay.note || undefined }), () => setPayingId(null)); }}>
+                          <form className="mt-2 grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-left sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => registerPaymentAction(person.id, c.id, { ...pay, note: pay.note || undefined, bankAccountId: pay.bankAccountId || null, operationRef: pay.operationRef || undefined }), () => setPayingId(null)); }}>
                             <div className="space-y-1"><Label htmlFor={`pa-${c.id}`}>Monto (falta {formatCurrency(c.pending)})</Label><CurrencyInput id={`pa-${c.id}`} value={pay.amount} onChange={(v) => setPay({ ...pay, amount: v })} /></div>
                             <div className="space-y-1"><Label htmlFor={`pd-${c.id}`}>Fecha de pago</Label><Input id={`pd-${c.id}`} type="date" required value={pay.paidOn} onChange={(e) => setPay({ ...pay, paidOn: e.target.value })} /></div>
                             <div className="space-y-1"><Label htmlFor={`pm-${c.id}`}>Medio</Label><select id={`pm-${c.id}`} className={nativeSelectClass} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}</select></div>
                             <div className="space-y-1"><Label htmlFor={`pn-${c.id}`}>Nota (opcional)</Label><Input id={`pn-${c.id}`} maxLength={200} value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} /></div>
+                            <div className="space-y-1"><Label htmlFor={`pb-${c.id}`}>Cuenta donde cayó (opcional)</Label><select id={`pb-${c.id}`} className={nativeSelectClass} value={pay.bankAccountId} onChange={(e) => setPay({ ...pay, bankAccountId: e.target.value })}><option value="">Sin indicar</option>{bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}</select></div>
+                            <div className="space-y-1"><Label htmlFor={`po-${c.id}`}>N° de operación (opcional)</Label><Input id={`po-${c.id}`} maxLength={60} value={pay.operationRef} onChange={(e) => setPay({ ...pay, operationRef: e.target.value })} /></div>
                             <div className="flex gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={busy}>Guardar pago</Button><Button type="button" size="sm" variant="ghost" onClick={() => setPayingId(null)}>Cancelar</Button></div>
                           </form>
                         )}
@@ -238,8 +241,15 @@ export default function PersonDetailClient({ detail, groups, today, canWrite }: 
           <div className="divide-y divide-border rounded-xl border border-border text-sm">
             {detail.payments.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <span>{fmtDay(p.paidOnIso)} · {p.chargeConcept}{p.note ? ` · ${p.note}` : ''}</span>
-                <span className="text-muted-foreground">{PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method} · <strong className="text-foreground">{formatCurrency(p.amount)}</strong></span>
+                <span>
+                  {fmtDay(p.paidOnIso)} · {p.chargeConcept}{p.note ? ` · ${p.note}` : ''}
+                  {(p.bankAccountName || p.operationRef) && <span className="block text-xs text-muted-foreground">{[p.bankAccountName, p.operationRef && `Operación ${p.operationRef}`].filter(Boolean).join(' · ')}</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                  <a href={`/api/member-billing/payments/${p.id}/receipt`} target="_blank" rel="noopener noreferrer" className="text-xs underline underline-offset-2 hover:text-foreground">Comprobante{p.receiptNo ? ` N° ${String(p.receiptNo).padStart(6, '0')}` : ''}</a>
+                  {canWrite && person.email && <Button size="xs" variant="ghost" disabled={busy} onClick={() => run(() => sendReceiptAction(person.id, p.id))}>Enviar</Button>}
+{PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] ?? p.method} · <strong className="text-foreground">{formatCurrency(p.amount)}</strong>
+                </span>
               </div>
             ))}
           </div>

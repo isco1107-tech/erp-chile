@@ -6,6 +6,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { chargesSchema, groupSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
 import * as service from '../services/member-billing.service';
+import { sendReceiptEmail } from '../services/receipt.service';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
 
@@ -137,7 +138,7 @@ export async function cancelChargeAction(personId: string, id: string): Promise<
   }
 }
 
-export async function registerPaymentAction(personId: string, chargeId: string, input: unknown): Promise<ActionResult<{ paymentStatus: 'PARTIAL' | 'PAID' }>> {
+export async function registerPaymentAction(personId: string, chargeId: string, input: unknown): Promise<ActionResult<{ paymentStatus: 'PARTIAL' | 'PAID'; paymentId: string; receiptNo: number }>> {
   let companyId: string | undefined;
   try {
     const session = await guard('memberbilling:write');
@@ -145,11 +146,26 @@ export async function registerPaymentAction(personId: string, chargeId: string, 
     const parsed = paymentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
     const result = await service.registerPayment(session.companyId, session.id, String(chargeId), parsed.data);
-    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingPayment', entityId: String(chargeId), metadata: { amount: parsed.data.amount, method: parsed.data.method } });
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingPayment', entityId: String(chargeId), metadata: { amount: parsed.data.amount, method: parsed.data.method, comprobante: result.receiptNo } });
     revalidate(String(personId));
     return { success: true, data: result, message: result.paymentStatus === 'PAID' ? 'Pago registrado: cobro saldado' : 'Abono registrado' };
   } catch (error) {
     return fail(error, companyId, { action: 'registerPayment' });
+  }
+}
+
+/** Envía por correo el comprobante de un pago ya registrado. */
+export async function sendReceiptAction(personId: string, paymentId: string): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    await sendReceiptEmail(session.companyId, String(paymentId));
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingReceiptEmail', entityId: String(paymentId) });
+    revalidate(String(personId));
+    return { success: true, data: null, message: 'Comprobante enviado por correo' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'sendReceipt' });
   }
 }
 

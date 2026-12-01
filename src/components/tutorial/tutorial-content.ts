@@ -412,6 +412,15 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Muévelo', 'Depositar, Cobrado, Protestar o Anular: el documento asociado se actualiza solo.'),
     ],
   },
+  'treasury-outflows': {
+    title: 'Egresos',
+    steps: [
+      header('La plata que sale, con su rastro', 'Registra un pago, un traspaso entre tus cuentas o un depósito de efectivo que no tiene un documento de compra detrás.'),
+      note('Registra', '"Registrar egreso": elige el tipo, la fecha, el monto, el medio y de qué cuenta salió. Si llevas Contabilidad, elige la cuenta de gasto y se genera el asiento.'),
+      note('Trazabilidad (opcional)', 'Anota el N° de operación, adjunta el comprobante de la transferencia y marca los cobros de Socios y Cobros de los que salió esa plata.'),
+      note('Si te equivocas', '"Anular" deja el egreso en el historial, reversa el asiento y libera los cobros trazados.'),
+    ],
+  },
   'treasury-currency': {
     title: 'Monedas y tipo de cambio',
     steps: [

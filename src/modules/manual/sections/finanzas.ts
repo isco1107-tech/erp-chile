@@ -151,6 +151,46 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: 'egresos-tesoreria',
+    key: 'hasTreasury',
+    permission: 'treasury:read',
+    chapter: 'Finanzas',
+    title: 'Egresos de Tesorería',
+    summary: 'Registro de la plata que sale de la caja o del banco sin un documento de compra: un pago a un tercero, un traspaso entre tus cuentas o un depósito de efectivo. Genera su asiento contable y, si quieres, deja la trazabilidad hasta los cobros que la financiaron.',
+    route: '/dashboard/treasury/outflows',
+    screenshot: null,
+    topics: [
+      {
+        id: 'registrar-egreso',
+        title: 'Registrar un egreso',
+        permission: 'treasury:write',
+        steps: [
+          'Ve a Finanzas → Egresos y haz clic en "Registrar egreso".',
+          'Elige el tipo: "Pago a un tercero" o "Traspaso entre cuentas propias". Completa fecha, monto, motivo, medio y la cuenta de la que salió.',
+          'En un pago a un tercero, si llevas Contabilidad, elige la "Cuenta de gasto": el asiento (Debe gasto, Haber Caja o Banco) se genera solo.',
+          'Haz clic en "Guardar egreso".',
+        ],
+        tip: 'Un traspaso entre dos cuentas bancarias propias no genera asiento porque ambas son la cuenta contable Banco; un depósito de efectivo sí (Debe Banco, Haber Caja).',
+      },
+      {
+        id: 'trazabilidad-dinero',
+        title: 'Dejar la trazabilidad del dinero (opcional)',
+        permission: 'treasury:write',
+        steps: [
+          'En el formulario del egreso abre "Trazabilidad del dinero (opcional)".',
+          'Anota el N° de operación del banco, una nota y, si quieres, adjunta el comprobante de la transferencia (foto JPG, PNG, WebP o PDF de hasta 4 MB).',
+          'Si tienes Socios y Cobros, marca los cobros de los que salió esa plata e indica cuánto de cada uno: el total asignado no puede superar el monto del egreso ni el saldo disponible de cada cobro.',
+        ],
+      },
+      {
+        id: 'anular-egreso',
+        title: 'Anular un egreso',
+        permission: 'treasury:write',
+        steps: ['En la fila del egreso haz clic en "Anular" y confirma. Queda en el historial como anulado, su asiento se reversa y los cobros trazados quedan libres.'],
+      },
+    ],
+  },
+  {
     id: 'nominas-de-pago',
     key: 'hasTreasury',
     permission: 'treasury:read',
