@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
+import { useT } from '@/components/i18n/I18nProvider';
+import type { PlaceDetails } from '@/lib/places/google-places';
 import { IdentityFields, identityFromStored, type IdentityFieldsValue } from '@/components/ui/IdentityFields';
 import { updateCompanyProfileAction, updateCompanySettingsAction } from '@/lib/actions/company';
 import { extractBrandPalette } from '@/lib/branding/extract-color';
@@ -15,6 +18,9 @@ import type { CompanySettingsView } from '@/lib/services/company.service';
 interface CompanyProfileFormProps {
   company: Company;
   settings: CompanySettingsView;
+  /** Fuera de Chile «Comuna» pasa a ser distrito o municipio (el identificador tributario lo resuelve `IdentityFields` con el país). */
+  isChile: boolean;
+  countryCode: string;
 }
 
 async function uploadLogo(file: File, brandPalette: string[]): Promise<string> {
@@ -28,7 +34,8 @@ async function uploadLogo(file: File, brandPalette: string[]): Promise<string> {
   return json.data.url as string;
 }
 
-export default function CompanyProfileForm({ company, settings }: CompanyProfileFormProps) {
+export default function CompanyProfileForm({ company, settings, isChile, countryCode }: CompanyProfileFormProps) {
+  const t = useT();
   // El país es el de la empresa (tarjeta «País y moneda base»); aquí solo se elige el tipo y el número del identificador tributario.
   const [taxId, setTaxId] = useState<IdentityFieldsValue>(() =>
     identityFromStored('COMPANY', { country: settings.countryCode, type: company.taxIdType, number: company.rut })
@@ -39,6 +46,23 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
   const [address, setAddress] = useState(company.address ?? '');
   const [comuna, setComuna] = useState(company.comuna ?? '');
   const [ciudad, setCiudad] = useState(company.ciudad ?? '');
+  const [region, setRegion] = useState(company.region ?? '');
+  const [postalCode, setPostalCode] = useState(company.postalCode ?? '');
+  // Ubicación de Google: se guarda solo si la dirección salió de una sugerencia
+  // y se descarta si después se reescribe a mano (ya no corresponde al punto).
+  const [location, setLocation] = useState<{ latitude: number; longitude: number; placeId: string | null } | null>(
+    company.latitude != null && company.longitude != null ? { latitude: company.latitude, longitude: company.longitude, placeId: company.googlePlaceId } : null
+  );
+
+  function applyPlace(place: PlaceDetails) {
+    if (place.address) setAddress(place.address);
+    setComuna(place.comuna);
+    setCiudad(place.ciudad);
+    setRegion(place.region);
+    setPostalCode(place.postalCode);
+    setLocation(place.latitude != null && place.longitude != null ? { latitude: place.latitude, longitude: place.longitude, placeId: place.placeId } : null);
+    toast.success(t('address.filled'));
+  }
   const [phone, setPhone] = useState(company.phone ?? '');
   const [logoUrl, setLogoUrl] = useState(company.logoUrl ?? '');
   const [brandPalette, setBrandPalette] = useState<string[]>(company.brandPalette ?? []);
@@ -97,6 +121,11 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
         address: address || undefined,
         comuna: comuna || undefined,
         ciudad: ciudad || undefined,
+        region: region || undefined,
+        postalCode: postalCode || undefined,
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null,
+        googlePlaceId: location?.placeId ?? null,
         phone: phone || undefined,
         logoUrl: logoUrl || undefined,
         actividadEconomicaCodigo: actividadEconomicaCodigo || undefined,
@@ -169,10 +198,29 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="address">Dirección</Label>
-          <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <AddressAutocomplete
+            id="address"
+            value={address}
+            country={countryCode}
+            onChange={(value) => {
+              setAddress(value);
+              setLocation(null);
+            }}
+            onSelect={applyPlace}
+          />
+          {location && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              {t('address.located')} · {t('address.viewOnMap')}
+            </a>
+          )}
         </div>
         <div>
-          <Label htmlFor="comuna">Comuna</Label>
+          <Label htmlFor="comuna">{isChile ? 'Comuna' : 'Distrito / municipio'}</Label>
           <Input id="comuna" value={comuna} onChange={(e) => setComuna(e.target.value)} />
         </div>
         <div>
@@ -180,11 +228,19 @@ export default function CompanyProfileForm({ company, settings }: CompanyProfile
           <Input id="ciudad" value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
         </div>
         <div>
+          <Label htmlFor="region">{isChile ? 'Región' : 'Región / estado / provincia'}</Label>
+          <Input id="region" value={region} onChange={(e) => setRegion(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="postalCode">Código postal</Label>
+          <Input id="postalCode" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} maxLength={20} />
+        </div>
+        <div>
           <Label htmlFor="phone">Teléfono</Label>
           <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
         <div>
-          <Label htmlFor="actividadEconomicaCodigo">Código Actividad Económica</Label>
+          <Label htmlFor="actividadEconomicaCodigo">{isChile ? 'Código Actividad Económica' : 'Código de actividad económica (opcional)'}</Label>
           <Input id="actividadEconomicaCodigo" value={actividadEconomicaCodigo} onChange={(e) => setActividadEconomicaCodigo(e.target.value)} />
         </div>
       </div>

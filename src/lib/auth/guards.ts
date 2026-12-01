@@ -18,6 +18,8 @@ import { getSessionState, touchSession } from './sessions';
 import { isOperationalTenant } from '@/lib/auth/tenant-status';
 import { checkIpAllowlist } from './ip-allowlist-guard';
 import { isChileCountry } from '@/lib/country';
+import { resolveLocale, type Locale } from '@/lib/i18n/locales';
+import { DEFAULT_TIME_ZONE, isTimeZone } from '@/lib/i18n/timezones';
 import { getClientIp } from '@/lib/security/cloudflare';
 
 export { resolvePermissions };
@@ -50,6 +52,10 @@ export interface AuthContext extends AuthSession {
   /** Impuesto a las ventas del país (nombre y tasa en basis points). */
   taxName: string;
   taxRateBps: number;
+  /** Idioma del panel para esta persona: el suyo (Mi Perfil) o, si no eligió, el de la empresa. */
+  locale: Locale;
+  /** Zona horaria IANA de la empresa, para mostrar fechas y horas. */
+  timeZone: string;
   /** Permisos ya cruzados con los módulos que la empresa tiene contratados. */
   permissions: Permission[];
   customRoleId: string | null;
@@ -162,7 +168,7 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
-      company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true } } } },
+      company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true, locale: true, timeZone: true } } } },
       customRole: { select: { id: true, name: true, permissions: true } },
     },
   });
@@ -182,7 +188,7 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
     const membership = await prisma.companyMembership.findUnique({
       where: { userId_companyId: { userId, companyId: activeCompanyId } },
       include: {
-        company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true } } } },
+        company: { include: { features: true, settings: { select: { ipAllowlistEnabled: true, ipAllowlist: true, countryCode: true, baseCurrency: true, taxName: true, taxRateBps: true, locale: true, timeZone: true } } } },
         customRole: { select: { id: true, name: true, permissions: true } },
       },
     });
@@ -230,6 +236,8 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
     baseCurrency: effectiveCompany.settings?.baseCurrency ?? 'CLP',
     taxName: effectiveCompany.settings?.taxName ?? 'IVA',
     taxRateBps: effectiveCompany.settings?.taxRateBps ?? 1900,
+    locale: resolveLocale(user.locale, effectiveCompany.settings?.locale),
+    timeZone: isTimeZone(effectiveCompany.settings?.timeZone) ? effectiveCompany.settings.timeZone : DEFAULT_TIME_ZONE,
     permissions: resolvePermissions({
       role: effectiveRole,
       customRolePermissions: effectiveCustomRolePermissions,

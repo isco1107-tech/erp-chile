@@ -248,17 +248,6 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         tip: 'Los formularios de pago, las nóminas y la conciliación bancaria siguen en la moneda base de tu empresa para que cuadren con tu banco y tu contabilidad. La preferencia es solo tuya.',
       },
       {
-        id: 'pais-moneda-base',
-        title: 'Elegir el país, la moneda base y el impuesto de la empresa',
-        permission: 'settings:company',
-        steps: [
-          'Ve a Configuración → Perfil de Empresa y busca la tarjeta "País y moneda base".',
-          'Elige el "País" y la "Moneda base". Si el país es Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones; en cualquier otro país no existen.',
-          'Fuera de Chile escribe el "Nombre del impuesto a las ventas" (IVA, VAT…) y la "Tasa del impuesto (%)" de tu país, y presiona "Guardar país y moneda". En Chile el impuesto es el IVA del SII (19%) y no se edita.',
-        ],
-        tip: 'La moneda base se elige antes de registrar movimientos: una vez que hay documentos, pagos, asientos o productos con precio, ya no se puede cambiar. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
-      },
-      {
         id: 'emitir-en-otra-moneda',
         title: 'Emitir un documento en otra moneda',
         permission: 'sales:write',

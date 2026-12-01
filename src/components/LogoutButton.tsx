@@ -6,6 +6,7 @@ import { LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { captureException } from '@/lib/observability';
 import { cn } from '@/lib/utils';
+import { useT } from '@/components/i18n/I18nProvider';
 
 /**
  * `variant="icon"`: botón discreto para la barra lateral (junto al nombre del
@@ -15,10 +16,11 @@ import { cn } from '@/lib/utils';
 export default function LogoutButton({ variant = 'text', className, destination = '/login' }: { variant?: 'text' | 'icon'; className?: string; destination?: '/login' | '/pos/ingresar' | '/control/ingresar' }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const t = useT();
 
   async function handleLogout() {
     if (document.querySelector('[data-pos-pending="true"]')) {
-      toast.warning('Confirma la operación pendiente antes de cambiar de cajero.');
+      toast.warning(t('shell.logoutPendingCashier'));
       return;
     }
     setLoading(true);
@@ -28,7 +30,7 @@ export default function LogoutButton({ variant = 'text', className, destination 
       router.push(destination);
       router.refresh();
     } catch (e) {
-      toast.error('No se pudo cerrar la sesión. Vuelve a intentarlo.');
+      toast.error(t('shell.logoutFailed'));
       captureException(e, { module: 'auth', extra: { reason: 'logout-button' } });
     } finally {
       setLoading(false);
@@ -41,8 +43,8 @@ export default function LogoutButton({ variant = 'text', className, destination 
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        aria-label="Cerrar sesión"
-        title="Cerrar sesión"
+        aria-label={t('shell.logout')}
+        title={t('shell.logout')}
         className={cn(
           'flex size-11 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring disabled:opacity-50',
           className
@@ -60,7 +62,7 @@ export default function LogoutButton({ variant = 'text', className, destination 
       disabled={loading}
       className={cn('min-h-11 rounded-xl px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50', className)}
     >
-      {loading ? 'Saliendo…' : 'Cerrar sesión'}
+      {loading ? t('shell.loggingOut') : t('shell.logout')}
     </button>
   );
 }

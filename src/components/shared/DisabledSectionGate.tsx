@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { EyeOff } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { findNavLinkForPath } from '@/lib/navigation/workspace-nav';
+import { useT } from '@/components/i18n/I18nProvider';
 
 export interface GateSection {
   id: string;
@@ -36,6 +37,7 @@ export function DisabledSectionGate({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const t = useT();
   const section = findNavLinkForPath(sections, pathname);
 
   if (!section?.disabled) return <>{children}</>;
@@ -45,17 +47,17 @@ export function DisabledSectionGate({
       <span className="flex size-12 items-center justify-center rounded-full bg-muted">
         <EyeOff className="size-6 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <h1 className="text-xl font-semibold text-foreground">{section.label} está desactivado</h1>
+      <h1 className="text-xl font-semibold text-foreground">{t('gate.title', { section: section.label })}</h1>
       <p className="text-sm text-muted-foreground">
-        Tu empresa ocultó esta sección del espacio de trabajo. Tus datos siguen intactos: al reactivarla vuelve tal como estaba.
+        {t('gate.description')}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <Link href="/dashboard" className={buttonVariants({ variant: 'outline' })}>
-          Volver al inicio
+          {t('gate.home')}
         </Link>
         {canConfigure && (
           <Link href="/dashboard/settings/modules" className={buttonVariants({ variant: 'default' })}>
-            Administrar módulos
+            {t('gate.manage')}
           </Link>
         )}
       </div>

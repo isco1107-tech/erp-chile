@@ -93,6 +93,14 @@ model Company {
   giro                      String?
   comuna                    String?
   ciudad                    String?
+  /// Región, estado o provincia (fuera de Chile suele ser parte de la dirección).
+  region                    String?
+  postalCode                String?
+  /// Coordenadas y lugar de Google Places cuando la dirección se eligió del
+  /// buscador (`src/lib/places/`). `null` = escrita a mano.
+  latitude                  Float?
+  longitude                 Float?
+  googlePlaceId             String?
   logoUrl                   String?
   /// Imagen de fondo del dashboard, subida por la empresa (Vercel Blob).
   backgroundUrl             String?
@@ -307,6 +315,9 @@ model User {
   /// por el propio usuario desde "Mi Perfil" — sirve para el botón de WhatsApp
   /// que ve el dueño/administrador en el directorio de equipo.
   phone                            String?
+  /// Idioma del panel elegido por la persona (`es`, `en`, `pt`). `null` = el de
+  /// la empresa (`CompanySettings.locale`).
+  locale                           String?
   /// Ficha de identidad (país de residencia + documento). Todo opcional: lo existente no cambia.
   /// `documentType` es una clave de `src/lib/identity/documents.ts`; `documentNumber` va ya normalizado y se muestra con su formato.
   residenceCountry                 String?
@@ -712,6 +723,11 @@ model CompanySettings {
   /// Tasa del impuesto en basis points (1900 = 19%). Solo fuera de Chile se
   /// configura; en Chile es la del SII.
   taxRateBps                    Int             @default(1900)
+  /// Idioma predeterminado del panel para la empresa (`src/lib/i18n/locales.ts`:
+  /// `es`, `en`, `pt`). Cada persona puede elegir otro en Mi Perfil (`User.locale`).
+  locale                        String          @default("es")
+  /// Zona horaria IANA de la empresa (para mostrar fechas y horas).
+  timeZone                      String          @default("America/Santiago")
   /// Cobranza automática: si está activa, el cron diario manda un
   /// recordatorio por documento en cada hito (días respecto del vencimiento;
   /// negativo = antes de vencer).

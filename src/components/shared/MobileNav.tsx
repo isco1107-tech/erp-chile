@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+import { useT } from '@/components/i18n/I18nProvider';
 
 const DRAWER_ID = 'workspace-sidebar';
 const DESKTOP_QUERY = '(min-width: 80rem)';
@@ -68,13 +69,14 @@ function useMobileNav() {
 }
 
 export function MobileNavToggle() {
+  const t = useT();
   const { open, show, toggleRef } = useMobileNav();
   return (
     <button
       ref={toggleRef}
       type="button"
       onClick={show}
-      aria-label="Abrir menú"
+      aria-label={t('shell.openMenu')}
       aria-expanded={open}
       aria-controls={DRAWER_ID}
       aria-haspopup="dialog"
@@ -96,6 +98,7 @@ export function MobileNavContent({ children }: { children: ReactNode }) {
 
 export function MobileNavDrawer({ children }: { children: ReactNode }) {
   const { open, isDesktop, close } = useMobileNav();
+  const t = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -129,7 +132,7 @@ export function MobileNavDrawer({ children }: { children: ReactNode }) {
         id={DRAWER_ID}
         role={open ? 'dialog' : undefined}
         aria-modal={open || undefined}
-        aria-label={open ? 'Menú principal' : undefined}
+        aria-label={open ? t('shell.mainMenu') : undefined}
         inert={!isDesktop && !open}
         onKeyDown={handleKeyDown}
         onClickCapture={(event) => {
@@ -141,7 +144,7 @@ export function MobileNavDrawer({ children }: { children: ReactNode }) {
         <button
           ref={closeRef}
           type="button"
-          aria-label="Cerrar menú"
+          aria-label={t('shell.closeMenu')}
           onClick={close}
           className="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-xl text-sidebar-foreground hover:bg-sidebar-accent hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-ring xl:hidden"
         >

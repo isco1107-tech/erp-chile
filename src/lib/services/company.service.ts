@@ -15,6 +15,12 @@ export interface CompanyProfileInput {
   address?: string;
   comuna?: string;
   ciudad?: string;
+  region?: string;
+  postalCode?: string;
+  /** Punto de Google Places; `null` = la dirección se escribió a mano (se borra el anterior). */
+  latitude?: number | null;
+  longitude?: number | null;
+  googlePlaceId?: string | null;
   phone?: string;
   logoUrl?: string;
   backgroundUrl?: string | null;
@@ -32,6 +38,7 @@ export async function updateCompanyProfile(companyId: string, input: CompanyProf
   const taxIdType = input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
   const taxId = validateIdentity(country, 'COMPANY', taxIdType, input.rut);
   if (!taxId.ok) throw new Error(taxId.error);
+  const hasPoint = input.latitude != null && input.longitude != null;
 
   return prisma.company.update({
     where: { id: companyId },
@@ -39,6 +46,11 @@ export async function updateCompanyProfile(companyId: string, input: CompanyProf
       rut: taxId.formatted,
       taxIdType: taxId.type,
       email: input.email || null,
+      region: input.region,
+      postalCode: input.postalCode,
+      ...(input.latitude !== undefined || input.longitude !== undefined
+        ? { latitude: hasPoint ? input.latitude : null, longitude: hasPoint ? input.longitude : null, googlePlaceId: hasPoint ? (input.googlePlaceId ?? null) : null }
+        : {}),
       businessName: input.businessName,
       giro: input.giro,
       address: input.address,
