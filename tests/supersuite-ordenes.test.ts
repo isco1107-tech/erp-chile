@@ -361,9 +361,17 @@ describe('webhook de órdenes', () => {
         expect(findUnique).not.toHaveBeenCalled();
       });
 
-      it('en Chile el RUT sigue siendo obligatorio', async () => {
+      it('en Chile el RUT puede faltar (vacío o ausente): la empresa nace con rut null; si viene uno inválido, se rechaza', async () => {
         findUnique.mockResolvedValue(null);
-        expect((await enviar('empresa.crear', { ...alta, rut: '' }, null)).cuerpo.ok).toBe(false);
+        auditoria.mockResolvedValue(null);
+        createTenant.mockResolvedValue({ company: { id: 'clsinrut', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+        expect((await enviar('empresa.crear', { ...alta, rut: '' }, null)).cuerpo).toMatchObject({ ok: true, datos: { empresaId: 'clsinrut' } });
+        expect(createTenant.mock.calls[0][0]).toMatchObject({ rut: undefined });
+        expect(findUnique).not.toHaveBeenCalled();
+        const { rut: _rut, ...sinCampo } = alta;
+        expect((await enviar('empresa.crear', sinCampo, null)).cuerpo.ok).toBe(true);
+        createTenant.mockClear();
+        expect((await enviar('empresa.crear', { ...alta, rut: '11.111.111-2' }, null)).cuerpo.ok).toBe(false);
         expect(createTenant).not.toHaveBeenCalled();
       });
     });
