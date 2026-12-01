@@ -855,6 +855,16 @@ model TaxPeriod {
   /// período — obligación separada del IVA/PPM, NO se suma a `determinedTax`.
   /// Ver src/lib/chile/f29.ts.
   honorariumRetentionAmount Int      @default(0)
+  /// Ventas netas + exentas del período (base del PPM). Se guarda para poder
+  /// devolver el F29 congelado sin recalcular nada.
+  netSales                  Int       @default(0)
+  /// Tasa de PPM (puntos base) con la que se calculó `ppmAmount`. Sin ella,
+  /// recalcular un mes pasado usaba la tasa ACTUAL de `CompanySettings`.
+  ppmRateBasisPoints        Int?
+  /// Cuándo quedó congelado: al cerrar el período contable del mes
+  /// (`closeAccountingPeriod`). Congelado, `calculateAndStoreF29` devuelve lo
+  /// guardado y no recalcula; reabrir el período lo descongela.
+  frozenAt                  DateTime?
   calculatedAt              DateTime @default(now())
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt

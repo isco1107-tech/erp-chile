@@ -516,6 +516,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Cuadraturas', 'Compara cada saldo contable con su fuente operativa: si algo no cuadra, hay un error real que revisar.'),
     ],
   },
+  'accounting-closing': {
+    title: 'Cierre de mes',
+    steps: [
+      header('Cerrar el mes contable', 'Un mes cerrado no admite asientos nuevos y su F29 queda congelado con la tasa de PPM del día del cierre.'),
+      note('Próximo mes por cerrar', 'Los meses se cierran en orden. Revisa el F29 que se va a congelar y presiona "Cerrar" con el nombre del mes.'),
+      note('Reabrir', 'Solo se reabre el último mes cerrado, con "Reabrir" y un motivo que queda en la bitácora. Al reabrir, el F29 vuelve a calcularse.'),
+    ],
+  },
   'data-analytics': {
     title: 'Data Analytics',
     steps: [

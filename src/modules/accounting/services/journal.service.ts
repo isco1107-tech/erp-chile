@@ -89,6 +89,18 @@ async function resolveOpenPeriod(tx: TxClient, companyId: string, date: Date): P
       `El período ${month}/${year} está ${period.status === 'CLOSED' ? 'cerrado' : 'bloqueado'}: no admite nuevos asientos`
     );
   }
+  // Los meses se cierran en orden (`period-closing.service.ts`): un mes sin
+  // asientos todavía no tiene fila, pero si uno posterior ya está cerrado,
+  // este también lo está.
+  const laterClosed = await tx.accountingPeriod.findFirst({
+    where: { companyId, status: { not: 'OPEN' }, OR: [{ year: { gt: year } }, { year, month: { gt: month } }] },
+    select: { year: true, month: true },
+  });
+  if (laterClosed) {
+    throw new JournalError(
+      `El período ${month}/${year} ya quedó cerrado (la contabilidad está cerrada hasta ${laterClosed.month}/${laterClosed.year}): no admite nuevos asientos`
+    );
+  }
   return period;
 }
 
@@ -169,6 +181,12 @@ export async function postEntry(tx: TxClient, entryId: string): Promise<JournalE
   const entry = await tx.journalEntry.findUnique({ where: { id: entryId }, include: { lines: true } });
   if (!entry) throw new JournalError('Asiento no encontrado');
   if (entry.status !== 'DRAFT') throw new JournalError(`El asiento ya está en estado ${entry.status}`);
+  // Un borrador que quedó en un mes que luego se cerró no se contabiliza ahí
+  // (la base lo rechaza igual: trigger `trg_journal_entry_period_open`).
+  const period = await tx.accountingPeriod.findFirst({ where: { id: entry.periodId, companyId: entry.companyId }, select: { status: true, year: true, month: true } });
+  if (period && period.status !== 'OPEN') {
+    throw new JournalError(`El período ${period.month}/${period.year} está cerrado: no admite nuevos asientos`);
+  }
 
   const totalDebit = entry.lines.reduce((sum, line) => sum + line.debit, 0);
   const totalCredit = entry.lines.reduce((sum, line) => sum + line.credit, 0);

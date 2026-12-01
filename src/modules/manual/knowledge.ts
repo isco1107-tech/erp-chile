@@ -125,6 +125,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'accounting-ledger': 'Libro Mayor: movimientos y saldo acumulado de una cuenta.',
   'accounting-trial-balance': 'Balance de comprobación de 8 columnas al cierre del período.',
   'accounting-reconciliation': 'Cuadraturas: cada saldo contable comparado con su fuente operativa.',
+  'accounting-closing': 'Cierre de mes: cerrar el período contable (no admite más asientos) y congelar su F29 con la tasa de PPM vigente.',
   projects: 'Certámenes y eventos con su centro de mando: checklist "¿listos para la gala?", indicadores, finanzas, sitio público y afiches.',
   calendar: 'Calendario de certámenes, galas y cumpleaños, sincronizado con Google Calendar.',
   sponsorships: 'Contratos de auspicio en efectivo o canje, entregables con evidencia, pagos y portal de la marca.',
