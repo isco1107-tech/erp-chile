@@ -9,6 +9,7 @@ import { notifyCompany } from '@/lib/notifications/company-notification';
 import { cleanRut, formatRut } from '@/lib/chile/rut';
 import { PLAN_NAMES, PLAN_PRESETS } from '@/lib/pricing/presets';
 import { companyCreateSchema, companyPlanUpdateSchema } from '@/modules/platform/schema';
+import { resolveCompanyTaxId } from '@/modules/platform/tax-id';
 import * as platformService from '@/modules/platform/services/platform.service';
 import { cancelErasure, confirmErasure, requestErasure } from '@/modules/platform/services/company-erasure.service';
 import { whenLabel, type ErasureKind } from '@/lib/company-erasure/policy';
@@ -172,6 +173,11 @@ const numeroDe = (valor: unknown): number | undefined => (typeof valor === 'numb
  * su nombre en la Supersuite. `dominio` (opcional) es el que la empresa ya
  * compró: con él nacen sus páginas nuevas (`<dirección>.<dominio>`) en vez de
  * la dirección de la plataforma; se guarda en `CompanySettings.defaultDomain`.
+ * `pais` (ISO alfa-2, por omisión CL) abre el alta a otros países: con él, `rut`
+ * es el identificador tributario de ese país (`tipoIdentificador` elige el tipo:
+ * CUIT, CNPJ…; sin él, el principal del país) y `moneda`, `impuestoNombre` e
+ * `impuestoTasa` (%) son OBLIGATORIOS — nunca se adivina una moneda ni una tasa.
+ * Fuera de Chile la empresa nace sin SII/DTE/F29/remuneraciones.
  * La clave inicial viaja en la orden, así que el Dueño queda obligado a
  * cambiarla en su primer ingreso, y la bitácora guarda solo el correo.
  *
@@ -201,6 +207,12 @@ async function crearEmpresa(orden: OrdenRecibida) {
   const estado = textoDe(d.estado) || 'ACTIVE';
   const parsed = companyCreateSchema.safeParse({
     rut: textoDe(d.rut),
+    // País y su moneda e impuesto (opcionales: sin ellos, Chile). Fuera de Chile los tres últimos son obligatorios.
+    countryCode: textoDe(d.pais) || undefined,
+    taxIdType: textoDe(d.tipoIdentificador) || undefined,
+    baseCurrency: textoDe(d.moneda) || undefined,
+    taxName: textoDe(d.impuestoNombre) || undefined,
+    taxRatePercent: numeroDe(d.impuestoTasa),
     businessName: textoDe(d.razonSocial),
     email: textoDe(d.correo),
     planName: plan,
@@ -217,7 +229,10 @@ async function crearEmpresa(orden: OrdenRecibida) {
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Datos inválidos para crear la empresa');
   if (parsed.data.status !== 'ACTIVE' && parsed.data.status !== 'TRIAL') throw new Error('Una empresa nueva solo puede nacer activa o en prueba');
 
-  const existente = await prisma.company.findUnique({ where: { rut: formatRut(cleanRut(parsed.data.rut)) }, select: { id: true } });
+  // El esquema ya validó el identificador: aquí solo se normaliza igual que al guardarlo.
+  const taxId = resolveCompanyTaxId(parsed.data);
+  if (!taxId.ok) throw new Error(taxId.error);
+  const existente = await prisma.company.findUnique({ where: { rut: taxId.formatted }, select: { id: true } });
   if (existente) {
     const creadaPorOrden = await prisma.auditLog.findFirst({
       where: { companyId: existente.id, entity: 'Company', entityId: existente.id, action: 'CREATE', userEmail: QUIEN },
@@ -234,11 +249,12 @@ async function crearEmpresa(orden: OrdenRecibida) {
     action: 'CREATE',
     entity: 'Company',
     entityId: company.id,
-    metadata: { origen: QUIEN, orden: orden.id, plan, adminEmail: parsed.data.adminEmail, adminVinculadoExistente: linkedExistingUser, ...(dominio ? { dominio } : {}), ...(leadRef ? { leadRef } : {}) },
+    metadata: { origen: QUIEN, orden: orden.id, plan, pais: taxId.countryCode, adminEmail: parsed.data.adminEmail, adminVinculadoExistente: linkedExistingUser, ...(dominio ? { dominio } : {}), ...(leadRef ? { leadRef } : {}) },
   });
+  const fueraDeChile = taxId.countryCode !== 'CL' ? ` (${taxId.countryCode}: sin SII, DTE, F29 ni remuneraciones; trabaja en ${parsed.data.baseCurrency} con ${parsed.data.taxName} al ${parsed.data.taxRatePercent}%)` : '';
   const creada = linkedExistingUser
-    ? `Empresa ${company.businessName} creada. ${parsed.data.adminEmail} ya tenía cuenta: entra con su contraseña de siempre y elige la empresa al iniciar sesión`
-    : `Empresa ${company.businessName} creada`;
+    ? `Empresa ${company.businessName} creada${fueraDeChile}. ${parsed.data.adminEmail} ya tenía cuenta: entra con su contraseña de siempre y elige la empresa al iniciar sesión`
+    : `Empresa ${company.businessName} creada${fueraDeChile}`;
   return {
     // Con dominio: sus páginas nuevas nacen en él. Falta una sola cosa, fuera de Aether: el comodín en el DNS de la empresa.
     mensaje: dominio ? `${creada}. Sus páginas nuevas nacerán en ${dominio}: la empresa debe crear en el DNS de ese dominio un registro CNAME «${wildcardRecordName(dominio)}» → ${DEFAULT_CNAME}` : creada,
