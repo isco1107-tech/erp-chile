@@ -1,16 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { OWNER_EMAIL, OWNER_PASSWORD } from './support';
+import { SESSION_TEST_EMAIL, SESSION_TEST_PASSWORD, ensureSessionTestUser } from './db';
 
 const preferenceKey = 'aether:remembered-login';
 const rememberLabel = 'Recordar mis datos en este dispositivo';
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+// Inicia sesión por pantalla: con un usuario propio (una persona = un dispositivo), para no cerrar la sesión compartida del dueño.
+test.beforeAll(async () => {
+  await ensureSessionTestUser();
+});
 
 for (const entry of ['/login', '/bodega/ingresar']) {
   test(`${entry} recuerda el usuario entre navegador y app sin guardar la contraseña en almacenamiento local`, async ({ page }) => {
     await page.goto(entry);
     await page.getByLabel(rememberLabel).check();
-    await page.locator('#username').fill(OWNER_EMAIL);
-    await page.locator('#password').fill(OWNER_PASSWORD);
+    await page.locator('#username').fill(SESSION_TEST_EMAIL);
+    await page.locator('#password').fill(SESSION_TEST_PASSWORD);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(entry === '/login' ? /\/dashboard$/ : /\/bodega$/);
     const cookie = (await page.context().cookies()).find((item) => item.name === 'session');
@@ -18,11 +22,11 @@ for (const entry of ['/login', '/bodega/ingresar']) {
     expect(cookie!.expires - Date.now() / 1000).toBeLessThanOrEqual(8 * 3600);
     expect(cookie!.expires - Date.now() / 1000).toBeGreaterThan(7.9 * 3600);
     const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), preferenceKey);
-    expect(stored).toEqual({ username: OWNER_EMAIL, remember: true });
-    expect(await page.evaluate((password) => Object.values(localStorage).some((value) => value.includes(password)), OWNER_PASSWORD)).toBe(false);
+    expect(stored).toEqual({ username: SESSION_TEST_EMAIL, remember: true });
+    expect(await page.evaluate((password) => Object.values(localStorage).some((value) => value.includes(password)), SESSION_TEST_PASSWORD)).toBe(false);
     expect((await page.request.post('/api/auth/signout')).ok()).toBe(true);
     await page.goto(entry === '/login' ? '/bodega/ingresar' : '/login');
-    await expect(page.locator('#username')).toHaveValue(OWNER_EMAIL);
+    await expect(page.locator('#username')).toHaveValue(SESSION_TEST_EMAIL);
     await expect(page.locator('#username')).toHaveAttribute('autocomplete', 'username');
     await expect(page.locator('#username')).toHaveAttribute('name', 'username');
     await expect(page.locator('#password')).toHaveAttribute('autocomplete', 'current-password');
@@ -31,9 +35,9 @@ for (const entry of ['/login', '/bodega/ingresar']) {
 }
 
 test('permite olvidar el usuario y desactivar el recuerdo en un equipo compartido', async ({ page }) => {
-  await page.addInitScript(({ key, username }) => localStorage.setItem(key, JSON.stringify({ username, remember: true })), { key: preferenceKey, username: OWNER_EMAIL });
+  await page.addInitScript(({ key, username }) => localStorage.setItem(key, JSON.stringify({ username, remember: true })), { key: preferenceKey, username: SESSION_TEST_EMAIL });
   await page.goto('/bodega/ingresar');
-  await expect(page.locator('#username')).toHaveValue(OWNER_EMAIL);
+  await expect(page.locator('#username')).toHaveValue(SESSION_TEST_EMAIL);
   await page.getByRole('button', { name: 'Olvidar usuario', exact: true }).click();
   await expect(page.locator('#username')).toHaveValue('');
   await expect(page.getByLabel(rememberLabel)).not.toBeChecked();
@@ -81,8 +85,8 @@ test('solo ofrece guardar la contraseña después de completar el segundo factor
 test('desmarcar la opción no recuerda el usuario al completar el ingreso', async ({ page }) => {
   await page.goto('/bodega/ingresar');
   await page.getByLabel(rememberLabel).uncheck();
-  await page.locator('#username').fill(OWNER_EMAIL);
-  await page.locator('#password').fill(OWNER_PASSWORD);
+  await page.locator('#username').fill(SESSION_TEST_EMAIL);
+  await page.locator('#password').fill(SESSION_TEST_PASSWORD);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/bodega$/);
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), preferenceKey)).toEqual({ username: '', remember: false });

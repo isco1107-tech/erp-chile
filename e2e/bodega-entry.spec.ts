@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { OWNER_EMAIL, OWNER_PASSWORD } from './support';
+import { SESSION_TEST_EMAIL, SESSION_TEST_PASSWORD, ensureSessionTestUser } from './db';
 
 test.use({
   storageState: { cookies: [], origins: [] },
   viewport: { width: 390, height: 844 },
+});
+
+// Inicia sesión por pantalla: con un usuario propio, para no cerrar la sesión del dueño que comparten los demás recorridos.
+test.beforeAll(async () => {
+  await ensureSessionTestUser();
 });
 
 test('la app abre su propio ingreso y mantiene al usuario dentro de bodega', async ({
@@ -20,8 +25,8 @@ test('la app abre su propio ingreso y mantiene al usuario dentro de bodega', asy
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.locator('#username').fill(OWNER_EMAIL);
-  await page.locator('#password').fill(OWNER_PASSWORD);
+  await page.locator('#username').fill(SESSION_TEST_EMAIL);
+  await page.locator('#password').fill(SESSION_TEST_PASSWORD);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/bodega$/);
   await expect(
