@@ -20,7 +20,7 @@ import {
   type ChargeState,
   type ReminderSettings,
 } from '@/lib/member-billing/calc';
-import type { ChargesInput, PaymentData, PersonData, SettingsInput, SubscriptionInput } from '../schema';
+import type { ChargesInput, GroupData, PaymentData, PersonData, SettingsInput, SubscriptionInput } from '../schema';
 
 /** Error con mensaje ya listo para mostrarle a la persona. */
 export class BillingError extends Error {}
@@ -35,10 +35,20 @@ export interface PersonRow {
   email: string | null;
   phone: string | null;
   isActive: boolean;
+  groupId: string | null;
+  groupName: string | null;
   pending: number;
   overdue: number;
   nextDueIso: string | null;
   activeSubscriptions: number;
+}
+
+export interface GroupRow {
+  id: string;
+  name: string;
+  description: string | null;
+  activePeople: number;
+  totalPeople: number;
 }
 
 export interface BillingOverview {
@@ -62,7 +72,7 @@ export interface ChargeRow {
 }
 
 export interface PersonDetail {
-  person: { id: string; name: string; rut: string | null; email: string | null; phone: string | null; notes: string | null; isActive: boolean; remindersEnabled: boolean };
+  person: { id: string; name: string; rut: string | null; email: string | null; phone: string | null; notes: string | null; isActive: boolean; remindersEnabled: boolean; groupId: string | null; groupName: string | null };
   subscriptions: Array<{ id: string; concept: string; amount: number; dayOfMonth: number; startsOnIso: string; endsOnIso: string | null; isActive: boolean }>;
   charges: ChargeRow[];
   payments: Array<{ id: string; chargeConcept: string; amount: number; method: string; paidOnIso: string; note: string | null }>;
@@ -73,9 +83,11 @@ const installmentLabel = (no: number | null, count: number | null) => (no && cou
 
 // ─── Configuración ───────────────────────────────────────────────────────────
 
-export async function getSettings(companyId: string): Promise<ReminderSettings & { paymentInstructions: string | null }> {
+export type BillingSettingsView = ReminderSettings & { paymentInstructions: string | null; monthlyReportEnabled: boolean };
+
+export async function getSettings(companyId: string): Promise<BillingSettingsView> {
   const row = await prisma.billingSettings.findUnique({ where: { companyId } });
-  if (!row) return { ...DEFAULT_REMINDER_SETTINGS, paymentInstructions: null };
+  if (!row) return { ...DEFAULT_REMINDER_SETTINGS, paymentInstructions: null, monthlyReportEnabled: true };
   return {
     remindersEnabled: row.remindersEnabled,
     daysBefore: row.daysBefore,
@@ -83,6 +95,7 @@ export async function getSettings(companyId: string): Promise<ReminderSettings &
     overdueEveryDays: row.overdueEveryDays,
     overdueMaxReminders: row.overdueMaxReminders,
     paymentInstructions: row.paymentInstructions,
+    monthlyReportEnabled: row.monthlyReportEnabled,
   };
 }
 
@@ -91,12 +104,68 @@ export async function saveSettings(companyId: string, data: SettingsInput): Prom
   await prisma.billingSettings.upsert({ where: { companyId }, update: values, create: { companyId, ...values } });
 }
 
+// ─── Grupos ──────────────────────────────────────────────────────────────────
+
+export async function listGroups(companyId: string): Promise<GroupRow[]> {
+  const [groups, counts] = await Promise.all([
+    prisma.billingGroup.findMany({ where: { companyId }, orderBy: { name: 'asc' }, select: { id: true, name: true, description: true } }),
+    prisma.billingPerson.groupBy({ by: ['groupId', 'isActive'], where: { companyId, groupId: { not: null } }, _count: { _all: true } }),
+  ]);
+  return groups.map((g) => {
+    const mine = counts.filter((c) => c.groupId === g.id);
+    return {
+      ...g,
+      activePeople: mine.filter((c) => c.isActive).reduce((sum, c) => sum + c._count._all, 0),
+      totalPeople: mine.reduce((sum, c) => sum + c._count._all, 0),
+    };
+  });
+}
+
+export async function createGroup(companyId: string, data: GroupData): Promise<{ id: string }> {
+  try {
+    return await prisma.billingGroup.create({ data: { companyId, name: data.name, description: data.description ?? null }, select: { id: true } });
+  } catch (error) {
+    if (constraintInvolves(error, 'name')) throw new BillingError('Ya existe un grupo con ese nombre');
+    throw error;
+  }
+}
+
+export async function updateGroup(companyId: string, id: string, data: GroupData): Promise<void> {
+  try {
+    const result = await prisma.billingGroup.updateMany({ where: { id, companyId }, data: { name: data.name, description: data.description ?? null } });
+    if (result.count === 0) throw new BillingError('El grupo no existe');
+  } catch (error) {
+    if (constraintInvolves(error, 'name')) throw new BillingError('Ya existe otro grupo con ese nombre');
+    throw error;
+  }
+}
+
+/** Borra el grupo; sus personas quedan «Sin grupo» (no se borra a nadie). */
+export async function deleteGroup(companyId: string, id: string): Promise<void> {
+  const result = await prisma.billingGroup.deleteMany({ where: { id, companyId } });
+  if (result.count === 0) throw new BillingError('El grupo no existe');
+}
+
+/** El `groupId` llega del navegador: solo se acepta si el grupo es de esta empresa. */
+async function assertGroup(companyId: string, groupId: string | null): Promise<void> {
+  if (!groupId) return;
+  const group = await prisma.billingGroup.findFirst({ where: { id: groupId, companyId }, select: { id: true } });
+  if (!group) throw new BillingError('El grupo no existe');
+}
+
+export async function setPersonGroup(companyId: string, personId: string, groupId: string | null): Promise<void> {
+  await assertGroup(companyId, groupId);
+  const result = await prisma.billingPerson.updateMany({ where: { id: personId, companyId }, data: { groupId } });
+  if (result.count === 0) throw new BillingError('La persona no existe');
+}
+
 // ─── Personas ────────────────────────────────────────────────────────────────
 
 export async function createPerson(companyId: string, data: PersonData): Promise<{ id: string }> {
+  await assertGroup(companyId, data.groupId);
   try {
     const row = await prisma.billingPerson.create({
-      data: { companyId, name: data.name, rut: data.rut?.rut, rutClean: data.rut?.rutClean, email: data.email, phone: data.phone, notes: data.notes, remindersEnabled: data.remindersEnabled },
+      data: { companyId, name: data.name, rut: data.rut?.rut, rutClean: data.rut?.rutClean, email: data.email, phone: data.phone, notes: data.notes, remindersEnabled: data.remindersEnabled, groupId: data.groupId },
       select: { id: true },
     });
     return row;
@@ -107,10 +176,11 @@ export async function createPerson(companyId: string, data: PersonData): Promise
 }
 
 export async function updatePerson(companyId: string, id: string, data: PersonData): Promise<void> {
+  await assertGroup(companyId, data.groupId);
   try {
     const result = await prisma.billingPerson.updateMany({
       where: { id, companyId },
-      data: { name: data.name, rut: data.rut?.rut ?? null, rutClean: data.rut?.rutClean ?? null, email: data.email ?? null, phone: data.phone ?? null, notes: data.notes ?? null, remindersEnabled: data.remindersEnabled },
+      data: { name: data.name, rut: data.rut?.rut ?? null, rutClean: data.rut?.rutClean ?? null, email: data.email ?? null, phone: data.phone ?? null, notes: data.notes ?? null, remindersEnabled: data.remindersEnabled, groupId: data.groupId },
     });
     if (result.count === 0) throw new BillingError('La persona no existe');
   } catch (error) {
@@ -127,7 +197,7 @@ export async function setPersonActive(companyId: string, id: string, isActive: b
 export async function listPeople(companyId: string, now: Date = new Date()): Promise<PersonRow[]> {
   const today = todayIso(now);
   const [people, charges, subs] = await Promise.all([
-    prisma.billingPerson.findMany({ where: { companyId }, orderBy: [{ isActive: 'desc' }, { name: 'asc' }] }),
+    prisma.billingPerson.findMany({ where: { companyId }, orderBy: [{ isActive: 'desc' }, { name: 'asc' }], include: { group: { select: { name: true } } } }),
     prisma.billingCharge.findMany({
       where: { companyId, cancelledAt: null, paymentStatus: { not: 'PAID' } },
       select: { personId: true, amount: true, paidAmount: true, dueDate: true },
@@ -154,6 +224,8 @@ export async function listPeople(companyId: string, now: Date = new Date()): Pro
       email: p.email,
       phone: p.phone,
       isActive: p.isActive,
+      groupId: p.groupId,
+      groupName: p.group?.name ?? null,
       pending: a?.pending ?? 0,
       overdue: a?.overdue ?? 0,
       nextDueIso: a?.next ?? null,
@@ -195,6 +267,7 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
   const person = await prisma.billingPerson.findFirst({
     where: { id, companyId },
     include: {
+      group: { select: { name: true } },
       subscriptions: { orderBy: { createdAt: 'desc' } },
       charges: { orderBy: { dueDate: 'asc' } },
       payments: { orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }], include: { charge: { select: { concept: true } } }, take: 100 },
@@ -224,7 +297,7 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
     };
   });
   return {
-    person: { id: person.id, name: person.name, rut: person.rut, email: person.email, phone: person.phone, notes: person.notes, isActive: person.isActive, remindersEnabled: person.remindersEnabled },
+    person: { id: person.id, name: person.name, rut: person.rut, email: person.email, phone: person.phone, notes: person.notes, isActive: person.isActive, remindersEnabled: person.remindersEnabled, groupId: person.groupId, groupName: person.group?.name ?? null },
     subscriptions: person.subscriptions.map((s) => ({ id: s.id, concept: s.concept, amount: s.amount, dayOfMonth: s.dayOfMonth, startsOnIso: dueDateToIso(s.startsOn), endsOnIso: s.endsOn ? dueDateToIso(s.endsOn) : null, isActive: s.isActive })),
     charges,
     payments: person.payments.map((p) => ({ id: p.id, chargeConcept: p.charge.concept, amount: p.amount, method: p.method, paidOnIso: dueDateToIso(p.paidOn), note: p.note })),

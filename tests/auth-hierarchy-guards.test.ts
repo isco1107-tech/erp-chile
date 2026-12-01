@@ -18,7 +18,7 @@ describe('assertPasswordChangeNotPending (SEG-08)', () => {
   beforeAll(() => {
     jest.resetModules();
     jest.doMock('@/lib/auth/session', () => ({ verifySessionToken: jest.fn() }));
-    jest.doMock('@/lib/auth/sessions', () => ({ isSessionRevoked: jest.fn(), touchSession: jest.fn() }));
+    jest.doMock('@/lib/auth/sessions', () => ({ getSessionState: jest.fn().mockResolvedValue('active'), touchSession: jest.fn() }));
     jest.doMock('@/lib/prisma', () => ({ prisma: {} }));
 
     const guards: GuardsModule = require('../src/lib/auth/guards');

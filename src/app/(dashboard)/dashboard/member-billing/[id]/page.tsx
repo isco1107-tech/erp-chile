@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const context = await getAuthContext();
-  const detail = await service.getPersonDetail(context.companyId, id);
+  const [detail, groups] = await Promise.all([service.getPersonDetail(context.companyId, id), service.listGroups(context.companyId)]);
   if (!detail) notFound();
-  return <PersonDetailClient detail={detail} today={todayIso()} canWrite={can(context, 'memberbilling:write')} />;
+  return <PersonDetailClient detail={detail} groups={groups.map((g) => ({ id: g.id, name: g.name }))} today={todayIso()} canWrite={can(context, 'memberbilling:write')} />;
 }

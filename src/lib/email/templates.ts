@@ -2386,3 +2386,56 @@ export function buildBillingEmail(input: BillingEmailInput): { subject: string; 
 
   return { subject, html, text };
 }
+
+export interface MemberBillingReportEmailInput {
+  companyName: string;
+  /** «noviembre de 2026». */
+  periodLabel: string;
+  /** Montos ya formateados en CLP. */
+  billed: string;
+  collected: string;
+  /** `null` si en el mes no venció nada (la tasa no se inventa). */
+  collectionRate: string | null;
+  overdue: string;
+  debtors: number;
+  expectedNextMonth: string | null;
+  dashboardUrl: string;
+}
+
+/** Informe mensual de Socios y Cobros para el equipo de la empresa (el Excel va adjunto). */
+export function buildMemberBillingReportEmail(input: MemberBillingReportEmailInput): { subject: string; html: string; text: string } {
+  const subject = `Informe de cobranza de ${input.periodLabel} — ${input.companyName}`;
+  const lines: Array<[string, string]> = [
+    ['Emitido en el mes', input.billed],
+    ['Cobrado en el mes', input.collected],
+    ['Tasa de cobranza (de lo vencido)', input.collectionRate ?? 'Sin vencimientos en el mes'],
+    ['Vencido e impago al cierre', input.overdue],
+    ['Personas morosas', String(input.debtors)],
+    ...(input.expectedNextMonth ? ([['Esperado para el próximo mes', input.expectedNextMonth]] as Array<[string, string]>) : []),
+  ];
+  const rows = lines
+    .map(
+      ([label, value]) => `<tr>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;color:#475569;">${escapeHtml(label)}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${escapeHtml(value)}</td>
+      </tr>`
+    )
+    .join('');
+  const html = layout({
+    title: input.companyName,
+    body: `<p style="margin:0 0 12px;">Este es el resumen de cobranza de Socios y Cobros de <strong>${escapeHtml(input.periodLabel)}</strong>. El detalle completo (morosos, deuda vencida, cobros, pagos y personas) va en el Excel adjunto.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;">${rows}</table>`,
+    ctaLabel: 'Ver el informe en el panel',
+    ctaUrl: input.dashboardUrl,
+    footer: 'Entrega automática mensual de Socios y Cobros. Se apaga en Socios y Cobros → Recordatorios.',
+  });
+  const text = [
+    `Informe de cobranza de ${input.periodLabel} — ${input.companyName}`,
+    '',
+    ...lines.map(([label, value]) => `${label}: ${value}`),
+    '',
+    'El detalle completo va en el Excel adjunto.',
+    `Panel: ${input.dashboardUrl}`,
+  ].join('\n');
+  return { subject, html, text };
+}

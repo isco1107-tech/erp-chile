@@ -7,10 +7,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function MemberBillingPage() {
   const context = await getAuthContext();
-  const [overview, people, settings] = await Promise.all([
+  const [overview, people, groups, settings] = await Promise.all([
     service.getOverview(context.companyId),
     service.listPeople(context.companyId),
+    service.listGroups(context.companyId),
     service.getSettings(context.companyId),
   ]);
-  return <MemberBillingClient overview={overview} people={people} settings={settings} canWrite={can(context, 'memberbilling:write')} />;
+  return <MemberBillingClient overview={overview} people={people} groups={groups} settings={settings} canWrite={can(context, 'memberbilling:write')} />;
 }

@@ -185,6 +185,7 @@ model Company {
   billingPayments           BillingPayment[]
   billingReminders          BillingReminder[]
   billingSettings           BillingSettings?
+  billingGroups             BillingGroup[]
   academyGroups             AcademyGroup[]
   academyStudents           AcademyStudent[]
   academyAttendance         AcademyAttendance[]
@@ -437,10 +438,22 @@ model UserSession {
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
   revokedAt  DateTime?
+  /// Por qué se cerró: `DISPLACED` = otro inicio de sesión de la misma persona
+  /// tomó su lugar (sesión única por usuario, ver `recordSession`); `REPLACED`
+  /// = el mismo dispositivo la reemitió (cambio de empresa o de contraseña).
+  /// `null` = cierre manual (salir, "Dispositivos activos", orden de la
+  /// Supersuite). Solo sirve para explicarle el motivo a quien la perdió.
+  revokedReason String?
   expiresAt  DateTime
 
   pushSubscriptions PushSubscription[]
 
+  // SESIÓN ÚNICA POR USUARIO: la base además tiene un índice único PARCIAL
+  // `UserSession_one_live_per_user` (userId) WHERE revokedAt IS NULL, creado
+  // a mano en la migración 20261201140000 porque Prisma no sabe expresarlo
+  // (mismo caso que `DteCertificate_one_current_per_company`). Es la última
+  // barrera: aunque un código nuevo olvidara cerrar la sesión anterior, la
+  // base se niega a tener dos vivas.
   @@index([userId, revokedAt])
   @@index([companyId])
 }
@@ -7270,6 +7283,9 @@ model BillingPerson {
   isActive         Boolean               @default(true)
   /// Apaga los correos automáticos solo para esta persona.
   remindersEnabled Boolean               @default(true)
+  /// Grupo (curso, sede, categoría…). Borrar el grupo deja a la persona «Sin grupo».
+  groupId          String?
+  group            BillingGroup?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
   subscriptions    BillingSubscription[]
   charges          BillingCharge[]
   payments         BillingPayment[]
@@ -7278,6 +7294,22 @@ model BillingPerson {
 
   @@unique([companyId, rutClean])
   @@index([companyId, isActive])
+  @@index([companyId, groupId])
+}
+
+/// Socios y Cobros: grupo de personas (curso, sede, categoría…) para ordenar la
+/// lista y filtrar los reportes. Una persona está en un grupo o en ninguno.
+model BillingGroup {
+  id          String          @id @default(cuid())
+  companyId   String
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  people      BillingPerson[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([companyId, name])
 }
 
 /// Mensualidad sin fin: una cuota por mes, generada sola por el cron.
@@ -7388,6 +7420,10 @@ model BillingSettings {
   overdueMaxReminders Int     @default(4)
   /// Cómo pagar (datos de transferencia, etc.); va al pie de cada correo.
   paymentInstructions String?
+  /// Informe del mes anterior por correo (con Excel) a quienes pueden ver el módulo.
+  monthlyReportEnabled Boolean @default(true)
+  /// Último período "YYYY-MM" cuyo informe ya salió: reserva para enviarlo una sola vez.
+  lastMonthlyReport  String?
   updatedAt          DateTime @updatedAt
 }
 

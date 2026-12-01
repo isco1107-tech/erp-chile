@@ -490,7 +490,6 @@ export async function acceptInvitationAction(token: string, input: unknown): Pro
       companyName: company?.businessName,
       sessionVersion: user.sessionVersion,
     });
-    await setSessionCookieServer(sessionToken);
     if (user.companyId) {
       await recordSession({
         userId: user.id,
@@ -500,6 +499,8 @@ export async function acceptInvitationAction(token: string, input: unknown): Pro
         ipAddress: clientIp,
       });
     }
+    // La cookie va DESPUÉS de registrar la sesión: un token sin su fila no serviría.
+    await setSessionCookieServer(sessionToken);
 
     return { success: true, data: null, message: 'Cuenta creada correctamente' };
   } catch (error) {

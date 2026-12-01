@@ -119,7 +119,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   expenses: 'Rendición de gastos: rendir boletas, aprobarlas y registrar su reembolso.',
   'fixed-assets': 'Bienes de uso con depreciación, valor libro, mantenciones, etiquetas y bajas.',
   'promissory-notes': 'Pagarés firmados, su vencimiento y los abonos recibidos.',
-  'member-billing': 'Personas anotadas con mensualidades, cuotas y cobros únicos, pagos registrados, recordatorios por correo antes y después del vencimiento y estado de cuenta.',
+  'member-billing': 'Personas anotadas (en grupos, una a una o importadas desde Excel) con mensualidades, cuotas y cobros únicos, pagos registrados, recordatorios por correo antes y después del vencimiento, estado de cuenta y reportes mensuales (emitido, cobrado, tasa de cobranza, morosos, antigüedad de la deuda y proyección) en pantalla, en Excel y por correo cada mes.',
   'payment-plans': 'Planes de pago en cuotas, cobro de cada cuota, multas, recordatorios y pago en línea.',
   fees: 'Boletas de honorarios con su retención de 2ª categoría.',
   'financial-statements': 'Balance general, estado de resultados y flujo de efectivo desde los asientos contables.',
@@ -287,7 +287,7 @@ const EXTRA_SCREENS: (NavigationEntry & Gated)[] = [
     label: 'Dispositivos Activos',
     route: '/dashboard/settings/sessions',
     group: 'Configuración',
-    purpose: 'Sesiones abiertas de tu cuenta, para cerrar las que no reconozcas.',
+    purpose: 'El dispositivo con tu sesión vigente (cada usuario solo puede tener uno activo a la vez).',
   },
 ];
 

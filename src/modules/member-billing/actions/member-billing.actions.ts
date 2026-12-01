@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { assertModuleEnabled, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
-import { chargesSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
+import { chargesSchema, groupSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
 import * as service from '../services/member-billing.service';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
@@ -179,5 +179,68 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult<n
     return { success: true, data: null, message: 'Recordatorios guardados' };
   } catch (error) {
     return fail(error, companyId, { action: 'saveSettings' });
+  }
+}
+
+// ─── Grupos ──────────────────────────────────────────────────────────────────
+
+export async function createGroupAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    const parsed = groupSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
+    const created = await service.createGroup(session.companyId, parsed.data);
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingGroup', entityId: created.id });
+    revalidate();
+    return { success: true, data: created, message: 'Grupo creado' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'createGroup' });
+  }
+}
+
+export async function updateGroupAction(id: string, input: unknown): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    const parsed = groupSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
+    await service.updateGroup(session.companyId, String(id), parsed.data);
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'UPDATE', entity: 'BillingGroup', entityId: String(id) });
+    revalidate();
+    return { success: true, data: null, message: 'Grupo actualizado' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'updateGroup' });
+  }
+}
+
+export async function deleteGroupAction(id: string): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    await service.deleteGroup(session.companyId, String(id));
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'DELETE', entity: 'BillingGroup', entityId: String(id) });
+    revalidate();
+    return { success: true, data: null, message: 'Grupo eliminado: sus personas quedaron sin grupo' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'deleteGroup' });
+  }
+}
+
+export async function setPersonGroupAction(personId: string, groupId: string | null): Promise<ActionResult<null>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    const target = groupId ? String(groupId) : null;
+    await service.setPersonGroup(session.companyId, String(personId), target);
+    await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'UPDATE', entity: 'BillingPerson', entityId: String(personId), metadata: { groupId: target } });
+    revalidate(String(personId));
+    return { success: true, data: null, message: target ? 'Grupo asignado' : 'Persona sin grupo' };
+  } catch (error) {
+    return fail(error, companyId, { action: 'setPersonGroup' });
   }
 }

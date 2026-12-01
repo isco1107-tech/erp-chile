@@ -22,6 +22,7 @@ import {
   registerPaymentAction,
   sendStatementAction,
   setPersonActiveAction,
+  setPersonGroupAction,
   setSubscriptionActiveAction,
 } from '@/modules/member-billing/actions/member-billing.actions';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/modules/member-billing/schema';
@@ -39,7 +40,7 @@ const fmtDay = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.sl
 
 type Panel = null | 'charge' | 'installments' | 'subscription';
 
-export default function PersonDetailClient({ detail, today, canWrite }: { detail: PersonDetail; today: string; canWrite: boolean }) {
+export default function PersonDetailClient({ detail, groups, today, canWrite }: { detail: PersonDetail; groups: Array<{ id: string; name: string }>; today: string; canWrite: boolean }) {
   const { formatBase: formatCurrency } = useMoney();
   const router = useRouter();
   const confirm = useConfirm();
@@ -93,6 +94,26 @@ export default function PersonDetailClient({ detail, today, canWrite }: { detail
           </div>
         }
       />
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Label htmlFor="person-group" className="text-muted-foreground">Grupo</Label>
+        {canWrite ? (
+          <select
+            id="person-group"
+            className={`${nativeSelectClass} w-auto min-w-40`}
+            value={person.groupId ?? ''}
+            disabled={busy}
+            onChange={(e) => run(() => setPersonGroupAction(person.id, e.target.value || null))}
+          >
+            <option value="">Sin grupo</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>{g.name}</option>
+            ))}
+          </select>
+        ) : (
+          <span id="person-group">{person.groupName ?? 'Sin grupo'}</span>
+        )}
+      </div>
 
       {!person.isActive && <StatusBadge tone="neutral">De baja</StatusBadge>}
       {person.isActive && !person.email && <p className="text-sm text-muted-foreground">Sin correo anotado: no recibe recordatorios automáticos.</p>}

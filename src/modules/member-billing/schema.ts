@@ -34,6 +34,14 @@ export const personSchema = z.object({
   phone: optionalText(40),
   notes: optionalText(500),
   remindersEnabled: z.boolean().default(true),
+  /** Grupo de la empresa; vacío = sin grupo. Que sea de la empresa lo comprueba el servicio. */
+  groupId: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 export type PersonInput = z.input<typeof personSchema>;
 export type PersonData = z.output<typeof personSchema>;
@@ -66,6 +74,13 @@ export const subscriptionSchema = z
   .refine((v) => !v.endsOn || v.endsOn >= v.firstDueDate, { message: 'El término no puede ser anterior al primer vencimiento', path: ['endsOn'] });
 export type SubscriptionInput = z.infer<typeof subscriptionSchema>;
 
+export const groupSchema = z.object({
+  name: z.string().trim().min(1, 'Escribe el nombre del grupo').max(60, 'Máximo 60 caracteres'),
+  description: optionalText(200),
+});
+export type GroupInput = z.input<typeof groupSchema>;
+export type GroupData = z.output<typeof groupSchema>;
+
 export const PAYMENT_METHODS = ['TRANSFERENCIA', 'EFECTIVO', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'CHEQUE', 'OTRO'] as const;
 export const PAYMENT_METHOD_LABELS: Record<(typeof PAYMENT_METHODS)[number], string> = {
   TRANSFERENCIA: 'Transferencia',
@@ -91,5 +106,6 @@ export const settingsSchema = z.object({
   overdueEveryDays: z.number().int().min(0).max(60, 'Máximo 60 días'),
   overdueMaxReminders: z.number().int().min(1).max(12, 'Máximo 12 avisos'),
   paymentInstructions: optionalText(600),
+  monthlyReportEnabled: z.boolean().default(true),
 });
-export type SettingsInput = z.infer<typeof settingsSchema>;
+export type SettingsInput = z.output<typeof settingsSchema>;
