@@ -11,7 +11,7 @@ import type { Permission } from '@/lib/auth/permissions';
  * Compras no ve la de IVA. Sin I/O: los ejecutores viven en `copilot-tools.ts`.
  */
 
-export type DataToolName = 'getSalesMarginSummary' | 'getOverdueBalances' | 'getVatProjection' | 'findProducts' | 'getLowStockProducts' | 'getContactBalance';
+export type DataToolName = 'getSalesMarginSummary' | 'getOverdueBalances' | 'getVatProjection' | 'findProducts' | 'getLowStockProducts' | 'getContactBalance' | 'getMemberBillingSummary';
 
 interface DataToolDefinition {
   /** Todos estos permisos son necesarios para ofrecer la consulta. */
@@ -89,6 +89,18 @@ export const DATA_TOOLS: Record<DataToolName, DataToolDefinition> = {
       parametersJsonSchema: {
         type: 'object',
         properties: { limit: { type: 'number', description: 'Máximo de productos a listar (por defecto 15)' } },
+      },
+    },
+  },
+  getMemberBillingSummary: {
+    requires: ['memberbilling:read'],
+    summary: 'Socios y Cobros: lo pendiente, lo vencido, lo cobrado en el mes y las personas que más deben',
+    declaration: {
+      name: 'getMemberBillingSummary',
+      description: 'Resumen de Socios y Cobros: total pendiente y vencido, personas con deuda vencida, lo que vence en 7 días, lo cobrado este mes y las personas con más deuda vencida. Con "query" busca una persona por nombre o RUT y devuelve su deuda.',
+      parametersJsonSchema: {
+        type: 'object',
+        properties: { query: { type: 'string', description: 'Nombre o RUT de una persona (opcional)' } },
       },
     },
   },

@@ -6,6 +6,8 @@ import { formatCurrency } from '@/lib/chile/tax';
 import { signForSalesDteType, signForPurchaseDocumentType, TAXABLE_SALES_DTE_TYPES, TAXABLE_PURCHASE_DOCUMENT_TYPES } from '@/lib/chile/document-sign';
 import { getCxCSummary, getCxPSummary } from '@/modules/treasury/services/treasury.service';
 import { lineCostForMargin } from '@/lib/consignment/margin';
+import { baseMoneyFormatter, getCompanyBaseCurrency } from '@/modules/currency/company-money';
+import { getOverview, listPeople } from '@/modules/member-billing/services/member-billing.service';
 
 /**
  * Consultas de datos del Asistente (ver `assistant-data-tools.ts`, que decide
@@ -309,6 +311,40 @@ export async function getContactBalance(companyId: string, args: { query: string
   return { query, contacts: rows };
 }
 
+/**
+ * Socios y Cobros para el Asistente. Devuelve el texto ya redactado (con la
+ * moneda de la empresa): el modelo solo lo repite, no calcula ni inventa cifras.
+ */
+export async function getMemberBillingSummary(companyId: string, args: { query?: string }): Promise<{ text: string }> {
+  const [overview, people, baseCurrency] = await Promise.all([getOverview(companyId), listPeople(companyId), getCompanyBaseCurrency(companyId)]);
+  const money = baseMoneyFormatter(baseCurrency);
+  const query = (args.query ?? '').trim().toLowerCase();
+  if (query) {
+    const clean = query.replace(/[^0-9k]/g, '');
+    const found = people
+      .filter((p) => p.name.toLowerCase().includes(query) || (clean.length >= 4 && (p.rut ?? '').replace(/[^0-9kK]/g, '').toLowerCase().includes(clean)))
+      .slice(0, 5);
+    if (found.length === 0) return { text: `No hay personas anotadas en Socios y Cobros que coincidan con "${args.query}".` };
+    return {
+      text: found
+        .map((p) => `- ${p.name}${p.groupName ? ` (${p.groupName})` : ''}${p.isActive ? '' : ' [de baja]'}: pendiente ${money(p.pending)}, vencido ${money(p.overdue)}${p.nextDueIso ? `, próximo vencimiento ${p.nextDueIso.split('-').reverse().join('-')}` : ''}.`)
+        .join('\n'),
+    };
+  }
+  const worst = people
+    .filter((p) => p.isActive && p.overdue > 0)
+    .sort((a, b) => b.overdue - a.overdue)
+    .slice(0, 5)
+    .map((p) => `${p.name} (${money(p.overdue)})`)
+    .join(', ');
+  return {
+    text:
+      `Socios y Cobros: pendiente ${money(overview.pending)}, de lo cual vencido ${money(overview.overdue)} en ${overview.overduePeople} persona(s); ` +
+      `vence en los próximos 7 días ${money(overview.dueNext7Days)}; cobrado este mes ${money(overview.collectedThisMonth)}. ` +
+      `Con más deuda vencida: ${worst || 'ninguna'}.`,
+  };
+}
+
 function formatQuantity(value: number): string {
   return value.toLocaleString('es-CL', { maximumFractionDigits: 2 });
 }
@@ -361,6 +397,8 @@ export function formatToolResultForPrompt(toolName: string, result: unknown, opt
         )
         .join('\n');
     }
+    case 'getMemberBillingSummary':
+      return (result as { text: string }).text;
     default:
       return JSON.stringify(result);
   }

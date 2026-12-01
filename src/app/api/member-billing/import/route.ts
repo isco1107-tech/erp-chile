@@ -3,20 +3,46 @@ import { assertModuleEnabled, requireAuthWithPermission } from '@/lib/auth/guard
 import { createAuditLog } from '@/lib/auth/audit';
 import { exportErrorResponse } from '@/modules/exports/route-helpers';
 import { BillingError } from '@/modules/member-billing/services/member-billing.service';
-import { commitImport, previewImport } from '@/modules/member-billing/services/import.service';
+import {
+  analyzeImport,
+  commitPaymentsImport,
+  commitPeopleImport,
+  previewPaymentsImport,
+  previewPeopleImport,
+  type ImportKind,
+} from '@/modules/member-billing/services/import.service';
 
 export const dynamic = 'force-dynamic';
 
 /** 5 MB: holgado para 2.000 filas; una planilla más grande se divide. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
+const intField = (form: FormData, key: string): number | undefined => {
+  const raw = form.get(key);
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : undefined;
+};
+
+/** El mapeo viaja como JSON en un campo del formulario; si no se puede leer, se ignora y se usa la sugerencia. */
+function mappingField(form: FormData): unknown {
+  const raw = form.get('mapping');
+  if (typeof raw !== 'string' || raw.length > 4000) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Importar personas de Socios y Cobros desde Excel o CSV.
+ * Importar personas o pagos de Socios y Cobros desde Excel o CSV, en tres pasos:
+ * `mode=analyze` (detecta hoja, encabezados y columnas), `mode=preview` (arma el
+ * plan con las columnas que la persona confirmó) y `mode=commit` (guarda).
  *
  * Route Handler (no Server Action) porque el cuerpo de una acción tiene tope de
- * 1 MB. El archivo se sube dos veces (`mode=preview` y `mode=commit`) a
- * propósito: la confirmación vuelve a leer y validar el archivo en vez de
- * confiar en lo que el navegador dice que vio.
+ * 1 MB. El archivo se sube en cada paso a propósito: la confirmación vuelve a
+ * leer y validar el archivo en vez de confiar en lo que el navegador dice que vio.
  */
 export async function POST(req: Request) {
   try {
@@ -25,6 +51,7 @@ export async function POST(req: Request) {
 
     const form = await req.formData();
     const mode = String(form.get('mode') ?? 'preview');
+    const kind: ImportKind = form.get('kind') === 'payments' ? 'payments' : 'people';
     const file = form.get('file');
     if (!(file instanceof File)) return NextResponse.json({ success: false, error: 'Adjunta un archivo .xlsx o .csv' }, { status: 400 });
     if (file.size === 0) return NextResponse.json({ success: false, error: 'El archivo está vacío' }, { status: 400 });
@@ -39,13 +66,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Formato no soportado. Sube la plantilla en .xlsx o un .csv' }, { status: 400 });
     }
     const payload = { name: file.name, buffer };
+    const options = { sheet: intField(form, 'sheet'), headerRow: intField(form, 'headerRow'), mapping: mappingField(form) };
 
     try {
+      if (mode === 'analyze') {
+        return NextResponse.json({ success: true, data: await analyzeImport(payload, { sheet: options.sheet, headerRow: options.headerRow, kind: form.get('kind') ? kind : undefined }) });
+      }
       if (mode === 'preview') {
-        return NextResponse.json({ success: true, data: await previewImport(session.companyId, payload) });
+        const data = kind === 'payments' ? await previewPaymentsImport(session.companyId, payload, options) : await previewPeopleImport(session.companyId, payload, options);
+        return NextResponse.json({ success: true, data });
       }
       if (mode === 'commit') {
-        const result = await commitImport(session.companyId, payload);
+        if (kind === 'payments') {
+          const result = await commitPaymentsImport(session.companyId, session.id, payload, options);
+          await createAuditLog({
+            companyId: session.companyId,
+            userId: session.id,
+            userEmail: session.email,
+            action: 'CREATE',
+            entity: 'BillingImport',
+            entityId: 'import-payments',
+            metadata: { archivo: file.name, pagos: result.imported, omitidos: result.skipped, conError: result.errors, total: result.total },
+          });
+          return NextResponse.json({ success: true, data: result });
+        }
+        const result = await commitPeopleImport(session.companyId, payload, options);
         await createAuditLog({
           companyId: session.companyId,
           userId: session.id,

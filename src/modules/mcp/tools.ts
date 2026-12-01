@@ -8,6 +8,7 @@ import {
   findProducts,
   formatToolResultForPrompt,
   getContactBalance,
+  getMemberBillingSummary,
   getLowStockProducts,
   getOverdueBalances,
   getSalesMarginSummary,
@@ -153,6 +154,8 @@ function jsonSchemaToZodShape(name: DataToolName) {
       return z.object({ limit: z.number().optional().describe('Máximo de productos a listar (por defecto 15)') });
     case 'getContactBalance':
       return z.object({ query: z.string().trim().min(1).max(120).describe('Razón social o RUT del contacto') });
+    case 'getMemberBillingSummary':
+      return z.object({ query: z.string().trim().max(120).optional().describe('Nombre o RUT de una persona (opcional)') });
   }
 }
 
@@ -170,5 +173,7 @@ async function callDataTool(name: DataToolName, companyId: string, args: Record<
       return getLowStockProducts(companyId, args as { limit?: number });
     case 'getContactBalance':
       return getContactBalance(companyId, args as { query: string });
+    case 'getMemberBillingSummary':
+      return getMemberBillingSummary(companyId, args as { query?: string });
   }
 }

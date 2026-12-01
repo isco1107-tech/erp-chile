@@ -89,6 +89,7 @@ export type NavIconKey =
   | 'banks'
   | 'cheques'
   | 'paymentBatches'
+  | 'outflows'
   | 'currency'
   | 'receivedDte'
   | 'rcv'
@@ -341,7 +342,8 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
       { id: 'treasury-collections', href: '/dashboard/treasury/collections', label: 'Cobranza', icon: 'collections', keywords: ['morosidad', 'antiguedad', 'recordatorio', 'promesa de pago', 'deudores'] },
       { id: 'treasury-banks', href: '/dashboard/treasury/banks', label: 'Bancos y conciliación', icon: 'banks', keywords: ['cartola', 'conciliacion bancaria', 'cuenta corriente', 'banco', 'extracto'] },
       { id: 'treasury-cheques', href: '/dashboard/treasury/cheques', label: 'Cheques', icon: 'cheques', keywords: ['cheque a fecha', 'cartera', 'protesto', 'deposito'] },
-      { id: 'treasury-payment-batches', href: '/dashboard/treasury/payment-batches', label: 'Nóminas de pago', icon: 'paymentBatches', keywords: ['pago masivo', 'transferencias', 'proveedores', 'nomina'] }
+      { id: 'treasury-payment-batches', href: '/dashboard/treasury/payment-batches', label: 'Nóminas de pago', icon: 'paymentBatches', keywords: ['pago masivo', 'transferencias', 'proveedores', 'nomina'] },
+      { id: 'treasury-outflows', href: '/dashboard/treasury/outflows', label: 'Egresos', icon: 'outflows', keywords: ['egreso', 'transferir dinero', 'traspaso', 'retiro', 'trazabilidad', 'salida de dinero', 'deposito de efectivo'] }
     );
     // Funcionalidad con su propio interruptor dentro de Tesorería.
     if (moduleEnabled(features, 'hasMultiCurrency')) {
@@ -398,6 +400,9 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
         { id: 'accounting-trial-balance', href: '/dashboard/accounting/trial-balance', label: 'Balance de Comprobación', icon: 'trialBalance', keywords: ['8 columnas', 'balance tributario', 'sumas y saldos'] },
         { id: 'accounting-reconciliation', href: '/dashboard/accounting/reconciliation', label: 'Cuadraturas', icon: 'reconciliation', keywords: ['conciliacion', 'cuadrar', 'control'] }
       );
+    }
+    if (allow('accounting:manual_entry')) {
+      contabilidad.push({ id: 'accounting-import', href: '/dashboard/accounting/import', label: 'Importar asientos', icon: 'journal', keywords: ['excel', 'planilla', 'saldos de apertura', 'migrar', 'cargar asientos', 'importar contabilidad'] });
     }
     if (allow('accounting:close_period')) {
       contabilidad.push({ id: 'accounting-closing', href: '/dashboard/accounting/closing', label: 'Cierre de mes', icon: 'reconciliation', keywords: ['cierre contable', 'cerrar periodo', 'cerrar mes', 'reabrir', 'f29 congelado'] });

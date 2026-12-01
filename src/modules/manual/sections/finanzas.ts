@@ -151,6 +151,46 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: 'egresos-tesoreria',
+    key: 'hasTreasury',
+    permission: 'treasury:read',
+    chapter: 'Finanzas',
+    title: 'Egresos de Tesorería',
+    summary: 'Registro de la plata que sale de la caja o del banco sin un documento de compra: un pago a un tercero, un traspaso entre tus cuentas o un depósito de efectivo. Genera su asiento contable y, si quieres, deja la trazabilidad hasta los cobros que la financiaron.',
+    route: '/dashboard/treasury/outflows',
+    screenshot: null,
+    topics: [
+      {
+        id: 'registrar-egreso',
+        title: 'Registrar un egreso',
+        permission: 'treasury:write',
+        steps: [
+          'Ve a Finanzas → Egresos y haz clic en "Registrar egreso".',
+          'Elige el tipo: "Pago a un tercero" o "Traspaso entre cuentas propias". Completa fecha, monto, motivo, medio y la cuenta de la que salió.',
+          'En un pago a un tercero, si llevas Contabilidad, elige la "Cuenta de gasto": el asiento (Debe gasto, Haber Caja o Banco) se genera solo.',
+          'Haz clic en "Guardar egreso".',
+        ],
+        tip: 'Un traspaso entre dos cuentas bancarias propias no genera asiento porque ambas son la cuenta contable Banco; un depósito de efectivo sí (Debe Banco, Haber Caja).',
+      },
+      {
+        id: 'trazabilidad-dinero',
+        title: 'Dejar la trazabilidad del dinero (opcional)',
+        permission: 'treasury:write',
+        steps: [
+          'En el formulario del egreso abre "Trazabilidad del dinero (opcional)".',
+          'Anota el N° de operación del banco, una nota y, si quieres, adjunta el comprobante de la transferencia (foto JPG, PNG, WebP o PDF de hasta 4 MB).',
+          'Si tienes Socios y Cobros, marca los cobros de los que salió esa plata e indica cuánto de cada uno: el total asignado no puede superar el monto del egreso ni el saldo disponible de cada cobro.',
+        ],
+      },
+      {
+        id: 'anular-egreso',
+        title: 'Anular un egreso',
+        permission: 'treasury:write',
+        steps: ['En la fila del egreso haz clic en "Anular" y confirma. Queda en el historial como anulado, su asiento se reversa y los cobros trazados quedan libres.'],
+      },
+    ],
+  },
+  {
     id: 'nominas-de-pago',
     key: 'hasTreasury',
     permission: 'treasury:read',
@@ -468,15 +508,15 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
       },
       {
         id: 'importar-socios',
-        title: 'Importar personas desde Excel',
+        title: 'Importar desde tu planilla de Excel',
         permission: 'memberbilling:write',
         steps: [
-          'En Socios y Cobros haz clic en "Importar" y luego en "Descargar plantilla". Llena una fila por persona: solo el nombre es obligatorio; también puedes poner RUT, correo, teléfono, grupo, mensualidad con su primer vencimiento y la deuda anterior.',
-          'Sube el archivo (.xlsx o .csv). Antes de guardar ves cuántas personas "Se importan", cuántas están "Ya anotadas (se omiten)" y cuáles tienen error, fila por fila y con el motivo.',
-          'Confirma con el botón "Importar N personas". Los grupos que no existían se crean solos y las mensualidades empiezan a generar sus cobros de inmediato.',
-          'La deuda anterior queda como un cobro «Saldo anterior» que vence el día de la importación.',
+          'En Socios y Cobros haz clic en "Importar". Puedes subir tu propia planilla tal como está o descargar la plantilla con "Descargar plantilla" (trae las hojas «Personas» y «Pagos»).',
+          'Sube el archivo (.xlsx o .csv). En «Revisa cómo se leyó tu planilla» elige si contiene «Personas» o «Historial de pagos», la hoja y la fila de los encabezados, y confirma qué columna de tu archivo es cada dato (nombre, RUT, mensualidad, fecha de pago…). Lo que no necesites déjalo en «No importar».',
+          'Haz clic en "Ver cómo quedará": ves cuántas filas "Se importan", cuántas se omiten y cuáles tienen error, fila por fila y con el motivo, y un resumen de lo que se va a guardar.',
+          'Confirma con "Confirmar e importar". Con personas: los grupos que no existían se crean solos, las mensualidades empiezan a generar sus cobros y la deuda anterior queda como un cobro «Saldo anterior» que vence el día de la importación. Con pagos: cada pago se aplica a los cobros pendientes de la persona, del más antiguo al más nuevo.',
         ],
-        tip: 'Puedes volver a subir el mismo archivo después de corregir errores: quien ya está anotado (mismo RUT o correo) se omite, así que no se duplica nadie.',
+        tip: 'Para migrar con historial: primero importa las personas con su mensualidad (con el primer vencimiento en el mes en que empezó) y después el historial de pagos. Volver a subir el mismo archivo no duplica nada: quien ya está anotado y los pagos ya importados se omiten.',
       },
       {
         id: 'mensualidad-cuotas',
@@ -495,10 +535,20 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         permission: 'memberbilling:write',
         steps: [
           'En la tabla de Cobros usa "Registrar pago" en el cobro correspondiente.',
-          'Indica monto (puede ser un abono), fecha, medio y una nota opcional, y guarda con "Guardar pago".',
+          'Indica monto (puede ser un abono), fecha, medio y una nota opcional. Si quieres dejar la trazabilidad, elige la cuenta donde cayó el dinero y escribe el N° de operación (ambos opcionales). Guarda con "Guardar pago".',
           'No se puede pagar más de lo que falta. Un cobro sin pagos se puede "Anular"; con pagos se conserva.',
         ],
         tip: 'Este módulo es control de cobranza: no emite boletas ni facturas ni genera asientos contables.',
+      },
+      {
+        id: 'comprobante-pago-socios',
+        title: 'Generar el comprobante de un pago',
+        permission: 'memberbilling:read',
+        steps: [
+          'En la ficha de la persona, en «Pagos registrados», haz clic en "Comprobante": se abre un PDF numerado (N° 000001, correlativo por empresa) con quién pagó, el concepto, el medio, la fecha y el saldo que queda del cobro.',
+          'Si la persona tiene correo, "Enviar" le manda el comprobante por correo con el PDF adjunto.',
+        ],
+        tip: 'El comprobante no es un documento tributario (no es boleta ni factura): acredita que recibiste el pago. Los pagos importados desde Excel se numeran la primera vez que alguien pide su comprobante.',
       },
       {
         id: 'recordatorios-socios',

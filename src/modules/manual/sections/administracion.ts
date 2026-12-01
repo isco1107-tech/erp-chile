@@ -96,6 +96,19 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         ],
       },
       {
+        id: 'importar-asientos',
+        title: 'Importar asientos desde Excel',
+        permission: 'accounting:manual_entry',
+        route: '/dashboard/accounting/import',
+        steps: [
+          'Ve a Contabilidad → Importar asientos. Elige si importas «Asientos del período» o «Saldos de apertura» y sube tu planilla (.xlsx o .csv), o descarga la plantilla con "Descargar plantilla".',
+          'En «Revisa cómo se leyó tu planilla» confirma qué columna es la fecha, el N° de comprobante, la cuenta, la glosa, el debe y el haber. La cuenta puede ser el código de tu plan (1101) o su nombre exacto (Caja).',
+          'Haz clic en "Ver cómo quedará": ves cada asiento con sus líneas. Un asiento que no cuadra, o con una cuenta que no existe, no entra (se rechaza completo).',
+          'Confirma con "Confirmar y contabilizar". Los asientos quedan en el Libro Diario con la fecha de tu planilla; si algo falla (por ejemplo un mes cerrado), no se importa ninguno.',
+        ],
+        tip: 'Volver a subir el mismo archivo no duplica nada. Disponible por ahora para empresas con moneda base peso chileno.',
+      },
+      {
         id: 'libro-mayor',
         title: 'Revisar el Libro Mayor de una cuenta',
         permission: 'accounting:view',
