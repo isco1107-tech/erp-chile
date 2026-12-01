@@ -72,6 +72,9 @@ export const CHART_OF_ACCOUNTS: ChartAccountSeed[] = [
   { code: '4101', name: 'Ventas afectas', parentCode: '4', type: 'REVENUE', nature: 'CREDIT', isPostable: true, isCurrent: null, costBehavior: 'VARIABLE', cashFlowCategory: 'NONE', mappingKey: 'VENTAS_AFECTAS' },
   { code: '4102', name: 'Ventas exentas', parentCode: '4', type: 'REVENUE', nature: 'CREDIT', isPostable: true, isCurrent: null, costBehavior: 'VARIABLE', cashFlowCategory: 'NONE', mappingKey: 'VENTAS_EXENTAS' },
   { code: '4103', name: 'Otros ingresos', parentCode: '4', type: 'REVENUE', nature: 'CREDIT', isPostable: true, isCurrent: null, costBehavior: 'NONE', cashFlowCategory: 'NONE' },
+  // Cuotas, mensualidades y cobros únicos de Socios y Cobros (criterio de caja: se reconocen al registrar el pago).
+  // Las empresas con plan anterior la reciben sola al primer pago, vía `resolveOrCreateMappedAccount`.
+  { code: '4105', name: 'Cuotas de socios', parentCode: '4', type: 'REVENUE', nature: 'CREDIT', isPostable: true, isCurrent: null, costBehavior: 'NONE', cashFlowCategory: 'NONE', mappingKey: 'CUOTAS_SOCIOS' },
   // Contra-ingreso: reduce ventas, saldo normal deudor.
   { code: '4104', name: 'Devoluciones y descuentos', parentCode: '4', type: 'REVENUE', nature: 'DEBIT', isPostable: true, isCurrent: null, costBehavior: 'NONE', cashFlowCategory: 'NONE' },
 

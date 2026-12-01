@@ -1,4 +1,6 @@
 import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
+import { JournalError } from '@/modules/accounting/services/journal.service';
+import { postMemberPaymentEntry } from '@/modules/accounting/posting-rules/member-billing-posting';
 import { getCompanyBaseCurrency } from '@/modules/currency/company-money';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -395,9 +397,17 @@ export async function registerPayment(companyId: string, userId: string, chargeI
     } catch {
       throw new BillingError(`El pago supera lo que falta por cobrar (${(await getCompanyMoneyFormatter(companyId))(charge.amount - charge.paidAmount)})`);
     }
-    await tx.billingPayment.create({
+    const payment = await tx.billingPayment.create({
       data: { companyId, personId: charge.personId, chargeId, amount: data.amount, method: data.method, paidOn: isoToDueDate(data.paidOn), note: data.note, createdById: userId },
     });
+    // Mismo tx: si el asiento falla (p. ej. período cerrado) el pago tampoco queda a medias.
+    try {
+      await postMemberPaymentEntry(tx, companyId, payment, charge.concept, { createdByUserId: userId });
+    } catch (error) {
+      // Período cerrado, etc.: el mensaje de Contabilidad ya viene en español y accionable.
+      if (error instanceof JournalError) throw new BillingError(`No se pudo registrar el pago: ${error.message}`);
+      throw error;
+    }
     await tx.billingCharge.updateMany({
       where: { id: chargeId, companyId },
       data: { paidAmount: next.paidAmount, paymentStatus: next.paymentStatus, paidAt: next.paymentStatus === 'PAID' ? new Date() : null },

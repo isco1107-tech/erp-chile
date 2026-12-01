@@ -7,10 +7,16 @@
  */
 jest.mock('@/lib/observability', () => ({ captureException: jest.fn() }));
 jest.mock('@/lib/email/mailer', () => ({ sendEmail: jest.fn() }));
+jest.mock('@/modules/accounting/posting-rules/member-billing-posting', () => {
+  const actual = jest.requireActual('@/modules/accounting/posting-rules/member-billing-posting');
+  return { postMemberPaymentEntry: jest.fn(actual.postMemberPaymentEntry) };
+});
 
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { sendEmail } from '@/lib/email/mailer';
+import { JournalError } from '@/modules/accounting/services/journal.service';
+import { postMemberPaymentEntry } from '@/modules/accounting/posting-rules/member-billing-posting';
 import { BillingError, registerPayment, cancelCharge } from '@/modules/member-billing/services/member-billing.service';
 import { runBillingRemindersCron } from '@/modules/member-billing/services/reminders-cron.service';
 
@@ -34,7 +40,9 @@ describe('registerPayment', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       billingCharge: { findFirst: jest.fn().mockResolvedValue(charge), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      billingPayment: { create: jest.fn().mockResolvedValue({}) },
+      billingPayment: { create: jest.fn().mockResolvedValue({ id: 'bp1', amount: 10_000, method: 'TRANSFERENCIA', paidOn: new Date('2026-12-01T00:00:00.000Z') }) },
+      // Sin Contabilidad activa: el pago no genera asiento.
+      companyFeatures: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     jest.spyOn(prisma, '$transaction').mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
     return tx;
@@ -47,6 +55,18 @@ describe('registerPayment', () => {
     expect(tx.billingCharge.findFirst).toHaveBeenCalledWith({ where: { id: 'c1', companyId: COMPANY } });
     expect(tx.billingCharge.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1', companyId: COMPANY }, data: expect.objectContaining({ paidAmount: 10_000, paymentStatus: 'PARTIAL' }) }));
     expect(tx.billingPayment.create).toHaveBeenCalledWith({ data: expect.objectContaining({ companyId: COMPANY, personId: 'p1', amount: 10_000, createdById: 'u1' }) });
+  });
+
+  it('pasa el pago y el concepto del cobro a Contabilidad, en la misma transacción', async () => {
+    setup({ id: 'c1', personId: 'p1', concept: 'Cuota diciembre', amount: 30_000, paidAmount: 0, paymentStatus: 'UNPAID', cancelledAt: null });
+    await registerPayment(COMPANY, 'u1', 'c1', data);
+    expect(postMemberPaymentEntry).toHaveBeenCalledWith(expect.anything(), COMPANY, expect.objectContaining({ id: 'bp1' }), 'Cuota diciembre', { createdByUserId: 'u1' });
+  });
+
+  it('si Contabilidad rechaza el asiento (período cerrado), el pago falla con su mensaje y no se registra aparte', async () => {
+    setup({ id: 'c1', personId: 'p1', concept: 'Cuota', amount: 30_000, paidAmount: 0, paymentStatus: 'UNPAID', cancelledAt: null });
+    jest.mocked(postMemberPaymentEntry).mockRejectedValueOnce(new JournalError('El período 12/2026 está cerrado: no admite nuevos asientos'));
+    await expect(registerPayment(COMPANY, 'u1', 'c1', data)).rejects.toThrow(/No se pudo registrar el pago: El período 12\/2026 está cerrado/);
   });
 
   it('rechaza pagar de más, un cobro ajeno, anulado o ya pagado', async () => {
