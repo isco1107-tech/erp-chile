@@ -244,10 +244,10 @@ describe('catálogo de módulos que la Supersuite puede habilitar', () => {
     }
   });
 
-  it('no repite ids y solo la plataforma base queda sin poder apagarse', () => {
+  it('no repite ids y todo módulo se puede apagar', () => {
     const catalogo = catalogoDeModulos();
     expect(new Set(catalogo.map((m) => m.id)).size).toBe(catalogo.length);
-    expect(catalogo.filter((m) => !m.desactivable).map((m) => m.nombre)).toEqual(['Inventario y Catálogo', 'Costeo PMP']);
+    expect(catalogo.filter((m) => !m.desactivable)).toEqual([]);
   });
 
   it('todo módulo de CompanyFeatures está en el catálogo (un módulo nuevo no puede quedar fuera de la Supersuite)', async () => {

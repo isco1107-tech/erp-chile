@@ -147,6 +147,10 @@ export const empresaSuspendida = (status: string): boolean => status === 'SUSPEN
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
+/** Id con el que la Supersuite nombra un ítem de la plataforma base: su nombre en `FLAG_A_MODULO` o, si no tiene, su etiqueta (`costeo-pmp`). */
+const idDeLaBase = (item: (typeof INCLUDED_IN_BASE)[number]) =>
+  item.grants.map((flag) => FLAG_A_MODULO[flag]).find((nombre): nombre is string => Boolean(nombre)) ?? normalizar(item.label).replace(/\s+/g, '-');
+
 /**
  * Flags que enciende o apaga la orden de un módulo. Acepta el nombre de módulo
  * de la Supersuite (`pos`, `rrhh`…) o el id del tarifario de Aether
@@ -157,6 +161,8 @@ export function flagsDeModulo(modulo: string): FeatureKey[] {
   const clave = normalizar(modulo);
   const delTarifario = PRICED_MODULES.find((m) => m.id === clave);
   if (delTarifario) return [...delTarifario.grants];
+  const delaBase = INCLUDED_IN_BASE.find((item) => idDeLaBase(item) === clave);
+  if (delaBase) return [...delaBase.grants];
   const flag = (Object.entries(FLAG_A_MODULO) as [FeatureKey, string][]).find(([, m]) => m === clave)?.[0];
   if (!flag) return [];
   return [...(PRICED_MODULES.find((m) => m.grants.includes(flag))?.grants ?? [flag])];
@@ -180,14 +186,6 @@ export function flagsParaEncender(flags: readonly FeatureKey[]): FeatureKey[] {
   return [...result];
 }
 
-/** Flags de la plataforma base (Inventario, Costeo PMP): vienen con toda cuenta y no se apagan por orden. */
-const FLAGS_DE_LA_BASE: ReadonlySet<FeatureKey> = new Set(INCLUDED_IN_BASE.flatMap((item) => item.grants));
-
-/** De los flags que pide apagar una orden, los que son parte de la plataforma base (y por eso no se apagan). */
-export function flagsDeLaBase(flags: readonly FeatureKey[]): FeatureKey[] {
-  return flags.filter((flag) => FLAGS_DE_LA_BASE.has(flag));
-}
-
 export type EstadoModulo = 'activo' | 'parcial' | 'apagado';
 
 export interface ModuloCatalogo {
@@ -200,7 +198,7 @@ export interface ModuloCatalogo {
   precioMensual: number | null;
   /** Otros nombres con los que Aether acepta la orden (`pos`, `rrhh`…). */
   alias: string[];
-  /** Falso en lo que viene con la plataforma base. */
+  /** Todo módulo se puede apagar, también lo que viene con la plataforma base. */
   desactivable: boolean;
   /** Solo si se consultó una empresa: `parcial` = tiene algunos de los módulos que el ítem activa. */
   estado?: EstadoModulo;
@@ -237,7 +235,7 @@ export function catalogoDeModulos(empresa?: { planName: string; features: Compan
   });
   const deLaBase = INCLUDED_IN_BASE.map((item) => {
     const alias = aliasDe(item.grants);
-    return conEstado({ id: alias[0] ?? item.grants[0], nombre: item.label, resumen: 'Viene con la plataforma base.', categoria: 'Plataforma base', precioMensual: 0, alias, desactivable: false }, item.grants, true);
+    return conEstado({ id: idDeLaBase(item), nombre: item.label, resumen: 'Viene con la plataforma base.', categoria: 'Plataforma base', precioMensual: 0, alias, desactivable: true }, item.grants, true);
   });
   return [...vendibles, ...sinPrecio, ...deLaBase];
 }
