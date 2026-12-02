@@ -20,6 +20,7 @@ export const FLAG_A_MODULO: Partial<Record<FeatureKey, string>> = {
   hasDteBilling: 'ventas',
   hasPos: 'pos',
   hasInventory: 'inventario',
+  hasPmpCosting: 'costeo-pmp',
   hasPurchases: 'compras',
   hasTreasury: 'tesoreria',
   hasAccounting: 'contabilidad',
