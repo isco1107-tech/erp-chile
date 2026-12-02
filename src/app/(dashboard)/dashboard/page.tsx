@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
+import { MarketIndicators } from '@/components/dashboard/MarketIndicators';
 import type { DteType } from '@prisma/client';
 import {
   CircleDollarSign,
@@ -645,6 +646,10 @@ export default async function DashboardPage() {
           </p>
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        <MarketIndicators companyId={context.companyId} countryCode={context.countryCode} baseCurrency={context.baseCurrency} />
+      </Suspense>
 
       {/* Alertas de hoy: mismo dato que el correo diario, en vivo — ver
           `todayAlerts` más arriba. Ausente por completo si no hay nada que
