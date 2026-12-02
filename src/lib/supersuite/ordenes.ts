@@ -22,7 +22,7 @@ import { reviewMarketingCopy } from '@/lib/marketing/copy-review';
 import { MARKETING_CHANNELS, type MarketingChannel } from '@/lib/marketing/brand-voice';
 import { LEAD_REF_RE } from '@/lib/marketing/supersuite-events';
 import type { ManejadorOrdenes, OrdenRecibida } from './cliente';
-import { catalogoDeModulos, catalogoDePlanes, cuentaConPlan, fichaComercial, flagsDeLaBase, flagsDeModulo, flagsParaEncender, planDeAether } from './modulos';
+import { catalogoDeModulos, catalogoDePlanes, cuentaConPlan, fichaComercial, flagsDeModulo, flagsParaEncender, planDeAether } from './modulos';
 import { sincronizarEmpresaSupersuite, solicitudModulosAtendidaSupersuite } from './index';
 
 /**
@@ -107,10 +107,6 @@ async function cambiarModulos(orden: OrdenRecibida, encender: boolean) {
   const grupos = pedidos.map((nombre) => ({ nombre, flags: flagsDeModulo(nombre) }));
   const desconocidos = grupos.filter((g) => !g.flags.length).map((g) => g.nombre);
   if (desconocidos.length) throw new Error(`Aether no tiene ${desconocidos.length === 1 ? 'un módulo' : 'los módulos'} ${desconocidos.map((n) => `"${n}"`).join(', ')} (la lista completa la entrega la orden modulos.listar)`);
-  if (!encender) {
-    const deLaBase = grupos.filter((g) => flagsDeLaBase(g.flags).length);
-    if (deLaBase.length) throw new Error(`${deLaBase.map((g) => `"${g.nombre}"`).join(', ')} ${deLaBase.length === 1 ? 'es parte' : 'son parte'} de la plataforma base: no se desactiva`);
-  }
 
   const empresa = await empresaDe(orden);
   const features = toFeatureFlags(empresa.features);

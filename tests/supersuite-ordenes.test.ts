@@ -190,13 +190,11 @@ describe('webhook de órdenes', () => {
     expect(updateTenantPlan).not.toHaveBeenCalled();
   });
 
-  it('lo que viene con la plataforma base no se apaga por orden', async () => {
+  it('ningún módulo es obligatorio: también se apaga lo de la plataforma base', async () => {
     findUnique.mockResolvedValue(empresa({ features: { ...DEFAULT_FEATURES, hasInventory: true, hasPos: true } }));
     const r = await enviar('modulo.desactivar', { modulos: ['pos', 'inventario'] });
-    expect(r.cuerpo).toMatchObject({ ok: false, mensaje: expect.stringContaining('plataforma base') });
-    expect(updateTenantPlan).not.toHaveBeenCalled();
-    expect((await enviar('modulo.desactivar', { modulo: 'pos' })).cuerpo.ok).toBe(true);
-    expect(updateTenantPlan.mock.calls[0][1].features).toMatchObject({ hasPos: false, hasInventory: true });
+    expect(r.cuerpo.ok).toBe(true);
+    expect(updateTenantPlan.mock.calls[0][1].features).toMatchObject({ hasPos: false, hasInventory: false });
   });
 
   it('modulos.listar entrega el catálogo; con empresa, su estado y si va en su plan', async () => {
