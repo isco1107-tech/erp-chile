@@ -20,7 +20,6 @@ export const FLAG_A_MODULO: Partial<Record<FeatureKey, string>> = {
   hasDteBilling: 'ventas',
   hasPos: 'pos',
   hasInventory: 'inventario',
-  hasPmpCosting: 'costeo-pmp',
   hasPurchases: 'compras',
   hasTreasury: 'tesoreria',
   hasAccounting: 'contabilidad',
@@ -148,6 +147,10 @@ export const empresaSuspendida = (status: string): boolean => status === 'SUSPEN
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
+/** Id con el que la Supersuite nombra un ítem de la plataforma base: su nombre en `FLAG_A_MODULO` o, si no tiene, su etiqueta (`costeo-pmp`). */
+const idDeLaBase = (item: (typeof INCLUDED_IN_BASE)[number]) =>
+  item.grants.map((flag) => FLAG_A_MODULO[flag]).find((nombre): nombre is string => Boolean(nombre)) ?? normalizar(item.label).replace(/\s+/g, '-');
+
 /**
  * Flags que enciende o apaga la orden de un módulo. Acepta el nombre de módulo
  * de la Supersuite (`pos`, `rrhh`…) o el id del tarifario de Aether
@@ -158,6 +161,8 @@ export function flagsDeModulo(modulo: string): FeatureKey[] {
   const clave = normalizar(modulo);
   const delTarifario = PRICED_MODULES.find((m) => m.id === clave);
   if (delTarifario) return [...delTarifario.grants];
+  const delaBase = INCLUDED_IN_BASE.find((item) => idDeLaBase(item) === clave);
+  if (delaBase) return [...delaBase.grants];
   const flag = (Object.entries(FLAG_A_MODULO) as [FeatureKey, string][]).find(([, m]) => m === clave)?.[0];
   if (!flag) return [];
   return [...(PRICED_MODULES.find((m) => m.grants.includes(flag))?.grants ?? [flag])];
@@ -230,7 +235,7 @@ export function catalogoDeModulos(empresa?: { planName: string; features: Compan
   });
   const deLaBase = INCLUDED_IN_BASE.map((item) => {
     const alias = aliasDe(item.grants);
-    return conEstado({ id: alias[0] ?? item.grants[0], nombre: item.label, resumen: 'Viene con la plataforma base.', categoria: 'Plataforma base', precioMensual: 0, alias, desactivable: true }, item.grants, true);
+    return conEstado({ id: idDeLaBase(item), nombre: item.label, resumen: 'Viene con la plataforma base.', categoria: 'Plataforma base', precioMensual: 0, alias, desactivable: true }, item.grants, true);
   });
   return [...vendibles, ...sinPrecio, ...deLaBase];
 }
