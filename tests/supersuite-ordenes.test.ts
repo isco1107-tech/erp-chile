@@ -46,7 +46,8 @@ import { solicitudModulosAtendidaSupersuite } from '@/lib/supersuite';
 import * as platform from '@/modules/platform/services/platform.service';
 import * as erasure from '@/modules/platform/services/company-erasure.service';
 import { cuentaConPlan, flagsDeModulo, planDeAether } from '@/lib/supersuite/modulos';
-import { PLAN_PRESETS } from '@/lib/pricing/presets';
+import { MAX_WAREHOUSES, PLAN_PRESETS } from '@/lib/pricing/presets';
+import { MAX_WEB_SITES_CEILING } from '@/lib/web-sites/constants';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { POST } from '@/app/api/supersuite/ordenes/route';
 
@@ -224,7 +225,6 @@ describe('webhook de órdenes', () => {
     expect((await enviar('plan.cambiar', { plan: 'Platino' })).cuerpo).toMatchObject({ ok: false, mensaje: expect.stringContaining('Platino') });
     expect((await enviar('limites.ajustar', { usuariosMax: null })).cuerpo.ok).toBe(false);
     expect((await enviar('limites.ajustar', { bodegasMax: 99 })).cuerpo.ok).toBe(false);
-    expect((await enviar('limites.ajustar', { sitiosMax: null })).cuerpo.ok).toBe(false);
     expect((await enviar('limites.ajustar', { sitiosMax: 0 })).cuerpo.ok).toBe(false);
     expect((await enviar('limites.ajustar', { sitiosMax: 100000 })).cuerpo.ok).toBe(false);
     expect((await enviar('limites.ajustar', {})).cuerpo).toMatchObject({ ok: false, mensaje: expect.stringContaining('ningún límite') });
@@ -241,6 +241,19 @@ describe('webhook de órdenes', () => {
     expect(companyId).toBe('c1');
     expect(input).toMatchObject({ maxUsers: 2, maxWarehouses: 1, maxWebSites: 3 });
     expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'c1', userEmail: 'supersuite', metadata: expect.objectContaining({ maxWebSites: 3, tipo: 'limites.ajustar' }) }));
+  });
+
+  it('limites.ajustar: «sin tope» de bodegas y sitios es el máximo de Aether; de usuarios se rechaza', async () => {
+    findUnique.mockResolvedValue(empresa({ maxWebSites: 30 }));
+    const r = await enviar('limites.ajustar', { usuariosMax: 6, bodegasMax: null, sitiosMax: null });
+    expect(r.cuerpo).toMatchObject({ ok: true, datos: { usuariosMax: 6, bodegasMax: MAX_WAREHOUSES, sitiosMax: MAX_WEB_SITES_CEILING } });
+    expect(r.cuerpo.mensaje).toContain('sin tope');
+    expect(updateTenantPlan.mock.calls[0][1]).toMatchObject({ maxUsers: 6, maxWarehouses: MAX_WAREHOUSES, maxWebSites: MAX_WEB_SITES_CEILING });
+
+    updateTenantPlan.mockClear();
+    const sinUsuarios = await enviar('limites.ajustar', { usuariosMax: null, bodegasMax: 2 });
+    expect(sinUsuarios.cuerpo).toMatchObject({ ok: false, mensaje: expect.stringContaining('cobra por usuario') });
+    expect(updateTenantPlan).not.toHaveBeenCalled();
   });
 
   it('ajustar usuarios o bodegas conserva el tope de sitios vigente: no lo devuelve al de fábrica', async () => {
