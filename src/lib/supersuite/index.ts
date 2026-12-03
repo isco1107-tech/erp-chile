@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { captureException } from '@/lib/observability';
 import { ACCION_LEAD, ACCION_VISITA, CLIENTE_AETHER, MODULO_MARKETING } from '@/lib/marketing/supersuite-events';
 import { crearSupersuite, type ClienteSupersuite } from './cliente';
-import { accionDeAuditoria, alertaDeFolios, alertaDeSolicitud, CLAVE_SOLICITUD_MODULOS, empresaActiva, ENTIDADES_DE_EMPRESA, fichaDeEmpresa, MODULO_PLATAFORMA, moduloDeEntidad } from './modulos';
+import { accionDeAuditoria, alertaDeBorrado, alertaDeFolios, alertaDeSolicitud, CLAVE_SOLICITUD_BORRADO, CLAVE_SOLICITUD_MODULOS, empresaActiva, ENTIDADES_DE_EMPRESA, fichaDeEmpresa, MODULO_PLATAFORMA, moduloDeEntidad } from './modulos';
 
 /**
  * Telemetría hacia la Supersuite (el centro de mando que monitorea a las empresas
@@ -206,5 +206,35 @@ export function solicitudModulosAtendidaSupersuite(companyId: string): void {
     enviarAlFinal(m);
   } catch (error) {
     captureException(error, { module: 'supersuite', companyId, extra: { step: 'solicitudAtendida' } });
+  }
+}
+
+/**
+ * Un administrador de la empresa pidió borrar datos por categorías (ADR 0019). Queda UNA solicitud abierta por
+ * empresa: la última reemplaza a la anterior (se cierra la previa antes de abrir la nueva). Nada se borra hasta
+ * que alguien de la Supersuite la revisa y la confirma con las órdenes `datos.borrar.*`.
+ */
+export function solicitudBorradoSupersuite(companyId: string, solicitud: { id: string; categorias: string[]; etiquetas: string[]; filas: number }): void {
+  try {
+    const m = monitor();
+    if (!m) return;
+    const a = alertaDeBorrado(solicitud);
+    m.resolverAlerta(a.clave, companyId);
+    m.alerta(a.severidad, a.mensaje, companyId, a.clave, a.datos);
+    enviarAlFinal(m);
+  } catch (error) {
+    captureException(error, { module: 'supersuite', companyId, extra: { step: 'solicitudBorrado' } });
+  }
+}
+
+/** La solicitud de borrado ya no está abierta (se aprobó, se rechazó, la retiraron o venció): se cierra su alerta. */
+export function solicitudBorradoCerradaSupersuite(companyId: string): void {
+  try {
+    const m = monitor();
+    if (!m) return;
+    m.resolverAlerta(CLAVE_SOLICITUD_BORRADO, companyId);
+    enviarAlFinal(m);
+  } catch (error) {
+    captureException(error, { module: 'supersuite', companyId, extra: { step: 'solicitudBorradoCerrada' } });
   }
 }

@@ -4033,6 +4033,46 @@ model CompanyErasureRequest {
   @@index([codeHash])
 }
 
+/// Solicitud de borrado de datos POR CATEGORÍAS (ADR 0019). La crea un Dueño o Administrador de la empresa desde
+/// Aether, pero NO borra nada: queda esperando a que la Supersuite la revise y la apruebe (orden
+/// `datos.borrar.aprobar`) o la rechace. Como `CompanyErasureRequest`, no tiene llave foránea a `Company`
+/// (se cruza a mano por `companyId`) y guarda una foto de la empresa y de quien la pidió.
+model DataErasureRequest {
+  id                String    @id @default(cuid())
+  companyId         String
+  /// `REQUESTED` → `RUNNING` → `DONE`, o `REJECTED` (la Supersuite dijo que no) / `CANCELLED` (la retiró quien la pidió o la reemplazó otra).
+  status            String    @default("REQUESTED")
+  /// Foto de la empresa al pedirlo: sigue siendo legible cuando la empresa ya no existe.
+  companyRut        String
+  companyName       String
+  /// Categorías que eligió la persona (ids de `ERASURE_CATEGORIES`).
+  requested         String[]
+  /// Categorías que de verdad pierden datos (las pedidas más las que dependen de ellas). Es lo que la Supersuite aprueba.
+  categories        String[]
+  /// Por qué lo pide, en sus palabras (opcional, máx. 500).
+  reason            String?
+  requestedByUserId String
+  requestedByName   String
+  requestedByEmail  String
+  requestedAt       DateTime  @default(now())
+  /// Filas por tabla y por categoría, tal como las vio la solicitud.
+  preview           Json?
+  /// Lo que dijo la Supersuite: quién decidió (orden) y la nota (motivo del rechazo, o aclaración).
+  decidedAt         DateTime?
+  decidedOrder      Int?
+  decisionNote      String?
+  /// Intentos de aprobar que fallaron por razón social equivocada: a los 5 la solicitud se cancela.
+  attempts          Int       @default(0)
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  /// Último error al intentar ejecutar (la solicitud queda lista para reintentar).
+  lastError         String?
+  /// Qué se hizo: filas borradas por tabla, respaldo, archivos.
+  result            Json?
+
+  @@index([companyId, status])
+}
+
 /// Bitácora de acciones destructivas a nivel de plataforma (hoy: borrado
 /// permanente de un tenant). A propósito NO tiene relación FK hacia `Company`:
 /// todos los campos que identifican a la empresa son snapshots de texto plano

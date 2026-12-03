@@ -30,6 +30,11 @@ jest.mock('@/modules/platform/services/company-erasure.service', () => ({
   confirmErasure: jest.fn(),
   cancelErasure: jest.fn(),
 }));
+jest.mock('@/modules/platform/services/data-erasure.service', () => ({
+  reviewDataErasureRequest: jest.fn(),
+  approveDataErasureRequest: jest.fn(),
+  rejectDataErasureRequest: jest.fn(),
+}));
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     company: { findUnique: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
@@ -45,6 +50,7 @@ import { notifyCompany } from '@/lib/notifications/company-notification';
 import { solicitudModulosAtendidaSupersuite } from '@/lib/supersuite';
 import * as platform from '@/modules/platform/services/platform.service';
 import * as erasure from '@/modules/platform/services/company-erasure.service';
+import * as dataErasure from '@/modules/platform/services/data-erasure.service';
 import { cuentaConPlan, flagsDeModulo, planDeAether } from '@/lib/supersuite/modulos';
 import { MAX_WAREHOUSES, PLAN_PRESETS } from '@/lib/pricing/presets';
 import { MAX_WEB_SITES_CEILING } from '@/lib/web-sites/constants';
@@ -706,6 +712,92 @@ describe('webhook de órdenes', () => {
       findUnique.mockResolvedValue(empresa({ status: 'ACTIVE' }));
       await enviar('cuenta.suspender');
       expect(cancelar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('borrar datos por categorías (ADR 0019)', () => {
+    const revisar = dataErasure.reviewDataErasureRequest as jest.Mock;
+    const aprobar = dataErasure.approveDataErasureRequest as jest.Mock;
+    const rechazar = dataErasure.rejectDataErasureRequest as jest.Mock;
+
+    beforeEach(() => {
+      findUnique.mockResolvedValue(empresa({ businessName: 'Chakra SpA' }));
+    });
+
+    it('revisar entrega quién la pidió, el motivo y las filas de hoy por categoría, y no escribe nada', async () => {
+      revisar.mockResolvedValue({
+        solicitudId: 'sol1', estado: 'REQUESTED', solicitante: { nombre: 'Ana', correo: 'ana@x.cl' }, motivo: 'Datos de prueba', pedidaEn: '2026-12-03T10:00:00.000Z',
+        categorias: [{ id: 'mensajes', etiqueta: 'Mensajería interna', alcance: 'pedida', filas: 12, consecuencia: 'x' }, { id: 'pos', etiqueta: 'Cajas', alcance: 'dependencia', filas: 0, consecuencia: 'y' }],
+        filas: 12, advertencias: ['2 documentos ya enviados al SII'], alcanceCambio: false, nota: null,
+      });
+      const r = await enviar('datos.borrar.revisar', { solicitudId: 'sol1' });
+      expect(revisar).toHaveBeenCalledWith({ companyId: 'c1', requestId: 'sol1' });
+      expect(aprobar).not.toHaveBeenCalled();
+      const cuerpo = r.cuerpo as unknown as { ok: boolean; mensaje: string; datos: Record<string, unknown> };
+      expect(cuerpo.ok).toBe(true);
+      expect(cuerpo.mensaje).toContain('12 filas');
+      expect(cuerpo.mensaje).toContain('Mensajería interna (12)');
+      expect(cuerpo.mensaje).not.toContain('Cajas');
+      expect(cuerpo.datos).toMatchObject({ solicitudId: 'sol1', solicitante: { nombre: 'Ana', correo: 'ana@x.cl' }, motivo: 'Datos de prueba', advertencias: ['2 documentos ya enviados al SII'] });
+    });
+
+    it('revisar sin id usa la solicitud abierta de la empresa', async () => {
+      revisar.mockResolvedValue({ solicitudId: 's', estado: 'REQUESTED', solicitante: { nombre: 'A', correo: 'a@x.cl' }, motivo: null, pedidaEn: '2026-12-03T10:00:00.000Z', categorias: [], filas: 0, advertencias: [], alcanceCambio: false, nota: null });
+      await enviar('datos.borrar.revisar');
+      expect(revisar).toHaveBeenLastCalledWith({ companyId: 'c1', requestId: null });
+    });
+
+    it('aprobar manda la solicitud, la razón social escrita y las categorías que vio quien aprobó; no busca la empresa', async () => {
+      aprobar.mockResolvedValue({ alreadyDone: false, rows: 321, tables: 4, categories: ['mensajes'], backup: { ref: 'r2private:///x', bytes: 4096, sha256: 'h' }, files: { found: 3, deleted: 2, failed: 1, inUse: 0 } });
+      findUnique.mockClear();
+      const r = await enviar('datos.borrar.aprobar', { solicitudId: 'sol1', razonSocial: 'Chakra SpA', categorias: ['mensajes'], aceptoDatosReales: true });
+      expect(aprobar).toHaveBeenCalledWith({ companyId: 'c1', requestId: 'sol1', businessName: 'Chakra SpA', approvedCategories: ['mensajes'], acceptRealData: true, orderId: expect.any(Number) });
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(r.cuerpo.mensaje).toContain('Datos borrados: 321 filas en 4 tablas');
+      expect(r.cuerpo.mensaje).toContain('La empresa, sus usuarios, módulos y configuración siguen igual');
+      expect(r.cuerpo.mensaje).toContain('Respaldo guardado');
+      expect(r.cuerpo.mensaje).toContain('Archivos borrados: 2 (1 no se pudieron borrar)');
+    });
+
+    it('«aceptoDatosReales» solo vale si viene exactamente en true, y sin categorías no se exige que coincidan', async () => {
+      aprobar.mockResolvedValue({ alreadyDone: false, rows: 1, tables: 1, categories: ['mensajes'] });
+      await enviar('datos.borrar.aprobar', { solicitudId: 's', razonSocial: 'Y', aceptoDatosReales: 'si' });
+      expect(aprobar).toHaveBeenLastCalledWith(expect.objectContaining({ acceptRealData: false, approvedCategories: null }));
+    });
+
+    it('reentregada después de hecha responde que ya estaba aplicada', async () => {
+      aprobar.mockResolvedValue({ alreadyDone: true, rows: 321, tables: 4, categories: ['mensajes'] });
+      expect((await enviar('datos.borrar.aprobar', { solicitudId: 's', razonSocial: 'Chakra SpA' })).cuerpo).toMatchObject({ ok: true, mensaje: 'Ya estaba aplicada.' });
+    });
+
+    it('una aprobación que el servicio rechaza (razón social, alcance, datos reales) vuelve como fallo con su mensaje', async () => {
+      aprobar.mockRejectedValue(new Error('La razón social escrita no coincide con la de la empresa («Chakra SpA»).'));
+      const r = await enviar('datos.borrar.aprobar', { solicitudId: 's', razonSocial: 'Otra' });
+      expect(r.cuerpo.ok).toBe(false);
+      expect(r.cuerpo.mensaje).toContain('no coincide');
+    });
+
+    it('rechazar manda el motivo; reentregada responde que ya estaba rechazada', async () => {
+      rechazar.mockResolvedValueOnce({ alreadyRejected: false }).mockResolvedValueOnce({ alreadyRejected: true });
+      const first = await enviar('datos.borrar.rechazar', { solicitudId: 'sol1', motivo: 'Primero exporta tus datos' });
+      expect(rechazar).toHaveBeenCalledWith({ companyId: 'c1', requestId: 'sol1', note: 'Primero exporta tus datos', orderId: expect.any(Number) });
+      expect(first.cuerpo.mensaje).toContain('Solicitud rechazada');
+      expect((await enviar('datos.borrar.rechazar', { solicitudId: 'sol1', motivo: 'otra vez' })).cuerpo.mensaje).toBe('Ya estaba rechazada.');
+    });
+
+    it('sin empresa en la orden no se hace nada', async () => {
+      for (const tipo of ['datos.borrar.revisar', 'datos.borrar.aprobar', 'datos.borrar.rechazar']) {
+        expect((await enviar(tipo, { solicitudId: 's', razonSocial: 'Y', motivo: 'm' }, null)).cuerpo.ok).toBe(false);
+      }
+      expect(revisar).not.toHaveBeenCalled();
+      expect(aprobar).not.toHaveBeenCalled();
+      expect(rechazar).not.toHaveBeenCalled();
+    });
+
+    it('una orden sin firma válida no borra nada', async () => {
+      const r = await enviar('datos.borrar.aprobar', { solicitudId: 's', razonSocial: 'Chakra SpA' }, 'c1', 't=1,v1=falsa');
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect(aprobar).not.toHaveBeenCalled();
     });
   });
 

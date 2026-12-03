@@ -288,7 +288,7 @@ describeDb('órdenes de reiniciar y eliminar una empresa contra PostgreSQL', () 
       const f = await company('Datos reales');
       await prisma.salesDocument.updateMany({ where: { companyId: f.companyId }, data: { siiStatus: 'SENT' } });
       const requested = await erasure.requestErasure({ companyId: f.companyId, kind: 'RESET' });
-      expect(requested.preview.signals).toEqual([{ label: 'documentos ya enviados al SII', count: 1 }]);
+      expect(requested.preview.signals).toEqual([{ label: 'documentos ya enviados al SII', count: 1, table: 'SalesDocument' }]);
       await expect(erasure.confirmErasure({ companyId: f.companyId, kind: 'RESET', code: requested.code, businessName: f.name })).rejects.toThrow(/aceptoDatosReales/);
       expect(await prisma.product.count({ where: { companyId: f.companyId } })).toBe(3);
       await expect(erasure.confirmErasure({ companyId: f.companyId, kind: 'RESET', code: requested.code, businessName: f.name, acceptRealData: true })).resolves.toMatchObject({ alreadyDone: false });

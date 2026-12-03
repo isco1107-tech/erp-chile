@@ -224,7 +224,7 @@ describeDb('reseteo de datos de una empresa contra PostgreSQL', () => {
     expect(await reset.collectRealDataSignals(prisma, target.companyId)).toEqual([]);
     await prisma.salesDocument.updateMany({ where: { companyId: target.companyId }, data: { siiStatus: 'SENT' } });
     const signals = await reset.collectRealDataSignals(prisma, target.companyId);
-    expect(signals).toEqual([{ label: 'documentos ya enviados al SII', count: 1 }]);
+    expect(signals).toEqual([{ label: 'documentos ya enviados al SII', count: 1, table: 'SalesDocument' }]);
     await prisma.salesDocument.updateMany({ where: { companyId: target.companyId }, data: { siiStatus: 'PENDING' } });
     expect(await reset.collectRealDataSignals(prisma, target.companyId)).toEqual([]);
   });

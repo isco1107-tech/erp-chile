@@ -14,6 +14,7 @@ import { resolveCompanyTaxId } from '@/modules/platform/tax-id';
 import * as platformService from '@/modules/platform/services/platform.service';
 import { cancelErasure, confirmErasure, requestErasure } from '@/modules/platform/services/company-erasure.service';
 import { whenLabel, type ErasureKind } from '@/lib/company-erasure/policy';
+import { approveDataErasureRequest, rejectDataErasureRequest, reviewDataErasureRequest } from '@/modules/platform/services/data-erasure.service';
 import { trialEndFromDays } from '@/lib/company-lifecycle';
 import { platformBaseUrl } from '@/lib/hosting/custom-domain';
 import { wildcardRecordName } from '@/lib/hosting/default-domain';
@@ -348,6 +349,54 @@ async function cancelarBorrado(orden: OrdenRecibida, kind: ErasureKind) {
   return { mensaje: n === 0 ? `No había solicitudes de ${ACCION[kind]} pendientes` : `${n} ${n === 1 ? 'solicitud cancelada' : 'solicitudes canceladas'}`, datos: { canceladas: n } };
 }
 
+/** Id de la solicitud de borrado por categorías de la orden; sin id, la abierta de la empresa. */
+const solicitudDe = (orden: OrdenRecibida): string | null => textoDe(orden.datos.solicitudId) || null;
+
+/**
+ * `datos.borrar.revisar`: lo que la Supersuite necesita para decidir una solicitud de borrado por categorías (ADR 0019):
+ * quién la pidió y por qué, qué categorías se borrarían con las filas de HOY y qué datos parecen reales. No escribe nada.
+ */
+async function revisarBorradoDatos(orden: OrdenRecibida) {
+  const empresa = await empresaDe(orden);
+  const r = await reviewDataErasureRequest({ companyId: empresa.id, requestId: solicitudDe(orden) });
+  const resumen = r.categorias.filter((c) => c.filas > 0).map((c) => `${c.etiqueta} (${c.filas})`).join(', ');
+  return {
+    mensaje: `Solicitud ${r.estado === 'REQUESTED' ? 'abierta' : r.estado.toLowerCase()}: ${r.filas} filas${resumen ? ` · ${resumen}` : ''}`.slice(0, 500),
+    datos: { ...r },
+  };
+}
+
+/** `datos.borrar.aprobar`: ejecuta el borrado. Idempotente: reentregada después de hecha, responde que ya estaba. */
+async function aprobarBorradoDatos(orden: OrdenRecibida) {
+  // No se busca la empresa antes: tras la ejecución la reentrega debe poder responder igual.
+  if (!orden.clienteId) throw new Error('La orden no indica la empresa');
+  const aprobadas = Array.isArray(orden.datos.categorias) ? orden.datos.categorias.map((c) => textoDe(c)).filter(Boolean) : null;
+  const r = await approveDataErasureRequest({
+    companyId: orden.clienteId,
+    requestId: solicitudDe(orden),
+    businessName: textoDe(orden.datos.razonSocial),
+    approvedCategories: aprobadas,
+    acceptRealData: orden.datos.aceptoDatosReales === true,
+    orderId: orden.id,
+  });
+  revalidar();
+  const archivos = r.files ? ` Archivos borrados: ${r.files.deleted}${r.files.failed ? ` (${r.files.failed} no se pudieron borrar)` : ''}${r.files.inUse ? `; ${r.files.inUse} se dejaron porque otros datos los usan` : ''}.` : '';
+  const respaldo = r.backup ? ` Respaldo guardado (${Math.round(r.backup.bytes / 1024)} KB).` : '';
+  return {
+    mensaje: r.alreadyDone
+      ? 'Ya estaba aplicada.'
+      : `Datos borrados: ${r.rows} filas en ${r.tables} tablas. La empresa, sus usuarios, módulos y configuración siguen igual.${respaldo}${archivos}`.slice(0, 500),
+    datos: { filas: r.rows, tablas: r.tables, categorias: r.categories, ...(r.backup ? { respaldo: r.backup } : {}), ...(r.files ? { archivos: r.files } : {}), yaEstaba: r.alreadyDone },
+  };
+}
+
+/** `datos.borrar.rechazar`: la Supersuite no aprueba; el motivo lo lee la empresa. */
+async function rechazarBorradoDatos(orden: OrdenRecibida) {
+  const empresa = await empresaDe(orden);
+  const r = await rejectDataErasureRequest({ companyId: empresa.id, requestId: solicitudDe(orden), note: textoDe(orden.datos.motivo), orderId: orden.id });
+  return { mensaje: r.alreadyRejected ? 'Ya estaba rechazada.' : 'Solicitud rechazada: la empresa verá el motivo.', datos: { yaEstaba: r.alreadyRejected } };
+}
+
 const MAX_PIEZAS = 50;
 const MAX_TEXTO = 10_000;
 
@@ -467,6 +516,12 @@ export const manejadoresOrdenes: ManejadorOrdenes = {
   'empresa.eliminar.solicitar': (orden) => solicitarBorrado(orden, 'DELETE'),
   'empresa.eliminar.confirmar': (orden) => confirmarBorrado(orden, 'DELETE'),
   'empresa.eliminar.cancelar': (orden) => cancelarBorrado(orden, 'DELETE'),
+
+  // Borrar datos por categorías (ADR 0019): la empresa lo PIDE desde Aether y no borra nada; solo estas órdenes de la
+  // Supersuite revisan, aprueban (con la razón social escrita) o rechazan la solicitud.
+  'datos.borrar.revisar': revisarBorradoDatos,
+  'datos.borrar.aprobar': aprobarBorradoDatos,
+  'datos.borrar.rechazar': rechazarBorradoDatos,
 
   'seguridad.ip.liberar': async (orden) => {
     // Válvula de emergencia: la empresa activó su lista de IPs sin agregar la propia y nadie puede entrar a corregirla.

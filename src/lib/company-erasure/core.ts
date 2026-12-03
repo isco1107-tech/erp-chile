@@ -41,6 +41,8 @@ export const KEPT_TENANT_TABLES: readonly string[] = [
   'McpPersonalToken',
   'PlatformAuditLog',
   'CompanyErasureRequest',
+  // Las solicitudes de borrado por categorías (ADR 0019): su historial es de la empresa y sobrevive a un reinicio.
+  'DataErasureRequest',
 ];
 
 /**
@@ -218,6 +220,8 @@ export async function countRows(db: Tx, tables: readonly string[], companyId: st
 export interface RealDataSignal {
   label: string;
   count: number;
+  /** Tabla que guarda esos datos: el borrado por categorías solo exige aceptar lo que de verdad va a borrar. */
+  table: string;
 }
 
 /**
@@ -236,10 +240,10 @@ export async function collectRealDataSignals(db: Tx, companyId: string): Promise
     db.$queryRawUnsafe<Array<{ n: number }>>(`SELECT count(*)::int AS n FROM "StoreOrder" WHERE "companyId" = $1 AND "paymentStatus"::text = 'PAID'`, companyId),
   ]);
   const signals: RealDataSignal[] = [
-    { label: 'CAF cargados (folios autorizados por el SII)', count: caf[0]?.n ?? 0 },
-    { label: 'documentos ya enviados al SII', count: sentToSii[0]?.n ?? 0 },
-    { label: 'cuotas pagadas en línea por Khipu', count: installments[0]?.n ?? 0 },
-    { label: 'pedidos de la tienda en línea con pago confirmado', count: storeOrders[0]?.n ?? 0 },
+    { label: 'CAF cargados (folios autorizados por el SII)', count: caf[0]?.n ?? 0, table: 'DteCaf' },
+    { label: 'documentos ya enviados al SII', count: sentToSii[0]?.n ?? 0, table: 'SalesDocument' },
+    { label: 'cuotas pagadas en línea por Khipu', count: installments[0]?.n ?? 0, table: 'InstallmentPaymentOrder' },
+    { label: 'pedidos de la tienda en línea con pago confirmado', count: storeOrders[0]?.n ?? 0, table: 'StoreOrder' },
   ];
   return signals.filter((signal) => signal.count > 0);
 }
