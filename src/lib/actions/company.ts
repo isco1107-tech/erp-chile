@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
-import { Prisma, type Company, type CompanySettings } from '@prisma/client';
+import { Prisma, type Company } from '@prisma/client';
 import type { CompanySettingsView } from '@/lib/services/company.service';
 import { z } from 'zod';
 import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
@@ -150,7 +150,7 @@ export async function getMyCurrentIpAction(): Promise<ActionResult<string | null
   }
 }
 
-export async function updateIpAllowlistAction(input: unknown): Promise<ActionResult<CompanySettings>> {
+export async function updateIpAllowlistAction(input: unknown): Promise<ActionResult<CompanySettingsView>> {
   try {
     const session = await requireAuthWithPermission('settings:company');
     const parsed = ipAllowlistSchema.safeParse(input);

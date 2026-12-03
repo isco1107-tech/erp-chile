@@ -110,14 +110,14 @@ export interface CompanySettingsInput {
  */
 export type CompanySettingsView = Omit<
   CompanySettings,
-  'siiApiKey' | 'siiApiSecret' | 'khipuApiCredential' | 'brevoApiCredential' | 'zapsignApiCredential'
+  'siiApiKey' | 'siiApiSecret' | 'khipuApiCredential' | 'brevoApiCredential' | 'zapsignApiCredential' | 'companySenderChallengeCredential'
 > & {
   siiApiKeySet: boolean;
   siiApiSecretSet: boolean;
 };
 
 function toCompanySettingsView(settings: CompanySettings): CompanySettingsView {
-  const { siiApiKey, siiApiSecret, khipuApiCredential, brevoApiCredential, zapsignApiCredential, ...rest } = settings;
+  const { siiApiKey, siiApiSecret, khipuApiCredential, brevoApiCredential, zapsignApiCredential, companySenderChallengeCredential, ...rest } = settings;
   return { ...rest, siiApiKeySet: Boolean(siiApiKey), siiApiSecretSet: Boolean(siiApiSecret) };
 }
 
@@ -150,7 +150,7 @@ export interface IpAllowlistInput {
   entries: string[];
 }
 
-export async function updateIpAllowlist(companyId: string, input: IpAllowlistInput): Promise<CompanySettings> {
+export async function updateIpAllowlist(companyId: string, input: IpAllowlistInput): Promise<CompanySettingsView> {
   const entries = [...new Set(input.entries.map((e) => e.trim()).filter(Boolean))];
   for (const entry of entries) {
     if (!isValidIpAllowlistEntry(entry)) throw new Error(`"${entry}" no es una IP ni un rango CIDR válido`);
@@ -161,9 +161,10 @@ export async function updateIpAllowlist(companyId: string, input: IpAllowlistInp
     throw new Error('Agrega al menos una IP o rango antes de activar la restricción');
   }
 
-  return prisma.companySettings.upsert({
+  const settings = await prisma.companySettings.upsert({
     where: { companyId },
     update: { ipAllowlistEnabled: input.enabled, ipAllowlist: entries },
     create: { companyId, ipAllowlistEnabled: input.enabled, ipAllowlist: entries },
   });
+  return toCompanySettingsView(settings);
 }

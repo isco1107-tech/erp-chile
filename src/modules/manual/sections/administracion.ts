@@ -201,7 +201,8 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         route: '/dashboard/settings/company',
         steps: [
           'Ve a Configuración → Perfil de Empresa y baja hasta "Integraciones". Sin conectar nada, tu empresa usa las cuentas de la plataforma.',
-          'Correo (Brevo): pega la API key, escribe el nombre y el correo del remitente (debe estar verificado en Brevo) y haz clic en "Conectar Brevo". Después puedes usar "Enviarme un correo de prueba".',
+          'Para los correos de la empresa escribe el correo y pulsa "Guardar remitente". Si se solicita, ingresa el código recibido en ese buzón y pulsa "Confirmar código".',
+          'En "Opciones avanzadas de correo", para conectar tu propia cuenta de Brevo, pega la API key, escribe el nombre y el correo del remitente (debe estar verificado en Brevo) y haz clic en "Conectar Brevo". Después puedes usar "Enviarme un correo de prueba".',
           'Firma de contratos (ZapSign): pega el token de tu cuenta, deja el modo de prueba apagado si tu token es de producción y haz clic en "Conectar ZapSign".',
           'Cobro en línea (Khipu): pega la API key de tu cuenta de cobro y haz clic en "Guardar".',
           'Para volver a las cuentas de la plataforma usa "Desconectar" en cada una. La sección "Dominio propio" te lleva a donde se configura el dominio de cada certamen o sitio web.',

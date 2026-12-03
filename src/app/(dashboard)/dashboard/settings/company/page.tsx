@@ -64,7 +64,7 @@ export default async function CompanySettingsPage() {
           <LanguageRegionForm locale={resolveLocale(null, settingsResult.data.locale)} timeZone={context.timeZone} countryCode={context.countryCode} />
           <CountryCurrencyForm countryCode={context.countryCode} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
           <IpAllowlistForm settings={settingsResult.data} />
-          {integrationsResult?.success && <IntegrationsForm initial={integrationsResult.data} />}
+          {integrationsResult?.success && <IntegrationsForm initial={integrationsResult.data} suggestedEmail={context.email} />}
           <N8nWebhookForm initialSecret={webhookSecretResult?.success ? webhookSecretResult.data : null} />
           <McpConnectorForm initialEnabled={mcpSettingsResult?.success ? mcpSettingsResult.data.enabled : false} />
           {hermesResult?.success && context.features.hasInventory && <HermesLinkForm initial={hermesResult.data} />}

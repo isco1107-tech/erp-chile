@@ -31,11 +31,23 @@ export interface CompanyZapsignConfig {
  * plataforma). Si la credencial guardada no se puede descifrar se reporta y
  * también devuelve `null`: una invitación nunca debe perderse por esto.
  */
-export async function getCompanyEmailConfig(companyId: string): Promise<CompanyEmailConfig | null> {
+export async function getCompanyEmailConfig(companyId: string, privateAccountOnly = false): Promise<CompanyEmailConfig | null> {
   const settings = await prisma.companySettings.findUnique({
     where: { companyId },
-    select: { brevoApiCredential: true, emailFromName: true, emailFromAddress: true },
+    select: {
+      brevoApiCredential: true,
+      emailFromName: true,
+      emailFromAddress: true,
+      ...(!privateAccountOnly && { companySenderEmail: true, company: { select: { businessName: true } } }),
+    },
   });
+  if (!privateAccountOnly && settings?.companySenderEmail) {
+    const apiKey = settings.brevoApiCredential
+      ? decryptIntegrationCredential(settings.brevoApiCredential)
+      : process.env.BREVO_API_KEY;
+    if (!apiKey) throw new Error('El envío desde el remitente de la empresa requiere Brevo');
+    return { apiKey, sender: { email: settings.companySenderEmail, name: settings.company.businessName } };
+  }
   if (!settings?.brevoApiCredential || !settings.emailFromAddress) return null;
   try {
     return {
@@ -71,6 +83,7 @@ export async function getCompanyZapsignConfig(companyId: string, sandboxOverride
 }
 
 export interface IntegrationsStatus {
+  companySenderEmail: string | null;
   brevo: { configured: boolean; fromName: string | null; fromAddress: string | null };
   zapsign: { configured: boolean; sandbox: boolean };
   khipu: { configured: boolean };
@@ -82,6 +95,7 @@ export async function getIntegrationsStatus(companyId: string): Promise<Integrat
     where: { companyId },
     select: {
       brevoApiCredential: true,
+      companySenderEmail: true,
       emailFromName: true,
       emailFromAddress: true,
       zapsignApiCredential: true,
@@ -90,6 +104,7 @@ export async function getIntegrationsStatus(companyId: string): Promise<Integrat
     },
   });
   return {
+    companySenderEmail: settings?.companySenderEmail ?? null,
     brevo: {
       configured: Boolean(settings?.brevoApiCredential),
       fromName: settings?.emailFromName ?? null,
@@ -107,7 +122,12 @@ export async function setBrevoConfig(
   const data = config.apiKey
     ? { brevoApiCredential: encryptIntegrationCredential(config.apiKey), emailFromName: config.fromName, emailFromAddress: config.fromAddress }
     : { brevoApiCredential: null, emailFromName: null, emailFromAddress: null };
-  await prisma.companySettings.upsert({ where: { companyId }, update: data, create: { companyId, ...data } });
+  // Una cuenta distinta necesita volver a autorizar el remitente de la empresa.
+  await prisma.companySettings.upsert({
+    where: { companyId },
+    update: { ...data, companySenderEmail: null, companySenderChallengeCredential: null },
+    create: { companyId, ...data },
+  });
 }
 
 /** Solo cambia el remitente, conservando la API key ya guardada. Devuelve `false` si no hay key. */

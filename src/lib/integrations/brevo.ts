@@ -47,3 +47,37 @@ export async function verifyBrevoSender(apiKey: string, fromAddress: string): Pr
     return { ok: false, error: 'No se pudo contactar a Brevo para verificar la cuenta. Intenta de nuevo en unos minutos.' };
   }
 }
+
+interface BrevoSender {
+  id: number;
+  active: boolean;
+  email: string;
+}
+
+/** La creación puede competir con otra solicitud del mismo buzón. Relee el registro del proveedor. */
+export async function prepareCompanySender(apiKey: string, email: string, name: string): Promise<BrevoSender> {
+  const headers = { 'api-key': apiKey, 'Content-Type': 'application/json', accept: 'application/json' };
+  async function lookup() {
+    const response = await fetch(`${API}/senders`, { headers, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok) throw new Error('No se pudieron consultar los remitentes');
+    const data = await response.json() as { senders?: BrevoSender[] };
+    return data.senders?.find((s) => s.email?.toLowerCase() === email && Number.isSafeInteger(s.id) && typeof s.active === 'boolean');
+  }
+  const existing = await lookup();
+  if (existing) return existing;
+  const created = await fetch(`${API}/senders`, {
+    method: 'POST', headers, body: JSON.stringify({ email, name }), signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!created.ok && created.status !== 400 && created.status !== 409) throw new Error('No se pudo crear el remitente');
+  const sender = await lookup();
+  if (!sender) throw new Error('Brevo no registró el remitente');
+  return sender;
+}
+
+export async function confirmBrevoSenderCode(apiKey: string, senderId: number, code: string) {
+  const response = await fetch(`${API}/senders/${senderId}/validate`, {
+    method: 'PUT', headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ otp: Number(code) }), signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return response.ok;
+}

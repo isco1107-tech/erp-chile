@@ -48,7 +48,7 @@ export async function requestModulesAction(input: unknown): Promise<ActionResult
       { businessName: company.businessName, rut: company.rut ?? '', userName: session.name, userEmail: session.email },
       parsed.data.message
     );
-    const result = await sendEmail({ to: getSalesEmail(), replyTo: session.email, ...email });
+    const result = await sendEmail({ to: getSalesEmail(), companyId: session.companyId, replyTo: session.email, ...email });
     if (result.status === 'failed') {
       captureMessage('plans:solicitud-envio-fallido', 'error', { module: 'workspace', companyId, extra: { provider: result.provider } });
       return { success: false, error: 'No pudimos enviar tu solicitud. Escríbele directamente a tu ejecutivo de Aether.' };

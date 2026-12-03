@@ -835,6 +835,10 @@ model CompanySettings {
   /// desde direcciones verificadas, así que se comprueba al guardar.
   emailFromName                 String?
   emailFromAddress              String?
+  /// Remitente de la empresa confirmado por esta empresa.
+  companySenderEmail      String?
+  /// Solicitud pendiente cifrada. Se consume al confirmar el buzón.
+  companySenderChallengeCredential String?
   /// Token de la API de ZapSign de ESTA empresa (contratos de candidatas),
   /// cifrado igual que la de Brevo. `null` = cuenta de la plataforma.
   zapsignApiCredential          String?

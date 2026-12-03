@@ -1,5 +1,6 @@
 'use client';
 
+import CompanySenderForm from './CompanySenderForm';
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -25,7 +26,7 @@ import type { IntegrationsStatus } from '@/lib/integrations/company-integrations
  * plataforma. Las credenciales nunca vuelven al navegador: solo se sabe si
  * existen, y se reemplazan escribiendo una nueva.
  */
-export default function IntegrationsForm({ initial }: { initial: IntegrationsStatus }) {
+export default function IntegrationsForm({ initial, suggestedEmail }: { initial: IntegrationsStatus; suggestedEmail: string }) {
   const confirm = useConfirm();
   const [status, setStatus] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -125,7 +126,11 @@ export default function IntegrationsForm({ initial }: { initial: IntegrationsSta
         </p>
       </div>
 
-      <section className="space-y-3 border-t border-border pt-4" aria-labelledby="integration-brevo">
+      <CompanySenderForm savedEmail={initial.companySenderEmail} suggestedEmail={suggestedEmail} />
+
+      <details className="space-y-3 border-t border-border pt-4">
+        <summary className="cursor-pointer text-sm font-medium">Opciones avanzadas de correo</summary>
+        <section className="space-y-3" aria-labelledby="integration-brevo">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="integration-brevo" className="text-sm font-semibold">Correo (Brevo)</h3>
           <StatusBadge tone={status.brevo.configured ? 'success' : 'neutral'}>
@@ -133,8 +138,8 @@ export default function IntegrationsForm({ initial }: { initial: IntegrationsSta
           </StatusBadge>
         </div>
         <p className="text-xs text-muted-foreground">
-          Invitaciones, recordatorios de cobro, comprobantes y automatizaciones saldrán desde tu remitente. La API key está en Brevo →
-          SMTP &amp; API → API Keys, y el remitente debe estar verificado en Brevo → Senders.
+          Invitaciones, comprobantes y automatizaciones saldrán desde tu remitente. La API key está en Brevo →
+          SMTP &amp; API → API Keys. Si cambias de cuenta, vuelve a confirmar el correo remitente de la empresa.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -170,7 +175,8 @@ export default function IntegrationsForm({ initial }: { initial: IntegrationsSta
             </>
           )}
         </div>
-      </section>
+        </section>
+      </details>
 
       <section className="space-y-3 border-t border-border pt-4" aria-labelledby="integration-zapsign">
         <div className="flex flex-wrap items-center justify-between gap-2">
