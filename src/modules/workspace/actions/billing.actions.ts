@@ -86,7 +86,7 @@ export async function subscribeAction(input: unknown): Promise<ActionResult<Bill
       metadata: { plan: quote.planCode, amountClp: quote.amountClp, termsVersion: BILLING_TERMS_VERSION, termsAcceptedAt, status: result.status },
     });
 
-    return { success: true, data: { redirectUrl: result.inscription_url ?? null }, message: result.inscription_url ? undefined : 'Suscripción activa. Cobraremos tu tarjeta inscrita.' };
+    return { success: true, data: { redirectUrl: result.inscription_url ?? null }, message: result.inscription_url ? undefined : result.status === 'active' ? 'Suscripción activa. Cobraremos tu tarjeta inscrita.' : 'Estamos confirmando el cobro con el banco. Revisa el estado en unos minutos.' };
   } catch (error) {
     return failure(error, companyId);
   }
