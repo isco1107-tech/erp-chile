@@ -1,4 +1,5 @@
 import { getAuthContext } from '@/lib/auth/guards';
+import { MODULES, moduleEnabled } from '@/lib/auth/modules';
 import { ROLE_LABELS } from '@/lib/auth/roles';
 import { getManualSections, sectionScreenshot, type ManualScope } from '@/modules/manual/content';
 import { getKnowledgeAsManualSections } from '@/modules/manual/knowledge';
@@ -20,6 +21,7 @@ export default async function ManualPage({ searchParams }: { searchParams: Promi
 
   const moduleSections = getManualSections(scope, context.features, context.permissions);
   const reference = getKnowledgeAsManualSections(context.features, scope === 'role' ? context.permissions : undefined);
+  const activeModules = MODULES.filter((module) => moduleEnabled(context.features, module.key)).map((module) => module.label);
   const sections: ManualClientSection[] = [...moduleSections, ...reference].map((section) => ({ ...section, screenshotUrl: sectionScreenshot(section) }));
 
   return (
@@ -29,6 +31,7 @@ export default async function ManualPage({ searchParams }: { searchParams: Promi
       companyName={context.companyName}
       userName={context.name}
       roleLabel={context.customRoleName ?? ROLE_LABELS[context.role]}
+      activeModules={activeModules}
     />
   );
 }

@@ -163,8 +163,6 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
     title: 'Trazabilidad de productos',
     summary: 'El recorrido de un producto en un tablero (de la orden de compra a la venta o la pérdida), su línea de tiempo y el seguimiento de cada unidad por número de serie.',
     route: '/dashboard/inventory/trazabilidad',
-    // Sin captura hasta correr scripts/capture-manual-screenshots.ts contra una base local.
-    screenshot: null,
     topics: [
       {
         id: 'panel-trazabilidad',
@@ -222,8 +220,6 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
     title: 'Retiro de lote',
     summary: 'La genealogía de un lote: de dónde vino, en qué se transformó, a qué clientes llegó y cuánto queda. Para un retiro del mercado o una auditoría.',
     route: '/dashboard/inventory/retiro-de-lote',
-    // Sin captura hasta correr scripts/capture-manual-screenshots.ts contra una base local.
-    screenshot: null,
     topics: [
       {
         id: 'rastrear-lote',
@@ -233,7 +229,7 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
           'Elige el lote de la lista (se ve su vencimiento y cuánto queda).',
           'Arriba ves lo recibido, lo despachado, lo que queda en bodega y los clientes alcanzados. "De dónde vino" muestra el proveedor y el documento de entrada; si se fabricó, la orden de producción con los lotes de insumo.',
           '"A quién llegó" lista los clientes con las unidades netas de devoluciones y sus documentos. Quien no tiene acceso a Ventas no ve esta parte.',
-          'Presiona "Descargar Excel" para el libro del retiro (resumen, origen, ventas, clientes, existencias).',
+          'Presiona "Descargar Excel" para el libro del retiro (resumen, origen, ventas, clientes, existencias). Con "Otro lote" vuelves a la lista para rastrear otro.',
         ],
         tip: 'Solo se enlazan al documento los movimientos hechos después de esta versión; los anteriores aparecen con su referencia en texto. Si el lote no cuadra, la pantalla lo avisa. Para seguir un producto fabricado hasta el cliente, informa su lote al terminar la producción.',
       },
@@ -425,7 +421,6 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
     summary:
       'Cada pérdida de una bodega —merma, rotura, vencido, faltante de un conteo— con quién responde por ella: la tienda, el proveedor o el seller dueño de la mercadería en consignación. Sirve para la liquidación con cada productor, y avisa por la campanita de los lotes por vencer.',
     route: '/dashboard/inventory/mermas',
-    screenshot: null,
     topics: [
       {
         id: 'ver-mermas-responsables',
@@ -527,9 +522,6 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
     summary:
       'Un seller pone productos a la venta sin dejar de ser dueño de la mercadería hasta que se vende. Su stock no entra a tu inventario valorizado ni a tus compras: al vender se le liquida lo vendido menos tu comisión.',
     route: '/dashboard/inventory/consignment',
-    // Pendiente: la captura se genera con `scripts/capture-manual-screenshots.ts` contra una base LOCAL
-    // con datos de demostración, y esta pantalla se escribió sin una. Al generarla, quitar esta línea.
-    screenshot: null,
     topics: [
       {
         id: 'crear-seller',

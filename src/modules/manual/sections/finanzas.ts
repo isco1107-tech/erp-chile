@@ -158,7 +158,6 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     title: 'Egresos de Tesorería',
     summary: 'Registro de la plata que sale de la caja o del banco sin un documento de compra: un pago a un tercero, un traspaso entre tus cuentas o un depósito de efectivo. Genera su asiento contable y, si quieres, deja la trazabilidad hasta los cobros que la financiaron.',
     route: '/dashboard/treasury/outflows',
-    screenshot: null,
     topics: [
       {
         id: 'registrar-egreso',
@@ -186,7 +185,10 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         id: 'anular-egreso',
         title: 'Anular un egreso',
         permission: 'treasury:write',
-        steps: ['En la fila del egreso haz clic en "Anular" y confirma. Queda en el historial como anulado, su asiento se reversa y los cobros trazados quedan libres.'],
+        steps: [
+          'En la fila del egreso haz clic en "Anular" y confirma. Queda en el historial como anulado, su asiento se reversa y los cobros trazados quedan libres.',
+          'Para ver también los egresos ya anulados, marca "Ver también los anulados" sobre la lista.',
+        ],
       },
     ],
   },
@@ -225,7 +227,6 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     summary:
       'Un conversor entre las monedas del mundo y la moneda en que ves los montos de Tesorería. Los tipos de cambio se leen solos cada día de un proveedor público y puedes fijar el tuyo por moneda. Es una vista: lo guardado sigue en la moneda base de tu empresa (en Chile, pesos; el SII, el F29 y los DTE siempre en pesos).',
     route: '/dashboard/treasury/currency',
-    screenshot: null,
     topics: [
       {
         id: 'convertir-monedas',
@@ -471,7 +472,6 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
     title: 'Socios y cobros',
     summary: 'Anota personas (socios, alumnos, arrendatarios), cóbrales mensualidades o cuotas, registra sus pagos y envíales recordatorios y su estado de cuenta por correo.',
     route: '/dashboard/member-billing',
-    screenshot: null,
     topics: [
       {
         id: 'anotar-persona',
