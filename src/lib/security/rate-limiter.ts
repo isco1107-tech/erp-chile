@@ -238,6 +238,14 @@ export const MODULE_REQUEST_RATE_LIMIT: RateLimitConfig = {
   windowMs: 60 * 60_000,
 };
 
+/** Acciones de «Suscripción y pagos» (suscribirse, cambiar tarjeta, cancelar): por empresa. Cada una crea un link de
+ * inscripción o toca el cobro en el servicio de cobros; más de 10 por hora es un script o un doble clic repetido. */
+export const BILLING_ACTION_RATE_LIMIT: RateLimitConfig = {
+  prefix: 'billing-action-company',
+  limit: 10,
+  windowMs: 60 * 60_000,
+};
+
 /** Compra pública de votos (`/api/public/votes/[token]/purchase`): mismo
  * criterio que `TICKET_PURCHASE_RATE_LIMIT`. */
 export const VOTE_PURCHASE_RATE_LIMIT: RateLimitConfig = {

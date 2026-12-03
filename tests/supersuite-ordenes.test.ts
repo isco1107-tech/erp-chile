@@ -305,6 +305,44 @@ describe('webhook de órdenes', () => {
     expect(setTenantStatus).not.toHaveBeenCalled();
   });
 
+  describe('pago de la suscripción (suscripcion.activar, ADR 0019)', () => {
+    const updateMany = prisma.company.updateMany as jest.Mock;
+    beforeEach(() => updateMany.mockResolvedValue({ count: 1 }));
+
+    it('una empresa en prueba que paga pasa a ACTIVE y pierde la fecha de fin: el cron ya no la suspende', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'TRIAL', trialEndsAt: new Date('2026-12-20T03:00:00Z') }));
+      expect((await enviar('suscripcion.activar')).cuerpo.ok).toBe(true);
+      expect(updateMany).toHaveBeenCalledWith({ where: { id: 'c1', status: 'TRIAL' }, data: { status: 'ACTIVE', trialEndsAt: null } });
+      expect(setTenantStatus).not.toHaveBeenCalled();
+      expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'c1', userEmail: 'supersuite' }));
+    });
+
+    it('una empresa suspendida por no pagar vuelve a ACTIVE (igual que cuenta.reactivar)', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'SUSPENDED' }));
+      expect((await enviar('suscripcion.activar')).cuerpo.ok).toBe(true);
+      expect(setTenantStatus).toHaveBeenCalledWith('c1', 'ACTIVE');
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it('reentregada sobre una empresa ya activa no cambia nada', async () => {
+      expect((await enviar('suscripcion.activar')).cuerpo).toMatchObject({ ok: true, mensaje: 'Ya estaba activa' });
+      expect(setTenantStatus).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it('una empresa cancelada no se reactiva por un pago', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'CANCELLED' }));
+      expect((await enviar('suscripcion.activar')).cuerpo.ok).toBe(false);
+      expect(setTenantStatus).not.toHaveBeenCalled();
+    });
+
+    it('sin firma válida no se aplica nada', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'TRIAL' }));
+      expect((await enviar('suscripcion.activar', {}, 'c1', 't=1,v1=00')).status).toBe(401);
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('período de prueba (prueba.extender)', () => {
     const updateMany = prisma.company.updateMany as jest.Mock;
     beforeEach(() => updateMany.mockResolvedValue({ count: 1 }));

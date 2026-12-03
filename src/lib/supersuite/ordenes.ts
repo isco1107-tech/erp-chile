@@ -154,7 +154,28 @@ async function cambiarEstado(orden: OrdenRecibida, status: 'ACTIVE' | 'SUSPENDED
   return { mensaje: status === 'SUSPENDED' ? 'Cuenta suspendida: sus usuarios pierden el acceso de inmediato' : 'Cuenta reactivada' };
 }
 
-const SEVERIDAD: Record<string, WorkflowNotificationSeverity> = { info: 'INFO', aviso: 'WARNING', critico: 'CRITICAL' };
+/**
+ * El servicio central de cobros (Webpay Oneclick, ADR 0019) confirmó el primer cobro o recuperó uno fallido.
+ * Distinto de `cuenta.reactivar`: una empresa en `TRIAL` que paga deja de ser prueba (si no, el cron de ciclo de
+ * vida la suspendería al vencer `trialEndsAt` aunque ya pagó). Cualquier otro estado se trata como reactivar.
+ */
+async function activarPorPago(orden: OrdenRecibida) {
+  const empresa = await empresaDe(orden);
+  if (empresa.status !== 'TRIAL') return cambiarEstado(orden, 'ACTIVE');
+  await prisma.company.updateMany({ where: { id: empresa.id, status: 'TRIAL' }, data: { status: 'ACTIVE', trialEndsAt: null } });
+  await createAuditLog({
+    companyId: empresa.id,
+    userEmail: QUIEN,
+    action: 'UPDATE',
+    entity: 'Company',
+    entityId: empresa.id,
+    metadata: { origen: QUIEN, orden: orden.id, status: 'ACTIVE', motivo: 'primer pago de la suscripción: termina la prueba', pruebaHasta: empresa.trialEndsAt?.toISOString() ?? null },
+  });
+  revalidar();
+  return { mensaje: 'Suscripción activa: la empresa deja el período de prueba' };
+}
+
+const SEVERIDAD: Record<string, WorkflowNotificationSeverity> ={ info: 'INFO', aviso: 'WARNING', critico: 'CRITICAL' };
 
 /** Empresas a las que va una orden "opcional": la indicada o todas las que siguen operando. */
 async function destinatarias(orden: OrdenRecibida): Promise<string[]> {
@@ -425,6 +446,7 @@ export const manejadoresOrdenes: ManejadorOrdenes = {
 
   'cuenta.suspender': (orden) => cambiarEstado(orden, 'SUSPENDED'),
   'cuenta.reactivar': (orden) => cambiarEstado(orden, 'ACTIVE'),
+  'suscripcion.activar': activarPorPago,
 
   // Período de prueba: fija hasta cuándo (`hasta` AAAA-MM-DD o `dias` desde hoy, 1–365). Una prueba vencida
   // (suspendida por el cron de ciclo de vida) vuelve a TRIAL; una empresa ACTIVE no se pasa a prueba.
