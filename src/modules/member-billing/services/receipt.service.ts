@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { sendEmail } from '@/lib/email/mailer';
+import { captureException } from '@/lib/observability';
 import { baseMoneyFormatter } from '@/modules/currency/company-money';
 import { buildBillingReceiptPdf, formatReceiptNo, receiptFilename, type ReceiptPdfData } from '@/lib/member-billing/receipt-pdf';
 import { PAYMENT_METHOD_LABELS } from '../schema';
@@ -42,8 +43,29 @@ export async function buildReceiptForPayment(companyId: string, paymentId: strin
 export async function sendReceiptEmail(companyId: string, paymentId: string): Promise<void> {
   const built = await buildReceiptForPayment(companyId, paymentId);
   if (!built) throw new BillingError('El pago no existe');
+  if (!built.data.personEmail) throw new BillingError('La persona no tiene correo anotado');
+  await deliverReceipt(companyId, built);
+}
+
+/**
+ * Envío automático al registrar un pago. NUNCA lanza: el pago ya está guardado y un
+ * correo (I/O externo) no puede influir en eso. `no-email` = la persona no tiene correo.
+ */
+export async function sendReceiptEmailAfterPayment(companyId: string, paymentId: string): Promise<'sent' | 'no-email' | 'failed'> {
+  try {
+    const built = await buildReceiptForPayment(companyId, paymentId);
+    if (!built) return 'failed';
+    if (!built.data.personEmail) return 'no-email';
+    await deliverReceipt(companyId, built);
+    return 'sent';
+  } catch (error) {
+    captureException(error, { module: 'socios-cobros', companyId, extra: { action: 'autoSendReceipt', paymentId } });
+    return 'failed';
+  }
+}
+
+async function deliverReceipt(companyId: string, built: NonNullable<Awaited<ReturnType<typeof buildReceiptForPayment>>>): Promise<void> {
   const { data } = built;
-  if (!data.personEmail) throw new BillingError('La persona no tiene correo anotado');
   const money = baseMoneyFormatter(data.baseCurrency);
   const subject = `Comprobante de pago ${formatReceiptNo(data.receiptNo)} — ${data.companyName}`;
   const text = `Hola ${data.personName}, recibimos tu pago de ${money(data.amount)} por «${data.concept}». Adjuntamos el comprobante ${formatReceiptNo(data.receiptNo)}.`;
@@ -54,7 +76,7 @@ export async function sendReceiptEmail(companyId: string, paymentId: string): Pr
 <p style="color:#64748b;font-size:12px;">${escapeHtml(data.companyName)} · RUT ${escapeHtml(data.companyRut)}</p>
 </body></html>`;
   const delivery = await sendEmail({
-    to: data.personEmail,
+    to: data.personEmail!,
     subject,
     html,
     text,

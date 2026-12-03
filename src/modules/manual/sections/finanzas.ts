@@ -535,7 +535,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         permission: 'memberbilling:read',
         steps: [
           'En la ficha de la persona, en «Pagos registrados», haz clic en "Comprobante": se abre un PDF numerado (N° 000001, correlativo por empresa) con quién pagó, el concepto, el medio, la fecha y el saldo que queda del cobro.',
-          'Si la persona tiene correo, "Enviar" le manda el comprobante por correo con el PDF adjunto.',
+          'Al registrar un pago, si la persona tiene correo, el comprobante le llega solo por correo con el PDF adjunto. Si no tenía correo o el envío falló, el pago queda registrado igual y "Enviar" lo reenvía.',
         ],
         tip: 'El comprobante no es un documento tributario (no es boleta ni factura): acredita que recibiste el pago. Los pagos importados desde Excel se numeran la primera vez que alguien pide su comprobante.',
       },
