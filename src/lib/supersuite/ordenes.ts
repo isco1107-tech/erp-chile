@@ -185,7 +185,9 @@ const fechaDe = (valor: unknown): Date | null => {
  * `impuestoTasa` (%) son OBLIGATORIOS — nunca se adivina una moneda ni una tasa.
  * Fuera de Chile la empresa nace sin SII/DTE/F29/remuneraciones.
  * La clave inicial viaja en la orden, así que el Dueño queda obligado a
- * cambiarla en su primer ingreso, y la bitácora guarda solo el correo.
+ * cambiarla en su primer ingreso, y la bitácora guarda solo el correo (la
+ * Supersuite la borra de su copia de la orden apenas se aplica). El
+ * administrador también se acepta como `nombreDueno`/`correoDueno`.
  *
  * Idempotente: si el RUT ya existe y fue esta misma vía quien lo creó, la
  * reentrega de la orden responde como aplicada en vez de fallar.
@@ -236,8 +238,9 @@ async function crearEmpresa(orden: OrdenRecibida) {
     status: estado,
     features,
     defaultDomain: textoDe(d.dominio),
-    adminName: textoDe(d.adminNombre),
-    adminEmail: textoDe(d.adminCorreo),
+    // `nombreDueno`/`correoDueno` son los nombres genéricos del formulario de la Supersuite (los mismos que usa Hermes).
+    adminName: textoDe(d.adminNombre) || textoDe(d.nombreDueno),
+    adminEmail: textoDe(d.adminCorreo) || textoDe(d.correoDueno),
     adminPassword: textoDe(d.adminClave) || undefined,
   });
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Datos inválidos para crear la empresa');
