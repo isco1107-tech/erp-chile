@@ -11,6 +11,7 @@
  *   }
  */
 import { logger, toError, type LogContext } from './logger';
+import { reportErrorToGithub, type IssueReport } from './github-issues';
 import { redactContext } from './redact';
 import { isSentryEnabled, sendEvent, type SentryLevel } from './sentry';
 
@@ -54,13 +55,15 @@ export function captureException(error: unknown, context?: CaptureContext): void
   const normalized = toError(error);
   logger.error(normalized.message, normalized, context);
   if (isSentryEnabled()) void dispatch('error', normalized.message, normalized, context);
+  void reportErrorToGithub(issueReport('error', normalized.message, normalized, context));
 }
 
 /** Igual que `captureException`, pero espera la confirmación de envío. */
 export async function captureExceptionAndFlush(error: unknown, context?: CaptureContext): Promise<void> {
   const normalized = toError(error);
   logger.error(normalized.message, normalized, context);
-  if (isSentryEnabled()) await dispatch('error', normalized.message, normalized, context);
+  const sent = isSentryEnabled() ? dispatch('error', normalized.message, normalized, context) : Promise.resolve(true);
+  await Promise.all([sent, reportErrorToGithub(issueReport('error', normalized.message, normalized, context))]);
 }
 
 /** Evento sin excepción asociada: algo anómalo pero no una falla dura. */
@@ -71,6 +74,21 @@ export function captureMessage(message: string, level: 'info' | 'warn' | 'error'
 
   const sentryLevel: SentryLevel = level === 'warn' ? 'warning' : level;
   if (isSentryEnabled()) void dispatch(sentryLevel, message, undefined, context);
+  if (level === 'error') void reportErrorToGithub(issueReport('error', message, undefined, context));
+}
+
+/** Solo lo que el puente a GitHub necesita; `companyId`, `userId` y el resto de `extra` no salen. */
+function issueReport(level: IssueReport['level'], message: string, error: Error | undefined, context: CaptureContext | undefined): IssueReport {
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+  return {
+    level,
+    message,
+    error,
+    module: context?.module,
+    fingerprint: context?.fingerprint,
+    routePath: text(context?.extra?.routePath),
+    method: text(context?.extra?.method),
+  };
 }
 
 function dispatch(level: SentryLevel, message: string, error: Error | undefined, context: CaptureContext | undefined): Promise<boolean> {
