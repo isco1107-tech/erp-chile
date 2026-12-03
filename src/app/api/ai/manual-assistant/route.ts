@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { Content, FunctionDeclaration } from '@google/genai';
 import { AuthError, TenantInactiveError, getAuthContext } from '@/lib/auth/guards';
-import { captureException } from '@/lib/observability';
+import { captureException, captureMessage } from '@/lib/observability';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { generateAgentWithTools } from '@/modules/agents/services/gemini-agent';
+import { AI_KEY_REJECTED_MESSAGE, isAiKeyRejected } from '@/modules/agents/services/ai-key-errors';
 import { MANUAL_LOOKUP_TOOL, buildManualSystemPrompt, lookupManual } from '@/modules/manual/prompt';
 import { checkRateLimit, MANUAL_ASSISTANT_RATE_LIMIT } from '@/lib/security/rate-limiter';
 import { getAgentAction, type AgentActor } from '@/modules/agent-actions/registry';
@@ -198,6 +199,15 @@ export async function POST(req: Request) {
     }
     if (error instanceof TenantInactiveError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 403 });
+    }
+    // Llave rechazada por Google (401/403, p. ej. cuenta de servicio desactivada): es configuración del
+    // servidor y no mejora al reintentar. Un aviso claro a quien opera y un mensaje accionable al usuario.
+    if (isAiKeyRejected(error)) {
+      captureMessage('La llave de IA (GEMINI_API_KEY) fue rechazada por el proveedor: el Asistente y los agentes no pueden responder. Renovar la llave en Vercel.', 'error', {
+        module: 'ai',
+        extra: { provider: 'gemini' },
+      });
+      return NextResponse.json({ success: false, error: AI_KEY_REJECTED_MESSAGE }, { status: 503 });
     }
     captureException(error, { module: 'ai' });
     // Sin la llave de Gemini el asistente no puede responder en NINGÚN entorno (p. ej. una cuenta demo
