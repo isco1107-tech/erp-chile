@@ -11,7 +11,6 @@ export const RETAIL_SECTIONS: ManualSection[] = [
     summary:
       'Muestra, producto por producto y en cada bodega, cuánto del stock disponible ya se vendió (sell-through) y para cuántos días alcanza lo que queda según la venta reciente. Se calcula con el kardex y se actualiza sola cada minuto.',
     route: '/dashboard/retail',
-    screenshot: null,
     topics: [
       {
         id: 'leer-retail-en-vivo',
@@ -55,7 +54,6 @@ export const RETAIL_SECTIONS: ManualSection[] = [
     summary:
       'Lista, bodega por bodega, los productos con stock que llevan muchos días sin venderse ni trasladarse, con la plata que tienen inmovilizada y una sugerencia para moverlos. Avisa por la campanita cuando un producto cumple el umbral.',
     route: '/dashboard/retail/stock-muerto',
-    screenshot: null,
     topics: [
       {
         id: 'ver-stock-muerto',
@@ -90,7 +88,6 @@ export const RETAIL_SECTIONS: ManualSection[] = [
     summary:
       'Muestra en una grilla de colores cuánto vendió cada producto semana a semana (o día a día) en una bodega, con los períodos sin stock marcados aparte, y qué pasó con la venta diaria cada vez que cambió el precio cobrado.',
     route: '/dashboard/retail/mapa-de-calor',
-    screenshot: null,
     topics: [
       {
         id: 'leer-mapa-de-calor',
@@ -124,7 +121,6 @@ export const RETAIL_SECTIONS: ManualSection[] = [
     summary:
       'Muestra qué productos se compran juntos en la misma boleta, cuántas veces más de lo normal, y sugiere los pares que valen como combo o promoción conjunta, también entre productores distintos.',
     route: '/dashboard/retail/canasta',
-    screenshot: null,
     topics: [
       {
         id: 'leer-canasta',
@@ -149,7 +145,6 @@ export const RETAIL_SECTIONS: ManualSection[] = [
     summary:
       'Proyecta, producto por producto y en cada bodega, cuándo se agota el stock y cuánto conviene pedir, con la venta real, el día de la semana, los días de pago y lo que tarda cada proveedor en entregar. Con Compras, pasa las cantidades a una solicitud de compra.',
     route: '/dashboard/retail/reposicion',
-    screenshot: null,
     topics: [
       {
         id: 'leer-reposicion',

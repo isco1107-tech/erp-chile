@@ -17,7 +17,6 @@ export const INICIO_SECTIONS: ManualSection[] = [
     summary:
       'Un solo lugar para ver y bajar a Excel todas las boletas y demás documentos de venta de la empresa, y todos los movimientos de inventario de todas las bodegas. Lo que ves en pantalla es lo mismo que trae el archivo.',
     route: '/dashboard/exports',
-    screenshot: null,
     topics: [
       {
         id: 'boletas',

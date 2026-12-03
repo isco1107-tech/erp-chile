@@ -11,6 +11,9 @@
  *   2. Empresa:     npx tsx scripts/seed-manual-demo.ts
  *   3. Datos:       npx tsx --conditions=react-server scripts/seed-manual-demo-data.ts
  *   4. Servidor:    npx next dev -p 3000   (con la misma DATABASE_URL local)
+ *   4b. Historial:  npx tsx --conditions=react-server scripts/seed-manual-demo-history.ts
+ *       (ocho semanas de ventas, mermas, lotes, consignación, socios, academia y egresos:
+ *       sin esto, las pantallas de retail, Data Science, Socios y Cobros, etc. salen vacías)
  *   5. Capturas:    npx tsx scripts/capture-manual-screenshots.ts
  *
  * Nunca contra producción: el paso 3 se niega a correr si la base no es local.
@@ -44,6 +47,15 @@ async function captureRoute(sectionId: string, defaultRoute: string, companyId: 
       return project ? `/dashboard/projects/${project.id}/site` : defaultRoute;
     case 'tesoreria':
       return '/dashboard/treasury/cxc';
+    // Estas dos piden elegir un producto (y un lote): la selección viaja por la dirección.
+    case 'trazabilidad': {
+      const product = await prisma.product.findFirst({ where: { companyId, sku: 'LEC-ALM' }, select: { id: true } });
+      return product ? `${defaultRoute}?producto=${product.id}` : defaultRoute;
+    }
+    case 'retiro-de-lote': {
+      const product = await prisma.product.findFirst({ where: { companyId, sku: 'LEC-ALM' }, select: { id: true } });
+      return product ? `${defaultRoute}?producto=${product.id}&lote=L2611-B` : defaultRoute;
+    }
     case 'multiempresa':
     case 'listados':
       return '/dashboard/contacts';
