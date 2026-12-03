@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import type { Invitation, Role } from '@prisma/client';
-import type { TeamMember } from '@/lib/services/users.service';
+import type { Role } from '@prisma/client';
+import type { InvitationView, TeamMember } from '@/lib/services/users.service';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ import {
   createUserDirectAction,
   deleteUserAction,
   finalizeOwnPasswordResetAction,
+  getInvitationLinkAction,
   inviteUserAction,
   listPendingInvitationsAction,
   listUsersAction,
@@ -26,6 +27,7 @@ import {
   resetUserPasswordAction,
   revokeInvitationAction,
   toggleUserStatusAction,
+  transferOwnershipAction,
 } from '@/lib/actions/users';
 import {
   assignCustomRoleAction,
@@ -43,11 +45,11 @@ import { publicUrl } from '@/lib/public-url';
 const selectClass =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30';
 
-export default function TeamClient() {
+export default function TeamClient({ currentUserId, isOwner }: { currentUserId: string; isOwner: boolean }) {
   const confirm = useConfirm();
   const [tab, setTab] = useState<'users' | 'invitations'>('users');
   const [users, setUsers] = useState<TeamMember[]>([]);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [invitations, setInvitations] = useState<InvitationView[]>([]);
   const [customRoles, setCustomRoles] = useState<CustomRoleWithUsage[]>([]);
   const [seats, setSeats] = useState<SeatUsage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +69,9 @@ export default function TeamClient() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [viewingProfile, setViewingProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [transferTarget, setTransferTarget] = useState<TeamMember | null>(null);
+  const [transferPassword, setTransferPassword] = useState('');
+  const [transferring, setTransferring] = useState(false);
   const router = useRouter();
 
   async function load() {
@@ -265,10 +270,34 @@ export default function TeamClient() {
     load();
   }
 
-  function copyInviteLink(token: string) {
-    const url = publicUrl(`/accept-invitation?token=${token}`);
-    navigator.clipboard.writeText(url);
+  async function copyInviteLink(id: string) {
+    const result = await getInvitationLinkAction(id);
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+    await navigator.clipboard.writeText(publicUrl(result.data));
     toast.success('Enlace de invitación copiado al portapapeles');
+  }
+
+  async function handleTransferOwnership() {
+    if (!transferTarget) return;
+    setTransferring(true);
+    try {
+      const result = await transferOwnershipAction({ userId: transferTarget.id, password: transferPassword });
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message ?? 'Propiedad transferida');
+      setTransferTarget(null);
+      setTransferPassword('');
+      // Quien transfirió ya no es Dueño: la página se vuelve a armar con su rol nuevo.
+      router.refresh();
+      load();
+    } finally {
+      setTransferring(false);
+    }
   }
 
   async function handleViewProfile(userId: string) {
@@ -420,6 +449,11 @@ export default function TeamClient() {
                           Eliminar
                         </Button>
                       )}
+                      {isOwner && user.id !== currentUserId && user.role !== 'OWNER' && user.isActive && (
+                        <Button type="button" size="sm" variant="outline" onClick={() => setTransferTarget(user)}>
+                          Transferir propiedad
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -460,7 +494,7 @@ export default function TeamClient() {
                     </td>
                     <td className="p-2">
                       <div className="flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant="outline" onClick={() => copyInviteLink(inv.token)}>Copiar enlace</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => copyInviteLink(inv.id)}>Copiar enlace</Button>
                         <Button type="button" size="sm" variant="outline" onClick={() => handleResend(inv.id)}>Reenviar</Button>
                         <Button type="button" size="sm" variant="destructive" onClick={() => handleRevoke(inv.id)}>Revocar</Button>
                       </div>
@@ -601,6 +635,48 @@ export default function TeamClient() {
                     {inviting ? 'Creando...' : 'Crear Cuenta'}
                   </Button>
                 )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!transferTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTransferTarget(null);
+            setTransferPassword('');
+          }
+        }}
+      >
+        <DialogContent>
+          {transferTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Transferir propiedad</DialogTitle>
+                <DialogDescription>
+                  {transferTarget.name} ({transferTarget.email}) pasará a ser Dueño de la empresa y tú quedarás como Administrador.
+                  Solo un Dueño puede devolverte la propiedad.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="transfer-password">Tu contraseña</Label>
+                <Input
+                  id="transfer-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={transferPassword}
+                  onChange={(e) => setTransferPassword(e.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setTransferTarget(null)}>
+                  Cancelar
+                </Button>
+                <Button type="button" disabled={transferring || !transferPassword} onClick={handleTransferOwnership}>
+                  {transferring ? 'Transfiriendo…' : 'Confirmar transferencia'}
+                </Button>
               </DialogFooter>
             </>
           )}

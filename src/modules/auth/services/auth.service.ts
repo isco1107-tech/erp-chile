@@ -6,6 +6,7 @@ import { sendEmail } from '@/lib/email/mailer';
 import { buildAccountLockedNoticeEmail } from '@/lib/email/templates';
 import { captureException } from '@/lib/observability';
 import { hitDurableRateLimit } from '@/lib/security/durable-rate-limit';
+import { findAccountIdByEmail } from '@/lib/auth/account-email';
 
 /** Estados de tenant que permiten operar. Debe coincidir con `guards.ts`. */
 const OPERATIONAL_STATUSES = ['ACTIVE', 'TRIAL'];
@@ -71,11 +72,16 @@ export async function verifyCredentials(email: string, password: string) {
   let noAccount = false;
 
   const user = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE email = ${email} FOR UPDATE`;
-    const user = await tx.user.findUnique({
-      where: { email },
-      include: { company: { select: { status: true } } },
-    });
+    // El correo se busca sin distinguir mayúsculas (cuentas antiguas pueden
+    // tenerlas); el lock va sobre la fila ya resuelta por id.
+    const accountId = await findAccountIdByEmail(tx, email);
+    if (accountId) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${accountId} FOR UPDATE`;
+    const user = accountId
+      ? await tx.user.findUnique({
+          where: { id: accountId },
+          include: { company: { select: { status: true } } },
+        })
+      : null;
 
     // Correo inexistente o cuenta desactivada: sin nada que bloquear, pero
     // igual pasa por el `bcrypt.compare` contra un hash fijo en ambos casos —

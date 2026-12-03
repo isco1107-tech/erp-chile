@@ -26,6 +26,10 @@ enum TenantStatus {
   TRIAL
   SUSPENDED
   CANCELLED
+  /// Eliminación pedida (`empresa.eliminar.solicitar`): no opera, igual que
+  /// SUSPENDED, y espera la confirmación o que se cancele/reactive. Ver
+  /// `src/lib/company-lifecycle.ts`.
+  PENDING_DELETION
 }
 
 enum IndustryType {
@@ -109,6 +113,19 @@ model Company {
   brandPalette              String[]                      @default([])
   actividadEconomicaCodigo  String?
   status                    TenantStatus                  @default(ACTIVE)
+  /// Fin del período de prueba (`TRIAL`). `null` = sin vencimiento (como hasta
+  /// ahora). Vencido, el cron de ciclo de vida suspende la empresa.
+  trialEndsAt               DateTime?
+  /// Desde cuándo se puede confirmar la eliminación pedida (estado
+  /// `PENDING_DELETION`). `null` fuera de ese estado.
+  deletionScheduledAt       DateTime?
+  /// Id de la orden de la Supersuite que creó la empresa: una orden reentregada
+  /// encuentra la empresa ya creada en vez de crear otra (aunque no tenga
+  /// identificador tributario). `null` en empresas anteriores.
+  provisioningKey           String?                       @unique
+  /// Forma jurídica (`src/lib/legal-entity.ts`: persona natural, sociedad, ONG,
+  /// fundación…). `null` = no informada. No cambia reglas tributarias.
+  legalEntityType           String?
   planName                  String                        @default("Starter")
   maxUsers                  Int                           @default(3)
   maxWarehouses             Int                           @default(1)
@@ -201,6 +218,7 @@ model Company {
   billingGroups             BillingGroup[]
   academyGroups             AcademyGroup[]
   academyStudents           AcademyStudent[]
+  academyPaymentAttempts    AcademyPaymentAttempt[]
   academyAttendance         AcademyAttendance[]
   academyPayments           AcademyMonthlyPayment[]
   academyApplications       AcademyApplication[]
@@ -987,8 +1005,18 @@ model Contact {
   archivedInvoices          ArchivedInvoice[]
   companyId                 String
   company                   Company                    @relation(fields: [companyId], references: [id])
+  /// Identificador tributario del contacto. En Chile es el RUT; fuera de
+  /// Chile, el de su país (`taxIdType`). Vacío = sin identificador (solo fuera
+  /// de Chile). El nombre de la columna quedó por historia.
   rut                       String
-  rutClean                  String
+  /// Clave de búsqueda y de unicidad: el RUT limpio en Chile; fuera de Chile
+  /// `<país>:<número normalizado>`. `null` = sin identificador (pueden convivir
+  /// varios). Ver `src/modules/contacts/tax-id.ts`.
+  rutClean                  String?
+  /// País del contacto (ISO 3166-1 alfa-2). `null` = Chile, como siempre.
+  countryCode               String?
+  /// Tipo del identificador (clave de `src/lib/identity/documents.ts`). `null` = RUT.
+  taxIdType                 String?
   razonSocial               String
   nombreFantasia            String?
   giro                      String?
@@ -1495,6 +1523,7 @@ model SellerSettlementLine {
   /// Una línea de venta aparece una sola vez por liquidación (entre liquidaciones sí puede repetirse:
   /// una anulación posterior genera un ajuste negativo).
   @@unique([settlementId, salesDocumentItemId])
+  @@index([companyId])
 }
 
 /// Operación que envió la app del bodeguero (`/bodega`). Es el registro de
@@ -2173,7 +2202,16 @@ model Invitation {
   /// id inexistente: al aceptarla, el INSERT en User violaría su propia FK.
   customRoleId String?
   customRole   CustomRole? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
-  token        String      @unique
+  /// HEREDADO: token en claro de invitaciones anteriores a 2026-12. Las nuevas
+  /// lo dejan en `null` y guardan solo `tokenHash` + `tokenEncrypted`
+  /// (`src/lib/auth/invitation-token.ts`). Se busca SIEMPRE por `tokenHash`.
+  token        String?     @unique
+  /// SHA-256 del token del enlace: con él se acepta la invitación.
+  tokenHash    String?     @unique
+  /// Token cifrado (AES-256-GCM) solo para «Copiar enlace» en Equipo.
+  tokenEncrypted String?
+  /// Quién invitó (sin llave foránea: la huella sobrevive a su cuenta).
+  invitedById  String?
   expiresAt    DateTime
   acceptedAt   DateTime?
   createdAt    DateTime    @default(now())
@@ -4193,6 +4231,7 @@ model MessageAttachment {
 
   @@index([conversationId])
   @@index([messageId])
+  @@index([companyId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -7125,6 +7164,12 @@ enum AcademyPaymentStatus {
 /// Una transferencia y su comprobante privado, o un cobro verificado en Khipu.
 model AcademyPaymentAttempt {
   id                  String               @id @default(cuid())
+  /// Empresa del intento (la de su alumna). Sin ella la tabla quedaba fuera del respaldo y del
+  /// plan de reinicio/eliminación (que solo ven tablas con `companyId`), y borrar alumnas la
+  /// arrastraba por cascada: los dos pasos fallaban. Nullable solo para no romper inserts del
+  /// código anterior durante el despliegue; todo intento nuevo la lleva (migración 20261203210000).
+  companyId           String?
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: Restrict)
   studentId           String
   student             AcademyStudent       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   period              String
@@ -7142,6 +7187,7 @@ model AcademyPaymentAttempt {
   createdAt           DateTime             @default(now())
 
   @@index([studentId, period, createdAt])
+  @@index([companyId])
 }
 
 /// Micrositio público de la academia (`/academia/[slug]`): uno por empresa. Los

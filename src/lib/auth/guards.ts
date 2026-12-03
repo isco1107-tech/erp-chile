@@ -199,8 +199,12 @@ const loadContext = cache(async (userId: string, activeCompanyId: string | undef
       effectiveCustomRoleId = membership.customRole?.id ?? null;
       effectiveCustomRoleName = membership.customRole?.name ?? null;
       effectiveCustomRolePermissions = membership.customRole?.permissions ?? null;
+    } else {
+      // Falla CERRADO: antes volvía en silencio a la empresa hogar con el mismo
+      // token, y una acción enviada desde una pestaña de la empresa B (membresía
+      // revocada o acceso multiempresa apagado) se ejecutaba en la empresa A.
+      throw new AuthError('Ya no tienes acceso a la empresa en la que estabas trabajando. Vuelve a iniciar sesión', 401);
     }
-    // Si no hay membresía válida, sigue con la empresa hogar ya cargada arriba.
   }
 
   if (!isOperationalTenant(effectiveCompany.status)) {

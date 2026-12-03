@@ -273,7 +273,7 @@ async function loadExistingKeys(companyId: string, entity: 'products' | 'contact
     return new Set(products.map((p) => p.sku.toLowerCase()));
   }
   const contacts = await prisma.contact.findMany({ where: { companyId }, select: { rutClean: true } });
-  return new Set(contacts.map((c) => c.rutClean));
+  return new Set(contacts.flatMap((c) => (c.rutClean ? [c.rutClean] : [])));
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ export interface ContactLookupContext {
 export async function loadContactLookupContext(companyId: string): Promise<ContactLookupContext> {
   const contacts = await prisma.contact.findMany({ where: { companyId }, select: { id: true, rutClean: true, razonSocial: true } });
   return {
-    contactsByRut: new Map(contacts.map((c) => [c.rutClean, { id: c.id, razonSocial: c.razonSocial }])),
+    contactsByRut: new Map(contacts.flatMap((c) => (c.rutClean ? [[c.rutClean, { id: c.id, razonSocial: c.razonSocial }] as const] : []))),
     seenFolios: new Map(),
   };
 }

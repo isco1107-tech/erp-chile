@@ -101,7 +101,7 @@ export async function getDashboard(companyId: string, now: Date = new Date()): P
   const [surveys, customers, openFollowUps, inactive] = await Promise.all([
     prisma.customerSurvey.findMany({ where: { companyId }, select: { respondedAt: true, csat: true, nps: true } }),
     prisma.contact.findMany({
-      where: { companyId, isCustomer: true, NOT: { rutClean: { startsWith: '66666666' } } },
+      where: { companyId, isCustomer: true, OR: [{ rutClean: null }, { NOT: { rutClean: { startsWith: '66666666' } } }] },
       select: { id: true, razonSocial: true, nombreFantasia: true, acquisitionChannel: true },
     }),
     prisma.customerFollowUp.count({ where: { companyId, status: 'OPEN' } }),
@@ -301,7 +301,7 @@ export async function createSurvey(companyId: string, createdById: string, conta
 
 export async function listCustomerOptions(companyId: string): Promise<Array<{ id: string; name: string }>> {
   const rows = await prisma.contact.findMany({
-    where: { companyId, isCustomer: true, NOT: { rutClean: { startsWith: '66666666' } } },
+    where: { companyId, isCustomer: true, OR: [{ rutClean: null }, { NOT: { rutClean: { startsWith: '66666666' } } }] },
     orderBy: { razonSocial: 'asc' },
     take: 500,
     select: { id: true, razonSocial: true, nombreFantasia: true },

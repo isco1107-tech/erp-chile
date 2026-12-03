@@ -20,6 +20,8 @@ import {
   CHILEAN_BANKS,
 } from '@/lib/treasury/banks';
 import { RutInput } from '@/components/ui/RutInput';
+import { allCountryCodes, countryName } from '@/lib/country';
+import { defaultDocumentKind, documentKindsFor } from '@/lib/identity/documents';
 import { regions } from '@/lib/chile/locations';
 import {
   bpsToInput,
@@ -49,6 +51,10 @@ import { matchChileRegionComuna } from '@/lib/places/chile-match';
 import type { PlaceDetails } from '@/lib/places/google-places';
 
 const EMPTY_FORM = {
+  /** País del contacto (ISO alfa-2). Chile pide RUT; los demás, su identificador (opcional). */
+  countryCode: 'CL',
+  /** Tipo de identificador fuera de Chile. Vacío = el principal del país. */
+  taxIdType: '',
   rut: '',
   razonSocial: '',
   nombreFantasia: '',
@@ -90,6 +96,7 @@ export default function ContactForm({
   canInviteSellers = false,
 }: ContactFormProps) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [countryOptions] = useState(() => allCountryCodes());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [inviteSeller, setInviteSeller] = useState(true);
   const [personName, setPersonName] = useState('');
@@ -169,6 +176,8 @@ export default function ContactForm({
   useEffect(() => {
     if (editingContact) {
       setForm({
+        countryCode: editingContact.countryCode ?? 'CL',
+        taxIdType: editingContact.taxIdType ?? '',
         rut: editingContact.rut,
         razonSocial: editingContact.razonSocial,
         nombreFantasia: editingContact.nombreFantasia ?? '',
@@ -243,6 +252,8 @@ export default function ContactForm({
             }
           : undefined,
       consignmentCommissionBps,
+      countryCode: form.countryCode === 'CL' ? null : form.countryCode,
+      taxIdType: form.countryCode === 'CL' ? null : form.taxIdType || null,
       email: form.email || undefined,
       creditLimit: noCreditLimit ? null : form.creditLimit,
       // Sin listas disponibles no se toca lo que el cliente ya tenga asignado.
@@ -424,17 +435,76 @@ export default function ContactForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="rut">RUT</Label>
-          <RutInput
-            id="rut"
-            value={form.rut}
-            onChange={(value) => update('rut', value)}
-            invalid={!!errors.rut}
-          />
-          {errors.rut && (
-            <p className="mt-1 text-sm text-destructive">{errors.rut}</p>
+          <Label htmlFor="contact-country">País del contacto</Label>
+          <select
+            id="contact-country"
+            className={nativeSelectClass}
+            value={form.countryCode}
+            onChange={(e) => {
+              update('countryCode', e.target.value);
+              // Los tipos de identificador no se comparten entre países.
+              update('taxIdType', '');
+            }}
+          >
+            {countryOptions.map((code) => (
+              <option key={code} value={code}>
+                {countryName(code)}
+              </option>
+            ))}
+          </select>
+          {errors.countryCode && (
+            <p className="mt-1 text-sm text-destructive">{errors.countryCode}</p>
           )}
         </div>
+
+        {form.countryCode === 'CL' ? (
+          <div>
+            <Label htmlFor="rut">RUT</Label>
+            <RutInput
+              id="rut"
+              value={form.rut}
+              onChange={(value) => update('rut', value)}
+              invalid={!!errors.rut}
+            />
+            {errors.rut && (
+              <p className="mt-1 text-sm text-destructive">{errors.rut}</p>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label htmlFor="contact-tax-id-type">Identificador</Label>
+              <select
+                id="contact-tax-id-type"
+                className={nativeSelectClass}
+                value={form.taxIdType || defaultDocumentKind(form.countryCode, 'COMPANY').type}
+                onChange={(e) => update('taxIdType', e.target.value)}
+              >
+                {documentKindsFor(form.countryCode, 'COMPANY').map((kind) => (
+                  <option key={kind.type} value={kind.type}>
+                    {kind.label}
+                  </option>
+                ))}
+              </select>
+              {errors.taxIdType && (
+                <p className="mt-1 text-sm text-destructive">{errors.taxIdType}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="rut">Número (opcional)</Label>
+              <Input
+                id="rut"
+                value={form.rut}
+                placeholder={defaultDocumentKind(form.countryCode, 'COMPANY').placeholder}
+                onChange={(e) => update('rut', e.target.value)}
+                aria-invalid={!!errors.rut}
+              />
+              {errors.rut && (
+                <p className="mt-1 text-sm text-destructive">{errors.rut}</p>
+              )}
+            </div>
+          </div>
+        )}
 
         <div>
           <Label htmlFor="razonSocial">Razón Social</Label>

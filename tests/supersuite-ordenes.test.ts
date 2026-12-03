@@ -32,7 +32,7 @@ jest.mock('@/modules/platform/services/company-erasure.service', () => ({
 }));
 jest.mock('@/lib/prisma', () => ({
   prisma: {
-    company: { findUnique: jest.fn(), findMany: jest.fn() },
+    company: { findUnique: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
     userSession: { updateMany: jest.fn() },
     auditLog: { findFirst: jest.fn() },
     companyMembership: { findFirst: jest.fn() },
@@ -275,6 +275,60 @@ describe('webhook de órdenes', () => {
     expect(setTenantStatus).toHaveBeenCalledTimes(2);
   });
 
+  it('una empresa con eliminación pendiente: suspender no hace nada y reactivar la devuelve a operar', async () => {
+    findUnique.mockResolvedValue(empresa({ status: 'PENDING_DELETION' }));
+    expect((await enviar('cuenta.suspender')).cuerpo).toMatchObject({ ok: true, mensaje: 'Ya estaba suspendida, con su eliminación pendiente' });
+    expect(setTenantStatus).not.toHaveBeenCalled();
+    (erasure.cancelErasure as jest.Mock).mockResolvedValue(1);
+    // Antes respondía «Ya estaba activa» sin tocar nada: la empresa quedaba fuera con la eliminación en curso.
+    expect((await enviar('cuenta.reactivar')).cuerpo.ok).toBe(true);
+    expect(setTenantStatus).toHaveBeenCalledWith('c1', 'ACTIVE');
+    expect(erasure.cancelErasure).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'c1', kind: 'DELETE' }));
+  });
+
+  it('una empresa en prueba se reactiva sin tocarla (ya opera)', async () => {
+    findUnique.mockResolvedValue(empresa({ status: 'TRIAL' }));
+    expect((await enviar('cuenta.reactivar')).cuerpo).toMatchObject({ ok: true, mensaje: 'Ya estaba activa' });
+    expect(setTenantStatus).not.toHaveBeenCalled();
+  });
+
+  describe('período de prueba (prueba.extender)', () => {
+    const updateMany = prisma.company.updateMany as jest.Mock;
+    beforeEach(() => updateMany.mockResolvedValue({ count: 1 }));
+
+    it('extiende una prueba vigente por días y lo deja en la bitácora', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'TRIAL', trialEndsAt: new Date(Date.now() + 86_400_000) }));
+      const r = await enviar('prueba.extender', { dias: 14 });
+      expect(r.cuerpo.ok).toBe(true);
+      const { where, data } = updateMany.mock.calls[0][0];
+      expect(where).toEqual({ id: 'c1', status: { in: ['TRIAL', 'SUSPENDED'] } });
+      expect(data.status).toBe('TRIAL');
+      expect(data.trialEndsAt.getTime()).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+      expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ entity: 'Company', companyId: 'c1' }));
+    });
+
+    it('una prueba vencida (suspendida por el cron) vuelve a TRIAL con una fecha', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'SUSPENDED', trialEndsAt: new Date(Date.now() - 86_400_000) }));
+      expect((await enviar('prueba.extender', { hasta: '2099-01-31' })).cuerpo.ok).toBe(true);
+      expect(updateMany.mock.calls[0][0].data.trialEndsAt.toISOString()).toBe('2099-01-31T23:59:59.999Z');
+    });
+
+    it('rechaza lo que no corresponde sin tocar la empresa', async () => {
+      findUnique.mockResolvedValue(empresa({ status: 'ACTIVE', trialEndsAt: null }));
+      expect((await enviar('prueba.extender', { dias: 7 })).cuerpo.ok).toBe(false);
+      findUnique.mockResolvedValue(empresa({ status: 'SUSPENDED', trialEndsAt: null }));
+      expect((await enviar('prueba.extender', { dias: 7 })).cuerpo.ok).toBe(false);
+      findUnique.mockResolvedValue(empresa({ status: 'TRIAL', trialEndsAt: null }));
+      expect((await enviar('prueba.extender', { dias: 0 })).cuerpo.ok).toBe(false);
+      expect((await enviar('prueba.extender', { dias: 400 })).cuerpo.ok).toBe(false);
+      expect((await enviar('prueba.extender', { hasta: '2001-01-01' })).cuerpo.ok).toBe(false);
+      expect((await enviar('prueba.extender', {})).cuerpo.ok).toBe(false);
+      findUnique.mockResolvedValue(empresa({ status: 'PENDING_DELETION', trialEndsAt: null }));
+      expect((await enviar('prueba.extender', { dias: 7 })).cuerpo.ok).toBe(false);
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('cerrar sesiones se limita a la empresa indicada', async () => {
     sesiones.mockResolvedValue({ count: 3 });
     expect((await enviar('sesiones.cerrar')).cuerpo).toMatchObject({ ok: true, mensaje: 'Se cerraron 3 sesiones' });
@@ -304,10 +358,35 @@ describe('webhook de órdenes', () => {
       expect(input).toMatchObject({ planName: 'Comercio', status: 'ACTIVE', adminEmail: 'ana@mi.cl' });
       expect(input.features.hasPayroll).toBe(true);
       expect(input.features.hasPos).toBe(PLAN_PRESETS.Comercio.features.hasPos);
-      expect(opciones).toEqual({ mustChangePassword: true });
+      // La orden es la clave de provisión: una reentrega encuentra la empresa ya creada.
+      expect(opciones).toEqual({ mustChangePassword: true, provisioningKey: expect.stringMatching(/^supersuite:\d+$/), trialEndsAt: null });
       const bitacora = (createAuditLog as jest.Mock).mock.calls[0][0];
       expect(bitacora).toMatchObject({ companyId: 'nueva', userEmail: 'supersuite', entity: 'Company', action: 'CREATE' });
       expect(JSON.stringify(bitacora)).not.toContain('Clave-Inicial-2026!');
+    });
+
+    it('una reentrega de la misma alta no crea otra empresa (clave de provisión)', async () => {
+      findUnique.mockResolvedValue(null);
+      auditoria.mockResolvedValue(null);
+      createTenant.mockResolvedValue({ company: { id: 'nueva', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false, alreadyProvisioned: true });
+      const r = await enviar('empresa.crear', alta, null);
+      expect(r.cuerpo).toMatchObject({ ok: true, mensaje: 'La empresa ya estaba creada', datos: { empresaId: 'nueva' } });
+      expect(createAuditLog).not.toHaveBeenCalled();
+    });
+
+    it('una empresa en prueba nace con su fecha de término; la fecha exige estado TRIAL y futura', async () => {
+      findUnique.mockResolvedValue(null);
+      auditoria.mockResolvedValue(null);
+      createTenant.mockResolvedValue({ company: { id: 'prueba', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+      expect((await enviar('empresa.crear', { ...alta, estado: 'TRIAL', pruebaHasta: '2099-03-01', tipoEntidad: 'NONPROFIT' }, null)).cuerpo.ok).toBe(true);
+      const [input, opciones] = createTenant.mock.calls[0];
+      expect(input).toMatchObject({ status: 'TRIAL', legalEntityType: 'NONPROFIT' });
+      expect(opciones.trialEndsAt.toISOString()).toBe('2099-03-01T23:59:59.999Z');
+      expect((await enviar('empresa.crear', { ...alta, pruebaHasta: '2099-03-01' }, null)).cuerpo.ok).toBe(false);
+      expect((await enviar('empresa.crear', { ...alta, estado: 'TRIAL', pruebaHasta: '2001-03-01' }, null)).cuerpo.ok).toBe(false);
+      expect((await enviar('empresa.crear', { ...alta, estado: 'TRIAL', pruebaHasta: 'mañana' }, null)).cuerpo.ok).toBe(false);
+      expect((await enviar('empresa.crear', { ...alta, tipoEntidad: 'INVENTADA' }, null)).cuerpo.ok).toBe(false);
+      expect(createTenant).toHaveBeenCalledTimes(1);
     });
 
     describe('empresas de otros países', () => {

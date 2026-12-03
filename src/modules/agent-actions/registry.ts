@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import type { Permission } from '@/lib/auth/permissions';
 import { calculateNeto, calculateTotal, formatCurrency } from '@/lib/chile/tax';
-import { contactCreateSchema } from '@/modules/contacts/schema';
+import { contactBaseSchema, withContactTaxIdCheck } from '@/modules/contacts/schema';
 import { createContact } from '@/modules/contacts/services/contacts.service';
 import { candidateCreateSchema, attendanceCreateSchema } from '@/modules/candidates/schema';
 import { createCandidate } from '@/modules/candidates/services/candidates.service';
@@ -107,7 +107,7 @@ function formatIsoDay(value: string | null | undefined): string {
  * El asistente crea clientes y proveedores, no sellers: la condición de seller y su comisión definen lo que se
  * le paga a un tercero y tienen su propio permiso (`consignment:write`) y su pantalla.
  */
-const agentContactSchema = contactCreateSchema.omit({ isConsignor: true, consignmentCommissionBps: true });
+const agentContactSchema = withContactTaxIdCheck(contactBaseSchema.omit({ isConsignor: true, consignmentCommissionBps: true }));
 
 const CREATE_CONTACT: AgentAction = {
   type: 'CREATE_CONTACT',

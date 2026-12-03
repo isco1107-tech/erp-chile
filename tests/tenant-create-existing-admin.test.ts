@@ -29,13 +29,33 @@ function mockTransaction() {
     company: { create: jest.fn(async ({ data }: { data: { businessName: string } }) => ({ id: 'c2', businessName: data.businessName })) },
     warehouse: { create: jest.fn() },
     companyMembership: { create: jest.fn() },
-    user: { create: jest.fn() },
+    user: { create: jest.fn(), count: jest.fn(async () => 0) },
   };
   jest.spyOn(prisma, '$transaction').mockImplementation((async (fn: (client: typeof tx) => unknown) => fn(tx)) as never);
   return tx;
 }
 
 afterEach(() => jest.restoreAllMocks());
+
+describe('createTenant idempotente por clave de provisión', () => {
+  it('si la clave ya creó una empresa, la devuelve sin abrir otra transacción', async () => {
+    jest.spyOn(prisma.company, 'findUnique').mockResolvedValue({ id: 'ya', businessName: 'Segunda SpA' } as never);
+    const tx = mockTransaction();
+    const result = await createTenant({ ...base, adminPassword: 'Clave1234' }, { provisioningKey: 'supersuite:7' });
+    expect(result).toMatchObject({ alreadyProvisioned: true, company: { id: 'ya' } });
+    expect(tx.company.create).not.toHaveBeenCalled();
+    expect(prisma.company.findUnique).toHaveBeenCalledWith({ where: { provisioningKey: 'supersuite:7' } });
+  });
+
+  it('la clave y la fecha de prueba se guardan con la empresa', async () => {
+    jest.spyOn(prisma.company, 'findUnique').mockResolvedValue(null);
+    jest.spyOn(prisma.user, 'findFirst').mockResolvedValue(null);
+    const tx = mockTransaction();
+    const trialEndsAt = new Date('2099-01-31T23:59:59.999Z');
+    await createTenant({ ...base, status: 'TRIAL', adminPassword: 'Clave1234' }, { provisioningKey: 'supersuite:8', trialEndsAt });
+    expect(tx.company.create.mock.calls[0]![0].data).toMatchObject({ provisioningKey: 'supersuite:8', trialEndsAt, status: 'TRIAL' });
+  });
+});
 
 describe('createTenant con un correo que ya tiene cuenta', () => {
   it('vincula al usuario existente como Dueño y activa multiempresa, sin crear otro usuario', async () => {

@@ -30,6 +30,7 @@ import {
 } from '@/lib/company-erasure/policy';
 import { backupFileName, streamCompanyBackup } from '@/modules/backup/services/company-backup.service';
 import { reprovisionCompany } from '../company-reprovision';
+import { canRequestDeletion, markPendingDeletion, releasePendingDeletion } from '@/lib/company-lifecycle';
 
 /**
  * Reiniciar o eliminar una empresa por orden de la Supersuite (`empresa.reiniciar.*` y
@@ -52,8 +53,6 @@ import { reprovisionCompany } from '../company-reprovision';
 const TX_OPTIONS = { maxWait: 30_000, timeout: 5 * 60_000 };
 /** El respaldo se arma en memoria; una empresa más grande que esto se respalda a mano antes. */
 const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
-/** Estados en los que la empresa no opera: la única en la que se puede pedir eliminarla. */
-const NOT_OPERATING = ['SUSPENDED', 'CANCELLED'];
 
 const modeOf = (kind: ErasureKind): ErasureMode => (kind === 'DELETE' ? 'delete' : 'reset');
 const actionLabel = (kind: ErasureKind): string => (kind === 'DELETE' ? 'eliminar' : 'reiniciar');
@@ -104,7 +103,7 @@ export async function requestErasure(input: { companyId: string; kind: ErasureKi
   if (!company) throw new Error('La empresa no existe en Aether');
 
   if (kind === 'DELETE') {
-    if (!NOT_OPERATING.includes(company.status)) {
+    if (!canRequestDeletion(company.status)) {
       throw new Error('Para eliminar una empresa primero hay que suspenderla (orden cuenta.suspender): mientras opera no se puede borrar.');
     }
     const blockers = await deleteBlockers(company.id);
@@ -120,6 +119,8 @@ export async function requestErasure(input: { companyId: string; kind: ErasureKi
       where: { companyId, kind, status: 'PENDING' },
       data: { status: 'CANCELLED', finishedAt: now, result: { motivo: 'reemplazada por una solicitud nueva' } },
     });
+    // Eliminar deja la empresa marcada (PENDING_DELETION) hasta que se confirme, se cancele o venza.
+    if (kind === 'DELETE') await markPendingDeletion(tx, companyId, notBefore);
     return tx.companyErasureRequest.create({
       data: {
         companyId,
@@ -207,10 +208,11 @@ const asResult = (request: { kind: string; result: unknown }, alreadyDone: boole
 /** Un intento fallido (código o razón social): a los 5, la solicitud se cancela. */
 async function registerFailedAttempt(companyId: string, kind: ErasureKind): Promise<void> {
   await prisma.companyErasureRequest.updateMany({ where: { companyId, kind, status: 'PENDING' }, data: { attempts: { increment: 1 } } });
-  await prisma.companyErasureRequest.updateMany({
+  const exhausted = await prisma.companyErasureRequest.updateMany({
     where: { companyId, kind, status: 'PENDING', attempts: { gte: MAX_CODE_ATTEMPTS } },
     data: { status: 'CANCELLED', finishedAt: new Date(), result: { motivo: `${MAX_CODE_ATTEMPTS} intentos fallidos` } },
   });
+  if (exhausted.count > 0 && kind === 'DELETE') await releasePendingDeletion(prisma, companyId);
 }
 
 /** Paso 2: ejecuta la solicitud. Lanza con un mensaje claro si algo no se cumple; en ese caso no se borró nada. */
@@ -251,7 +253,7 @@ export async function confirmErasure(
     throw new Error(`La razón social escrita no coincide con la de la empresa («${company.businessName}»).`);
   }
   if (kind === 'DELETE') {
-    if (!NOT_OPERATING.includes(company.status)) throw new Error('La empresa volvió a operar: para eliminarla hay que suspenderla de nuevo y pedir la solicitud otra vez.');
+    if (!canRequestDeletion(company.status)) throw new Error('La empresa volvió a operar: para eliminarla hay que suspenderla de nuevo y pedir la solicitud otra vez.');
     const blockers = await deleteBlockers(company.id);
     if (blockers.length > 0) throw blockersError(blockers);
   }
@@ -369,9 +371,13 @@ export async function confirmErasure(
 
 /** Cancela las solicitudes pendientes de una empresa (de un tipo o de ambos). Devuelve cuántas. */
 export async function cancelErasure(input: { companyId: string; kind?: ErasureKind; reason?: string }): Promise<number> {
-  const cancelled = await prisma.companyErasureRequest.updateMany({
-    where: { companyId: input.companyId, status: 'PENDING', ...(input.kind ? { kind: input.kind } : {}) },
-    data: { status: 'CANCELLED', finishedAt: new Date(), result: { motivo: input.reason ?? 'cancelada por la Supersuite' } },
+  return prisma.$transaction(async (tx) => {
+    const cancelled = await tx.companyErasureRequest.updateMany({
+      where: { companyId: input.companyId, status: 'PENDING', ...(input.kind ? { kind: input.kind } : {}) },
+      data: { status: 'CANCELLED', finishedAt: new Date(), result: { motivo: input.reason ?? 'cancelada por la Supersuite' } },
+    });
+    // Sin solicitud de eliminación viva, la empresa deja de estar "por eliminar" (vuelve a suspendida).
+    if (input.kind !== 'RESET') await releasePendingDeletion(tx, input.companyId);
+    return cancelled.count;
   });
-  return cancelled.count;
 }

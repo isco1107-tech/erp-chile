@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { headers, cookies } from 'next/headers';
-import { Prisma, type Invitation, type Role } from '@prisma/client';
+import { Prisma, type Role } from '@prisma/client';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { requireAuthWithPermission, authErrorMessage } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
@@ -12,7 +13,7 @@ import { createSessionToken, setSessionCookieServer, clearSessionCookieServer } 
 import { recordSession, revokeSessionByToken } from '@/lib/auth/sessions';
 import { checkIpAllowlist } from '@/lib/auth/ip-allowlist-guard';
 import * as usersService from '@/lib/services/users.service';
-import type { SafeUser, TeamMember } from '@/lib/services/users.service';
+import type { InvitationView, IssuedInvitation, SafeUser, TeamMember } from '@/lib/services/users.service';
 import { INVITATION_TTL_DAYS } from '@/lib/services/users.service';
 import { countSeatsInUse } from '@/modules/roles/services/roles.service';
 import { getAppUrl, sendEmail, type EmailResult } from '@/lib/email/mailer';
@@ -26,6 +27,7 @@ import type { AuthContext } from '@/lib/auth/guards';
 import { grantProblem, manageProblem, type MemberAccess } from '@/lib/auth/team-access';
 import { phoneSchema } from '@/lib/phone';
 import { resolveIdentity } from '@/lib/identity/resolve';
+import { accountEmailSchema } from '@/lib/auth/account-email';
 
 /**
  * Auditoría 2026-09-27 (hallazgo A-1/SEG-02/PER-01): un ADMIN podía crear una
@@ -81,13 +83,13 @@ export type ActionResult<T> =
 const ROLES: Role[] = ['OWNER', 'ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'];
 
 const inviteUserSchema = z.object({
-  email: z.string().email('Correo electrónico inválido'),
+  email: accountEmailSchema(),
   role: z.enum(ROLES as [Role, ...Role[]]),
   customRoleId: z.string().nullable().optional(),
 });
 
 const createUserDirectSchema = z.object({
-  email: z.string().email('Correo electrónico inválido'),
+  email: accountEmailSchema(),
   name: z.string().min(2, 'El nombre es obligatorio'),
   role: z.enum(ROLES as [Role, ...Role[]]),
   customRoleId: z.string().nullable().optional(),
@@ -123,7 +125,7 @@ export async function listUsersAction(): Promise<ActionResult<TeamMember[]>> {
   }
 }
 
-export async function listPendingInvitationsAction(): Promise<ActionResult<Invitation[]>> {
+export async function listPendingInvitationsAction(): Promise<ActionResult<InvitationView[]>> {
   try {
     const session = await requireAuthWithPermission('settings:users');
     const data = await usersService.listPendingInvitations(session.companyId);
@@ -133,7 +135,12 @@ export async function listPendingInvitationsAction(): Promise<ActionResult<Invit
   }
 }
 
-export async function inviteUserAction(input: unknown): Promise<ActionResult<Invitation>> {
+/** Lo que se devuelve al navegador tras invitar o reenviar: sin token (el enlace se copia con `getInvitationLinkAction`). */
+function toView({ token: _token, ...view }: IssuedInvitation): InvitationView {
+  return view;
+}
+
+export async function inviteUserAction(input: unknown): Promise<ActionResult<InvitationView>> {
   try {
     const session = await requireAuthWithPermission('settings:users');
     const parsed = inviteUserSchema.safeParse(input);
@@ -147,10 +154,7 @@ export async function inviteUserAction(input: unknown): Promise<ActionResult<Inv
     // Cupo del plan: usuarios activos + invitaciones vigentes.
     const context = session;
     const seatsInUse = await countSeatsInUse(session.companyId);
-    const alreadyInvited = await prisma.invitation.findFirst({
-      where: { companyId: session.companyId, email: parsed.data.email, acceptedAt: null },
-      select: { id: true },
-    });
+    const alreadyInvited = await usersService.findPendingInvitationByEmail(session.companyId, parsed.data.email);
     // Reinvitar a alguien ya invitado no consume una licencia adicional.
     if (!alreadyInvited && seatsInUse >= context.maxUsers) {
       return {
@@ -159,7 +163,7 @@ export async function inviteUserAction(input: unknown): Promise<ActionResult<Inv
       };
     }
 
-    const data = await usersService.inviteUser(session.companyId, parsed.data);
+    const data = await usersService.inviteUser(session.companyId, { ...parsed.data, invitedById: session.id });
     const delivery = await deliverInvitationEmail(data, session.companyName, session.email);
 
     await createAuditLog({
@@ -172,7 +176,7 @@ export async function inviteUserAction(input: unknown): Promise<ActionResult<Inv
       metadata: { email: data.email, role: data.role, envioCorreo: delivery.status },
     });
     revalidatePath('/dashboard/settings/users');
-    return { success: true, data, message: invitationMessage(delivery.status, data.email) };
+    return { success: true, data: toView(data), message: invitationMessage(delivery.status, data.email) };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }
@@ -231,11 +235,11 @@ export async function createUserDirectAction(input: unknown): Promise<ActionResu
  * siempre puede copiar el enlace a mano desde el panel de Equipo.
  */
 async function deliverInvitationEmail(
-  invitation: Invitation,
+  invitation: IssuedInvitation,
   companyName: string,
   inviterEmail: string
 ): Promise<EmailResult> {
-  const acceptUrl = `${getAppUrl()}/accept-invitation?token=${invitation.token}`;
+  const acceptUrl = invitationUrl(invitation.token);
   const email = buildInvitationEmail({
     companyName,
     roleLabel: ROLE_LABELS[invitation.role] ?? invitation.role,
@@ -273,7 +277,33 @@ export async function revokeInvitationAction(id: string): Promise<ActionResult<n
   }
 }
 
-export async function resendInvitationAction(id: string): Promise<ActionResult<Invitation>> {
+/**
+ * Ruta del enlace de una invitación pendiente, para «Copiar enlace». Se arma
+ * en el servidor a partir de la copia cifrada: el token nunca viaja en la lista.
+ */
+export async function getInvitationLinkAction(id: string): Promise<ActionResult<string>> {
+  try {
+    const session = await requireAuthWithPermission('settings:users');
+    const token = await usersService.getInvitationToken(session.companyId, id);
+    if (!token) {
+      return { success: false, error: 'No se puede recuperar el enlace de esta invitación. Usa «Reenviar» para generar uno nuevo' };
+    }
+    return { success: true, data: invitationPath(token) };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/** Ruta relativa del enlace de aceptación; el navegador la completa con su dominio (`publicUrl`). */
+function invitationPath(token: string): string {
+  return `/accept-invitation?token=${encodeURIComponent(token)}`;
+}
+
+function invitationUrl(token: string): string {
+  return `${getAppUrl()}${invitationPath(token)}`;
+}
+
+export async function resendInvitationAction(id: string): Promise<ActionResult<InvitationView>> {
   try {
     const session = await requireAuthWithPermission('settings:users');
     // `resendInvitation` rota el token, así que el enlace anterior deja de
@@ -291,7 +321,7 @@ export async function resendInvitationAction(id: string): Promise<ActionResult<I
       metadata: { resent: true, envioCorreo: delivery.status },
     });
     revalidatePath('/dashboard/settings/users');
-    return { success: true, data, message: invitationMessage(delivery.status, data.email) };
+    return { success: true, data: toView(data), message: invitationMessage(delivery.status, data.email) };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }
@@ -331,6 +361,43 @@ export async function changeUserRoleAction(userId: string, role: Role): Promise<
     });
     revalidatePath('/dashboard/settings/users');
     return { success: true, data, message: 'Rol actualizado correctamente' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+const transferOwnershipSchema = z.object({
+  userId: z.string().min(1, 'Elige a quién transferir la propiedad'),
+  password: z.string().min(1, 'Ingresa tu contraseña para confirmar'),
+});
+
+/**
+ * Transfiere la propiedad (Dueño) a otra persona del equipo; quien transfiere queda como
+ * Administrador. Exige ser Dueño y confirmar con la propia contraseña: es la acción con más
+ * consecuencias de Equipo y una sesión abierta en un equipo ajeno no debe bastar.
+ */
+export async function transferOwnershipAction(input: { userId: string; password: string }): Promise<ActionResult<SafeUser>> {
+  try {
+    const session = await requireAuthWithPermission('settings:users');
+    if (session.role !== 'OWNER') return { success: false, error: 'Solo un Dueño puede transferir la propiedad de la empresa' };
+    const parsed = transferOwnershipSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const actor = await prisma.user.findUnique({ where: { id: session.id }, select: { passwordHash: true } });
+    if (!actor || !(await bcrypt.compare(parsed.data.password, actor.passwordHash))) {
+      return { success: false, error: 'Contraseña incorrecta' };
+    }
+    const { newOwner } = await usersService.transferOwnership(session.companyId, session.id, parsed.data.userId);
+    await createAuditLog({
+      companyId: session.companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'UPDATE',
+      entity: 'User',
+      entityId: parsed.data.userId,
+      metadata: { operacion: 'transferir_propiedad', nuevoDueno: parsed.data.userId, duenoAnterior: session.id, duenoAnteriorQuedaComo: 'ADMIN' },
+    });
+    revalidatePath('/dashboard/settings/users');
+    return { success: true, data: newOwner, message: `${newOwner.name} ahora es Dueño. Tú quedaste como Administrador` };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

@@ -13,6 +13,7 @@ import { computeDocument } from '@/modules/sales/calc';
 import { DTE_TYPE_LABELS } from '@/modules/sales/schema';
 import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
 import { assignSalesFolio, stampDocument } from '@/modules/dte/services/stamping.service';
+import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import type { WorkflowEventPayload } from '@/lib/workflows/types';
 import { getAvailability, lockStockRows } from '@/modules/ecommerce/services/store-stock.service';
@@ -100,7 +101,7 @@ export type PosSaleResult = SalesDocument & {
   changeDue: number;
 };
 
-function replaySale(existing: SalesDocument & { items: SalesDocumentItem[]; contact: { rutClean: string } }, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
+function replaySale(existing: SalesDocument & { items: SalesDocumentItem[]; contact: { rutClean: string | null } }, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
   if (existing.status === 'CANCELLED') throw new Error('Esta venta ya fue anulada. Revisa las ventas del turno antes de volver a cobrar');
   const quantities = (items: { productId: string | null; quantity: number }[]) => {
     const totals = new Map<string, number>();
@@ -310,14 +311,7 @@ export async function createPosSale(
           dueDate: null,
           paymentMethod: input.paymentMethod,
           issuer: { ...issuer, rut: issuer.rut },
-          receiver: {
-            rut: contact.rut,
-            businessName: contact.razonSocial,
-            giro: contact.giro,
-            address: contact.address,
-            comuna: contact.comuna,
-            ciudad: null,
-          },
+          receiver: dteReceiverOf(contact, folioAssignment.stamping.siiCode),
           lines: computedItems.map((item) => ({
             description: item.description,
             quantity: item.quantity,

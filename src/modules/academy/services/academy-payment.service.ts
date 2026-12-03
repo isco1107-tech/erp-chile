@@ -168,7 +168,7 @@ export async function submitAcademyTransfer(token: string, period: string, recei
     if (pending) throw new AcademyError('Ya hay un pago pendiente de confirmación para este mes');
     if (!amount) throw new AcademyError('La cuota todavía no tiene monto');
     const attempt = await tx.academyPaymentAttempt.create({
-      data: { studentId: student.id, period, amount, method: 'TRANSFER', receipt, receiptContentType },
+      data: { companyId: student.companyId, studentId: student.id, period, amount, method: 'TRANSFER', receipt, receiptContentType },
       select: { id: true },
     });
     return { id: attempt.id, companyId: student.companyId };

@@ -30,6 +30,7 @@ import { postCreditNoteIssued, postSalesDocumentIssued, reverseSalesDocumentPost
 import { reverseDocumentEntries } from '@/modules/accounting/posting-rules/shared';
 import { isExemptDocument, siiCode } from '@/lib/chile/dte/codes';
 import { assignSalesFolio, stampDocument, type FolioAssignment } from '@/modules/dte/services/stamping.service';
+import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { computeDocument, exceedsCreditLimit } from '../calc';
 import { applyOrderProgress, assertSellerInCompany } from './sales-orders.service';
 import { isSiiSubmissionInProgress, isSubmittedToSii, SII_SUBMISSION_IN_PROGRESS_CANCEL_ERROR, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
@@ -501,14 +502,7 @@ export async function createSalesDocument(
           dueDate: input.dueDate ? new Date(input.dueDate) : null,
           paymentMethod: input.paymentMethod,
           issuer: { ...issuer, rut: issuer.rut },
-          receiver: {
-            rut: contact.rut,
-            businessName: contact.razonSocial,
-            giro: contact.giro,
-            address: contact.address,
-            comuna: contact.comuna,
-            ciudad: null,
-          },
+          receiver: dteReceiverOf(contact, folioAssignment.stamping.siiCode),
           lines: computedItems.map((item) => ({
             description: item.description,
             quantity: item.quantity,

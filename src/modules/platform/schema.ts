@@ -7,6 +7,8 @@ import { passwordPolicySchema } from '@/lib/auth/password-policy';
 import { MAX_WAREHOUSES, PLAN_NAMES } from '@/lib/pricing/presets';
 import { MAX_WEB_SITES_CEILING } from '@/lib/web-sites/constants';
 import { parseDefaultDomain } from '@/lib/hosting/default-domain';
+import { LEGAL_ENTITY_TYPES } from '@/lib/legal-entity';
+import { accountEmailSchema } from '@/lib/auth/account-email';
 
 /** Tope de sitios web de la empresa: opcional para no obligar a los llamadores anteriores; sin valor no se toca. */
 const maxWebSites = z.number().int().min(1, 'Debe permitir al menos 1 sitio web').max(MAX_WEB_SITES_CEILING, `El máximo de sitios web es ${MAX_WEB_SITES_CEILING}`).optional();
@@ -49,6 +51,8 @@ export const companyCreateSchema = z
   taxName: z.string().trim().max(20).optional(),
   taxRatePercent: z.number().min(0, 'La tasa no puede ser negativa').max(100, 'La tasa no puede superar 100%').optional(),
   businessName: z.string().min(1, 'Ingrese la razón social'),
+  /** Forma jurídica (persona natural, sociedad, ONG, fundación…). Opcional y sin efecto tributario. */
+  legalEntityType: z.enum(LEGAL_ENTITY_TYPES, 'Forma jurídica no reconocida').optional(),
   email: z.string().email('Correo de la empresa inválido').optional().or(z.literal('')),
   // Al crear solo se ofrecen los planes vigentes. Al editar (más abajo) se
   // acepta cualquier nombre: las empresas con un plan anterior lo conservan.
@@ -61,7 +65,7 @@ export const companyCreateSchema = z
   defaultDomain,
   // Primer usuario administrador del tenant. Sin él la empresa nace inaccesible.
   adminName: z.string().min(1, 'Ingrese el nombre del administrador'),
-  adminEmail: z.string().email('Correo del administrador inválido'),
+  adminEmail: accountEmailSchema('Correo del administrador inválido'),
   // Opcional solo porque un correo que ya tiene cuenta se vincula con su
   // contraseña actual; para una cuenta nueva `createTenant` la exige.
   adminPassword: passwordPolicySchema.optional().or(z.literal('').transform(() => undefined)),
