@@ -7,7 +7,8 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { toFeatureFlags, type CompanyFeatureFlags, type FeatureKey } from '@/lib/auth/modules';
 import { notifyCompany } from '@/lib/notifications/company-notification';
 import { cleanRut, formatRut } from '@/lib/chile/rut';
-import { PLAN_NAMES, PLAN_PRESETS } from '@/lib/pricing/presets';
+import { MAX_WAREHOUSES, PLAN_NAMES, PLAN_PRESETS } from '@/lib/pricing/presets';
+import { MAX_WEB_SITES_CEILING } from '@/lib/web-sites/constants';
 import { companyCreateSchema, companyPlanUpdateSchema } from '@/modules/platform/schema';
 import { resolveCompanyTaxId } from '@/modules/platform/tax-id';
 import * as platformService from '@/modules/platform/services/platform.service';
@@ -400,19 +401,26 @@ export const manejadoresOrdenes: ManejadorOrdenes = {
 
   'limites.ajustar': async (orden) => {
     const { usuariosMax, bodegasMax, sitiosMax } = orden.datos;
-    if (usuariosMax === null || bodegasMax === null || sitiosMax === null) throw new Error('Aether exige un tope de usuarios, de bodegas y de sitios web (no admite "sin tope")');
+    // «Sin tope» (null) de bodegas y sitios es el máximo que Aether admite. Los usuarios se
+    // cobran uno a uno (tarifa por usuario adicional), así que sin un número no hay precio.
+    if (usuariosMax === null) throw new Error('Aether cobra por usuario: indica cuántos usuarios puede tener la empresa (no admite "sin tope" de usuarios)');
     const empresa = await empresaDe(orden);
     const nuevo = {
-      maxUsers: typeof usuariosMax === 'number' ? usuariosMax : undefined,
-      maxWarehouses: typeof bodegasMax === 'number' ? bodegasMax : undefined,
-      maxWebSites: typeof sitiosMax === 'number' ? sitiosMax : undefined,
+      maxUsers: numeroDe(usuariosMax),
+      maxWarehouses: bodegasMax === null ? MAX_WAREHOUSES : numeroDe(bodegasMax),
+      maxWebSites: sitiosMax === null ? MAX_WEB_SITES_CEILING : numeroDe(sitiosMax),
     };
     if (nuevo.maxUsers === undefined && nuevo.maxWarehouses === undefined && nuevo.maxWebSites === undefined) {
       throw new Error('La orden no indica ningún límite (usuariosMax, bodegasMax o sitiosMax)');
     }
     await guardarCuenta(empresa, orden, nuevo);
     // Bajar el tope por debajo de lo que la empresa ya tiene no borra nada: solo impide crear más.
-    return { mensaje: 'Límites actualizados', datos: { usuariosMax: nuevo.maxUsers ?? empresa.maxUsers, bodegasMax: nuevo.maxWarehouses ?? empresa.maxWarehouses, sitiosMax: nuevo.maxWebSites ?? empresa.maxWebSites } };
+    // `datos` lleva los topes que quedaron, también los que «sin tope» llevó al máximo de Aether.
+    const sinTope = [bodegasMax === null && `${MAX_WAREHOUSES} bodegas`, sitiosMax === null && `${MAX_WEB_SITES_CEILING} sitios web`].filter(Boolean);
+    return {
+      mensaje: sinTope.length ? `Límites actualizados («sin tope» es el máximo de Aether: ${sinTope.join(' y ')})` : 'Límites actualizados',
+      datos: { usuariosMax: nuevo.maxUsers ?? empresa.maxUsers, bodegasMax: nuevo.maxWarehouses ?? empresa.maxWarehouses, sitiosMax: nuevo.maxWebSites ?? empresa.maxWebSites },
+    };
   },
 
   'cuenta.suspender': (orden) => cambiarEstado(orden, 'SUSPENDED'),
