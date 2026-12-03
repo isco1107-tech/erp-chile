@@ -365,6 +365,17 @@ describe('webhook de órdenes', () => {
       expect(JSON.stringify(bitacora)).not.toContain('Clave-Inicial-2026!');
     });
 
+    it('acepta el administrador con los nombres genéricos de la Supersuite (correoDueno, nombreDueno)', async () => {
+      findUnique.mockResolvedValue(null);
+      auditoria.mockResolvedValue(null);
+      createTenant.mockResolvedValue({ company: { id: 'nueva', businessName: 'Mi Empresa SpA' }, linkedExistingUser: false });
+      const { adminNombre: _n, adminCorreo: _c, ...sinAdmin } = alta;
+      void _n; void _c;
+      const r = await enviar('empresa.crear', { ...sinAdmin, nombreDueno: 'Ana Pérez', correoDueno: 'ana@mi.cl' }, null);
+      expect(r.cuerpo).toMatchObject({ ok: true });
+      expect(createTenant.mock.calls[0][0]).toMatchObject({ adminName: 'Ana Pérez', adminEmail: 'ana@mi.cl' });
+    });
+
     it('una reentrega de la misma alta no crea otra empresa (clave de provisión)', async () => {
       findUnique.mockResolvedValue(null);
       auditoria.mockResolvedValue(null);
