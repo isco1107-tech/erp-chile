@@ -346,7 +346,7 @@ export async function getRadiography(companyId: string, options: { hasPayroll: b
   for (const [id, agg] of customerAgg) {
     const contact = contactById.get(id);
     if (!contact) continue;
-    if (contact.rutClean.startsWith(GENERIC_CONSUMER_RUT_PREFIX)) {
+    if (contact.rutClean?.startsWith(GENERIC_CONSUMER_RUT_PREFIX)) {
       consumerSales += agg.netSales;
       continue;
     }

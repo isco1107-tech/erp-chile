@@ -71,6 +71,10 @@
     {
       "path": "/api/dte/sii-sync/cron",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/platform/lifecycle/cron",
+      "schedule": "0 7 * * *"
     }
   ]
 }

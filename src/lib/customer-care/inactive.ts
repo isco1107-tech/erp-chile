@@ -5,7 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface PurchaseRow {
   contactId: string;
-  rutClean: string;
+  rutClean: string | null;
   issueDate: Date;
   totalAmount: number;
 }
@@ -28,7 +28,7 @@ export function findInactiveCustomers(rows: PurchaseRow[], now: Date, inactiveAf
   if (!Number.isFinite(inactiveAfterDays) || inactiveAfterDays < 1) return [];
   const byContact = new Map<string, { last: Date; count: number; total: number }>();
   for (const row of rows) {
-    if (row.rutClean.startsWith(GENERIC_CONSUMER_RUT_PREFIX)) continue;
+    if (row.rutClean?.startsWith(GENERIC_CONSUMER_RUT_PREFIX)) continue;
     const current = byContact.get(row.contactId);
     if (!current) {
       byContact.set(row.contactId, { last: row.issueDate, count: 1, total: row.totalAmount });

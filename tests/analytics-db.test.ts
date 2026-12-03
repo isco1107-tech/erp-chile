@@ -55,7 +55,11 @@ describeDb('Analytics con PostgreSQL y empresas separadas', () => {
     for (const companyId of companies) {
       await db.salesDocument.deleteMany({ where: { companyId } });
       await db.purchaseDocument.deleteMany({ where: { companyId } });
-      await db.auditLog.deleteMany({ where: { companyId } });
+      // La bitácora es de solo agregar (trigger): la limpieza de la prueba se marca como purga.
+      await db.$transaction([
+        db.$executeRaw`SELECT set_config('aether.audit_purge', 'on', true)`,
+        db.auditLog.deleteMany({ where: { companyId } }),
+      ]);
       await db.contact.deleteMany({ where: { companyId } });
       await db.warehouse.deleteMany({ where: { companyId } });
       await db.company.deleteMany({ where: { id: companyId } });

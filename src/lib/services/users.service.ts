@@ -1,8 +1,18 @@
-import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import type { AuditAction, Invitation, Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import type { AuditAction, Invitation, Role } from '@prisma/client';
 import { generateRandomPassword } from '@/lib/auth/password-policy';
+import { accountEmailTaken, normalizeAccountEmail } from '@/lib/auth/account-email';
+import {
+  decryptInvitationToken,
+  hashInvitationToken,
+  invitationTokenColumns,
+  newInvitationToken,
+} from '@/lib/auth/invitation-token';
+import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
+import { isOperationalTenant } from '@/lib/auth/tenant-status';
+import { toFeatureFlags } from '@/lib/auth/modules';
 import { TERMS_VERSION } from '@/lib/legal/constants';
 import type { IdentityValue } from '@/lib/identity/resolve';
 
@@ -43,9 +53,54 @@ export const SAFE_USER_SELECT = {
 
 export type SafeUser = Prisma.UserGetPayload<{ select: typeof SAFE_USER_SELECT }>;
 
-function generateToken(): string {
-  return crypto.randomBytes(32).toString('hex');
+/**
+ * Invitación tal como viaja al navegador: sin el token ni su huella o copia
+ * cifrada. El enlace se pide aparte (`getInvitationLink`) solo para copiarlo.
+ */
+export const INVITATION_VIEW_SELECT = {
+  id: true,
+  companyId: true,
+  email: true,
+  role: true,
+  customRoleId: true,
+  expiresAt: true,
+  acceptedAt: true,
+  createdAt: true,
+} as const satisfies Prisma.InvitationSelect;
+
+export type InvitationView = Prisma.InvitationGetPayload<{ select: typeof INVITATION_VIEW_SELECT }>;
+
+/** Invitación recién creada o reenviada, con el token en claro para armar el enlace del correo (nunca se guarda así). */
+export type IssuedInvitation = InvitationView & { token: string };
+
+/**
+ * Bloquea la fila de la empresa hasta el fin de la transacción. Ordena las
+ * operaciones que leen un conteo de la empresa y escriben según él (cupos,
+ * Dueños activos): sin el bloqueo, dos a la vez leían el mismo conteo.
+ */
+export async function lockCompanyRow(tx: Prisma.TransactionClient, companyId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Company" WHERE "id" = ${companyId} FOR UPDATE`;
 }
+
+/**
+ * Dueños ACTIVOS de la empresa sin contar a `excludeUserId`: los de la empresa
+ * hogar (`User.role`) y los que llegan por membresía (`CompanyMembership`, solo
+ * si la empresa tiene el acceso multiempresa encendido: sin él no pueden entrar).
+ * Llamar dentro de una transacción que ya tomó `lockCompanyRow`.
+ */
+export async function countOtherActiveOwners(tx: Prisma.TransactionClient, companyId: string, excludeUserId: string): Promise<number> {
+  const [homeOwners, features] = await Promise.all([
+    tx.user.count({ where: { companyId, role: 'OWNER', isActive: true, id: { not: excludeUserId } } }),
+    tx.companyFeatures.findUnique({ where: { companyId } }),
+  ]);
+  if (!toFeatureFlags(features).hasMultiCompany) return homeOwners;
+  const memberOwners = await tx.companyMembership.count({
+    where: { companyId, role: 'OWNER', userId: { not: excludeUserId }, user: { isActive: true } },
+  });
+  return homeOwners + memberOwners;
+}
+
+export const LAST_OWNER_ERROR = 'Debe existir al menos un Dueño (OWNER) activo en la empresa';
 
 /** Miembro del equipo con el nombre de su rol personalizado, si tiene uno. */
 export type TeamMember = SafeUser & { customRoleName: string | null };
@@ -59,34 +114,59 @@ export async function listUsers(companyId: string): Promise<TeamMember[]> {
   return users.map(({ customRole, ...user }) => ({ ...user, customRoleName: customRole?.name ?? null }));
 }
 
-export async function listPendingInvitations(companyId: string): Promise<Invitation[]> {
+export async function listPendingInvitations(companyId: string): Promise<InvitationView[]> {
   return prisma.invitation.findMany({
     where: { companyId, acceptedAt: null },
     orderBy: { createdAt: 'desc' },
+    select: INVITATION_VIEW_SELECT,
+  });
+}
+
+function invitationExpiry(): Date {
+  return new Date(Date.now() + INVITATION_TTL_HOURS * 60 * 60 * 1000);
+}
+
+/**
+ * Invitación pendiente de un correo en la empresa, sin distinguir mayúsculas
+ * (las invitaciones anteriores pueden tenerlas).
+ */
+export async function findPendingInvitationByEmail(companyId: string, email: string): Promise<{ id: string } | null> {
+  return prisma.invitation.findFirst({
+    where: { companyId, acceptedAt: null, email: { equals: email.trim(), mode: 'insensitive' } },
+    select: { id: true },
   });
 }
 
 export async function inviteUser(
   companyId: string,
-  data: { email: string; role: Role; customRoleId?: string | null }
-): Promise<Invitation> {
-  const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
-  if (existingUser) throw new Error('Ya existe un usuario con ese correo electrónico');
+  data: { email: string; role: Role; customRoleId?: string | null; invitedById?: string | null }
+): Promise<IssuedInvitation> {
+  const email = normalizeAccountEmail(data.email);
+  if (await accountEmailTaken(prisma, email)) throw new Error('Ya existe un usuario con ese correo electrónico');
 
   if (data.customRoleId) {
     const customRole = await prisma.customRole.findFirst({ where: { id: data.customRoleId, companyId } });
     if (!customRole) throw new Error('Rol personalizado no encontrado');
   }
 
-  const token = generateToken();
-  const expiresAt = new Date(Date.now() + INVITATION_TTL_HOURS * 60 * 60 * 1000);
+  const token = newInvitationToken();
+  const expiresAt = invitationExpiry();
   const customRoleId = data.customRoleId ?? null;
+  const invitedById = data.invitedById ?? null;
 
-  return prisma.invitation.upsert({
-    where: { companyId_email: { companyId, email: data.email } },
-    update: { role: data.role, customRoleId, token, expiresAt, acceptedAt: null },
-    create: { companyId, email: data.email, role: data.role, customRoleId, token, expiresAt },
-  });
+  // Una invitación anterior del mismo correo con otras mayúsculas se reutiliza
+  // (la unicidad (empresa, correo) de la base sí distingue mayúsculas).
+  const previous = await findPendingInvitationByEmail(companyId, email);
+  const fields = { email, role: data.role, customRoleId, ...invitationTokenColumns(token), expiresAt, acceptedAt: null, invitedById };
+  const saved = previous
+    ? await prisma.invitation.update({ where: { id: previous.id, companyId }, data: fields, select: INVITATION_VIEW_SELECT })
+    : await prisma.invitation.upsert({
+        where: { companyId_email: { companyId, email } },
+        update: fields,
+        create: { companyId, ...fields },
+        select: INVITATION_VIEW_SELECT,
+      });
+  return { ...saved, token };
 }
 
 export async function revokeInvitation(companyId: string, id: string): Promise<void> {
@@ -95,22 +175,42 @@ export async function revokeInvitation(companyId: string, id: string): Promise<v
   await prisma.invitation.deleteMany({ where: { id, companyId } });
 }
 
-export async function resendInvitation(companyId: string, id: string): Promise<Invitation> {
+/** Rota el token (el enlace anterior deja de servir) y extiende el plazo. */
+export async function resendInvitation(companyId: string, id: string): Promise<IssuedInvitation> {
   const invitation = await prisma.invitation.findFirst({ where: { id, companyId } });
   if (!invitation) throw new Error('Invitación no encontrada');
   if (invitation.acceptedAt) throw new Error('Esta invitación ya fue aceptada');
 
-  return prisma.invitation.update({
-    where: { id },
-    data: { token: generateToken(), expiresAt: new Date(Date.now() + INVITATION_TTL_HOURS * 60 * 60 * 1000) },
+  const token = newInvitationToken();
+  const saved = await prisma.invitation.update({
+    where: { id, companyId },
+    data: { ...invitationTokenColumns(token), expiresAt: invitationExpiry() },
+    select: INVITATION_VIEW_SELECT,
   });
+  return { ...saved, token };
 }
 
+/**
+ * Token en claro de una invitación pendiente de la empresa, para «Copiar
+ * enlace». `null` si no se puede recuperar (sin llave de cifrado): entonces hay
+ * que reenviarla para obtener un enlace nuevo.
+ */
+export async function getInvitationToken(companyId: string, id: string): Promise<string | null> {
+  const invitation = await prisma.invitation.findFirst({
+    where: { id, companyId, acceptedAt: null },
+    select: { token: true, tokenEncrypted: true },
+  });
+  if (!invitation) throw new Error('Invitación no encontrada');
+  return decryptInvitationToken(invitation.tokenEncrypted) ?? invitation.token;
+}
+
+/** Busca SIEMPRE por la huella del token: el valor en claro nunca se compara contra la base. */
 export async function getInvitationByToken(
   token: string
 ): Promise<(Invitation & { company: { businessName: string } }) | null> {
+  if (!token?.trim()) return null;
   return prisma.invitation.findUnique({
-    where: { token },
+    where: { tokenHash: hashInvitationToken(token) },
     include: { company: { select: { businessName: true } } },
   });
 }
@@ -134,23 +234,28 @@ export async function acceptInvitation(
   token: string,
   data: { name: string; password: string; acceptTerms: true }
 ): Promise<AcceptInvitationResult> {
-  const invitation = await prisma.invitation.findUnique({
-    where: { token },
-    include: { company: { select: { status: true, maxUsers: true } } },
-  });
+  const invitation = token?.trim()
+    ? await prisma.invitation.findUnique({
+        where: { tokenHash: hashInvitationToken(token) },
+        include: { company: { select: { status: true, maxUsers: true } } },
+      })
+    : null;
   if (!invitation) throw new Error('Invitación no válida');
   if (invitation.acceptedAt) throw new Error('Esta invitación ya fue utilizada');
   if (invitation.expiresAt < new Date()) throw new Error('Esta invitación ha expirado');
-  if (invitation.company.status === 'SUSPENDED' || invitation.company.status === 'CANCELLED') {
+  if (!isOperationalTenant(invitation.company.status)) {
     throw new Error('La cuenta de esta empresa no se encuentra activa');
   }
 
-  const existingUser = await prisma.user.findUnique({ where: { email: invitation.email } });
-  if (existingUser) throw new Error('Ya existe un usuario con ese correo electrónico');
+  const email = normalizeAccountEmail(invitation.email);
+  if (await accountEmailTaken(prisma, email)) throw new Error('Ya existe un usuario con ese correo electrónico');
 
   const passwordHash = await bcrypt.hash(data.password, 12);
 
   return prisma.$transaction(async (tx) => {
+    // Serializa el consumo de cupos de la empresa: dos aceptaciones a la vez no
+    // pueden pasar ambas el conteo con un solo cupo libre.
+    await lockCompanyRow(tx, invitation.companyId);
     // El límite se revalida al aceptar, no solo al invitar: entre ambos momentos
     // pueden pasar días y el plan pudo cambiar o llenarse el cupo.
     const activeUsers = await tx.user.count({ where: { companyId: invitation.companyId, isActive: true } });
@@ -174,7 +279,7 @@ export async function acceptInvitation(
 
     const user = await tx.user.create({
       data: {
-        email: invitation.email,
+        email,
         passwordHash,
         name: data.name,
         role: invitation.role,
@@ -186,9 +291,14 @@ export async function acceptInvitation(
       },
       select: { id: true, companyId: true, role: true, email: true, sessionVersion: true },
     });
-    await tx.invitation.update({ where: { id: invitation.id }, data: { acceptedAt: new Date() } });
+    // Aceptada, el enlace ya no sirve para nada: se borra su token en claro (heredado) y su copia cifrada.
+    const accepted = await tx.invitation.updateMany({
+      where: { id: invitation.id, companyId: invitation.companyId, acceptedAt: null },
+      data: { acceptedAt: new Date(), token: null, tokenEncrypted: null },
+    });
+    if (accepted.count === 0) throw new Error('Esta invitación ya fue utilizada');
     return user;
-  });
+  }, LOCKING_TX_OPTIONS);
 }
 
 export interface CreateUserDirectResult {
@@ -214,8 +324,8 @@ export async function createUserDirect(
   companyId: string,
   data: { email: string; name: string; role: Role; customRoleId?: string | null; phone?: string | null; identity?: IdentityValue }
 ): Promise<CreateUserDirectResult> {
-  const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
-  if (existingUser) throw new Error('Ya existe un usuario con ese correo electrónico');
+  const email = normalizeAccountEmail(data.email);
+  if (await accountEmailTaken(prisma, email)) throw new Error('Ya existe un usuario con ese correo electrónico');
 
   let customRoleName: string | null = null;
   if (data.customRoleId) {
@@ -224,29 +334,34 @@ export async function createUserDirect(
     customRoleName = customRole.name;
   }
 
-  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { maxUsers: true } });
-  if (!company) throw new Error('Empresa no encontrada');
-  const activeUsers = await prisma.user.count({ where: { companyId, isActive: true } });
-  if (activeUsers >= company.maxUsers) {
-    throw new Error(`Tu plan permite ${company.maxUsers} usuarios y ya están ocupados. Libera un cupo o solicita una ampliación de plan`);
-  }
-
   const temporaryPassword = generateRandomPassword();
   const passwordHash = await bcrypt.hash(temporaryPassword, 12);
-  const user = await prisma.user.create({
-    data: {
-      email: data.email,
-      passwordHash,
-      name: data.name,
-      role: data.role,
-      companyId,
-      customRoleId: data.customRoleId ?? null,
-      mustChangePassword: true,
-      phone: data.phone ?? null,
-      ...(data.identity ?? {}),
-    },
-    select: SAFE_USER_SELECT,
-  });
+
+  // Cupo y alta en la misma transacción, con la empresa bloqueada: dos altas
+  // simultáneas no pueden pasar ambas el conteo con un solo cupo libre.
+  const user = await prisma.$transaction(async (tx) => {
+    await lockCompanyRow(tx, companyId);
+    const company = await tx.company.findUnique({ where: { id: companyId }, select: { maxUsers: true } });
+    if (!company) throw new Error('Empresa no encontrada');
+    const activeUsers = await tx.user.count({ where: { companyId, isActive: true } });
+    if (activeUsers >= company.maxUsers) {
+      throw new Error(`Tu plan permite ${company.maxUsers} usuarios y ya están ocupados. Libera un cupo o solicita una ampliación de plan`);
+    }
+    return tx.user.create({
+      data: {
+        email,
+        passwordHash,
+        name: data.name,
+        role: data.role,
+        companyId,
+        customRoleId: data.customRoleId ?? null,
+        mustChangePassword: true,
+        phone: data.phone ?? null,
+        ...(data.identity ?? {}),
+      },
+      select: SAFE_USER_SELECT,
+    });
+  }, LOCKING_TX_OPTIONS);
   return { user: { ...user, customRoleName }, temporaryPassword };
 }
 
@@ -278,14 +393,47 @@ export async function changeUserRole(
   if (!target) throw new Error('Usuario no encontrado');
   assertCanManageTarget(actorRole, target);
 
-  if (target.role === 'OWNER' && role !== 'OWNER') {
-    const ownerCount = await prisma.user.count({ where: { companyId, role: 'OWNER', isActive: true } });
-    if (ownerCount <= 1) throw new Error('Debe existir al menos un Dueño (OWNER) activo en la empresa');
-  }
+  // Chequeo y cambio en la misma transacción, con la empresa bloqueada: dos
+  // Dueños que se degradaban a la vez dejaban la empresa sin ninguno.
+  return prisma.$transaction(async (tx) => {
+    await lockCompanyRow(tx, companyId);
+    const current = await tx.user.findFirst({ where: { id: targetUserId, companyId }, select: { role: true, isActive: true } });
+    if (!current) throw new Error('Usuario no encontrado');
+    if (current.role === 'OWNER' && current.isActive && role !== 'OWNER' && (await countOtherActiveOwners(tx, companyId, targetUserId)) === 0) {
+      throw new Error(LAST_OWNER_ERROR);
+    }
+    const result = await tx.user.updateMany({ where: { id: targetUserId, companyId }, data: { role } });
+    if (result.count === 0) throw new Error('Usuario no encontrado');
+    return tx.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT });
+  }, LOCKING_TX_OPTIONS);
+}
 
-  const result = await prisma.user.updateMany({ where: { id: targetUserId, companyId }, data: { role } });
-  if (result.count === 0) throw new Error('Usuario no encontrado');
-  return prisma.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT });
+/**
+ * Transfiere la propiedad de la empresa: la persona elegida pasa a Dueño y quien transfiere a
+ * Administrador, en UNA transacción con la empresa bloqueada (nunca queda sin Dueño ni con un
+ * Dueño a medias). Solo para cuentas cuya empresa principal es esta: la propiedad de una
+ * empresa a la que se accede por membresía se maneja desde la Supersuite (`acceso.otorgar`).
+ */
+export async function transferOwnership(companyId: string, actingUserId: string, targetUserId: string): Promise<{ newOwner: SafeUser; previousOwner: SafeUser }> {
+  if (actingUserId === targetUserId) throw new Error('Elige a otra persona: ya eres Dueño');
+  return prisma.$transaction(async (tx) => {
+    await lockCompanyRow(tx, companyId);
+    const actor = await tx.user.findFirst({ where: { id: actingUserId, companyId }, select: { role: true, isActive: true } });
+    if (!actor || actor.role !== 'OWNER' || !actor.isActive) {
+      throw new Error('Solo un Dueño de esta empresa (en su empresa principal) puede transferir la propiedad');
+    }
+    const target = await tx.user.findFirst({ where: { id: targetUserId, companyId }, select: { role: true, isActive: true } });
+    if (!target) throw new Error('Usuario no encontrado');
+    if (!target.isActive) throw new Error('La persona está suspendida: reactívala antes de transferirle la propiedad');
+    // Dueño nuevo sin rol personalizado: OWNER nunca se limita, y así no arrastra una lista vieja.
+    await tx.user.updateMany({ where: { id: targetUserId, companyId }, data: { role: 'OWNER', customRoleId: null } });
+    await tx.user.updateMany({ where: { id: actingUserId, companyId }, data: { role: 'ADMIN', customRoleId: null } });
+    const [newOwner, previousOwner] = await Promise.all([
+      tx.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT }),
+      tx.user.findFirstOrThrow({ where: { id: actingUserId, companyId }, select: SAFE_USER_SELECT }),
+    ]);
+    return { newOwner, previousOwner };
+  }, LOCKING_TX_OPTIONS);
 }
 
 export async function toggleUserStatus(
@@ -299,17 +447,20 @@ export async function toggleUserStatus(
   if (!target) throw new Error('Usuario no encontrado');
   assertCanManageTarget(actorRole, target);
 
-  if (target.isActive && target.role === 'OWNER') {
-    const activeOwnerCount = await prisma.user.count({ where: { companyId, role: 'OWNER', isActive: true } });
-    if (activeOwnerCount <= 1) throw new Error('Debe existir al menos un Dueño (OWNER) activo en la empresa');
-  }
-
-  const result = await prisma.user.updateMany({
-    where: { id: targetUserId, companyId },
-    data: { isActive: !target.isActive },
-  });
-  if (result.count === 0) throw new Error('Usuario no encontrado');
-  return prisma.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT });
+  return prisma.$transaction(async (tx) => {
+    await lockCompanyRow(tx, companyId);
+    const current = await tx.user.findFirst({ where: { id: targetUserId, companyId }, select: { role: true, isActive: true } });
+    if (!current) throw new Error('Usuario no encontrado');
+    if (current.isActive && current.role === 'OWNER' && (await countOtherActiveOwners(tx, companyId, targetUserId)) === 0) {
+      throw new Error(LAST_OWNER_ERROR);
+    }
+    const result = await tx.user.updateMany({
+      where: { id: targetUserId, companyId },
+      data: { isActive: !current.isActive },
+    });
+    if (result.count === 0) throw new Error('Usuario no encontrado');
+    return tx.user.findFirstOrThrow({ where: { id: targetUserId, companyId }, select: SAFE_USER_SELECT });
+  }, LOCKING_TX_OPTIONS);
 }
 
 /**
@@ -334,11 +485,6 @@ export async function deleteUser(
   if (!target) throw new Error('Usuario no encontrado');
   assertCanManageTarget(actorRole, target);
 
-  if (target.role === 'OWNER') {
-    const ownerCount = await prisma.user.count({ where: { companyId, role: 'OWNER' } });
-    if (ownerCount <= 1) throw new Error('Debe existir al menos un Dueño (OWNER) en la empresa');
-  }
-
   // `managerId` usa `onDelete: Restrict` (relación estructural del organigrama,
   // igual que `Account.parentId`): sin este pre-check, Postgres devolvería un
   // error crudo de FK en vez de un mensaje accionable.
@@ -349,8 +495,25 @@ export async function deleteUser(
     );
   }
 
-  const result = await prisma.user.deleteMany({ where: { id: targetUserId, companyId } });
-  if (result.count === 0) throw new Error('Usuario no encontrado');
+  try {
+    await prisma.$transaction(async (tx) => {
+      await lockCompanyRow(tx, companyId);
+      // Solo cuentan los Dueños ACTIVOS: antes uno suspendido bastaba para dejar
+      // borrar al único que podía entrar.
+      if (target.role === 'OWNER' && (await countOtherActiveOwners(tx, companyId, targetUserId)) === 0) {
+        throw new Error(LAST_OWNER_ERROR);
+      }
+      const result = await tx.user.deleteMany({ where: { id: targetUserId, companyId } });
+      if (result.count === 0) throw new Error('Usuario no encontrado');
+    }, LOCKING_TX_OPTIONS);
+  } catch (error) {
+    // Historial que no se puede desligar (mensajes enviados, conversaciones
+    // creadas): la base se niega a borrar la cuenta. La salida es suspenderla.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      throw new Error('No se puede eliminar a esta persona porque tiene historial que debe conservarse (por ejemplo, mensajes enviados). Suspende su cuenta para quitarle el acceso');
+    }
+    throw error;
+  }
 }
 
 export async function updateOwnPhone(companyId: string, userId: string, phone: string | null): Promise<SafeUser> {

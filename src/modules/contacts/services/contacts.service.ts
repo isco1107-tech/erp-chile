@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Contact, Prisma } from '@prisma/client';
-import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
+import { resolveContactTaxId } from '../tax-id';
 import { normalizeAccountNumber } from '@/lib/treasury/banks';
 import { isValidCommissionBps } from '@/lib/consignment/commission';
 import { loadPendingBySeller } from '@/modules/inventory/services/consignment-settlement.service';
@@ -26,6 +26,8 @@ export type ContactListItem = Pick<
   Contact,
   | 'id'
   | 'rut'
+  | 'countryCode'
+  | 'taxIdType'
   | 'razonSocial'
   | 'nombreFantasia'
   | 'giro'
@@ -57,6 +59,8 @@ const CONTACTS_DEFAULT_PAGE_SIZE = 25;
 const CONTACT_LIST_ITEM_SELECT = {
   id: true,
   rut: true,
+  countryCode: true,
+  taxIdType: true,
   razonSocial: true,
   nombreFantasia: true,
   giro: true,
@@ -137,16 +141,18 @@ function assertConsignorCommission(isConsignor: boolean, commissionBps: number |
 }
 
 export async function createContact(companyId: string, input: ContactCreateInput, client: Prisma.TransactionClient = prisma): Promise<Contact> {
-  const rutClean = cleanRut(input.rut);
-  if (!validateRut(rutClean)) throw new Error('RUT inválido');
+  const taxId = resolveContactTaxId(input);
+  if (!taxId.ok) throw new Error(taxId.error);
   await assertPriceListInCompany(companyId, input.priceListId, client);
   assertConsignorCommission(input.isConsignor ?? false, input.consignmentCommissionBps);
 
   return client.contact.create({
     data: {
       companyId,
-      rut: formatRut(rutClean),
-      rutClean,
+      rut: taxId.rut,
+      rutClean: taxId.rutClean,
+      countryCode: taxId.countryCode,
+      taxIdType: taxId.taxIdType,
       razonSocial: input.razonSocial,
       nombreFantasia: input.nombreFantasia || undefined,
       giro: input.giro || undefined,
@@ -234,11 +240,21 @@ export async function updateContact(companyId: string, id: string, input: Contac
     paymentNoticeEmail: input.paymentNoticeEmail === undefined ? undefined : input.paymentNoticeEmail || null,
   };
 
-  if (input.rut) {
-    const rutClean = cleanRut(input.rut);
-    if (!validateRut(rutClean)) throw new Error('RUT inválido');
-    data.rut = formatRut(rutClean);
-    data.rutClean = rutClean;
+  // Identificador: se recalcula con lo que llega y, para lo que no llega, lo guardado (país y tipo
+  // van juntos con el número: cambiar de país sin número deja al contacto sin identificador).
+  if (input.rut !== undefined || input.countryCode !== undefined || input.taxIdType !== undefined) {
+    const current = await prisma.contact.findFirst({ where: { companyId, id }, select: { rut: true, countryCode: true, taxIdType: true } });
+    if (!current) throw new Error('Contacto no encontrado');
+    const taxId = resolveContactTaxId({
+      rut: input.rut ?? current.rut,
+      countryCode: input.countryCode === undefined ? current.countryCode : input.countryCode,
+      taxIdType: input.taxIdType === undefined ? current.taxIdType : input.taxIdType,
+    });
+    if (!taxId.ok) throw new Error(taxId.error);
+    data.rut = taxId.rut;
+    data.rutClean = taxId.rutClean;
+    data.countryCode = taxId.countryCode;
+    data.taxIdType = taxId.taxIdType;
   }
 
   const result = await prisma.contact.updateMany({ where: { companyId, id }, data });

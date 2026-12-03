@@ -5,6 +5,10 @@ import { CHILE } from '@/lib/country';
 import { resolveCompanyTaxId } from '../tax-id';
 import { DEFAULT_FEATURES } from '@/lib/auth/modules';
 import { ensureChartOfAccounts } from '@/modules/accounting/services/chart-setup.service';
+import { seedChartOfAccounts } from '@/modules/accounting/chart-of-accounts';
+import { BATCH_TX_OPTIONS } from '@/lib/prisma-tx';
+import { accountEmailTaken, normalizeAccountEmail } from '@/lib/auth/account-email';
+import { isUniqueConstraintError, constraintInvolves } from '@/lib/prisma-errors';
 import { setDisabledNavItems } from '@/modules/workspace/services/workspace.service';
 import { assertDefaultDomainAvailable } from '@/lib/hosting/default-domain.service';
 import type { CompanyCreateInput, CompanyPlanUpdateInput } from '../schema';
@@ -21,11 +25,24 @@ import type { CompanyCreateInput, CompanyPlanUpdateInput } from '../schema';
  *
  * `mustChangePassword` obliga al administrador nuevo a elegir su propia clave en
  * el primer ingreso (la inicial la puso otra persona, no él).
+ *
+ * `provisioningKey` (el id de la orden de la Supersuite) hace el alta
+ * idempotente: si ya hay una empresa creada con esa clave se devuelve esa, sin
+ * crear otra, aunque no tenga identificador tributario con qué reconocerla.
+ *
+ * Todo —empresa, módulos, configuración, bodega, Dueño y, con Contabilidad, el
+ * plan de cuentas— nace en UNA transacción: o queda la empresa lista para
+ * operar o no queda nada.
  */
 export async function createTenant(
   input: CompanyCreateInput,
-  options: { mustChangePassword?: boolean } = {}
-): Promise<{ company: Company; linkedExistingUser: boolean }> {
+  options: { mustChangePassword?: boolean; provisioningKey?: string; trialEndsAt?: Date | null } = {}
+): Promise<{ company: Company; linkedExistingUser: boolean; alreadyProvisioned?: boolean }> {
+  if (options.provisioningKey) {
+    const provisioned = await prisma.company.findUnique({ where: { provisioningKey: options.provisioningKey } });
+    if (provisioned) return { company: provisioned, linkedExistingUser: false, alreadyProvisioned: true };
+  }
+
   const taxId = resolveCompanyTaxId(input);
   if (!taxId.ok) throw new Error(taxId.error);
   const rut = taxId.formatted;
@@ -37,8 +54,9 @@ export async function createTenant(
 
   // Sin distinguir mayúsculas: "Ana@x.cl" y "ana@x.cl" son la misma persona, y
   // el índice único de la base sí los distingue (crearía una cuenta duplicada).
+  const adminEmail = normalizeAccountEmail(input.adminEmail);
   const existingUser = await prisma.user.findFirst({
-    where: { email: { equals: input.adminEmail.trim(), mode: 'insensitive' } },
+    where: { email: { equals: adminEmail, mode: 'insensitive' } },
     select: { id: true, companyId: true },
   });
   if (existingUser && !existingUser.companyId) {
@@ -53,11 +71,14 @@ export async function createTenant(
   const passwordHash = existingUser ? null : await bcrypt.hash(input.adminPassword!, 12);
   const features = existingUser ? { ...input.features, hasMultiCompany: true } : input.features;
 
-  const created = await prisma.$transaction(async (tx) => {
+  const run = () => prisma.$transaction(async (tx) => {
     const company = await tx.company.create({
       data: {
         rut,
         taxIdType: taxId.taxIdType,
+        ...(options.provisioningKey ? { provisioningKey: options.provisioningKey } : {}),
+        ...(options.trialEndsAt ? { trialEndsAt: options.trialEndsAt } : {}),
+        ...(input.legalEntityType ? { legalEntityType: input.legalEntityType } : {}),
         businessName: input.businessName,
         email: input.email || undefined,
         status: input.status,
@@ -97,9 +118,11 @@ export async function createTenant(
     if (existingUser) {
       await tx.companyMembership.create({ data: { userId: existingUser.id, companyId: company.id, role: 'OWNER' } });
     } else {
+      // Doble chequeo dentro de la transacción: otra alta pudo crear la cuenta entretanto.
+      if (await accountEmailTaken(tx, adminEmail)) throw new Error('Ese correo ya tiene cuenta; vuelve a enviar la orden para vincularlo');
       await tx.user.create({
         data: {
-          email: input.adminEmail,
+          email: adminEmail,
           passwordHash: passwordHash!,
           name: input.adminName,
           role: 'OWNER',
@@ -110,14 +133,28 @@ export async function createTenant(
       });
     }
 
-    return company;
-  });
+    // Antes se sembraba fuera de la transacción y, si fallaba, quedaba una
+    // empresa con Contabilidad pero sin plan de cuentas. Son ~50 escrituras:
+    // por eso la transacción usa el timeout extendido de lotes.
+    if (input.features.hasAccounting) {
+      await seedChartOfAccounts(tx, company.id, 'COMMERCE');
+    }
 
-  // Fuera de la transacción de alta a propósito: la siembra son ~50
-  // escrituras con su propio timeout extendido. Si falla, la empresa ya
-  // existe igual y el plan se puede crear después desde la pantalla contable.
-  if (input.features.hasAccounting) await ensureChartOfAccounts(created.id);
-  return { company: created, linkedExistingUser: Boolean(existingUser) };
+    return company;
+  }, BATCH_TX_OPTIONS);
+
+  try {
+    const created = await run();
+    return { company: created, linkedExistingUser: Boolean(existingUser) };
+  } catch (error) {
+    // Dos entregas simultáneas de la misma orden: la segunda choca con la clave
+    // única y devuelve la empresa que creó la primera.
+    if (options.provisioningKey && isUniqueConstraintError(error) && constraintInvolves(error, 'provisioningKey')) {
+      const provisioned = await prisma.company.findUnique({ where: { provisioningKey: options.provisioningKey } });
+      if (provisioned) return { company: provisioned, linkedExistingUser: false, alreadyProvisioned: true };
+    }
+    throw error;
+  }
 }
 
 export async function updateTenantPlan(companyId: string, input: CompanyPlanUpdateInput): Promise<Company> {

@@ -13,6 +13,7 @@ import { resolveCompanyTaxId } from '@/modules/platform/tax-id';
 import * as platformService from '@/modules/platform/services/platform.service';
 import { cancelErasure, confirmErasure, requestErasure } from '@/modules/platform/services/company-erasure.service';
 import { whenLabel, type ErasureKind } from '@/lib/company-erasure/policy';
+import { trialEndFromDays } from '@/lib/company-lifecycle';
 import { platformBaseUrl } from '@/lib/hosting/custom-domain';
 import { wildcardRecordName } from '@/lib/hosting/default-domain';
 import { DEFAULT_CNAME } from '@/lib/hosting/vercel-domains';
@@ -130,7 +131,9 @@ async function cambiarModulos(orden: OrdenRecibida, encender: boolean) {
 async function cambiarEstado(orden: OrdenRecibida, status: 'ACTIVE' | 'SUSPENDED') {
   const empresa = await empresaDe(orden);
   if (empresa.status === 'CANCELLED') throw new Error('La empresa está cancelada en Aether: Aether no la reactiva por orden');
-  const yaEsta = status === 'SUSPENDED' ? empresa.status === 'SUSPENDED' : empresa.status !== 'SUSPENDED';
+  if (status === 'SUSPENDED' && empresa.status === 'PENDING_DELETION') return { mensaje: 'Ya estaba suspendida, con su eliminación pendiente' };
+  // Una empresa por eliminar NO "ya está activa": reactivarla la devuelve a operar y cancela la eliminación.
+  const yaEsta = status === 'SUSPENDED' ? empresa.status === 'SUSPENDED' : empresa.status === 'ACTIVE' || empresa.status === 'TRIAL';
   if (yaEsta) return { mensaje: status === 'SUSPENDED' ? 'Ya estaba suspendida' : 'Ya estaba activa' };
   await platformService.setTenantStatus(empresa.id, status);
   await createAuditLog({
@@ -162,6 +165,13 @@ async function destinatarias(orden: OrdenRecibida): Promise<string[]> {
 const ROLES: readonly string[] = ['OWNER', 'ADMIN', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'];
 const textoDe = (valor: unknown): string => (typeof valor === 'string' ? valor.trim() : '');
 const numeroDe = (valor: unknown): number | undefined => (typeof valor === 'number' ? valor : undefined);
+/** Fecha `AAAA-MM-DD` (fin de ese día en UTC) o ISO completa; `null` si falta o no es una fecha. */
+const fechaDe = (valor: unknown): Date | null => {
+  const texto = textoDe(valor);
+  if (!texto) return null;
+  const fecha = new Date(/^\d{4}-\d{2}-\d{2}$/.test(texto) ? `${texto}T23:59:59.999Z` : texto);
+  return Number.isNaN(fecha.getTime()) ? null : fecha;
+};
 
 /**
  * Alta de una empresa nueva: plan, módulos extra, límites y su primer Dueño.
@@ -201,6 +211,13 @@ async function crearEmpresa(orden: OrdenRecibida) {
   if (leadRef && !LEAD_REF_RE.test(leadRef)) throw new Error('La referencia del lead debe ser como L-ABCD2345 (viene en el correo de la solicitud de demo o cotización)');
 
   const estado = textoDe(d.estado) || 'ACTIVE';
+  // Fin de la prueba (opcional, solo con estado TRIAL): al vencer, el cron de ciclo de vida la suspende.
+  const pruebaHasta = fechaDe(d.pruebaHasta);
+  if (d.pruebaHasta !== undefined && d.pruebaHasta !== null && d.pruebaHasta !== '' && !pruebaHasta) {
+    throw new Error('pruebaHasta debe ser una fecha (ej. 2027-01-31)');
+  }
+  if (pruebaHasta && estado !== 'TRIAL') throw new Error('pruebaHasta solo aplica a una empresa en prueba (estado TRIAL)');
+  if (pruebaHasta && pruebaHasta.getTime() <= Date.now()) throw new Error('pruebaHasta debe ser una fecha futura');
   const parsed = companyCreateSchema.safeParse({
     rut: textoDe(d.rut) || undefined,
     // País y su moneda e impuesto (opcionales: sin ellos, Chile). Fuera de Chile los tres últimos son obligatorios.
@@ -210,6 +227,7 @@ async function crearEmpresa(orden: OrdenRecibida) {
     taxName: textoDe(d.impuestoNombre) || undefined,
     taxRatePercent: numeroDe(d.impuestoTasa),
     businessName: textoDe(d.razonSocial),
+    legalEntityType: textoDe(d.tipoEntidad) || undefined,
     email: textoDe(d.correo),
     planName: plan,
     maxUsers: numeroDe(d.usuariosMax) ?? preset.maxUsers,
@@ -239,14 +257,21 @@ async function crearEmpresa(orden: OrdenRecibida) {
   }
 
   const dominio = parsed.data.defaultDomain;
-  const { company, linkedExistingUser } = await platformService.createTenant(parsed.data, { mustChangePassword: true });
+  // El id de la orden es la clave de provisión: una reentrega encuentra la empresa ya creada
+  // (antes, una empresa sin identificador tributario se creaba dos veces).
+  const { company, linkedExistingUser, alreadyProvisioned } = await platformService.createTenant(parsed.data, {
+    mustChangePassword: true,
+    provisioningKey: `supersuite:${orden.id}`,
+    trialEndsAt: pruebaHasta,
+  });
+  if (alreadyProvisioned) return { mensaje: 'La empresa ya estaba creada', datos: { empresaId: company.id } };
   await createAuditLog({
     companyId: company.id,
     userEmail: QUIEN,
     action: 'CREATE',
     entity: 'Company',
     entityId: company.id,
-    metadata: { origen: QUIEN, orden: orden.id, plan, pais: taxId.countryCode, adminEmail: parsed.data.adminEmail, adminVinculadoExistente: linkedExistingUser, ...(dominio ? { dominio } : {}), ...(leadRef ? { leadRef } : {}) },
+    metadata: { origen: QUIEN, orden: orden.id, plan, pais: taxId.countryCode, adminEmail: parsed.data.adminEmail, ...(pruebaHasta ? { pruebaHasta: pruebaHasta.toISOString() } : {}), ...(parsed.data.legalEntityType ? { tipoEntidad: parsed.data.legalEntityType } : {}), adminVinculadoExistente: linkedExistingUser, ...(dominio ? { dominio } : {}), ...(leadRef ? { leadRef } : {}) },
   });
   const fueraDeChile = taxId.countryCode !== 'CL' ? ` (${taxId.countryCode}: sin SII, DTE, F29 ni remuneraciones; trabaja en ${parsed.data.baseCurrency} con ${parsed.data.taxName} al ${parsed.data.taxRatePercent}%)` : '';
   const creada = linkedExistingUser
@@ -389,6 +414,39 @@ export const manejadoresOrdenes: ManejadorOrdenes = {
 
   'cuenta.suspender': (orden) => cambiarEstado(orden, 'SUSPENDED'),
   'cuenta.reactivar': (orden) => cambiarEstado(orden, 'ACTIVE'),
+
+  // Período de prueba: fija hasta cuándo (`hasta` AAAA-MM-DD o `dias` desde hoy, 1–365). Una prueba vencida
+  // (suspendida por el cron de ciclo de vida) vuelve a TRIAL; una empresa ACTIVE no se pasa a prueba.
+  'prueba.extender': async (orden) => {
+    const empresa = await empresaDe(orden);
+    const ahora = new Date();
+    const dias = numeroDe(orden.datos.dias);
+    let hasta: Date | null;
+    if (dias !== undefined) {
+      if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw new Error('dias debe ser un entero entre 1 y 365');
+      hasta = trialEndFromDays(dias, ahora);
+    } else {
+      hasta = fechaDe(orden.datos.hasta);
+      if (!hasta) throw new Error('Indica hasta cuándo (hasta: AAAA-MM-DD) o cuántos días (dias)');
+    }
+    if (hasta.getTime() <= ahora.getTime()) throw new Error('La nueva fecha de fin de prueba ya pasó');
+    if (empresa.status === 'ACTIVE') throw new Error('La empresa ya está activa (pagando): no se pasa a período de prueba');
+    if (empresa.status === 'CANCELLED' || empresa.status === 'PENDING_DELETION') throw new Error('La empresa no opera (cancelada o por eliminar): reactívala antes de extender su prueba');
+    // SUSPENDED solo vuelve a prueba si la suspendió el vencimiento de la prueba; una suspensión manual se levanta con cuenta.reactivar.
+    if (empresa.status === 'SUSPENDED' && empresa.trialEndsAt === null) throw new Error('La empresa está suspendida y no tenía período de prueba: usa cuenta.reactivar');
+    const anterior = empresa.trialEndsAt;
+    await prisma.company.updateMany({ where: { id: empresa.id, status: { in: ['TRIAL', 'SUSPENDED'] } }, data: { status: 'TRIAL', trialEndsAt: hasta } });
+    await createAuditLog({
+      companyId: empresa.id,
+      userEmail: QUIEN,
+      action: 'UPDATE',
+      entity: 'Company',
+      entityId: empresa.id,
+      metadata: { origen: QUIEN, orden: orden.id, status: 'TRIAL', pruebaHasta: hasta.toISOString(), pruebaAnterior: anterior ? anterior.toISOString() : null },
+    });
+    revalidar();
+    return { mensaje: `Prueba vigente hasta el ${hasta.toISOString().slice(0, 10)}`, datos: { pruebaHasta: hasta.toISOString() } };
+  },
 
   // Borrar los datos de la empresa (conserva usuarios, módulos y configuración) o la empresa entera. Irreversible:
   // dos pasos con código, respaldo antes de borrar y, para eliminar, empresa suspendida y 7 días de espera.

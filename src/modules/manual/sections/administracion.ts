@@ -257,6 +257,17 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         ],
       },
       {
+        id: 'transferir-propiedad',
+        title: 'Traspasar la empresa a otro Dueño',
+        permission: 'settings:users',
+        route: '/dashboard/settings/users',
+        steps: [
+          'Solo un Dueño ve este botón. En Configuración → Equipo & Colaboradores, busca a la persona (debe estar activa) y pulsa "Transferir propiedad".',
+          'Escribe tu contraseña y pulsa "Confirmar transferencia": esa persona pasa a Dueño y tú quedas como Administrador, en un solo paso.',
+          'La empresa nunca queda sin Dueño: tampoco se puede suspender, eliminar ni bajar de rol al último Dueño activo. El traspaso queda en Auditoría.',
+        ],
+      },
+      {
         id: 'modulos-menu',
         title: 'Encender o apagar secciones del menú',
         permission: 'settings:company',
