@@ -4,7 +4,15 @@ import { GoogleGenAI, type Content, type FunctionDeclaration, type Part } from '
 
 import { captureException, captureMessage } from '@/lib/observability';
 
-import { resolveAgentModel, resolveExtraLlmTarget, resolveNvidiaTarget, type AgentModelTier, type NvidiaTarget } from './model-tiers';
+import {
+  resolveAgentModel,
+  resolveAssistantBackupTarget,
+  resolveAssistantModels,
+  resolveExtraLlmTarget,
+  resolveNvidiaTarget,
+  type AgentModelTier,
+  type NvidiaTarget,
+} from './model-tiers';
 import { generateNvidiaText, generateNvidiaWithTools, isNvidiaModelRetired, markIfModelRetired } from './nvidia-agent';
 
 /**
@@ -35,9 +43,17 @@ import { generateNvidiaText, generateNvidiaWithTools, isNvidiaModelRetired, mark
  * completa con Gemini. Ojo: en ese caso las tools del Asistente se ejecutan de
  * nuevo: son consultas de lectura o `proposeAction`, que solo firma una
  * propuesta sin escribir nada.
+ *
+ * El tool-calling del Asistente tiene además respaldo: si el modelo del nivel
+ * agota su cuota o no responde, la conversación se repite con el modelo de
+ * respaldo y, si hay uno configurado, con un proveedor ajeno a Google.
  */
 
-/** Espaciado mínimo entre llamadas para no superar ~10 solicitudes/minuto del tier gratuito. */
+/**
+ * Espaciado mínimo entre llamadas de los procesos automáticos para no superar
+ * ~10 solicitudes/minuto del tier gratuito. El Asistente no espera: hay una
+ * persona mirando y, si choca con la cuota, pasa al modelo de respaldo.
+ */
 const MIN_INTERVAL_MS = 6_500;
 
 function sleep(ms: number): Promise<void> {
@@ -66,8 +82,8 @@ function isTransientError(error: unknown): boolean {
 }
 
 let lastCallAt = 0;
-async function throttle(): Promise<void> {
-  const wait = lastCallAt + MIN_INTERVAL_MS - Date.now();
+async function throttle(minIntervalMs: number): Promise<void> {
+  const wait = lastCallAt + minIntervalMs - Date.now();
   if (wait > 0) await sleep(wait);
   lastCallAt = Date.now();
 }
@@ -87,14 +103,22 @@ async function throttle(): Promise<void> {
 const MAX_RETRIES = 2;
 const RETRY_BACKOFF_MS = [1_500, 3_000];
 
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+interface RetryOptions {
+  minIntervalMs?: number;
+  /** `false` cuando hay otro modelo a mano: ante un 429 conviene cambiar, no insistir. */
+  retryRateLimit?: boolean;
+}
+
+async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
+  const { minIntervalMs = MIN_INTERVAL_MS, retryRateLimit = true } = options;
   let attempt = 0;
   for (;;) {
-    await throttle();
+    await throttle(minIntervalMs);
     try {
       return await fn();
     } catch (error) {
-      if (attempt >= MAX_RETRIES || (!isRateLimitError(error) && !isTransientError(error))) throw error;
+      const retryable = isTransientError(error) || (retryRateLimit && isRateLimitError(error));
+      if (attempt >= MAX_RETRIES || !retryable) throw error;
       await sleep(RETRY_BACKOFF_MS[attempt] ?? RETRY_BACKOFF_MS[RETRY_BACKOFF_MS.length - 1]!);
       attempt++;
       lastCallAt = Date.now();
@@ -238,55 +262,43 @@ export async function generateGroundedText(
 const MAX_TOOL_ITERATIONS = 4;
 
 /**
- * Conversación con tool-calling (function calling de Gemini): el modelo puede
- * pedir una o más `FunctionCall` en vez de responder texto directo; acá se
- * ejecutan contra `executors` y se le devuelve el resultado como
- * `functionResponse`, en el mismo turno si pidió varias a la vez, hasta que
- * responda texto o se agoten las vueltas. Usado por el Asistente
- * (`src/app/api/ai/manual-assistant/route.ts`) — nunca por los agentes CEO/CFO/COO
- * automáticos, que no necesitan tools todavía.
+ * Si vale la pena repetir con otro modelo de Gemini: cuota agotada (429), modelo
+ * retirado (404) o caída del servicio. Una llave rechazada fallaría igual.
  */
-export async function generateAgentWithTools(
+function isWorthAnotherModel(error: unknown): boolean {
+  const status = (error as { status?: number })?.status;
+  return status === 404 || isRateLimitError(error) || isTransientError(error);
+}
+
+/** Una conversación completa, con sus vueltas de tool-calling, contra un modelo de Gemini. */
+async function runGeminiToolLoop(
+  model: string,
   systemPrompt: string,
   initialContents: Content[],
   tools: FunctionDeclaration[],
   executors: Record<string, (args: Record<string, unknown>) => Promise<unknown>>,
-  tier: AgentModelTier = 'standard'
+  retry: RetryOptions
 ): Promise<string> {
-  const nvidia = resolveNvidiaTarget(tier);
-  if (nvidia && !isNvidiaModelRetired(nvidia.model)) {
-    try {
-      return await generateNvidiaWithTools(nvidia, systemPrompt, initialContents, tools, executors, MAX_TOOL_ITERATIONS);
-    } catch (error) {
-      reportNvidiaFallback(error, nvidia, 'tools');
-    }
-  }
-
   const client = getClient();
   const contents: Content[] = [...initialContents];
-  const model = resolveAgentModel(tier);
 
   for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
-    // Antes esta llamada iba directo a `client.models.generateContent`, sin
-    // pasar por `withRetry` — un solo 429 (muy fácil de gatillar: la cuota
-    // gratuita de ~10 req/min se comparte entre el Asistente del
-    // Manual y el cron de agentes CEO/CFO/COO de TODAS las empresas) tumbaba
-    // la respuesta de inmediato en vez de reintentar. Con `withRetry` (hasta
-    // 4 reintentos con backoff exponencial) absorbe ráfagas normales de uso.
-    const response = await withRetry(() =>
-      client.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt,
-          // Solo se manda `tools` cuando hay funciones reales que ofrecer — el
-          // asistente del Manual de Usuario reusa esta función únicamente por
-          // el soporte de historial multi-turno (`initialContents`), sin
-          // ninguna tool, y no vale la pena arriesgarse a que la API rechace
-          // `functionDeclarations: []` como config inválida.
-          ...(tools.length > 0 ? { tools: [{ functionDeclarations: tools }] } : {}),
-        },
-      })
+    const response = await withRetry(
+      () =>
+        client.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: systemPrompt,
+            // Solo se manda `tools` cuando hay funciones reales que ofrecer — el
+            // asistente del Manual de Usuario reusa esta función únicamente por
+            // el soporte de historial multi-turno (`initialContents`), sin
+            // ninguna tool, y no vale la pena arriesgarse a que la API rechace
+            // `functionDeclarations: []` como config inválida.
+            ...(tools.length > 0 ? { tools: [{ functionDeclarations: tools }] } : {}),
+          },
+        }),
+      retry
     );
 
     const calls = response.functionCalls;
@@ -318,4 +330,66 @@ export async function generateAgentWithTools(
   }
 
   throw new Error('El copiloto no pudo terminar de responder tras varias consultas a los datos — intenta reformular la pregunta');
+}
+
+/**
+ * Conversación con tool-calling (function calling de Gemini): el modelo puede
+ * pedir una o más `FunctionCall` en vez de responder texto directo; acá se
+ * ejecutan contra `executors` y se le devuelve el resultado como
+ * `functionResponse`, en el mismo turno si pidió varias a la vez, hasta que
+ * responda texto o se agoten las vueltas. Usado por el Asistente
+ * (`src/app/api/ai/manual-assistant/route.ts`) — nunca por los agentes CEO/CFO/COO
+ * automáticos, que no necesitan tools todavía.
+ *
+ * Cada respaldo repite la conversación desde el principio: el historial a medias
+ * de un modelo (con sus firmas de razonamiento) no se le pasa a otro.
+ */
+export async function generateAgentWithTools(
+  systemPrompt: string,
+  initialContents: Content[],
+  tools: FunctionDeclaration[],
+  executors: Record<string, (args: Record<string, unknown>) => Promise<unknown>>,
+  tier: AgentModelTier = 'standard'
+): Promise<string> {
+  const nvidia = resolveNvidiaTarget(tier);
+  if (nvidia && !isNvidiaModelRetired(nvidia.model)) {
+    try {
+      return await generateNvidiaWithTools(nvidia, systemPrompt, initialContents, tools, executors, MAX_TOOL_ITERATIONS);
+    } catch (error) {
+      reportNvidiaFallback(error, nvidia, 'tools');
+    }
+  }
+
+  const models = resolveAssistantModels(tier);
+  const backup = resolveAssistantBackupTarget();
+  let geminiError: unknown;
+
+  for (const [index, model] of models.entries()) {
+    const next = models[index + 1] ?? backup?.model;
+    try {
+      return await runGeminiToolLoop(model, systemPrompt, initialContents, tools, executors, {
+        minIntervalMs: 0,
+        retryRateLimit: !next,
+      });
+    } catch (error) {
+      geminiError = error;
+      if (!isWorthAnotherModel(error)) break;
+      if (next) {
+        captureMessage(`El asistente no obtuvo respuesta de ${model}: se intenta con ${next}.`, 'warn', {
+          module: 'agents',
+          extra: { provider: 'gemini', model, next, status: (error as { status?: number }).status },
+        });
+      }
+    }
+  }
+
+  if (backup) {
+    try {
+      return await generateNvidiaWithTools(backup, systemPrompt, initialContents, tools, executors, MAX_TOOL_ITERATIONS);
+    } catch (error) {
+      captureException(error, { module: 'agents', extra: { provider: 'respaldo', model: backup.model, call: 'tools' } });
+    }
+  }
+
+  throw geminiError;
 }
