@@ -161,7 +161,7 @@ async function* readModelRows(
   }
 }
 
-/** `Date` y `Decimal` no sobreviven a `JSON.stringify` con su tipo; se normalizan. */
+/** `Date`, `Decimal` y `Bytes` no sobreviven a `JSON.stringify` con su tipo; se normalizan. */
 function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
@@ -169,6 +169,9 @@ function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
       output[key] = value.toISOString();
     } else if (typeof value === 'bigint') {
       output[key] = value.toString();
+    } else if (value instanceof Uint8Array) {
+      // Campos `Bytes` (p. ej. el comprobante de una transferencia): base64, no un objeto con un índice por byte.
+      output[key] = { base64: Buffer.from(value).toString('base64') };
     } else if (
       value !== null &&
       typeof value === 'object' &&

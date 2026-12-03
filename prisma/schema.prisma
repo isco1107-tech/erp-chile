@@ -218,6 +218,7 @@ model Company {
   billingGroups             BillingGroup[]
   academyGroups             AcademyGroup[]
   academyStudents           AcademyStudent[]
+  academyPaymentAttempts    AcademyPaymentAttempt[]
   academyAttendance         AcademyAttendance[]
   academyPayments           AcademyMonthlyPayment[]
   academyApplications       AcademyApplication[]
@@ -7163,6 +7164,12 @@ enum AcademyPaymentStatus {
 /// Una transferencia y su comprobante privado, o un cobro verificado en Khipu.
 model AcademyPaymentAttempt {
   id                  String               @id @default(cuid())
+  /// Empresa del intento (la de su alumna). Sin ella la tabla quedaba fuera del respaldo y del
+  /// plan de reinicio/eliminación (que solo ven tablas con `companyId`), y borrar alumnas la
+  /// arrastraba por cascada: los dos pasos fallaban. Nullable solo para no romper inserts del
+  /// código anterior durante el despliegue; todo intento nuevo la lleva (migración 20261203210000).
+  companyId           String?
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: Restrict)
   studentId           String
   student             AcademyStudent       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   period              String
@@ -7180,6 +7187,7 @@ model AcademyPaymentAttempt {
   createdAt           DateTime             @default(now())
 
   @@index([studentId, period, createdAt])
+  @@index([companyId])
 }
 
 /// Micrositio público de la academia (`/academia/[slug]`): uno por empresa. Los

@@ -25,7 +25,7 @@ export async function startAcademyKhipuPayment(token: string, period: string, pa
     if (!amount) throw new AcademyError('La cuota todavía no tiene monto');
     const expiresAt = new Date(Date.now() + ONLINE_PAYMENT_TTL_MINUTES * 60_000);
     const attempt = await tx.academyPaymentAttempt.create({
-      data: { studentId: student.id, period, amount, method: 'KHIPU', expiresAt },
+      data: { companyId: student.companyId, studentId: student.id, period, amount, method: 'KHIPU', expiresAt },
       select: { id: true },
     });
     return { id: attempt.id, amount, expiresAt, credential, payerName: student.fullName };

@@ -56,6 +56,11 @@ usuario (invitaciones, Dueños, cambio de empresa) y de los acoplamientos a Chil
   <PAÍS>-<TIPO>-<número>` (o `null`). Un DTE con folio del SII a un contacto sin RUT chileno va como consumidor final
   en una boleta y **se rechaza** en factura, guía o nota (`dteReceiverOf`), dentro de la transacción de la emisión.
 
+- **`AcademyPaymentAttempt` con `companyId`** (migración `20261203210000_academy_payment_attempt_company`,
+  rellenada desde la alumna): sin esa columna la tabla no entraba al respaldo ni al plan de borrado, y borrar
+  alumnas la arrastraba por cascada, así que `empresa.reiniciar` y `empresa.eliminar` fallaban en toda empresa.
+  El respaldo guarda los campos `Bytes` (comprobantes) en base64.
+
 ## Consecuencias
 
 - La migración `20261203200000_tenant_lifecycle_core` es aditiva e idempotente; `Invitation.token` y
