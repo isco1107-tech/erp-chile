@@ -10,6 +10,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import * as companyService from '@/lib/services/company.service';
 import { getClientIp } from '@/lib/security/cloudflare';
+import { isCountryCode } from '@/lib/country';
 
 export type ActionResult<T> =
   | { success: true; data: T; message?: string }
@@ -18,6 +19,7 @@ export type ActionResult<T> =
 const companyProfileSchema = z.object({
   rut: z.string().trim(),
   taxIdType: z.string().trim().max(20).optional(),
+  countryCode: z.string().trim().refine(isCountryCode, 'País no reconocido').optional(),
   email: z.string().trim().email('Correo de la empresa inválido').optional().or(z.literal('')),
   businessName: z.string().min(1, 'La razón social es obligatoria'),
   giro: z.string().optional(),
@@ -89,7 +91,7 @@ export async function updateCompanyProfileAction(input: unknown): Promise<Action
       metadata: { changes: parsed.data },
     });
     revalidatePath('/dashboard/settings/company');
-    revalidatePath('/dashboard');
+    revalidatePath('/dashboard', 'layout');
     return { success: true, data, message: 'Perfil de empresa actualizado correctamente' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
