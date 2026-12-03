@@ -6,7 +6,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
 import { chargesSchema, groupSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
 import * as service from '../services/member-billing.service';
-import { sendReceiptEmail } from '../services/receipt.service';
+import { sendReceiptEmail, sendReceiptEmailAfterPayment } from '../services/receipt.service';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
 
@@ -147,8 +147,13 @@ export async function registerPaymentAction(personId: string, chargeId: string, 
     if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
     const result = await service.registerPayment(session.companyId, session.id, String(chargeId), parsed.data);
     await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingPayment', entityId: String(chargeId), metadata: { amount: parsed.data.amount, method: parsed.data.method, comprobante: result.receiptNo } });
+    // El comprobante sale solo por correo; si falla o no hay correo, el pago queda igual y se avisa.
+    const receipt = await sendReceiptEmailAfterPayment(session.companyId, result.paymentId);
+    if (receipt === 'sent') await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingReceiptEmail', entityId: result.paymentId, metadata: { automatico: true } });
     revalidate(String(personId));
-    return { success: true, data: result, message: result.paymentStatus === 'PAID' ? 'Pago registrado: cobro saldado' : 'Abono registrado' };
+    const base = result.paymentStatus === 'PAID' ? 'Pago registrado: cobro saldado' : 'Abono registrado';
+    const receiptNote = receipt === 'sent' ? ' · comprobante enviado por correo' : receipt === 'no-email' ? ' · sin correo anotado: no se envió el comprobante' : ' · no se pudo enviar el comprobante, usa «Enviar»';
+    return { success: true, data: result, message: base + receiptNote };
   } catch (error) {
     return fail(error, companyId, { action: 'registerPayment' });
   }

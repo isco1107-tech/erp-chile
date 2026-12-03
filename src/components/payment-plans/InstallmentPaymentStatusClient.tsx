@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, Hourglass } from 'lucide-react';
+import { Download, Hourglass, Printer } from 'lucide-react';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { PublicOrderView } from '@/modules/payment-plans/services/online-payment.service';
 import {
@@ -24,6 +24,10 @@ import {
  */
 
 const POLL_INTERVAL_MS = 5_000;
+
+/** «03-12-2026 14:35», en hora de Santiago (la misma que lleva el PDF). */
+const formatPaidAt = (iso: string) =>
+  new Date(iso).toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const MAX_POLLS = 36; // ~3 minutos
 
 export default function InstallmentPaymentStatusClient({ accessToken }: { accessToken: string }) {
@@ -67,7 +71,7 @@ export default function InstallmentPaymentStatusClient({ accessToken }: { access
 
   const header =
     order.status === 'PAID' ? (
-      <PublicCardHeader icon={<IconCheck />} eyebrow="Pago confirmado" title="¡Pago recibido!" subtitle="Te enviamos el comprobante por correo." />
+      <PublicCardHeader icon={<IconCheck />} eyebrow="Pago confirmado" title="¡Pago recibido!" subtitle="Aquí está tu comprobante; también te lo enviamos por correo." />
     ) : order.status === 'PENDING' ? (
       <PublicCardHeader
         icon={<Hourglass size={22} strokeWidth={1.6} />}
@@ -94,19 +98,38 @@ export default function InstallmentPaymentStatusClient({ accessToken }: { access
       <PublicShell>
         <PublicCard glow>
           {header}
-          <div className="pub-panel">
-            <PublicRow label="Candidata" value={order.candidateName} />
-            {order.projectName && <PublicRow label="Certamen" value={order.projectName} />}
-            <PublicRow label={order.items.length === 1 ? 'Cuota' : 'Cuotas'} value={cuotas} />
-            {order.receiptLabel && <PublicRow label="Comprobante" value={order.receiptLabel} />}
-            <PublicRow label={order.status === 'PAID' ? 'Total pagado' : 'Total'} value={formatCurrency(order.amount)} strong />
-          </div>
+          {order.status === 'PAID' ? (
+            <div className="pub-panel" role="region" aria-label="Comprobante de pago">
+              <PublicRow label="Comprobante de pago" value={order.receiptLabel ?? '—'} strong />
+              {order.paidAt && <PublicRow label="Fecha de pago" value={formatPaidAt(order.paidAt)} />}
+              <PublicRow label="Pagado por" value={order.payerName} />
+              <PublicRow label="Candidata" value={order.candidateName} />
+              {order.projectName && <PublicRow label="Certamen" value={order.projectName} />}
+              <PublicRow label="Medio de pago" value="Transferencia vía Khipu" />
+              {order.items.map((item) => (
+                <PublicRow key={item.installmentNumber} label={`Cuota N° ${item.installmentNumber}`} value={formatCurrency(item.amount)} />
+              ))}
+              <PublicRow label="Total pagado" value={formatCurrency(order.amount)} strong />
+            </div>
+          ) : (
+            <div className="pub-panel">
+              <PublicRow label="Candidata" value={order.candidateName} />
+              {order.projectName && <PublicRow label="Certamen" value={order.projectName} />}
+              <PublicRow label={order.items.length === 1 ? 'Cuota' : 'Cuotas'} value={cuotas} />
+              <PublicRow label="Total" value={formatCurrency(order.amount)} strong />
+            </div>
+          )}
 
           <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {order.status === 'PAID' && (
-              <a className="pub-btn is-primary is-full" style={{ textDecoration: 'none' }} href={`/api/public/installments/orders/${accessToken}/receipt`} target="_blank" rel="noopener">
-                <Download size={16} strokeWidth={1.8} /> Descargar comprobante
-              </a>
+              <>
+                <a className="pub-btn is-primary is-full" style={{ textDecoration: 'none' }} href={`/api/public/installments/orders/${accessToken}/receipt`} target="_blank" rel="noopener">
+                  <Download size={16} strokeWidth={1.8} /> Descargar comprobante en PDF
+                </a>
+                <button type="button" className="pub-btn is-ghost is-full" onClick={() => window.print()}>
+                  <Printer size={16} strokeWidth={1.8} /> Imprimir
+                </button>
+              </>
             )}
             {order.status === 'PENDING' && order.paymentUrl && (
               <a className="pub-btn is-ghost is-full" style={{ textDecoration: 'none' }} href={order.paymentUrl}>
