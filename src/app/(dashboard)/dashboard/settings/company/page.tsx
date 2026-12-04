@@ -67,7 +67,7 @@ export default async function CompanySettingsPage() {
           <IpAllowlistForm settings={settingsResult.data} />
           {integrationsResult?.success && <IntegrationsForm initial={integrationsResult.data} suggestedEmail={context.email} />}
           <N8nWebhookForm initialSecret={webhookSecretResult?.success ? webhookSecretResult.data : null} />
-          <McpConnectorForm initialEnabled={mcpSettingsResult?.success ? mcpSettingsResult.data.enabled : false} />
+          <McpConnectorForm initialEnabled={mcpSettingsResult?.success ? mcpSettingsResult.data.enabled : false} initialWriteEnabled={mcpSettingsResult?.success ? mcpSettingsResult.data.writeEnabled : false} />
           {hermesResult?.success && context.features.hasInventory && <HermesLinkForm initial={hermesResult.data} />}
           {showDefaultDomain && defaultDomainResult?.success && <DefaultDomainForm initial={defaultDomainResult.data} />}
           {showScaleLabels && scaleLabelResult?.success && <ScaleLabelForm initial={scaleLabelResult.data} />}

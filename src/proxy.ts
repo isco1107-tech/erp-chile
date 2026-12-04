@@ -84,6 +84,10 @@ const PUBLIC_ROUTES = [
   // propia plataforma Aether (enlazada desde el pie de la landing y el login; el `AetherBadge` ahora lleva a la landing, visible en toda
   // la app, login incluido).
   '/politica-privacidad',
+  // Servidor OAuth del conector de IA: los metadatos los pide la IA sin cookies, y `/oauth/*` llega
+  // desde otro sitio (la cookie de sesión es `sameSite=strict`); la pantalla de permiso valida la sesión ella misma.
+  '/.well-known/oauth-',
+  '/oauth/',
   // Aviso de privacidad de los demás formularios públicos (entradas, votos,
   // cuotas, auspiciador, encuesta): la empresa sale del token del enlace.
   '/aviso-privacidad',

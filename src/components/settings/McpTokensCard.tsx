@@ -84,7 +84,7 @@ export default function McpTokensCard({ connectorEnabled, initialTokens }: Props
           <h2 className="text-sm font-semibold">Conectores de IA personales</h2>
         </div>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Genera un token para conectar tu Claude o ChatGPT personal a Aether: puede consultar datos que tú ya puedes ver y ayudarte a navegar el sistema, pero nunca puede crear, editar ni borrar nada. Servidor MCP: <code className="rounded bg-muted px-1 py-0.5 text-xs">{publicUrl('/api/mcp')}</code>
+          Alternativa para programas que piden un token en vez de iniciar sesión: con él se pueden consultar datos que tú ya puedes ver y ayudarte a navegar el sistema, pero nunca crear, editar ni borrar nada. Servidor MCP: <code className="rounded bg-muted px-1 py-0.5 text-xs">{publicUrl('/api/mcp')}</code>
         </p>
       </div>
 

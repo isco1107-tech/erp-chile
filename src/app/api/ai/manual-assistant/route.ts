@@ -6,7 +6,10 @@ import { captureException } from '@/lib/observability';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { generateAgentWithTools } from '@/modules/agents/services/gemini-agent';
 import { MANUAL_LOOKUP_TOOL, buildManualSystemPrompt, lookupManual } from '@/modules/manual/prompt';
-import { checkRateLimit, MANUAL_ASSISTANT_RATE_LIMIT } from '@/lib/security/rate-limiter';
+import { checkRateLimit, MANUAL_ASSISTANT_RATE_LIMIT, PERSONAL_AI_RATE_LIMIT } from '@/lib/security/rate-limiter';
+import { AI_PROVIDERS } from '@/modules/personal-ai/catalog';
+import { personalAiAllowed, readKey } from '@/modules/personal-ai/services/keys.service';
+import { AiProviderError, runPersonalAi } from '@/modules/personal-ai/services/providers';
 import { getAgentAction, type AgentActor } from '@/modules/agent-actions/registry';
 import { signPendingAction } from '@/modules/agent-actions/token';
 import { DATA_TOOLS, availableDataTools, canSeeMargins, type DataToolName } from '@/modules/agents/assistant-data-tools';
@@ -40,7 +43,12 @@ import {
  * explícitamente contra `/api/ai/manual-assistant/confirm`.
  *
  * Sin streaming ni persistencia de conversación: el cliente manda el historial completo en cada request.
+ *
+ * `provider` cambia SOLO quién redacta: con `claude` u `openai` se usa la clave que la persona conectó
+ * (`modules/personal-ai/`), con las mismas instrucciones, consultas, permisos y botón de confirmar.
  */
+
+export const maxDuration = 60;
 
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -49,6 +57,7 @@ const messageSchema = z.object({
 
 const requestSchema = z.object({
   messages: z.array(messageSchema).min(1).max(30),
+  provider: z.enum(AI_PROVIDERS).optional(),
   /**
    * Ruta del dashboard donde está parado el usuario. Solo se usa para darle
    * contexto al prompt ("está en Cuentas por Cobrar"), nunca para decidir
@@ -97,14 +106,20 @@ const PROPOSE_ACTION_TOOL: FunctionDeclaration = {
 };
 
 export async function POST(req: Request) {
+  let usingOwnKey = false;
   try {
     const session = await getAuthContext();
+
+    const body = await req.json().catch(() => null);
+    const parsed = requestSchema.safeParse(body);
+    const provider = parsed.success ? parsed.data.provider : undefined;
 
     // Sin `agents:view`/`hasCrm` de por medio (a propósito, ver comentario de
     // arriba), este límite por usuario es lo único que evita que una sola
     // persona acapare la cuota gratuita de Gemini compartida por toda la
-    // plataforma (agentes CEO/CFO/COO de otras empresas).
-    const rateLimit = checkRateLimit(session.id, MANUAL_ASSISTANT_RATE_LIMIT);
+    // plataforma (agentes CEO/CFO/COO de otras empresas). Con clave propia el
+    // tope es otro: lo que gasta es de la persona.
+    const rateLimit = checkRateLimit(session.id, provider ? PERSONAL_AI_RATE_LIMIT : MANUAL_ASSISTANT_RATE_LIMIT);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: 'Has hecho demasiadas preguntas seguidas. Espera un minuto y vuelve a intentar.' },
@@ -112,10 +127,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => null);
-    const parsed = requestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' }, { status: 400 });
+    }
+
+    let personalKey: { apiKey: string; model: string } | null = null;
+    if (provider) {
+      if (!(await personalAiAllowed(session.companyId))) {
+        return NextResponse.json({ success: false, error: 'Tu empresa no ha activado el uso de IA personal' }, { status: 403 });
+      }
+      usingOwnKey = true;
+      personalKey = await readKey(session.companyId, session.id, provider);
+      if (!personalKey) return NextResponse.json({ success: false, error: 'Conecta tu clave para usar este asistente' }, { status: 400 });
     }
 
     const dataToolNames = availableDataTools(session.permissions);
@@ -183,13 +206,11 @@ export async function POST(req: Request) {
       executors[name] = async (args) => ({ resumen: formatToolResultForPrompt(name, await dataExecutors[name](args), { includeMargin }) });
     }
 
-    const reply = await generateAgentWithTools(
-      systemPrompt,
-      toGeminiContents(parsed.data.messages),
-      [PROPOSE_ACTION_TOOL, MANUAL_LOOKUP_DECLARATION, ...dataToolNames.map((name) => DATA_TOOLS[name].declaration)],
-      executors,
-      'reasoning'
-    );
+    const tools = [PROPOSE_ACTION_TOOL, MANUAL_LOOKUP_DECLARATION, ...dataToolNames.map((name) => DATA_TOOLS[name].declaration)];
+    const reply =
+      provider && personalKey
+        ? await runPersonalAi(provider, { ...personalKey, system: systemPrompt, messages: parsed.data.messages, tools, executors })
+        : await generateAgentWithTools(systemPrompt, toGeminiContents(parsed.data.messages), tools, executors, 'reasoning');
 
     return NextResponse.json({ success: true, data: { reply, pendingAction } });
   } catch (error) {
@@ -199,10 +220,14 @@ export async function POST(req: Request) {
     if (error instanceof TenantInactiveError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     }
+    // Rechazos de la cuenta de la persona (clave, saldo, modelo): se le dicen, no son fallas nuestras.
+    if (error instanceof AiProviderError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     captureException(error, { module: 'ai' });
     // Sin la llave de Gemini el asistente no puede responder en NINGÚN entorno (p. ej. una cuenta demo
     // en un despliegue sin configurar): decirlo claro en vez de un error genérico que parece una falla pasajera.
-    if (!process.env.GEMINI_API_KEY) {
+    if (!usingOwnKey && !process.env.GEMINI_API_KEY) {
       return NextResponse.json({ success: false, error: 'El asistente no está activado en este entorno todavía. Avisa al administrador de la plataforma' }, { status: 503 });
     }
     return NextResponse.json({ success: false, error: 'El asistente no pudo responder en este momento' }, { status: 500 });

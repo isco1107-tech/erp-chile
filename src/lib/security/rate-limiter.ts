@@ -275,6 +275,20 @@ export const N8N_WEBHOOK_RATE_LIMIT: RateLimitConfig = {
   windowMs: 60_000,
 };
 
+/** Asistente con la clave propia de la persona (Claude o GPT): lo que gasta es suyo. */
+export const PERSONAL_AI_RATE_LIMIT: RateLimitConfig = {
+  prefix: 'personal-ai-user',
+  limit: 15,
+  windowMs: 60_000,
+};
+
+/** Probar una clave de API contra el proveedor. */
+export const PERSONAL_AI_CONNECT_RATE_LIMIT: RateLimitConfig = {
+  prefix: 'personal-ai-connect-user',
+  limit: 8,
+  windowMs: 60_000,
+};
+
 /**
  * Asistente (`/api/ai/manual-assistant`): no exige ningún módulo contratado
  * ni permiso puntual para abrirse — cualquier usuario autenticado de
@@ -300,6 +314,12 @@ export const MANUAL_ASSISTANT_CONFIRM_RATE_LIMIT: RateLimitConfig = {
   limit: 10,
   windowMs: 60_000,
 };
+
+/** Conector de IA: registro de aplicaciones y canje de tokens (rutas públicas, por IP). */
+export const MCP_OAUTH_REGISTER_RATE_LIMIT: RateLimitConfig = { prefix: 'mcp-oauth-register-ip', limit: 20, windowMs: 60 * 60_000 };
+export const MCP_OAUTH_TOKEN_RATE_LIMIT: RateLimitConfig = { prefix: 'mcp-oauth-token-ip', limit: 120, windowMs: 60_000 };
+/** Registros que una IA conectada puede crear por persona: frena un modelo en bucle. */
+export const MCP_WRITE_RATE_LIMIT: RateLimitConfig = { prefix: 'mcp-write-user', limit: 15, windowMs: 60_000 };
 
 /**
  * App del bodeguero (`/api/bodega/*`). Son rutas autenticadas, así que el

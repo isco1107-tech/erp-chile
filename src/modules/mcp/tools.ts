@@ -15,17 +15,15 @@ import {
   getVatProjection,
 } from '@/modules/agents/services/copilot-tools';
 import { getVisibleManualSections, searchManual } from '@/modules/manual/content';
+import { registerMcpWriteTools } from './write-tools';
 
 /**
  * Tools que expone el servidor MCP (`/api/mcp`) a un Claude/ChatGPT PERSONAL
  * conectado con un token propio — ver `services/tokens.service.ts`.
  *
- * Alcance deliberado, V1: solo lectura. Nada de aquí crea, edita ni borra
- * datos — "ayudar a navegar y dar consejos", no "hacer cambios en nombre de
- * la persona". El motor de propuesta/confirmación que ya existe para el
- * Asistente interno (`agent-actions/`) queda fuera de este conector por
- * ahora: escribir en la empresa desde una IA fuera del control de la
- * compañía es una decisión de mayor alcance, aparte.
+ * Este archivo es de solo lectura. Lo único que escribe vive en
+ * `write-tools.ts`: las altas de `agent-actions/`, y solo para una conexión
+ * OAuth autorizada para crear en una empresa que lo permite.
  *
  * Cada tool vuelve a resolver la sesión desde cero en cada llamada
  * (`resolveMcpSession`, nunca un valor cacheado) y vuelve a chequear el
@@ -51,18 +49,24 @@ function denied(permission: string) {
 }
 
 export function registerMcpTools(server: McpServer): void {
+  registerMcpWriteTools(server);
+
   server.registerTool(
     'whoami',
     {
       title: 'Quién soy',
       description: 'Identifica a la persona y la empresa conectadas, y qué otras consultas de datos puede usar según sus permisos.',
       inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
     },
     async (_args, ctx) => {
       const session = await requireSession(ctx as ToolContext);
       const available = availableDataTools(session.permissions);
       const lines = [
         `Persona: ${session.userName}, empresa: ${session.companyName}.`,
+        session.canWrite
+          ? 'Esta conexión puede CREAR registros (herramientas «create_…» / «mark_…»), según tus permisos.'
+          : 'Esta conexión es de solo lectura.',
         available.length > 0
           ? `Consultas de datos disponibles: ${available.map((name) => `${name} (${DATA_TOOLS[name].summary})`).join('; ')}.`
           : 'No tiene permisos para ninguna consulta de datos del negocio, solo el manual de ayuda.',
@@ -77,6 +81,7 @@ export function registerMcpTools(server: McpServer): void {
       title: 'Buscar en el manual de Aether',
       description: 'Busca cómo hacer algo en el ERP (ej. "cómo emito una factura", "cómo cierro remuneraciones"). Sin texto de búsqueda, devuelve el índice completo de secciones disponibles para esta empresa.',
       inputSchema: z.object({ query: z.string().trim().max(200).optional() }),
+      annotations: { readOnlyHint: true },
     },
     async ({ query }, ctx) => {
       const session = await requireSession(ctx as ToolContext);
@@ -107,6 +112,7 @@ export function registerMcpTools(server: McpServer): void {
         title: definition.declaration.name,
         description: definition.declaration.description ?? definition.summary,
         inputSchema: jsonSchemaToZodShape(name),
+        annotations: { readOnlyHint: true },
       },
       async (args: Record<string, unknown>, ctx: ToolContext) => {
         const session = await requireSession(ctx);

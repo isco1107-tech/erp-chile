@@ -9,12 +9,16 @@ import { parseChatResponse, parseConfirmResponse } from '@/lib/ai/chat-response'
 import { parseAssistantMarkdown, type AssistantInline } from '@/lib/ai/assistant-markdown';
 import { findHintForPath, hintTopicsForPath, type ManualHint } from '@/modules/manual/hints';
 import { MANUAL_ASSISTANT_OPEN_EVENT, type AssistantOpenDetail } from './assistant-events';
+import { ConnectedBar, EnginePicker, ProviderSetup, engineLabel, isAssistantEngine, type AssistantEngine, type PersonalAiStatus } from './AssistantEngines';
+import { getPersonalAiStatusAction } from '@/modules/personal-ai/actions/personal-ai.actions';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   /** Pantalla de lo que el asistente acaba de crear (botón "Ver"). Solo local: no viaja al servidor. */
   href?: string;
+  /** Quién contestó, cuando fue Claude o GPT. Solo local. */
+  via?: string;
 }
 
 interface PendingAction {
@@ -57,6 +61,19 @@ function saveMessages(userId: string, messages: ChatMessage[]): void {
   }
 }
 
+function engineKey(userId: string): string {
+  return `assistant-engine:v1:${userId}`;
+}
+
+function loadEngine(userId: string): AssistantEngine {
+  try {
+    const stored = window.localStorage.getItem(engineKey(userId));
+    return isAssistantEngine(stored) ? stored : 'aether';
+  } catch {
+    return 'aether';
+  }
+}
+
 interface ManualAssistantWidgetProps {
   /** Para guardar la conversación por usuario (no se mezcla si otra persona entra en la misma pestaña). */
   userId: string;
@@ -88,6 +105,8 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
   const [sending, setSending] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [engine, setEngine] = useState<AssistantEngine>('aether');
+  const [aiStatus, setAiStatus] = useState<PersonalAiStatus | null>(null);
   const pathname = usePathname();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,6 +114,7 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
 
   useEffect(() => {
     setMessages(loadMessages(userId));
+    setEngine(loadEngine(userId));
     loadedRef.current = true;
   }, [userId]);
 
@@ -112,10 +132,45 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
     [hint, pathname]
   );
 
+  const refreshAiStatus = useCallback(async () => {
+    try {
+      const result = await getPersonalAiStatusAction();
+      if (result.success) setAiStatus(result.data);
+    } catch {
+      // Sin estado, el servidor igual valida cada mensaje.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) void refreshAiStatus();
+  }, [open, refreshAiStatus]);
+
+  function chooseEngine(next: AssistantEngine) {
+    setEngine(next);
+    try {
+      window.localStorage.setItem(engineKey(userId), next);
+    } catch {
+      // La elección dura lo que dure la pestaña.
+    }
+  }
+
+  const connection = engine === 'aether' ? undefined : aiStatus?.connections.find((item) => item.provider === engine);
+  /** Eligió Claude o GPT y todavía no puede usarlo (sin clave, o la empresa no lo permite). */
+  const needsSetup = engine !== 'aether' && aiStatus !== null && !(aiStatus.allowed && connection);
+
+  // El formulario de conexión queda bajo la conversación: se lleva a la vista, con su aviso de datos.
+  useEffect(() => {
+    if (open && needsSetup) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [open, needsSetup, engine]);
+
   const sendMessage = useCallback(
     async (rawContent: string) => {
       const content = rawContent.trim();
       if (!content || sending) return;
+      if (needsSetup) {
+        setInput(content);
+        return;
+      }
 
       const nextMessages: ChatMessage[] = [...messages, { role: 'user' as const, content }].slice(-MAX_MESSAGES);
       setMessages(nextMessages);
@@ -129,6 +184,7 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
           body: JSON.stringify({
             messages: nextMessages.map(({ role, content: text }) => ({ role, content: text.slice(0, 2000) })),
             currentPath: pathname,
+            provider: engine === 'aether' ? undefined : engine,
           }),
         });
         const json = parseChatResponse(await res.json());
@@ -136,7 +192,7 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
           setMessages([...nextMessages, { role: 'assistant', content: `⚠️ ${json.error}` }]);
           return;
         }
-        setMessages([...nextMessages, { role: 'assistant', content: json.data.reply }]);
+        setMessages([...nextMessages, { role: 'assistant', content: json.data.reply, via: engine === 'aether' ? undefined : engineLabel(engine) }]);
         setPendingAction(json.data.pendingAction ?? null);
       } catch {
         setMessages([...nextMessages, { role: 'assistant', content: '⚠️ No se pudo conectar con el asistente. Revisa tu conexión e inténtalo de nuevo.' }]);
@@ -144,7 +200,7 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
         setSending(false);
       }
     },
-    [messages, pathname, sending]
+    [engine, messages, needsSetup, pathname, sending]
   );
 
   // Se mantiene una referencia a la última versión para el listener del evento.
@@ -244,8 +300,13 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
           </div>
         </div>
 
+        <div className="shrink-0 space-y-2 border-b border-border px-4 py-2.5">
+          <EnginePicker engine={engine} onChange={chooseEngine} disabled={sending} />
+          {connection && <ConnectedBar key={connection.provider} connection={connection} canUse={aiStatus?.allowed === true} onChanged={() => void refreshAiStatus()} />}
+        </div>
+
         <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
-          {messages.length === 0 && (
+          {messages.length === 0 && !needsSetup && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 Escríbeme con tus palabras lo que necesitas. Te explico paso a paso, te dejo el enlace a la pantalla correcta, te respondo cifras de tu
@@ -297,6 +358,7 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
                 message.role === 'user' ? 'ml-auto bg-primary whitespace-pre-wrap text-primary-foreground' : 'bg-muted text-foreground'
               )}
             >
+              {message.via && <p className="mb-1 text-[11px] font-medium text-muted-foreground">{message.via}</p>}
               {message.role === 'user' ? message.content : <AssistantMessage text={message.content} onNavigate={() => setOpen(false)} />}
               {message.href && (
                 <Link
@@ -309,6 +371,9 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
               )}
             </div>
           ))}
+          {needsSetup && aiStatus && (
+            <ProviderSetup key={engine} provider={engine} status={aiStatus} onConnected={() => void refreshAiStatus()} onNavigate={() => setOpen(false)} />
+          )}
           {sending && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="inline-flex gap-0.5" aria-hidden="true">
@@ -359,14 +424,14 @@ export default function ManualAssistantWidget({ userId, manualHints }: ManualAss
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Escribe tu pregunta o lo que necesitas hacer…"
-              disabled={sending}
+              disabled={sending || needsSetup}
               maxLength={2000}
               aria-label="Mensaje para el asistente"
               className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             />
             <button
               type="submit"
-              disabled={sending || !input.trim()}
+              disabled={sending || needsSetup || !input.trim()}
               aria-label="Enviar"
               className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50"
             >
