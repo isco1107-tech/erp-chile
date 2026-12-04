@@ -249,6 +249,13 @@ const EXTRA_SCREENS: (NavigationEntry & Gated)[] = [
     purpose: 'Ver el precio de cada plan y módulo de Aether, armar una selección y solicitar su contratación.',
   },
   {
+    label: 'Suscripción y pagos',
+    route: '/dashboard/settings/billing',
+    group: 'Configuración',
+    permission: 'settings:company',
+    purpose: 'Pagar el plan de Aether con tarjeta (Webpay Oneclick), cambiar la tarjeta, cancelar y ver el historial de cobros.',
+  },
+  {
     label: 'Folios del SII',
     route: '/dashboard/settings/folios',
     group: 'Configuración',

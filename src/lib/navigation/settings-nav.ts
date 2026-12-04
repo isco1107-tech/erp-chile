@@ -1,5 +1,6 @@
 import {
   Building2,
+  CreditCard,
   Eraser,
   FileCheck2,
   KeyRound,
@@ -82,6 +83,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         icon: PackagePlus,
         title: 'Planes y Módulos',
         description: 'Precios de cada módulo; arma tu selección y pide contratar más.',
+        permission: 'settings:company',
+      },
+      {
+        href: '/dashboard/settings/billing',
+        icon: CreditCard,
+        title: 'Suscripción y pagos',
+        description: 'Paga tu plan con tarjeta, cámbiala, cancela y revisa tus cobros.',
         permission: 'settings:company',
       },
     ],

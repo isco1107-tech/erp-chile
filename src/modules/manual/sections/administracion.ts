@@ -307,6 +307,19 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         ],
       },
       {
+        id: 'suscripcion-pagos',
+        title: 'Pagar tu plan con tarjeta',
+        permission: 'settings:company',
+        route: '/dashboard/settings/billing',
+        steps: [
+          'Ve a Configuración → Suscripción y pagos. Arriba ves el precio de tu plan (neto y con IVA) y, si aún no te suscribes, la casilla de términos.',
+          'Marca que aceptas los términos y pulsa "Inscribir tarjeta y suscribirme". Te lleva a la página de Transbank, donde escribes tu tarjeta: Aether nunca la ve. Transbank hace una validación de $50 que no se cobra.',
+          'Al volver, el estado muestra "Al día", la tarjeta (tipo y últimos 4 dígitos) y la fecha del próximo cobro. El cobro se repite cada mes el mismo día.',
+          'Si un cobro falla, el estado cambia a "Pago pendiente" y se reintenta solo. Pulsa "Cambiar tarjeta" para inscribir otra: se cobra lo adeudado de inmediato.',
+          'Para dejar de pagar, pulsa "Cancelar suscripción": sigues usando Aether hasta el último día del período ya pagado. Abajo, "Historial de cobros" muestra cada pago.',
+        ],
+      },
+      {
         id: 'auditoria',
         title: 'Revisar quién hizo qué (auditoría)',
         permission: 'audit:read',

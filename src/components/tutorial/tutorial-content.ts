@@ -898,6 +898,15 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Solicitar contratación', 'Envía la solicitud a Aether: un ejecutivo te contacta y activa los módulos. No se cobra nada antes.'),
     ],
   },
+  'settings-billing': {
+    title: 'Suscripción y pagos',
+    steps: [
+      header('Paga tu plan con tarjeta', 'Inscribes la tarjeta una vez en la página de Transbank y Aether cobra cada mes, sin que vuelvas a hacer nada.'),
+      note('Tu tarjeta está a salvo', 'La escribes en Transbank: Aether solo guarda el tipo y los últimos 4 dígitos.'),
+      note('Si un cobro falla', 'Se reintenta solo unos días. Pulsa "Cambiar tarjeta" para evitar que la cuenta se suspenda.'),
+      note('Cancelar', 'Sigues con acceso hasta el último día del período pagado; después no se te cobra más.'),
+    ],
+  },
   'settings-users': {
     title: 'Equipo & Colaboradores',
     steps: [

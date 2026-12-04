@@ -21,6 +21,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/settings/company', 'settings-company'],
   ['/dashboard/settings/modules', 'settings-modules'],
   ['/dashboard/settings/plans', 'settings-plans'],
+  ['/dashboard/settings/billing', 'settings-billing'],
   ['/dashboard/settings/users', 'settings-users'],
   ['/dashboard/settings/roles', 'roles'],
   ['/dashboard/settings/folios', 'dte'],
