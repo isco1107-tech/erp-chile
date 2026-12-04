@@ -59,7 +59,7 @@ export default function PaymentHistorySection({ kind, documentId, refreshKey }: 
                 <tr key={p.id} className="border-t border-border">
                   <td className="p-2">{new Date(p.paymentDate).toLocaleDateString('es-CL')}</td>
                   <td className="p-2 font-medium">
-                    {formatCurrency(p.amount)}
+                    {formatCurrency(p.amount, p.createdAt)}
                     {p.currency && p.foreignAmount ? (
                       <span className="block text-xs font-normal text-muted-foreground">
                         Pagado en {formatMoney(fromMinor(p.foreignAmount, p.currency), p.currency)}

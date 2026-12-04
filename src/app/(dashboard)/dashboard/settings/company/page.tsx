@@ -20,6 +20,7 @@ import { getHermesLinkAction } from '@/modules/hermes/actions/hermes-link.action
 import { getScaleLabelFormatAction } from '@/modules/pos/actions/scale-label.actions';
 import { getDefaultDomainAction } from '@/lib/actions/default-domain';
 import { can, getAuthContext } from '@/lib/auth/guards';
+import { companyHasMoneyData } from '@/modules/currency/services/country.service';
 
 export const metadata = { title: 'Perfil de Empresa' };
 
@@ -62,7 +63,7 @@ export default async function CompanySettingsPage() {
         <>
           <CompanyProfileForm company={result.data} settings={settingsResult.data} isChile={context.isChile} countryCode={context.countryCode} />
           <LanguageRegionForm locale={resolveLocale(null, settingsResult.data.locale)} timeZone={context.timeZone} countryCode={context.countryCode} />
-          <CountryCurrencyForm countryCode={context.countryCode} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
+          <CountryCurrencyForm countryCode={context.countryCode} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} hasMoneyData={await companyHasMoneyData(context.companyId)} />
           <IpAllowlistForm settings={settingsResult.data} />
           {integrationsResult?.success && <IntegrationsForm initial={integrationsResult.data} suggestedEmail={context.email} />}
           <N8nWebhookForm initialSecret={webhookSecretResult?.success ? webhookSecretResult.data : null} />

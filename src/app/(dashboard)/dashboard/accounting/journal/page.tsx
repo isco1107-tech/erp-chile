@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BookOpenText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
+import { MixedCurrencyNotice } from '@/components/currency/MixedCurrencyNotice';
 import { getBaseMoney } from '@/modules/currency/server-money';
 import { listJournalEntries } from '@/modules/accounting/services/books.service';
 import { parseAccountingPeriod } from '@/components/accounting/period';
@@ -48,6 +49,7 @@ export default async function JournalBookPage({
         actions={<PrintButton />}
       />
 
+      <MixedCurrencyNotice from={period.from} to={period.to} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PeriodFilter period={period} />
         <dl className="flex gap-6 text-sm tabular-nums">
@@ -120,14 +122,14 @@ export default async function JournalBookPage({
                         <span className="text-muted-foreground">{line.accountCode}</span> {line.accountName}
                       </td>
                       <td className="px-4 py-1.5 text-muted-foreground">{line.description ?? ''}</td>
-                      <td className="px-4 py-1.5 text-right tabular-nums">{line.debit ? formatCurrency(line.debit) : ''}</td>
-                      <td className="px-4 py-1.5 text-right tabular-nums">{line.credit ? formatCurrency(line.credit) : ''}</td>
+                      <td className="px-4 py-1.5 text-right tabular-nums">{line.debit ? formatCurrency(line.debit, entry.createdAt) : ''}</td>
+                      <td className="px-4 py-1.5 text-right tabular-nums">{line.credit ? formatCurrency(line.credit, entry.createdAt) : ''}</td>
                     </tr>
                   ))}
                   <tr className="text-xs text-muted-foreground">
                     <td colSpan={2} className="px-4 pt-1 pb-2.5 text-right">Totales del asiento</td>
-                    <td className="border-t border-border px-4 pt-1 pb-2.5 text-right font-medium tabular-nums text-foreground">{formatCurrency(entry.totalDebit)}</td>
-                    <td className="border-t border-border px-4 pt-1 pb-2.5 text-right font-medium tabular-nums text-foreground">{formatCurrency(entry.totalCredit)}</td>
+                    <td className="border-t border-border px-4 pt-1 pb-2.5 text-right font-medium tabular-nums text-foreground">{formatCurrency(entry.totalDebit, entry.createdAt)}</td>
+                    <td className="border-t border-border px-4 pt-1 pb-2.5 text-right font-medium tabular-nums text-foreground">{formatCurrency(entry.totalCredit, entry.createdAt)}</td>
                   </tr>
                 </tbody>
               );

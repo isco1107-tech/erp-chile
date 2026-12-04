@@ -172,7 +172,7 @@ export const PROTECTED_TABLES: readonly string[] = [
   'AuditLog', 'DataSubjectRequest', 'PrivacyIncident',
   // Estructura y configuración del negocio.
   'Warehouse', 'Account', 'AccountMapping', 'CostCenter', 'BankAccount', 'FolioSequence', 'InternalDocumentSequence', 'JournalEntrySequence',
-  'DteCaf', 'DteCertificate', 'CompanyExchangeRate', 'ShrinkageSettings', 'CustomerCareSettings', 'BillingSettings', 'DocumentTemplate',
+  'DteCaf', 'DteCertificate', 'CompanyExchangeRate', 'BaseCurrencyChange', 'ShrinkageSettings', 'CustomerCareSettings', 'BillingSettings', 'DocumentTemplate',
   'WorkflowRule', 'DelegationRule', 'Procedure', 'QualityTemplate', 'JobPosition', 'SalesCommissionRate', 'HermesLink', 'ProcessedWebhookEvent',
 ];
 

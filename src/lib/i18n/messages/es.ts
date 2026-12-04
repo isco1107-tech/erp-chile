@@ -91,7 +91,7 @@ export const es = {
   },
   country: {
     title: 'País y moneda base',
-    description: 'En Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones. En cualquier otro país la empresa trabaja en su propia moneda y con su propio impuesto, sin esos módulos. La moneda base se elige antes de registrar movimientos: después no se puede cambiar.',
+    description: 'En Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones. En cualquier otro país la empresa trabaja en su propia moneda y con su propio impuesto, sin esos módulos. Lo ideal es elegir la moneda base antes de registrar movimientos: si la cambias después, lo ya registrado queda en la moneda anterior y no se convierte.',
     country: 'País',
     baseCurrency: 'Moneda base',
     taxName: 'Nombre del impuesto a las ventas',
@@ -99,7 +99,7 @@ export const es = {
     taxRate: 'Tasa del impuesto (%)',
     taxRatePlaceholder: 'Ej.: 16',
     chileTaxNote: 'En Chile el impuesto es el IVA del SII (19%) y no se edita.',
-    currencyMismatch: 'Tu moneda base sigue siendo {currency}. Si tu empresa trabaja en la moneda de {country}, cámbiala ahora, antes de registrar movimientos.',
+    currencyMismatch: 'Tu moneda base sigue siendo {currency}. Si tu empresa trabaja en la moneda de {country}, cámbiala ahora; mientras antes lo hagas, menos historial queda en la moneda anterior.',
     saveButton: 'Guardar país y moneda',
     savedMessage: 'País y moneda guardados',
     leaveChileTitle: '¿Cambiar el país a {country}?',
@@ -107,6 +107,9 @@ export const es = {
     enterChileTitle: '¿Cambiar el país a Chile?',
     enterChileDescription: 'En Chile se activan el SII, las facturas electrónicas, el F29, el RCV, los honorarios y las remuneraciones, y el impuesto pasa a ser el IVA del 19%.',
     confirm: 'Cambiar país',
+    changeBaseTitle: '¿Cambiar la moneda base de {from} a {to}?',
+    changeBaseDescription: 'Tu empresa ya tiene documentos, pagos, asientos o productos con precio. Nada se convierte: lo registrado hasta hoy queda congelado en {from} y se seguirá mostrando en {from}; lo que registres desde ahora se guarda en {to}. Los totales que mezclen fechas de antes y después del cambio sumarían monedas distintas. Los precios del catálogo, los costos y las listas de precios no se convierten: revísalos y vuelve a escribirlos en {to}. Esto queda en la bitácora y no se puede deshacer.',
+    changeBaseConfirm: 'Cambiar la moneda base',
   },
   profileLanguage: {
     title: 'Idioma',

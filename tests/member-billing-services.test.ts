@@ -26,6 +26,8 @@ const p2002 = () => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P20
 // La moneda base de la empresa (sin configuración: pesos chilenos) se lee para formatear los montos de los mensajes y correos.
 beforeEach(() => {
   jest.spyOn(prisma.companySettings, 'findUnique').mockResolvedValue(null as never);
+  // Y sus cambios de moneda base (ninguno): el formateador de montos respeta las eras.
+  jest.spyOn(prisma.baseCurrencyChange, 'findMany').mockResolvedValue([] as never);
 });
 afterEach(() => jest.restoreAllMocks());
 

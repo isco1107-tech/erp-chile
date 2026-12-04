@@ -38,7 +38,9 @@ export default async function SalesDocumentDetailPage({
   const admiteCedible = tributario && !isBoleta(doc.dteType) && doc.dteType !== 'NOTA_CREDITO_61' && doc.dteType !== 'NOTA_DEBITO_56';
   const esCedible = admiteCedible && cedible === '1';
   const context = await getAuthContext();
-  const { formatCurrency } = await getBaseMoney();
+  const { formatCurrency: formatStored, currencyOf } = await getBaseMoney();
+  // Un documento creado antes de un cambio de moneda base se muestra congelado en la moneda de entonces.
+  const formatCurrency = (stored: number) => formatStored(stored, doc.createdAt);
   const canWrite = can(context, 'sales:write');
   const puedeAcreditar = canWrite && doc.status === 'ISSUED' && doc.folio !== null && CREDITABLE_DTE_TYPES.has(doc.dteType);
   // Estado ante el SII: solo para documentos timbrados con folio de un CAF
@@ -113,7 +115,7 @@ export default async function SalesDocumentDetailPage({
         </p>
       )}
 
-      <SalesDocumentPaper doc={doc} esCedible={esCedible} formatCurrency={formatCurrency} baseCurrency={context.baseCurrency} taxName={context.taxName} taxRateBps={context.taxRateBps} />
+      <SalesDocumentPaper doc={doc} esCedible={esCedible} formatCurrency={formatCurrency} baseCurrency={currencyOf(doc.createdAt)} taxName={context.taxName} taxRateBps={context.taxRateBps} />
 
       {doc.status === 'ISSUED' && (
         <div className="mx-auto max-w-[210mm] print:hidden">

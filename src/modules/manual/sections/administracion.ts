@@ -192,7 +192,7 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'Si cambias el país desde o hacia Chile, el sistema te pide confirmar con "Cambiar país": no se borra nada, los módulos chilenos solo se ocultan o vuelven a aparecer.',
           'Si eliges otro país y dejas la moneda base en CLP, la tarjeta te avisa: cámbiala antes de registrar movimientos.',
         ],
-        tip: 'La moneda base se elige antes de registrar movimientos: una vez que hay documentos, pagos, asientos o productos con precio, ya no se puede cambiar. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
+        tip: 'Lo ideal es elegir la moneda base antes de registrar movimientos. Si ya hay documentos, pagos, asientos o productos con precio, igual puedes cambiarla: el sistema te pide confirmar y lo ya registrado queda congelado en la moneda anterior (no se convierte) y se sigue mostrando en ella; los precios del catálogo y las listas hay que volver a escribirlos en la moneda nueva. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
       },
       {
         id: 'conectar-cuentas',

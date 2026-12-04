@@ -21,6 +21,8 @@ export interface JournalBookEntry {
   entryNumber: number;
   year: number;
   date: Date;
+  /** Cuándo se guardó el asiento: decide en qué moneda base quedó (ver `lib/currency/eras`). */
+  createdAt: Date;
   description: string;
   status: JournalEntryStatus;
   sourceType: JournalSourceType;
@@ -83,6 +85,7 @@ export async function listJournalEntries(
       entryNumber: entry.entryNumber,
       year: entry.year,
       date: entry.date,
+      createdAt: entry.createdAt,
       description: entry.description,
       status: entry.status,
       sourceType: entry.sourceType,

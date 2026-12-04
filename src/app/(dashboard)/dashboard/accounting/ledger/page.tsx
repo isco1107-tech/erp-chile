@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BookMarked } from 'lucide-react';
 import { checkPageAccess } from '@/lib/auth/guards';
 import { PageAccessNotice } from '@/components/shared/PageAccessNotice';
+import { MixedCurrencyNotice } from '@/components/currency/MixedCurrencyNotice';
 import { getBaseMoney } from '@/modules/currency/server-money';
 import { listPostableAccounts } from '@/modules/accounting/services/books.service';
 import { getLedger } from '@/modules/accounting/services/ledger.service';
@@ -15,9 +16,9 @@ import PrintButton from '@/components/PrintButton';
 export const metadata = { title: 'Libro Mayor' };
 
 /** Saldo con su naturaleza: "$1.250.000 D" (deudor) o "$80.000 A" (acreedor). */
-function balanceLabel(formatCurrency: (n: number) => string, net: number): string {
-  if (net === 0) return formatCurrency(0);
-  return `${formatCurrency(Math.abs(net))} ${net > 0 ? 'D' : 'A'}`;
+function balanceLabel(formatCurrency: (n: number, at?: Date) => string, net: number, at?: Date): string {
+  if (net === 0) return formatCurrency(0, at);
+  return `${formatCurrency(Math.abs(net), at)} ${net > 0 ? 'D' : 'A'}`;
 }
 
 export default async function LedgerPage({
@@ -51,6 +52,7 @@ export default async function LedgerPage({
         actions={selected ? <PrintButton /> : undefined}
       />
 
+      <MixedCurrencyNotice from={period.from} to={period.to} />
       <PeriodFilter period={period}>
         <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:flex-none">
           Cuenta
@@ -135,9 +137,9 @@ export default async function LedgerPage({
                         </Link>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right">{line.debit ? formatCurrency(line.debit) : ''}</td>
-                    <td className="px-4 py-2 text-right">{line.credit ? formatCurrency(line.credit) : ''}</td>
-                    <td className="px-4 py-2 text-right font-medium">{balanceLabel(formatCurrency, line.runningBalance)}</td>
+                    <td className="px-4 py-2 text-right">{line.debit ? formatCurrency(line.debit, line.createdAt) : ''}</td>
+                    <td className="px-4 py-2 text-right">{line.credit ? formatCurrency(line.credit, line.createdAt) : ''}</td>
+                    <td className="px-4 py-2 text-right font-medium">{balanceLabel(formatCurrency, line.runningBalance, line.createdAt)}</td>
                   </tr>
                 );
               })}

@@ -4077,6 +4077,22 @@ model DataErasureRequest {
   @@index([companyId, status])
 }
 
+/// Cada vez que la empresa cambió su moneda base CON datos ya guardados. Los
+/// montos no anotan su moneda: lo registrado ANTES de `changedAt` está en la
+/// unidad menor de `fromCurrency` y se muestra así (congelado, sin convertir).
+/// Se compara contra el `createdAt` del registro, no contra su fecha contable.
+model BaseCurrencyChange {
+  id              String   @id @default(cuid())
+  companyId       String
+  fromCurrency    String
+  toCurrency      String
+  changedAt       DateTime @default(now())
+  changedByUserId String?
+  changedByEmail  String?
+
+  @@index([companyId, changedAt])
+}
+
 /// Bitácora de acciones destructivas a nivel de plataforma (hoy: borrado
 /// permanente de un tenant). A propósito NO tiene relación FK hacia `Company`:
 /// todos los campos que identifican a la empresa son snapshots de texto plano

@@ -85,7 +85,7 @@ export const pt: Messages = {
   },
   country: {
     title: 'País e moeda base',
-    description: 'No Chile são ativados o SII (receita chilena), a nota fiscal eletrônica, o F29, o registro de compras e vendas, os recibos de honorários e a folha de pagamento. Em qualquer outro país a empresa trabalha na própria moeda e com o próprio imposto, sem esses módulos. A moeda base é escolhida antes de registrar movimentos: depois não pode ser alterada.',
+    description: 'No Chile são ativados o SII (receita chilena), a nota fiscal eletrônica, o F29, o registro de compras e vendas, os recibos de honorários e a folha de pagamento. Em qualquer outro país a empresa trabalha na própria moeda e com o próprio imposto, sem esses módulos. O ideal é escolher a moeda base antes de registrar movimentos: se você a alterar depois, o que já foi registrado fica na moeda anterior e não é convertido.',
     country: 'País',
     baseCurrency: 'Moeda base',
     taxName: 'Nome do imposto sobre vendas',
@@ -93,7 +93,7 @@ export const pt: Messages = {
     taxRate: 'Alíquota do imposto (%)',
     taxRatePlaceholder: 'Ex.: 16',
     chileTaxNote: 'No Chile o imposto é o IVA do SII (19%) e não pode ser editado.',
-    currencyMismatch: 'Sua moeda base continua sendo {currency}. Se sua empresa trabalha na moeda de {country}, altere-a agora, antes de registrar movimentos.',
+    currencyMismatch: 'Sua moeda base continua sendo {currency}. Se sua empresa trabalha na moeda de {country}, altere-a agora; quanto antes, menos histórico fica na moeda anterior.',
     saveButton: 'Salvar país e moeda',
     savedMessage: 'País e moeda salvos',
     leaveChileTitle: 'Mudar o país para {country}?',
@@ -101,6 +101,9 @@ export const pt: Messages = {
     enterChileTitle: 'Mudar o país para o Chile?',
     enterChileDescription: 'No Chile são ativados o SII, a nota fiscal eletrônica, o F29, o registro de compras e vendas, os recibos de honorários e a folha de pagamento, e o imposto passa a ser o IVA de 19%.',
     confirm: 'Mudar país',
+    changeBaseTitle: 'Mudar a moeda base de {from} para {to}?',
+    changeBaseDescription: 'Sua empresa já tem documentos, pagamentos, lançamentos ou produtos com preço. Nada é convertido: o que foi registrado até hoje fica congelado em {from} e continua sendo exibido em {from}; o que você registrar a partir de agora é salvo em {to}. Totais que misturem datas de antes e depois da mudança somariam moedas diferentes. Preços do catálogo, custos e listas de preços não são convertidos: revise-os e digite-os de novo em {to}. Isso fica no registro de auditoria e não pode ser desfeito.',
+    changeBaseConfirm: 'Mudar a moeda base',
   },
   profileLanguage: {
     title: 'Idioma',

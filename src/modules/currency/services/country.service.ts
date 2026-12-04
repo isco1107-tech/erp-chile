@@ -26,17 +26,38 @@ export async function companyHasMoneyData(companyId: string): Promise<boolean> {
   return sales + purchases + payments + journal + products + expenses > 0;
 }
 
-export class BaseCurrencyLockedError extends Error {
+export interface SaveCountryCurrencyOptions {
+  /** Quién cambia: queda en el historial de cambios de moneda base. */
+  userId?: string;
+  userEmail?: string;
+  /**
+   * Confirmó que el historial queda en la moneda anterior (congelado, sin
+   * convertir). Sin esto, cambiar la moneda base de una empresa con datos se rechaza.
+   */
+  acceptFrozenHistory?: boolean;
+}
+
+/** Cambiar la moneda base de una empresa con datos exige confirmar que el historial queda congelado. */
+export class BaseCurrencyConfirmationRequiredError extends Error {
   constructor() {
-    super('No se puede cambiar la moneda base: tu empresa ya tiene documentos, pagos, asientos o productos con precio guardados en la moneda actual. Se elige al partir, antes de registrar movimientos.');
+    super('Esta empresa ya tiene documentos, pagos, asientos o productos con precio. Si cambias la moneda base, lo ya registrado queda en la moneda anterior (no se convierte) y solo lo nuevo se guarda en la moneda nueva. Confirma el cambio para continuar.');
   }
 }
 
-/** Guarda país, moneda base e impuesto. En Chile el impuesto es el IVA del SII y no se edita. */
-export async function saveCountryCurrency(companyId: string, input: CountryCurrencyInput): Promise<void> {
+/**
+ * Guarda país, moneda base e impuesto. En Chile el impuesto es el IVA del SII y no se edita.
+ *
+ * Cambiar la moneda base con datos ya guardados es posible, pero NO convierte
+ * nada: lo registrado hasta ese momento queda congelado en la moneda anterior
+ * (`BaseCurrencyChange`) y se muestra así; lo nuevo se guarda en la nueva. El
+ * cambio y el registro del hito van en la misma transacción.
+ */
+export async function saveCountryCurrency(companyId: string, input: CountryCurrencyInput, options: SaveCountryCurrencyOptions = {}): Promise<{ frozenFrom: string | null }> {
   const settings = await prisma.companySettings.findUnique({ where: { companyId }, select: { baseCurrency: true } });
   const currentBase = settings?.baseCurrency ?? 'CLP';
-  if (input.baseCurrency !== currentBase && (await companyHasMoneyData(companyId))) throw new BaseCurrencyLockedError();
+  const changesBase = input.baseCurrency !== currentBase;
+  const hasData = changesBase && (await companyHasMoneyData(companyId));
+  if (hasData && !options.acceptFrozenHistory) throw new BaseCurrencyConfirmationRequiredError();
 
   const isChile = input.countryCode === CHILE;
   const data = {
@@ -45,5 +66,20 @@ export async function saveCountryCurrency(companyId: string, input: CountryCurre
     taxName: isChile ? 'IVA' : input.taxName,
     taxRateBps: isChile ? 1900 : Math.round(input.taxRatePercent * 100),
   };
-  await prisma.companySettings.upsert({ where: { companyId }, create: { companyId, ...data }, update: data });
+  await prisma.$transaction(async (tx) => {
+    if (hasData) {
+      // Solo se registra el hito si había datos que congelar; en una empresa vacía no hay historial.
+      await tx.baseCurrencyChange.create({
+        data: {
+          companyId,
+          fromCurrency: currentBase,
+          toCurrency: input.baseCurrency,
+          changedByUserId: options.userId ?? null,
+          changedByEmail: options.userEmail ?? null,
+        },
+      });
+    }
+    await tx.companySettings.upsert({ where: { companyId }, create: { companyId, ...data }, update: data });
+  });
+  return { frozenFrom: hasData ? currentBase : null };
 }
