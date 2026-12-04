@@ -219,6 +219,14 @@ const EXTRA_SCREENS: (NavigationEntry & Gated)[] = [
       'Cumplimiento de la Ley 21.719: formulario público de derechos de los titulares con su plazo, búsqueda y copia de los datos de una persona, registro de actividades de tratamiento e incidentes de seguridad.',
   },
   {
+    label: 'Borrar datos',
+    route: '/dashboard/settings/erase-data',
+    group: 'Configuración',
+    permission: 'company:request_erasure',
+    purpose:
+      'Pedir que se eliminen por completo ciertas categorías de datos de la empresa (financieros, clientes y proveedores, comprobantes, trabajadores, inventario…). Muestra lo que se borraría y lo que depende de ello; no borra nada por sí sola: la plataforma revisa y confirma cada solicitud antes de aplicarla.',
+  },
+  {
     label: 'Perfil de Empresa',
     route: '/dashboard/settings/company',
     group: 'Configuración',

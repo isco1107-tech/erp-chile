@@ -163,7 +163,7 @@ async function readBack(ref: string): Promise<{ bytes: number; sha256: string }>
 }
 
 /** Respaldo completo de la empresa al almacenamiento privado, comprobado leyéndolo de vuelta. Lanza si algo no cuadra. */
-async function takeBackup(company: { id: string; rut: string | null; businessName: string }, now: Date): Promise<BackupInfo> {
+export async function takeBackup(company: { id: string; rut: string | null; businessName: string }, now: Date): Promise<BackupInfo> {
   if (!privateStorageConfigured()) {
     throw new Error('No hay almacenamiento privado configurado (R2_PRIVATE_BUCKET_NAME y las R2_*): sin un respaldo guardado no se borra nada.');
   }

@@ -77,6 +77,9 @@ export const PERMISSIONS = {
   // dato del tenant en un archivo (incluidos RUT y contacto de candidatas) no
   // son el mismo nivel de riesgo. Mismo criterio que `candidates:sensitive`.
   'company:export': ['OWNER', 'ADMIN'],
+  // PEDIR el borrado de datos por categorías (ADR 0019). No borra nada: la solicitud queda esperando a que la
+  // Supersuite la apruebe. Se pide con la contraseña de quien la hace.
+  'company:request_erasure': ['OWNER', 'ADMIN'],
   // Una regla de automatización puede enviar correos a nombre de la empresa y
   // llamar webhooks externos con datos del negocio — mismo nivel de riesgo
   // que administrar el token saliente de n8n, así que mismo criterio de
@@ -331,6 +334,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'reports:read': 'Descargar reportes y libro Excel',
   'settings:company': 'Editar datos de la empresa',
   'company:export': 'Descargar el respaldo completo de la empresa',
+  'company:request_erasure': 'Pedir el borrado de datos de la empresa por categorías (lo aprueba la plataforma)',
   'automation:manage': 'Crear y administrar reglas de automatización (flujos de trabajo)',
   'settings:users': 'Gestionar equipo y roles',
   'audit:read': 'Ver bitácora de auditoría',
@@ -426,6 +430,7 @@ export const CORE_PERMISSION_GROUP = {
     'invoicearchive:write',
     'settings:company',
     'company:export',
+    'company:request_erasure',
     'automation:manage',
     'settings:users',
     'audit:read',
