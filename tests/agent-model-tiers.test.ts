@@ -1,7 +1,10 @@
 import {
   DEFAULT_AGENT_MODEL,
+  DEFAULT_ASSISTANT_FALLBACK_MODEL,
   DEFAULT_NVIDIA_REASONING_MODEL,
   resolveAgentModel,
+  resolveAssistantBackupTarget,
+  resolveAssistantModels,
   resolveNvidiaTarget,
 } from '@/modules/agents/services/model-tiers';
 
@@ -52,5 +55,27 @@ describe('resolveExtraLlmTarget', () => {
   it('queda inactivo si falta una variable o la URL no es https', () => {
     expect(resolveExtraLlmTarget({ ...base, EXTRA_LLM_MODEL: '' })).toBeNull();
     expect(resolveExtraLlmTarget({ ...base, EXTRA_LLM_BASE_URL: 'http://api.example.com/v1' })).toBeNull();
+  });
+});
+
+describe('Respaldo del Asistente', () => {
+  it('prueba el modelo del nivel y después el de respaldo', () => {
+    expect(resolveAssistantModels('reasoning', { GEMINI_MODEL_REASONING: 'principal' })).toEqual(['principal', DEFAULT_ASSISTANT_FALLBACK_MODEL]);
+    expect(resolveAssistantModels('reasoning', { GEMINI_MODEL_FALLBACK: 'otro' })).toEqual([DEFAULT_AGENT_MODEL, 'otro']);
+  });
+
+  it('no repite el modelo si el principal ya es el de respaldo', () => {
+    expect(resolveAssistantModels('reasoning', { GEMINI_MODEL_REASONING: DEFAULT_ASSISTANT_FALLBACK_MODEL })).toEqual([DEFAULT_ASSISTANT_FALLBACK_MODEL]);
+  });
+
+  it('el proveedor externo exige las tres variables y https', () => {
+    const env = { ASSISTANT_BACKUP_API_KEY: 'k', ASSISTANT_BACKUP_BASE_URL: 'https://ia.example/v1/', ASSISTANT_BACKUP_MODEL: 'm' };
+    expect(resolveAssistantBackupTarget(env)).toEqual({ apiKey: 'k', model: 'm', url: 'https://ia.example/v1/chat/completions' });
+    expect(resolveAssistantBackupTarget({ ...env, ASSISTANT_BACKUP_BASE_URL: 'http://ia.example/v1' })).toBeNull();
+    expect(resolveAssistantBackupTarget({ ...env, ASSISTANT_BACKUP_MODEL: '' })).toBeNull();
+  });
+
+  it('no reutiliza el proveedor del diseñador de sitios', () => {
+    expect(resolveAssistantBackupTarget({ EXTRA_LLM_API_KEY: 'k', EXTRA_LLM_BASE_URL: 'https://ia.example/v1', EXTRA_LLM_MODEL: 'm' })).toBeNull();
   });
 });

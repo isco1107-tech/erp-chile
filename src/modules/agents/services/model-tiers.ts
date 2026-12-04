@@ -35,6 +35,22 @@ export function resolveAgentModel(
 }
 
 /**
+ * Respaldo del Asistente: cada modelo de Gemini tiene su propia cuota gratuita,
+ * así que cuando el principal la agota se sigue con este (`GEMINI_MODEL_FALLBACK`).
+ */
+export const DEFAULT_ASSISTANT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+
+/** Modelos de Gemini que prueba el Asistente, en orden y sin repetir. */
+export function resolveAssistantModels(
+  tier: AgentModelTier,
+  env: Record<string, string | undefined> = process.env
+): string[] {
+  const primary = resolveAgentModel(tier, env);
+  const fallback = env.GEMINI_MODEL_FALLBACK?.trim() || DEFAULT_ASSISTANT_FALLBACK_MODEL;
+  return fallback === primary ? [primary] : [primary, fallback];
+}
+
+/**
  * Modelo del catálogo de NVIDIA (build.nvidia.com) para el nivel `reasoning`
  * cuando no se define `NVIDIA_MODEL_REASONING`. Los IDs del catálogo cambian:
  * confirmar el vigente con `GET https://integrate.api.nvidia.com/v1/models`.
@@ -62,11 +78,29 @@ export const DESIGNER_MAX_OUTPUT_TOKENS = 16_000;
 export function resolveExtraLlmTarget(
   env: Record<string, string | undefined> = process.env
 ): NvidiaTarget | null {
-  const apiKey = env.EXTRA_LLM_API_KEY?.trim();
-  const baseUrl = env.EXTRA_LLM_BASE_URL?.trim().replace(/\/+$/, '');
-  const model = env.EXTRA_LLM_MODEL?.trim();
+  const target = openAiTarget(env.EXTRA_LLM_API_KEY, env.EXTRA_LLM_BASE_URL, env.EXTRA_LLM_MODEL);
+  return target ? { ...target, maxTokens: DESIGNER_MAX_OUTPUT_TOKENS } : null;
+}
+
+/**
+ * Último respaldo del Asistente, de otra empresa que Google (cualquier API
+ * compatible con OpenAI). Tiene variables propias y no reutiliza `EXTRA_LLM_*`
+ * a propósito: el Asistente envía cifras de la empresa (consultas de datos) y
+ * eso solo puede ir a un proveedor elegido para ello.
+ */
+export function resolveAssistantBackupTarget(
+  env: Record<string, string | undefined> = process.env
+): NvidiaTarget | null {
+  return openAiTarget(env.ASSISTANT_BACKUP_API_KEY, env.ASSISTANT_BACKUP_BASE_URL, env.ASSISTANT_BACKUP_MODEL);
+}
+
+/** `null` si falta algún dato o la dirección no es `https://`. */
+function openAiTarget(rawKey?: string, rawBaseUrl?: string, rawModel?: string): NvidiaTarget | null {
+  const apiKey = rawKey?.trim();
+  const baseUrl = rawBaseUrl?.trim().replace(/\/+$/, '');
+  const model = rawModel?.trim();
   if (!apiKey || !baseUrl || !model || !baseUrl.startsWith('https://')) return null;
-  return { apiKey, model, url: `${baseUrl}/chat/completions`, maxTokens: DESIGNER_MAX_OUTPUT_TOKENS };
+  return { apiKey, model, url: `${baseUrl}/chat/completions` };
 }
 
 /**
