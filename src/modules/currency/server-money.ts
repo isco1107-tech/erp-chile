@@ -1,6 +1,7 @@
 import { getAuthContext } from '@/lib/auth/guards';
 import { getDisplayMoney } from './money';
 import { buildDisplayMoney } from '@/lib/currency/display';
+import { getCompanyEras } from './services/eras.service';
 
 /**
  * Para páginas del servidor: `formatCurrency` en la moneda base de la empresa
@@ -9,8 +10,9 @@ import { buildDisplayMoney } from '@/lib/currency/display';
  */
 export async function getBaseMoney() {
   const context = await getAuthContext();
-  const money = buildDisplayMoney(context.baseCurrency, context.baseCurrency, null);
-  return { base: money.base, formatCurrency: money.formatBase };
+  const eras = await getCompanyEras(context.companyId, context.baseCurrency);
+  const money = buildDisplayMoney(context.baseCurrency, context.baseCurrency, null, eras);
+  return { base: money.base, formatCurrency: money.formatBase, currencyOf: money.currencyOf, eras };
 }
 
 export { getDisplayMoney };

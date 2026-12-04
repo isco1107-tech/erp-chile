@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { CompanyFeatureFlags } from '@/lib/auth/modules';
 import { getDisplayMoney } from '@/modules/currency/money';
+import { getCompanyEras } from '@/modules/currency/services/eras.service';
 import { DisplayCurrencyProvider } from './DisplayCurrencyProvider';
 
 /**
@@ -22,9 +23,9 @@ export default async function DisplayCurrencyScope({
   taxRateBps: number;
   children: ReactNode;
 }) {
-  const money = await getDisplayMoney(companyId, features, baseCurrency);
+  const [money, eras] = await Promise.all([getDisplayMoney(companyId, features, baseCurrency), getCompanyEras(companyId, baseCurrency)]);
   return (
-    <DisplayCurrencyProvider base={money.base} currency={money.currency} ratePerUnit={money.ratePerUnit} taxName={taxName} taxRateBps={taxRateBps}>
+    <DisplayCurrencyProvider base={money.base} currency={money.currency} ratePerUnit={money.ratePerUnit} eras={eras} taxName={taxName} taxRateBps={taxRateBps}>
       {children}
     </DisplayCurrencyProvider>
   );

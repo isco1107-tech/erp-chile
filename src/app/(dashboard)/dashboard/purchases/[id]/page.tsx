@@ -26,12 +26,14 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function PurchaseDocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { formatCurrency } = await getBaseMoney();
+  const { formatCurrency: formatStored } = await getBaseMoney();
   const { id } = await params;
   const [result, context] = await Promise.all([getPurchaseDocumentAction(id), getAuthContext()]);
   if (!result.success) notFound();
 
   const doc = result.data;
+  // Un documento creado antes de un cambio de moneda base se muestra congelado en la moneda de entonces.
+  const formatCurrency = (stored: number) => formatStored(stored, doc.createdAt);
   const canOverrideMatch = can(context, 'purchases:override_match');
   const canEditDraft = doc.status === 'DRAFT' && can(context, 'purchases:write');
 
