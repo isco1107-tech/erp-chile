@@ -17,13 +17,14 @@ const baseRecord = {
   companyId: 'c1',
   userId: 'u1',
   revokedAt: null as Date | null,
-  user: { id: 'u1', name: 'Ana', isActive: true, role: 'ADMIN' as Role, customRole: null },
+  name: 'Claude personal',
+  user: { id: 'u1', name: 'Ana', email: 'ana@empresa.cl', companyId: 'c1', mustChangePassword: false, isActive: true, role: 'ADMIN' as Role, customRole: null },
   company: {
     id: 'c1',
     businessName: 'Empresa Ejemplo',
     status: 'ACTIVE' as const,
     features: {},
-    settings: { mcpConnectorEnabled: true },
+    settings: { mcpConnectorEnabled: true, mcpWriteEnabled: true },
   },
 };
 
@@ -67,7 +68,7 @@ describe('resolveMcpSession', () => {
   });
 
   it('empresa apagó el conector: null, sin tocar la fila del token', async () => {
-    mockFindUnique({ company: { ...baseRecord.company, settings: { mcpConnectorEnabled: false } } });
+    mockFindUnique({ company: { ...baseRecord.company, settings: { mcpConnectorEnabled: false, mcpWriteEnabled: true } } });
     expect(await resolveMcpSession('raw-token')).toBeNull();
   });
 
@@ -80,6 +81,63 @@ describe('resolveMcpSession', () => {
     mockFindUnique({ user: { ...baseRecord.user, role: 'OWNER' as const } });
     const session = await resolveMcpSession('raw-token');
     expect(session?.permissions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('resolveMcpSession: quién puede escribir y con qué rol', () => {
+  function mockGrant(overrides: Record<string, unknown> = {}) {
+    jest.spyOn(prisma.mcpOAuthGrant, 'findUnique').mockResolvedValue({
+      ...baseRecord, id: 'g1', canWrite: true, accessExpiresAt: new Date(Date.now() + 60_000), client: { name: 'Claude' }, ...overrides,
+    } as never);
+    jest.spyOn(prisma.mcpOAuthGrant, 'update').mockResolvedValue({} as never);
+  }
+
+  it('un token personal nunca puede crear, aunque la empresa lo permita', async () => {
+    mockFindUnique();
+    expect((await resolveMcpSession('raw-token'))?.canWrite).toBe(false);
+  });
+
+  it('una conexión OAuth autorizada para crear puede, con la empresa permitiéndolo', async () => {
+    mockGrant();
+    expect(await resolveMcpSession('aether_oat_x')).toMatchObject({ canWrite: true, appName: 'Claude', connectionId: 'g1' });
+  });
+
+  it('sin autorización de la persona o con la empresa apagándolo: solo lectura', async () => {
+    mockGrant({ canWrite: false });
+    expect((await resolveMcpSession('aether_oat_x'))?.canWrite).toBe(false);
+    mockGrant({ company: { ...baseRecord.company, settings: { mcpConnectorEnabled: true, mcpWriteEnabled: false } } });
+    expect((await resolveMcpSession('aether_oat_x'))?.canWrite).toBe(false);
+  });
+
+  it('acceso vencido o conexión desconectada: null', async () => {
+    mockGrant({ accessExpiresAt: new Date(Date.now() - 1) });
+    expect(await resolveMcpSession('aether_oat_x')).toBeNull();
+    mockGrant({ revokedAt: new Date() });
+    expect(await resolveMcpSession('aether_oat_x')).toBeNull();
+  });
+
+  it('contraseña por cambiar: null', async () => {
+    mockFindUnique({ user: { ...baseRecord.user, mustChangePassword: true } });
+    expect(await resolveMcpSession('raw-token')).toBeNull();
+  });
+
+  it('en una empresa que no es la propia vale el rol de la membresía, no el de origen', async () => {
+    const features = { hasMultiCompany: true };
+    mockFindUnique({ user: { ...baseRecord.user, companyId: 'hogar', role: 'OWNER' as Role }, company: { ...baseRecord.company, features } });
+    jest.spyOn(prisma.companyMembership, 'findUnique').mockResolvedValue({ role: 'VIEWER' as Role, customRole: { permissions: [] } } as never);
+    const asMember = await resolveMcpSession('raw-token');
+
+    jest.restoreAllMocks();
+    mockFindUnique({ user: { ...baseRecord.user, role: 'OWNER' as Role }, company: { ...baseRecord.company, features } });
+    const asOwner = await resolveMcpSession('raw-token');
+
+    expect(asMember!.permissions.length).toBeLessThan(asOwner!.permissions.length);
+  });
+
+  it('en una empresa ajena sin membresía: null', async () => {
+    mockFindUnique({ user: { ...baseRecord.user, companyId: 'hogar' }, company: { ...baseRecord.company, features: { hasMultiCompany: true } } });
+    jest.spyOn(prisma.companyMembership, 'findUnique').mockResolvedValue(null);
+    expect(await resolveMcpSession('raw-token')).toBeNull();
   });
 });
 

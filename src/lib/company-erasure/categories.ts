@@ -166,7 +166,7 @@ export const ERASURE_CATEGORIES: readonly ErasureCategory[] = [
  */
 export const PROTECTED_TABLES: readonly string[] = [
   // Identidad, acceso y plataforma.
-  'User', 'UserSession', 'McpPersonalToken', 'CompanyMembership', 'CompanyFeatures', 'CompanySettings', 'RetailSettings', 'CustomRole',
+  'User', 'UserSession', 'McpPersonalToken', 'McpOAuthGrant', 'AiProviderKey', 'CompanyMembership', 'CompanyFeatures', 'CompanySettings', 'RetailSettings', 'CustomRole',
   'Invitation', 'PushSubscription', 'PlatformAuditLog', 'CompanyErasureRequest', 'DataErasureRequest',
   // Constancias que la empresa debe conservar.
   'AuditLog', 'DataSubjectRequest', 'PrivacyIncident',

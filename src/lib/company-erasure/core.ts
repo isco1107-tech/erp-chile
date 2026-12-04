@@ -39,6 +39,8 @@ export const KEPT_TENANT_TABLES: readonly string[] = [
   'Invitation',
   'CompanyMembership',
   'McpPersonalToken',
+  'McpOAuthGrant',
+  'AiProviderKey',
   'PlatformAuditLog',
   'CompanyErasureRequest',
   // Las solicitudes de borrado por categorías (ADR 0019): su historial es de la empresa y sobrevive a un reinicio.
