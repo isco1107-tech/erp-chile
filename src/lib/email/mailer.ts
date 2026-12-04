@@ -151,7 +151,7 @@ export async function sendEmail(input: SendEmailInput): Promise<EmailResult> {
       const own = await getCompanyEmailConfig(input.companyId);
       if (own) {
         try {
-          return await sendViaBrevo(input, own.apiKey, own.sender);
+          return await sendViaBrevo({ ...input, replyTo: input.replyTo ?? own.sender.email }, own.apiKey, own.sender);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           captureException(error, { module: 'email', companyId: input.companyId, extra: { provider: 'brevo', source: 'empresa', to: input.to } });
@@ -159,8 +159,8 @@ export async function sendEmail(input: SendEmailInput): Promise<EmailResult> {
         }
       }
     } catch (error) {
-      // No se pudo leer la configuración: se sigue con la plataforma en vez de perder el correo.
       captureException(error, { module: 'email', companyId: input.companyId, extra: { reason: 'config-empresa' } });
+      return { status: 'failed', provider: 'brevo', error: 'No se pudo resolver el remitente de la empresa' };
     }
   }
 

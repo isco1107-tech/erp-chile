@@ -17,6 +17,7 @@ import { getCxPSummaryAction, listPayablesAction } from '@/modules/treasury/acti
 import type { CxPSummary, PayableRow } from '@/modules/treasury/services/treasury.service';
 import { PURCHASE_DOCUMENT_TYPE_LABELS } from '@/modules/purchases/schema';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import { MixedCurrencyNotice } from '@/components/currency/MixedCurrencyNotice';
 
 type RowState = 'PAID' | 'PARTIAL' | 'OVERDUE' | 'PENDING';
 
@@ -70,6 +71,7 @@ export default function CxPClient() {
 
   return (
     <div className="space-y-5">
+      <MixedCurrencyNotice />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <KpiCard label="Total por pagar" value={formatCurrency(summary?.totalPayable ?? 0)} icon={Landmark} tone="accent" />
         <KpiCard
@@ -156,9 +158,9 @@ export default function CxPClient() {
                       {doc.dueDate ? dateFormat.format(new Date(doc.dueDate)) : '—'}
                       {state === 'OVERDUE' && late > 0 && <div className="text-xs font-medium text-danger">{late} días de atraso</div>}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(doc.totalAmount)}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{formatCurrency(doc.paidAmount)}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatCurrency(doc.totalAmount - doc.paidAmount)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(doc.totalAmount, doc.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{formatCurrency(doc.paidAmount, doc.createdAt)}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatCurrency(doc.totalAmount - doc.paidAmount, doc.createdAt)}</td>
                     <td className="px-4 py-2.5">
                       <StatusBadge tone={ROW_STATE[state].tone}>{ROW_STATE[state].label}</StatusBadge>
                     </td>

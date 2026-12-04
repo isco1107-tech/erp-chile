@@ -11,6 +11,7 @@ jest.mock('@/modules/agents/services/copilot-tools', () => ({
 import { registerMcpTools } from '@/modules/mcp/tools';
 import { resolveMcpSession } from '@/modules/mcp/services/tokens.service';
 import * as copilotTools from '@/modules/agents/services/copilot-tools';
+import { AGENT_ACTIONS } from '@/modules/agent-actions/registry';
 
 /**
  * El conector MCP expone datos reales de la empresa a una IA externa — dos
@@ -51,6 +52,10 @@ describe('registerMcpTools — aislamiento y permisos', () => {
       companyName: 'Real',
       userId: 'u1',
       userName: 'Ana',
+      userEmail: 'ana@empresa.cl',
+      canWrite: false,
+      connectionId: 'tok-1',
+      appName: 'Claude',
       permissions: ['sales:read'] as never,
       features: {} as never,
     });
@@ -72,6 +77,10 @@ describe('registerMcpTools — aislamiento y permisos', () => {
       companyName: 'C1',
       userId: 'u1',
       userName: 'Ana',
+      userEmail: 'ana@empresa.cl',
+      canWrite: false,
+      connectionId: 'tok-1',
+      appName: 'Claude',
       permissions: [] as never,
       features: {} as never,
     });
@@ -94,6 +103,10 @@ describe('registerMcpTools — aislamiento y permisos', () => {
       companyName: 'C1',
       userId: 'u1',
       userName: 'Ana',
+      userEmail: 'ana@empresa.cl',
+      canWrite: false,
+      connectionId: 'tok-1',
+      appName: 'Claude',
       permissions: [] as never,
       features: {} as never,
     });
@@ -104,11 +117,12 @@ describe('registerMcpTools — aislamiento y permisos', () => {
     expect(result.content[0].text.length).toBeGreaterThan(0);
   });
 
-  it('registra exactamente las tools esperadas (whoami, search_manual y las 7 de datos)', () => {
+  it('registra exactamente las tools esperadas (whoami, search_manual, las 7 de datos y una por acción de creación)', () => {
     const server = fakeServer();
     registerMcpTools(server as never);
     expect([...server.handlers.keys()].sort()).toEqual(
       [
+        ...Object.keys(AGENT_ACTIONS).map((type) => type.toLowerCase()),
         'findProducts',
         'getContactBalance',
         'getLowStockProducts',

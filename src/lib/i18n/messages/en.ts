@@ -85,7 +85,7 @@ export const en: Messages = {
   },
   country: {
     title: 'Country and base currency',
-    description: 'In Chile, the SII (tax authority), e-invoicing, Form 29, the purchase and sales register, fee receipts and payroll are turned on. In any other country the company works in its own currency and with its own tax, without those modules. The base currency is chosen before recording transactions: it cannot be changed afterwards.',
+    description: 'In Chile, the SII (tax authority), e-invoicing, Form 29, the purchase and sales register, fee receipts and payroll are turned on. In any other country the company works in its own currency and with its own tax, without those modules. Ideally the base currency is chosen before recording transactions: if you change it later, what is already recorded stays in the previous currency and is not converted.',
     country: 'Country',
     baseCurrency: 'Base currency',
     taxName: 'Sales tax name',
@@ -93,7 +93,7 @@ export const en: Messages = {
     taxRate: 'Tax rate (%)',
     taxRatePlaceholder: 'E.g. 16',
     chileTaxNote: 'In Chile the tax is the SII VAT (19%) and cannot be edited.',
-    currencyMismatch: 'Your base currency is still {currency}. If your company works in the currency of {country}, change it now, before recording transactions.',
+    currencyMismatch: 'Your base currency is still {currency}. If your company works in the currency of {country}, change it now; the sooner you do, the less history stays in the previous currency.',
     saveButton: 'Save country and currency',
     savedMessage: 'Country and currency saved',
     leaveChileTitle: 'Change the country to {country}?',
@@ -101,6 +101,9 @@ export const en: Messages = {
     enterChileTitle: 'Change the country to Chile?',
     enterChileDescription: 'In Chile, the SII, e-invoicing, Form 29, the purchase and sales register, fee receipts and payroll are turned on, and the tax becomes the 19% VAT.',
     confirm: 'Change country',
+    changeBaseTitle: 'Change the base currency from {from} to {to}?',
+    changeBaseDescription: 'Your company already has documents, payments, journal entries or priced products. Nothing is converted: everything recorded so far stays frozen in {from} and keeps being shown in {from}; what you record from now on is saved in {to}. Totals that mix dates before and after the change would add up different currencies. Catalog prices, costs and price lists are not converted: review them and enter them again in {to}. This is logged and cannot be undone.',
+    changeBaseConfirm: 'Change base currency',
   },
   profileLanguage: {
     title: 'Language',

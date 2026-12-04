@@ -203,8 +203,6 @@ export const OPERACIONES_SECTIONS: ManualSection[] = [
     summary:
       'Para una academia de modelaje o similar: un calendario de clases con sus horas, la lista de asistencia de cada clase, el material de estudio que llega al correo de las alumnas, la ficha de cada alumna y el control de qué mensualidades están pagadas.',
     route: '/dashboard/academy',
-    // Sin captura todavía: se genera con scripts/capture-manual-screenshots.ts contra una base local.
-    screenshot: null,
     topics: [
       {
         id: 'academia-calendario',

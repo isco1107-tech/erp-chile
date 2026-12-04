@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Company } from '@prisma/client';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AddressAutocomplete } from '@/components/ui/AddressAutocomplete';
 import { useT } from '@/components/i18n/I18nProvider';
+import { useConfirm } from '@/components/ui/confirm-provider';
+import { countryName } from '@/lib/country';
 import type { PlaceDetails } from '@/lib/places/google-places';
 import { IdentityFields, identityFromStored, type IdentityFieldsValue } from '@/components/ui/IdentityFields';
 import { updateCompanyProfileAction, updateCompanySettingsAction } from '@/lib/actions/company';
@@ -36,7 +39,9 @@ async function uploadLogo(file: File, brandPalette: string[]): Promise<string> {
 
 export default function CompanyProfileForm({ company, settings, isChile, countryCode }: CompanyProfileFormProps) {
   const t = useT();
-  // El país es el de la empresa (tarjeta «País y moneda base»); aquí solo se elige el tipo y el número del identificador tributario.
+  const router = useRouter();
+  const confirm = useConfirm();
+  // El país de la empresa se cambia aquí mismo (solo el país: moneda base e impuesto se ajustan en «País y moneda base»).
   const [taxId, setTaxId] = useState<IdentityFieldsValue>(() =>
     identityFromStored('COMPANY', { country: settings.countryCode, type: company.taxIdType, number: company.rut })
   );
@@ -110,11 +115,22 @@ export default function CompanyProfileForm({ company, settings, isChile, country
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const toChile = taxId.country === 'CL';
+    if (taxId.country !== countryCode && (countryCode === 'CL') !== toChile) {
+      const ok = await confirm({
+        title: toChile ? t('country.enterChileTitle') : t('country.leaveChileTitle', { country: countryName(taxId.country) }),
+        description: toChile ? t('country.enterChileDescription') : t('country.leaveChileDescription'),
+        confirmLabel: t('country.confirm'),
+        destructive: false,
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     try {
       const result = await updateCompanyProfileAction({
         rut: taxId.number,
         taxIdType: taxId.type,
+        countryCode: taxId.country,
         email: email.trim() || undefined,
         businessName,
         giro: giro || undefined,
@@ -159,6 +175,7 @@ export default function CompanyProfileForm({ company, settings, isChile, country
       setSiiApiKeyCleared(false);
       setSiiApiSecretCleared(false);
       toast.success(result.message ?? 'Perfil actualizado');
+      router.refresh();
     } finally {
       setSaving(false);
     }
@@ -180,12 +197,11 @@ export default function CompanyProfileForm({ company, settings, isChile, country
             subject="COMPANY"
             idPrefix="company-tax"
             countryLabel="País de la empresa"
-            lockCountry
             value={taxId}
             onChange={setTaxId}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            El país se cambia en «País y moneda base». En Chile el identificador es el RUT del emisor.
+            Al cambiar el país, escribe el identificador tributario de ese país. La moneda base y el impuesto se ajustan en «País y moneda base». En Chile el identificador es el RUT del emisor.
           </p>
         </div>
         <div>

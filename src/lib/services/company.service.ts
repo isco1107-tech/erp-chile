@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import type { Company, CompanySettings } from '@prisma/client';
 import { defaultDocumentKind, validateIdentity } from '@/lib/identity/documents';
+import { CHILE, isCountryCode } from '@/lib/country';
 import { isValidIpAllowlistEntry } from '@/lib/auth/ip-allowlist';
 import { encryptSiiCredential } from '@/lib/sii/crypto';
 
@@ -9,6 +10,11 @@ export interface CompanyProfileInput {
   rut: string;
   /** Tipo del identificador (clave de `identity/documents`); sin valor, el principal del país. */
   taxIdType?: string;
+  /**
+   * País de la empresa (ISO alfa-2). Sin valor, no cambia. Cambiarlo NO toca la moneda base ni el
+   * impuesto (salvo al entrar a Chile, donde el impuesto es el IVA del SII); el identificador se valida con el país nuevo.
+   */
+  countryCode?: string;
   email?: string;
   businessName: string;
   giro?: string;
@@ -34,17 +40,20 @@ export async function getCompanyProfile(companyId: string): Promise<Company | nu
 export async function updateCompanyProfile(companyId: string, input: CompanyProfileInput): Promise<Company> {
   // El país sale de la configuración de la empresa, nunca del formulario.
   const settings = await prisma.companySettings.findUnique({ where: { companyId }, select: { countryCode: true } });
-  const country = settings?.countryCode ?? 'CL';
+  const currentCountry = settings?.countryCode ?? CHILE;
+  if (input.countryCode !== undefined && !isCountryCode(input.countryCode)) throw new Error('País no reconocido');
+  const country = input.countryCode ?? currentCountry;
+  const countryChanged = country !== currentCountry;
   // Una empresa creada sin identificador tributario puede seguir sin él; si lo escribe, se valida.
   const current = await prisma.company.findUnique({ where: { id: companyId }, select: { rut: true } });
   const blank = !input.rut.trim();
-  if (blank && country === 'CL' && current?.rut) throw new Error('El RUT de la empresa es obligatorio');
+  if (blank && country === CHILE && current?.rut) throw new Error('El RUT de la empresa es obligatorio');
   const taxIdType = input.taxIdType ?? defaultDocumentKind(country, 'COMPANY').type;
   const taxId = blank ? null : validateIdentity(country, 'COMPANY', taxIdType, input.rut);
   if (taxId && !taxId.ok) throw new Error(taxId.error);
   const hasPoint = input.latitude != null && input.longitude != null;
 
-  return prisma.company.update({
+  const updateCompany = prisma.company.update({
     where: { id: companyId },
     data: {
       rut: taxId?.ok ? taxId.formatted : null,
@@ -66,6 +75,16 @@ export async function updateCompanyProfile(companyId: string, input: CompanyProf
       actividadEconomicaCodigo: input.actividadEconomicaCodigo,
     },
   });
+  if (!countryChanged) return updateCompany;
+
+  // País y perfil en un solo paso: si el identificador no valida, el país tampoco cambia.
+  // Solo el país: la moneda base y la tasa de la empresa no se tocan (en Chile el impuesto es el IVA del 19%).
+  const countryData = country === CHILE ? { countryCode: country, taxName: 'IVA', taxRateBps: 1900 } : { countryCode: country };
+  const [company] = await prisma.$transaction([
+    updateCompany,
+    prisma.companySettings.upsert({ where: { companyId }, create: { companyId, ...countryData }, update: countryData }),
+  ]);
+  return company;
 }
 
 export interface CompanySettingsInput {
@@ -91,14 +110,14 @@ export interface CompanySettingsInput {
  */
 export type CompanySettingsView = Omit<
   CompanySettings,
-  'siiApiKey' | 'siiApiSecret' | 'khipuApiCredential' | 'brevoApiCredential' | 'zapsignApiCredential'
+  'siiApiKey' | 'siiApiSecret' | 'khipuApiCredential' | 'brevoApiCredential' | 'zapsignApiCredential' | 'companySenderChallengeCredential'
 > & {
   siiApiKeySet: boolean;
   siiApiSecretSet: boolean;
 };
 
 function toCompanySettingsView(settings: CompanySettings): CompanySettingsView {
-  const { siiApiKey, siiApiSecret, khipuApiCredential, brevoApiCredential, zapsignApiCredential, ...rest } = settings;
+  const { siiApiKey, siiApiSecret, khipuApiCredential, brevoApiCredential, zapsignApiCredential, companySenderChallengeCredential, ...rest } = settings;
   return { ...rest, siiApiKeySet: Boolean(siiApiKey), siiApiSecretSet: Boolean(siiApiSecret) };
 }
 
@@ -131,7 +150,7 @@ export interface IpAllowlistInput {
   entries: string[];
 }
 
-export async function updateIpAllowlist(companyId: string, input: IpAllowlistInput): Promise<CompanySettings> {
+export async function updateIpAllowlist(companyId: string, input: IpAllowlistInput): Promise<CompanySettingsView> {
   const entries = [...new Set(input.entries.map((e) => e.trim()).filter(Boolean))];
   for (const entry of entries) {
     if (!isValidIpAllowlistEntry(entry)) throw new Error(`"${entry}" no es una IP ni un rango CIDR válido`);
@@ -142,9 +161,10 @@ export async function updateIpAllowlist(companyId: string, input: IpAllowlistInp
     throw new Error('Agrega al menos una IP o rango antes de activar la restricción');
   }
 
-  return prisma.companySettings.upsert({
+  const settings = await prisma.companySettings.upsert({
     where: { companyId },
     update: { ipAllowlistEnabled: input.enabled, ipAllowlist: entries },
     create: { companyId, ipAllowlistEnabled: input.enabled, ipAllowlist: entries },
   });
+  return toCompanySettingsView(settings);
 }

@@ -33,6 +33,10 @@ export const BACKUP_FORMAT_VERSION = 1;
 const EXCLUDED_MODELS = new Set([
   // Sesiones vivas: sin valor histórico y contienen material de sesión.
   'UserSession',
+  // Permisos OAuth del conector de IA: solo hashes de credenciales vivas.
+  'McpOAuthGrant',
+  // Claves de API personales de Claude/GPT (cifradas): son de la persona, no datos del negocio.
+  'AiProviderKey',
   // Códigos de respaldo de 2FA: son credenciales.
   'TotpBackupCode',
   // Deduplicación interna de webhooks: ruido de infraestructura.

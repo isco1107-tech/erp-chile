@@ -351,6 +351,30 @@ export function alertaDeSolicitud(solicitud: {
   return { severidad: 'media', mensaje: mensaje.length > 500 ? `${mensaje.slice(0, 497)}...` : mensaje, clave: CLAVE_SOLICITUD_MODULOS };
 }
 
+/** Clave de la solicitud de borrado de datos abierta de una empresa: una por empresa, la última reemplaza a la anterior. */
+export const CLAVE_SOLICITUD_BORRADO = 'solicitud-borrado';
+
+/**
+ * Un administrador de la empresa pidió borrar datos por categorías → alerta accionable en la Supersuite
+ * (ADR 0019). Solo viaja el id de la solicitud, qué categorías y cuántas filas: ni el nombre ni el correo de
+ * quien la pidió ni su motivo (eso lo trae la orden `datos.borrar.revisar` cuando alguien la revisa), y jamás
+ * un dato del negocio. `datos.tipo` le dice al panel que muestre la ficha de confirmación.
+ */
+export function alertaDeBorrado(solicitud: { id: string; categorias: string[]; etiquetas: string[]; filas: number }): {
+  severidad: 'alta';
+  mensaje: string;
+  clave: string;
+  datos: Record<string, unknown>;
+} {
+  const mensaje = `Solicita borrar datos de la empresa: ${solicitud.etiquetas.join(', ')} (${solicitud.filas.toLocaleString('es-CL')} filas). No se borra nada hasta que lo revises y lo confirmes aquí.`;
+  return {
+    severidad: 'alta',
+    mensaje: mensaje.length > 500 ? `${mensaje.slice(0, 497)}...` : mensaje,
+    clave: CLAVE_SOLICITUD_BORRADO,
+    datos: { tipo: 'borrado-datos', solicitudId: solicitud.id, categorias: solicitud.categorias, filas: solicitud.filas },
+  };
+}
+
 /** Ficha de una empresa tal como la lee la Supersuite (armada igual al sincronizar y desde los scripts). */
 export function fichaDeEmpresa(empresa: {
   businessName: string;

@@ -50,6 +50,29 @@ const ECOSYSTEM_ZONES = [
   .map((zone) => ({ ...zone, origin: zone.origin.replace(/\/+$/, '') }))
   .filter((zone) => /^https?:\/\//.test(zone.origin));
 
+/**
+ * CSP global de la app. Se arma con una función porque las rutas que sirven un PDF
+ * para verlo en el navegador (comprobantes de pago) necesitan `object-src 'self'`:
+ * el visor de PDF de Chrome/Edge se monta como un plugin embebido y con
+ * `object-src 'none'` la pestaña queda en blanco. Todo lo demás es idéntico.
+ */
+function appCsp(objectSrc) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"} https://challenges.cloudflare.com`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
+    "font-src 'self'",
+    "connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com/maps https://open.spotify.com https://w.soundcloud.com https://calendly.com https://docs.google.com/forms/ https://calendar.google.com/calendar/",
+    `object-src ${objectSrc}`,
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
 // Vercel's Linux runtime uses glibc. Sharp's broad optional-dependency trace
 // also includes musl and WASM binaries that this runtime never loads. Detect
 // glibc rather than excluding binaries for developers running another platform.
@@ -152,23 +175,7 @@ const nextConfig = {
           // `object-src 'none'` bloquea plugins (Flash/PDF embebido como
           // vector de XSS) y `upgrade-insecure-requests` sube a HTTPS cualquier
           // recurso http:// que se haya colado.
-          {
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"} https://challenges.cloudflare.com`,
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
-              "font-src 'self'",
-              "connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com",
-              "frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com/maps https://open.spotify.com https://w.soundcloud.com https://calendly.com https://docs.google.com/forms/ https://calendar.google.com/calendar/",
-              "object-src 'none'",
-              "frame-ancestors 'self'",
-              "base-uri 'self'",
-              "form-action 'self'",
-              'upgrade-insecure-requests',
-            ].join('; '),
-          },
+          { key: 'Content-Security-Policy', value: appCsp("'none'") },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Sin geolocalización/cámara/micrófono en ninguna pantalla del ERP.
@@ -180,6 +187,21 @@ const nextConfig = {
           // navegador la ignora, así que no hace falta condicionarla a NODE_ENV.
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
         ],
+      },
+      {
+        // Comprobantes de pago en PDF (se abren en la pestaña del navegador): misma política
+        // que la global salvo `object-src 'self'`, sin el cual el visor de PDF no se muestra.
+        // Van DESPUÉS de la global a propósito (con la misma clave gana la última).
+        source: '/api/member-billing/payments/:id/receipt',
+        headers: [{ key: 'Content-Security-Policy', value: appCsp("'self'") }],
+      },
+      {
+        source: '/api/payment-plans/online-payments/:orderId/receipt',
+        headers: [{ key: 'Content-Security-Policy', value: appCsp("'self'") }],
+      },
+      {
+        source: '/api/public/installments/orders/:accessToken/receipt',
+        headers: [{ key: 'Content-Security-Policy', value: appCsp("'self'") }],
       },
       {
         // App del bodeguero: es la única parte del producto que usa la cámara

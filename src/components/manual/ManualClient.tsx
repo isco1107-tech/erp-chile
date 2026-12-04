@@ -35,6 +35,8 @@ interface ManualClientProps {
   companyName: string;
   userName: string;
   roleLabel: string;
+  /** Nombres de los módulos que la empresa tiene activos (solo de esos habla el manual). */
+  activeModules: string[];
 }
 
 function chaptersOf(sections: readonly ManualClientSection[]): { chapter: ManualChapter; sections: ManualClientSection[] }[] {
@@ -56,7 +58,7 @@ function isNavigableRoute(route: string): boolean {
  * imprimir: versión expandida completa. Para llevárselo: descarga en Word
  * (`/api/manual/docx`) con el mismo contenido y las capturas.
  */
-export default function ManualClient({ sections, scope, companyName, userName, roleLabel }: ManualClientProps) {
+export default function ManualClient({ sections, scope, companyName, userName, roleLabel, activeModules }: ManualClientProps) {
   const [query, setQuery] = useState('');
   const [indexOpen, setIndexOpen] = useState(false);
   const [openTopic, setOpenTopic] = useState<string | null>(null);
@@ -148,6 +150,26 @@ export default function ManualClient({ sections, scope, companyName, userName, r
           />
         </div>
       </div>
+
+      {/* Qué módulos cubre este manual */}
+      {!searching && activeModules.length > 0 && (
+        <details className="group rounded-xl border border-border bg-card px-4 py-3 shadow-card print:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-foreground">
+            <span>
+              Este manual cubre los {activeModules.length} módulos activos de tu empresa
+              <span className="ml-1 font-normal text-muted-foreground">— lo que no está contratado no aparece.</span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Módulos activos">
+            {activeModules.map((label) => (
+              <li key={label} className="rounded-full bg-muted px-2.5 py-1 text-xs text-foreground">
+                {label}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {/* Empieza aquí */}
       {!searching && (
@@ -339,14 +361,16 @@ function SectionCard({ section, searching, openTopic }: { section: ManualClientS
       </div>
 
       {section.screenshotUrl && !imageFailed && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={section.screenshotUrl}
-          alt={`Captura de pantalla: ${section.title}`}
-          className="w-full border-y border-border bg-muted object-cover object-top"
-          loading="lazy"
-          onError={() => setImageFailed(true)}
-        />
+        <a href={section.screenshotUrl} target="_blank" rel="noopener noreferrer" title="Abrir la captura a tamaño completo" className="block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={section.screenshotUrl}
+            alt={`Captura de pantalla: ${section.title}`}
+            className="w-full border-y border-border bg-muted object-cover object-top"
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+          />
+        </a>
       )}
 
       <div className="divide-y divide-border">

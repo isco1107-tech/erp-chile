@@ -27,7 +27,9 @@ function nextPath(json: { data?: { redirectTo?: unknown } }, callbackUrl: string
   const server = typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') ? target : '/dashboard';
   // La app del bodeguero (`/bodega`) vuelve a sí misma tras iniciar sesión. Solo esa ruta, y solo si
   // el servidor no mandó a otro lado (selector de empresa, cambio de contraseña).
-  return server === '/dashboard' && (callbackUrl === '/bodega' || callbackUrl === '/pos' || callbackUrl === '/control') ? callbackUrl : server;
+  // La pantalla de permiso del conector de IA (`/oauth/consent?…`) también vuelve a sí misma.
+  const returns = callbackUrl === '/bodega' || callbackUrl === '/pos' || callbackUrl === '/control' || callbackUrl?.startsWith('/oauth/consent?');
+  return server === '/dashboard' && callbackUrl && returns ? callbackUrl : server;
 }
 
 /**

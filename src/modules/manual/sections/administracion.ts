@@ -192,7 +192,7 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'Si cambias el país desde o hacia Chile, el sistema te pide confirmar con "Cambiar país": no se borra nada, los módulos chilenos solo se ocultan o vuelven a aparecer.',
           'Si eliges otro país y dejas la moneda base en CLP, la tarjeta te avisa: cámbiala antes de registrar movimientos.',
         ],
-        tip: 'La moneda base se elige antes de registrar movimientos: una vez que hay documentos, pagos, asientos o productos con precio, ya no se puede cambiar. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
+        tip: 'Lo ideal es elegir la moneda base antes de registrar movimientos. Si ya hay documentos, pagos, asientos o productos con precio, igual puedes cambiarla: el sistema te pide confirmar y lo ya registrado queda congelado en la moneda anterior (no se convierte) y se sigue mostrando en ella; los precios del catálogo y las listas hay que volver a escribirlos en la moneda nueva. Todos los montos se guardan en la unidad menor de esa moneda (centavos en dólares y euros).',
       },
       {
         id: 'conectar-cuentas',
@@ -201,7 +201,8 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
         route: '/dashboard/settings/company',
         steps: [
           'Ve a Configuración → Perfil de Empresa y baja hasta "Integraciones". Sin conectar nada, tu empresa usa las cuentas de la plataforma.',
-          'Correo (Brevo): pega la API key, escribe el nombre y el correo del remitente (debe estar verificado en Brevo) y haz clic en "Conectar Brevo". Después puedes usar "Enviarme un correo de prueba".',
+          'Para los correos de la empresa escribe el correo y pulsa "Guardar remitente". Si se solicita, ingresa el código recibido en ese buzón y pulsa "Confirmar código".',
+          'En "Opciones avanzadas de correo", para conectar tu propia cuenta de Brevo, pega la API key, escribe el nombre y el correo del remitente (debe estar verificado en Brevo) y haz clic en "Conectar Brevo". Después puedes usar "Enviarme un correo de prueba".',
           'Firma de contratos (ZapSign): pega el token de tu cuenta, deja el modo de prueba apagado si tu token es de producción y haz clic en "Conectar ZapSign".',
           'Cobro en línea (Khipu): pega la API key de tu cuenta de cobro y haz clic en "Guardar".',
           'Para volver a las cuentas de la plataforma usa "Desconectar" en cada una. La sección "Dominio propio" te lleva a donde se configura el dominio de cada certamen o sitio web.',
@@ -221,6 +222,20 @@ export const ADMINISTRACION_SECTIONS: ManualSection[] = [
           'En "Registro de actividades" revisa y descarga qué datos trata tu empresa, y en "Incidentes de seguridad" deja constancia de cualquier filtración o acceso no autorizado y de a quién avisaste.',
         ],
         tip: 'Eliminar o corregir datos se hace desde la ficha de cada registro (el buscador te lleva a ella). Los documentos tributarios, contables y laborales no se pueden eliminar mientras dure el plazo legal de conservación. Valida los plazos y textos con tu asesoría legal.',
+      },
+      {
+        id: 'borrar-datos',
+        title: 'Pedir que se borren ciertos datos de tu empresa',
+        permission: 'company:request_erasure',
+        route: '/dashboard/settings/erase-data',
+        steps: [
+          'Ve a Configuración → Borrar datos. Marca las categorías que quieres eliminar por completo (por ejemplo "Financiero: contabilidad y tesorería" o "Clientes y proveedores").',
+          'Abajo aparece "Esto es lo que se borraría": cuántos registros hay en cada categoría y, con la etiqueta "También se borra", lo que depende de lo que elegiste y no puede quedar sin ello (borrar clientes borra también sus documentos y pagos).',
+          'Si lo que vas a borrar incluye datos que no parecen de prueba (documentos ya enviados al SII, cuotas pagadas en línea, pedidos de la tienda pagados), te lo avisa en amarillo. Los folios del SII que ya usaste no se recuperan.',
+          'Escribe el motivo (opcional), tu contraseña y haz clic en "Enviar solicitud de borrado". Confirma en la ventana que aparece.',
+          'No se borra nada al enviarla: la plataforma revisa la solicitud, puede contactarte para confirmar que fuiste tú y recién entonces la aplica. Antes de borrar se guarda un respaldo completo. En "Tus solicitudes" ves su estado y, mientras espera, puedes usar "Retirar".',
+        ],
+        tip: 'Tu empresa, tus usuarios, roles, módulos y configuración se conservan siempre, igual que la bitácora de auditoría. El borrado no se puede deshacer: si dudas, descarga antes el respaldo desde Perfil de Empresa. Solo Dueños y Administradores pueden pedirlo.',
       },
       {
         id: 'invitar-usuario',

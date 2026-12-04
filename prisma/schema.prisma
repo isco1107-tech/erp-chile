@@ -314,6 +314,8 @@ model Company {
   expenseReports            ExpenseReport[]
   expenseItems              ExpenseItem[]
   mcpPersonalTokens         McpPersonalToken[]
+  mcpOAuthGrants McpOAuthGrant[]
+  aiProviderKeys AiProviderKey[]
 
   // El panel de plataforma agrupa por estado y por plan en cada carga.
   @@index([status])
@@ -443,6 +445,8 @@ model User {
   /// y revoca los suyos, sin permiso especial más allá de que la empresa haya
   /// activado el conector.
   mcpPersonalTokens                McpPersonalToken[]
+  mcpOAuthGrants McpOAuthGrant[]
+  aiProviderKeys AiProviderKey[]
   /// Movimientos de inventario que hizo esta persona (operario de bodega).
   inventoryMovements               InventoryMovement[]
 
@@ -520,6 +524,66 @@ model McpPersonalToken {
   revokedAt  DateTime?
 
   @@index([companyId, userId])
+}
+
+/// Aplicación (Claude, ChatGPT…) registrada sola contra el servidor OAuth del conector (RFC 7591).
+/// Es un cliente público: no guarda secretos. No tiene empresa: la empresa entra en el permiso.
+model McpOAuthClient {
+  id           String          @id @default(cuid())
+  name         String
+  redirectUris String[]
+  createdAt    DateTime        @default(now())
+  grants       McpOAuthGrant[]
+}
+
+/// Permiso que una persona le dio a una aplicación para entrar a UNA empresa. Nace con un código de
+/// autorización de un solo uso y se convierte en un par acceso/renovación que rota. Solo hashes.
+model McpOAuthGrant {
+  id                       String         @id @default(cuid())
+  companyId                String
+  company                  Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId                   String
+  user                     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId                 String
+  client                   McpOAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// La persona autorizó crear registros. Vale solo si además la empresa tiene `mcpWriteEnabled`.
+  canWrite                 Boolean        @default(false)
+  redirectUri              String
+  codeChallenge            String
+  codeHash                 String?        @unique
+  codeExpiresAt            DateTime?
+  accessTokenHash          String?        @unique
+  accessExpiresAt          DateTime?
+  refreshTokenHash         String?        @unique
+  /// El token de renovación anterior: si alguien lo vuelve a presentar, fue copiado y se corta todo.
+  previousRefreshTokenHash String?        @unique
+  refreshExpiresAt         DateTime?
+  lastUsedAt               DateTime?
+  createdAt                DateTime       @default(now())
+  revokedAt                DateTime?
+
+  @@index([companyId, userId])
+  @@index([clientId])
+}
+
+/// Clave de API de Claude o GPT que una persona conecta para usarla DENTRO de Aether (panel del
+/// Asistente). Es suya y de una empresa; se guarda cifrada y no se vuelve a mostrar.
+model AiProviderKey {
+  id            String   @id @default(cuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// `claude` | `openai`
+  provider      String
+  apiCredential String
+  /// Últimos 4 caracteres, para que la persona reconozca cuál conectó.
+  keyHint       String
+  model         String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([companyId, userId, provider])
 }
 
 /// Token de recuperación de contraseña.
@@ -835,6 +899,10 @@ model CompanySettings {
   /// desde direcciones verificadas, así que se comprueba al guardar.
   emailFromName                 String?
   emailFromAddress              String?
+  /// Remitente de la empresa confirmado por esta empresa.
+  companySenderEmail      String?
+  /// Solicitud pendiente cifrada. Se consume al confirmar el buzón.
+  companySenderChallengeCredential String?
   /// Token de la API de ZapSign de ESTA empresa (contratos de candidatas),
   /// cifrado igual que la de Brevo. `null` = cuenta de la plataforma.
   zapsignApiCredential          String?
@@ -846,6 +914,9 @@ model CompanySettings {
   /// conectar una IA personal saca datos de la empresa hacia la cuenta de
   /// Anthropic/OpenAI de esa persona, fuera del control de la empresa.
   mcpConnectorEnabled           Boolean         @default(false)
+  /// Segundo interruptor, aparte y apagado por defecto: permite que una IA conectada por OAuth CREE
+  /// registros (solo las acciones de `agent-actions/`). Los tokens personales nunca escriben.
+  mcpWriteEnabled               Boolean         @default(false)
   /// Formato de las etiquetas de balanza que lee el POS: largo del PLU y, por
   /// prefijo (20–29), si el valor es peso en gramos o precio en pesos. JSON
   /// validado con `scaleLabelFormatSchema` al guardar y al leer; `null` = el POS
@@ -4031,6 +4102,62 @@ model CompanyErasureRequest {
 
   @@index([companyId, kind, status])
   @@index([codeHash])
+}
+
+/// Solicitud de borrado de datos POR CATEGORÍAS (ADR 0019). La crea un Dueño o Administrador de la empresa desde
+/// Aether, pero NO borra nada: queda esperando a que la Supersuite la revise y la apruebe (orden
+/// `datos.borrar.aprobar`) o la rechace. Como `CompanyErasureRequest`, no tiene llave foránea a `Company`
+/// (se cruza a mano por `companyId`) y guarda una foto de la empresa y de quien la pidió.
+model DataErasureRequest {
+  id                String    @id @default(cuid())
+  companyId         String
+  /// `REQUESTED` → `RUNNING` → `DONE`, o `REJECTED` (la Supersuite dijo que no) / `CANCELLED` (la retiró quien la pidió o la reemplazó otra).
+  status            String    @default("REQUESTED")
+  /// Foto de la empresa al pedirlo: sigue siendo legible cuando la empresa ya no existe.
+  companyRut        String
+  companyName       String
+  /// Categorías que eligió la persona (ids de `ERASURE_CATEGORIES`).
+  requested         String[]
+  /// Categorías que de verdad pierden datos (las pedidas más las que dependen de ellas). Es lo que la Supersuite aprueba.
+  categories        String[]
+  /// Por qué lo pide, en sus palabras (opcional, máx. 500).
+  reason            String?
+  requestedByUserId String
+  requestedByName   String
+  requestedByEmail  String
+  requestedAt       DateTime  @default(now())
+  /// Filas por tabla y por categoría, tal como las vio la solicitud.
+  preview           Json?
+  /// Lo que dijo la Supersuite: quién decidió (orden) y la nota (motivo del rechazo, o aclaración).
+  decidedAt         DateTime?
+  decidedOrder      Int?
+  decisionNote      String?
+  /// Intentos de aprobar que fallaron por razón social equivocada: a los 5 la solicitud se cancela.
+  attempts          Int       @default(0)
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  /// Último error al intentar ejecutar (la solicitud queda lista para reintentar).
+  lastError         String?
+  /// Qué se hizo: filas borradas por tabla, respaldo, archivos.
+  result            Json?
+
+  @@index([companyId, status])
+}
+
+/// Cada vez que la empresa cambió su moneda base CON datos ya guardados. Los
+/// montos no anotan su moneda: lo registrado ANTES de `changedAt` está en la
+/// unidad menor de `fromCurrency` y se muestra así (congelado, sin convertir).
+/// Se compara contra el `createdAt` del registro, no contra su fecha contable.
+model BaseCurrencyChange {
+  id              String   @id @default(cuid())
+  companyId       String
+  fromCurrency    String
+  toCurrency      String
+  changedAt       DateTime @default(now())
+  changedByUserId String?
+  changedByEmail  String?
+
+  @@index([companyId, changedAt])
 }
 
 /// Bitácora de acciones destructivas a nivel de plataforma (hoy: borrado

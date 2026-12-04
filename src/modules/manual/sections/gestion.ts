@@ -11,7 +11,6 @@ export const GESTION_SECTIONS: ManualSection[] = [
     summary:
       'El monitoreo de la empresa activa: ventas y compras netas, cobros y pagos, indicadores de los módulos operativos y actividad reciente. Solo pueden entrar dueños y administradores, con actualización automática cada 15 segundos mientras la pestaña esté visible y tenga conexión.',
     route: '/dashboard/analytics',
-    screenshot: null,
     topics: [
       {
         id: 'activar-analytics',
@@ -45,7 +44,6 @@ export const GESTION_SECTIONS: ManualSection[] = [
     summary:
       'Proyección de ventas netas de los próximos 7 días y señales atípicas a partir del historial real de la empresa activa. Solo para dueños y administradores. Explica el método, la calidad y la variación observada: las estimaciones no garantizan resultados futuros.',
     route: '/dashboard/data-science',
-    screenshot: null,
     topics: [
       {
         id: 'activar-science',

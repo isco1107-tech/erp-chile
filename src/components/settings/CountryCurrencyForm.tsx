@@ -18,6 +18,8 @@ interface Props {
   baseCurrency: string;
   taxName: string;
   taxRateBps: number;
+  /** La empresa ya tiene documentos, pagos, asientos o precios: cambiar la moneda base congela ese historial. */
+  hasMoneyData?: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * depende de Multimoneda): el país decide si aplica lo tributario chileno, y la
  * moneda base, en qué se guarda cada monto.
  */
-export default function CountryCurrencyForm(initial: Props) {
+export default function CountryCurrencyForm({ hasMoneyData = false, ...initial }: Props) {
   const router = useRouter();
   const confirm = useConfirm();
   const { t, locale } = useI18n();
@@ -56,9 +58,19 @@ export default function CountryCurrencyForm(initial: Props) {
       });
       if (!ok) return;
     }
+    const changesBase = baseCurrency !== initial.baseCurrency;
+    if (changesBase && hasMoneyData) {
+      const ok = await confirm({
+        title: t('country.changeBaseTitle', { from: initial.baseCurrency, to: baseCurrency }),
+        description: t('country.changeBaseDescription', { from: initial.baseCurrency, to: baseCurrency }),
+        confirmLabel: t('country.changeBaseConfirm'),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     const taxRatePercent = Number(taxRate.replace(',', '.'));
     startTransition(async () => {
-      const result = await saveCountryCurrencyAction({ countryCode, baseCurrency, taxName, taxRatePercent: Number.isFinite(taxRatePercent) ? taxRatePercent : -1 });
+      const result = await saveCountryCurrencyAction({ countryCode, baseCurrency, taxName, taxRatePercent: Number.isFinite(taxRatePercent) ? taxRatePercent : -1, acceptFrozenHistory: changesBase && hasMoneyData });
       if (result.success) {
         toast.success(t('country.savedMessage'));
         router.refresh();

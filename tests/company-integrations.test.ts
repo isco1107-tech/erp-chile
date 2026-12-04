@@ -108,7 +108,7 @@ describe('correo por empresa', () => {
     expect(fetchMock.mock.calls[0]![1].headers['api-key']).toBe('plataforma-key');
   });
 
-  it('si no se puede leer la config de la empresa, el correo no se pierde: sale por la plataforma', async () => {
+  it('si no se puede resolver el remitente, falla sin enviar desde otra cuenta', async () => {
     process.env.BREVO_API_KEY = 'plataforma-key';
     getCompanyEmailConfig.mockRejectedValue(new Error('db caída'));
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -118,7 +118,8 @@ describe('correo por empresa', () => {
 
     const result = await sendEmail({ to: 'a@b.cl', subject: 's', html: 'h', text: 't', companyId: 'c1' });
 
-    expect(result.status).toBe('sent');
+    expect(result.status).toBe('failed');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('sin companyId no consulta la base de datos', async () => {

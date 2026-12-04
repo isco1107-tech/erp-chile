@@ -58,7 +58,7 @@ export async function saveBrevoConfigAction(input: unknown): Promise<ActionResul
     const { apiKey, fromName, fromAddress } = parsed.data;
 
     // Sin key nueva se verifica el remitente contra la key ya guardada.
-    const keyToVerify = apiKey ?? (await getCompanyEmailConfig(session.companyId))?.apiKey;
+    const keyToVerify = apiKey ?? (await getCompanyEmailConfig(session.companyId, true))?.apiKey;
     if (!keyToVerify) return { success: false, error: 'Pega la API key de Brevo para conectar tu cuenta' };
 
     const check = await verifyBrevoSender(keyToVerify, fromAddress);
@@ -114,7 +114,7 @@ export async function sendBrevoTestEmailAction(): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('settings:company');
     companyId = session.companyId;
-    if (!(await getCompanyEmailConfig(session.companyId))) {
+    if (!(await getCompanyEmailConfig(session.companyId, true))) {
       return { success: false, error: 'Conecta primero tu cuenta de Brevo para enviar una prueba' };
     }
     const delivery = await sendEmail({

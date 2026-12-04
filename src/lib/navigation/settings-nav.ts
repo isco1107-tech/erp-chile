@@ -1,6 +1,7 @@
 import {
   Building2,
   CreditCard,
+  Eraser,
   FileCheck2,
   KeyRound,
   Laptop,
@@ -134,6 +135,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         title: 'Importación Masiva',
         description: 'Carga productos y contactos desde Excel o CSV, con validación previa.',
         permission: 'import:data',
+      },
+      {
+        href: '/dashboard/settings/erase-data',
+        icon: Eraser,
+        title: 'Borrar datos',
+        description: 'Pide eliminar por completo ciertos datos de tu empresa; la plataforma revisa y confirma cada solicitud.',
+        permission: 'company:request_erasure',
       },
       {
         href: '/dashboard/settings/automations',
