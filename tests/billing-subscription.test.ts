@@ -44,6 +44,7 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
   process.env.BILLING_API_URL = BASE;
   process.env.BILLING_API_KEY = 'llave-del-producto';
+  process.env.BILLING_COMPANY_IDS = 'c1';
   delete process.env.VERCEL_ENV;
   requireAuth.mockResolvedValue({ id: 'u1', companyId: 'c1', email: 'dueno@pyme.test' });
   findCompany.mockResolvedValue(company());
@@ -225,5 +226,23 @@ describe('acciones', () => {
     expect(spy).toHaveBeenCalledWith('c1', BILLING_ACTION_RATE_LIMIT);
     expect(fetchMock).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe('empresas habilitadas (BILLING_COMPANY_IDS)', () => {
+  it.each([[undefined], [''], ['otra-empresa'], ['c10']])('con %p no se puede suscribir ni se llama al servicio', async (value) => {
+    if (value === undefined) delete process.env.BILLING_COMPANY_IDS;
+    else process.env.BILLING_COMPANY_IDS = value;
+
+    expect((await subscribeAction({ acceptTerms: true })).success).toBe(false);
+    expect((await changeCardAction()).success).toBe(false);
+    expect(await loadBillingOverview('c1')).toEqual({ state: 'unconfigured' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([['*'], ['otra, c1']])('con %p la empresa queda habilitada', async (value) => {
+    process.env.BILLING_COMPANY_IDS = value;
+    fetchMock.mockReturnValue(json(subscription));
+    expect((await loadBillingOverview('c1')).state).toBe('ready');
   });
 });

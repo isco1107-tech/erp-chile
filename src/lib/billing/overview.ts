@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { captureException } from '@/lib/observability';
-import { billingConfigured, getSubscription, listCharges } from './client';
+import { billingEnabledFor, getSubscription, listCharges } from './client';
 import type { ChargeView, SubscriptionView } from './contract';
 
 /**
@@ -16,7 +16,7 @@ export type BillingOverview =
   | { state: 'ready'; subscription: SubscriptionView; charges: ChargeView[] };
 
 export async function loadBillingOverview(companyId: string): Promise<BillingOverview> {
-  if (!billingConfigured()) return { state: 'unconfigured' };
+  if (!billingEnabledFor(companyId)) return { state: 'unconfigured' };
   try {
     const subscription = await getSubscription(companyId);
     if (!subscription) return { state: 'none' };

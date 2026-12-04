@@ -56,4 +56,6 @@ Suscripción: `{ id, customer_id, status: pending_card | active | past_due | sus
 
 ## Variables de entorno
 
-`BILLING_API_URL`, `BILLING_API_KEY`, `BILLING_WEBHOOK_SECRET` (ver `.env.example`). Ninguna es de Transbank.
+`BILLING_API_URL`, `BILLING_API_KEY`, `BILLING_WEBHOOK_SECRET`, `BILLING_COMPANY_IDS` (ver `.env.example`). Ninguna es de Transbank.
+
+`BILLING_COMPANY_IDS` limita quién puede suscribirse (ids separados por coma, `*` = todas, vacío = ninguna). Con el servicio en Transbank de integración, una tarjeta de prueba pública activaría la cuenta sin pagar: solo se lista la empresa de prueba y se pone `*` recién con las llaves de producción. Cancelar no depende de la lista.

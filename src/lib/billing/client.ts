@@ -39,6 +39,16 @@ export function billingConfigured(): boolean {
   return config() !== null;
 }
 
+/**
+ * Quién puede suscribirse. `BILLING_COMPANY_IDS` lista las empresas habilitadas (separadas por coma) o `*` para
+ * todas. Vacío = ninguna: mientras el servicio apunte a Transbank de integración, una tarjeta de prueba pública
+ * activaría la cuenta de cualquiera, así que abrirlo es una decisión explícita.
+ */
+export function billingEnabledFor(companyId: string): boolean {
+  const allowed = (process.env.BILLING_COMPANY_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+  return billingConfigured() && (allowed.includes('*') || allowed.includes(companyId));
+}
+
 async function call<S extends z.ZodTypeAny>(method: string, path: string, schema: S, body?: unknown): Promise<z.infer<S>> {
   const cfg = config();
   if (!cfg) throw new BillingApiError('El servicio de cobros no está configurado', 503);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFeatureFlags } from '@/lib/auth/modules';
-import { BillingApiError, billingConfigured, cancelSubscription, getSubscription, startCardChange, startCheckout } from '@/lib/billing/client';
+import { BillingApiError, billingConfigured, billingEnabledFor, cancelSubscription, getSubscription, startCardChange, startCheckout } from '@/lib/billing/client';
 import { BILLING_TERMS_VERSION, quoteSubscription } from '@/lib/billing/contract';
 import { platformBaseUrl } from '@/lib/hosting/custom-domain';
 import { captureException } from '@/lib/observability';
@@ -49,7 +49,7 @@ export async function subscribeAction(input: unknown): Promise<ActionResult<Bill
     companyId = session.companyId;
     const parsed = subscribeSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Solicitud no válida' };
-    if (!billingConfigured()) return { success: false, error: NOT_CONFIGURED };
+    if (!billingEnabledFor(session.companyId)) return { success: false, error: NOT_CONFIGURED };
     if (!checkRateLimit(session.companyId, BILLING_ACTION_RATE_LIMIT).allowed) return { success: false, error: TOO_MANY };
 
     const company = await prisma.company.findFirst({
@@ -98,7 +98,7 @@ export async function changeCardAction(): Promise<ActionResult<BillingRedirect>>
   try {
     const session = await requireAuthWithPermission('settings:company');
     companyId = session.companyId;
-    if (!billingConfigured()) return { success: false, error: NOT_CONFIGURED };
+    if (!billingEnabledFor(session.companyId)) return { success: false, error: NOT_CONFIGURED };
     if (!checkRateLimit(session.companyId, BILLING_ACTION_RATE_LIMIT).allowed) return { success: false, error: TOO_MANY };
 
     // El id del cliente sale del servicio por la empresa de la SESIÓN: nunca de un parámetro del navegador.
