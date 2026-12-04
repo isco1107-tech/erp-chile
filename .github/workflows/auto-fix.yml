@@ -6,7 +6,8 @@
 #  3. Un despliegue de Vercel fallido (deployment_status).
 #
 # Claude NUNCA hace push a main ni mergea: abre un PR en una rama `auto-fix/*` y una persona lo aprueba.
-# Requiere el secreto de repositorio ANTHROPIC_API_KEY.
+# Usa la suscripción de Claude del dueño: requiere el secreto de repositorio CLAUDE_CODE_OAUTH_TOKEN
+# (se genera con `claude setup-token`). No usa facturación de API.
 name: Auto-fix
 
 on:
@@ -51,7 +52,7 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: >-
             --max-turns 40
             --allowedTools "Read,Grep,Glob,Edit,Write,Bash(git:*),Bash(npm run:*),Bash(npx tsc:*),Bash(npx vitest:*),Bash(gh api:*)"
