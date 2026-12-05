@@ -283,6 +283,13 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
       { id: 'w2', name: 'Catalina Muñoz', title: 'Virreina', year: null, note: null, photoUrl: PHOTO, featured: false },
     ],
   }),
+  // «Ficha ampliada»: el formulario de inscripción pide dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad.
+  fichaAmpliada: baseSite({
+    name: 'Fiesta de la Primavera Temuco',
+    slug: 'ficha-ampliada',
+    accent: 'primavera',
+    registration: { ...baseSite().registration!, requirements: { minAge: 18, chileanNationality: false, instagram: true, photo: true, fullProfile: true } },
+  }),
   convocatoriaCerrada: baseSite({ registration: null, registrationNotice: { state: 'soon', opensAtLabel: '19 de octubre' } }),
   // Acento Primavera + estudio visual después de la portada (pétalos, historia, carrusel de logos). Logos servidos por `img.test`.
   primavera: baseSite({
