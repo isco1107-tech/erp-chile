@@ -12,10 +12,10 @@ function render(fullProfile: boolean) {
 describe('CandidateApplicationForm — ficha ampliada', () => {
   it('con la ficha ampliada pide dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad', () => {
     const html = render(true);
-    for (const id of ['insc-fullName', 'insc-rut', 'insc-direccion', 'insc-birthDate', 'insc-heightCm', 'insc-waistCm', 'insc-hipsCm', 'insc-shoeSize', 'insc-hobbies', 'insc-ocupacion', 'insc-phone', 'insc-instagram']) {
+    for (const id of ['insc-fullName', 'insc-rut', 'insc-direccion', 'insc-birthDate', 'insc-heightCm', 'insc-waistCm', 'insc-hipsCm', 'insc-shoeSize', 'insc-hobbies', 'insc-ocupacion', 'insc-phone', 'insc-email', 'insc-instagram']) {
       expect(html).toContain(`id="${id}"`);
     }
-    for (const id of ['insc-age', 'insc-comuna', 'insc-email', 'insc-motivacion']) {
+    for (const id of ['insc-age', 'insc-comuna', 'insc-motivacion']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });

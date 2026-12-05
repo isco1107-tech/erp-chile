@@ -2693,7 +2693,7 @@ model Project {
   requireCandidatePhoto      Boolean                     @default(false)
   /// «Ficha ampliada»: el formulario público pide dirección, fecha de nacimiento,
   /// medidas (estatura, cintura, caderas), calzado, hobbies y actividad en vez de
-  /// edad, comuna, correo y motivación. Por certamen; apagada = el formulario de siempre.
+  /// edad, comuna y motivación. Por certamen; apagada = el formulario de siempre.
   candidateFullProfile       Boolean                     @default(false)
   /// Cupo máximo de postulaciones aceptadas; `null` = sin límite.
   maxCandidates              Int?

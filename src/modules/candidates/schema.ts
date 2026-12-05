@@ -225,7 +225,7 @@ const shoeSizeField = z
 
 /**
  * «Ficha ampliada» (`Project.candidateFullProfile`): en vez de edad, comuna,
- * correo y motivación, la postulante entrega dirección, fecha de nacimiento,
+ * y motivación, la postulante entrega dirección, fecha de nacimiento,
  * medidas (estatura, cintura y caderas), calzado, hobbies y actividad, además
  * de nombre, RUT, teléfono e Instagram. La edad NO se escribe: sale de la fecha
  * de nacimiento (`age`, calculada con el «hoy» de Santiago) para que la edad
@@ -244,6 +244,7 @@ export const candidateFullProfileRegistrationSchema = z
     hobbies: z.string().trim().min(2, 'Cuéntanos tus hobbies').max(300, 'Máximo 300 caracteres'),
     ocupacion: z.string().trim().min(2, 'Cuéntanos qué actividad realizas (trabajo o estudios)').max(150, 'Máximo 150 caracteres'),
     phone: publicPhoneField,
+    email: z.string().trim().email('Escribe un correo válido').max(180, 'Máximo 180 caracteres'),
     instagram: publicInstagramField,
     photoUrl: z.string().trim().url('La foto no es válida').max(1000).optional(),
     declaraNacionalidadChilena: z.boolean().optional(),
@@ -271,7 +272,7 @@ export type CandidateFullProfileRegistrationInput = z.infer<typeof candidateFull
 
 /**
  * Lo que recibe `submitCandidateRegistration`: el formulario estándar o la ficha
- * ampliada. Correo, comuna y motivación solo vienen en el estándar; lo demás,
+ * ampliada. Comuna y motivación solo vienen en el estándar; lo demás,
  * solo en la ficha ampliada.
  */
 export type CandidateApplicationInput = Omit<CandidateSelfRegistrationInput, 'email' | 'comuna' | 'motivacion'> & {

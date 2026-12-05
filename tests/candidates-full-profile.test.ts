@@ -5,7 +5,7 @@ import { submitCandidateRegistration, RegistrationRequirementError } from '@/mod
 /**
  * «Ficha ampliada» del formulario público (`Project.candidateFullProfile`):
  * dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad en vez de
- * edad, comuna, correo y motivación. La edad sale de la fecha de nacimiento.
+ * edad, comuna y motivación. La edad sale de la fecha de nacimiento.
  */
 
 // Mediodía en Chile: la edad se calcula con el «hoy» de Santiago.
@@ -24,6 +24,7 @@ function validFullProfile(overrides: Partial<Record<string, unknown>> = {}) {
     hobbies: 'Bailar, leer y pintar',
     ocupacion: 'Estudiante de enfermería',
     phone: '+56 9 8142 5816',
+    email: 'camila.fuentes@correo.cl',
     instagram: '@camila.fuentes',
     aceptaTratamientoDatos: true,
     ...overrides,
@@ -46,12 +47,19 @@ describe('candidateFullProfileRegistrationSchema — ficha ampliada', () => {
     expect(result.data.instagram).toBe('@camila.fuentes');
   });
 
-  it('no pide correo, comuna ni motivación', () => {
+  it('no pide comuna ni motivación', () => {
     const result = candidateFullProfileRegistrationSchema.safeParse(validFullProfile());
     expect(result.success).toBe(true);
   });
 
-  it.each(['fullName', 'rut', 'direccion', 'birthDate', 'heightCm', 'waistCm', 'hipsCm', 'shoeSize', 'hobbies', 'ocupacion', 'phone'])(
+  it('pide un correo válido', () => {
+    expect(candidateFullProfileRegistrationSchema.safeParse(validFullProfile({ email: 'no-es-correo' })).success).toBe(false);
+    const result = candidateFullProfileRegistrationSchema.safeParse(validFullProfile({ email: undefined }));
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0]?.path[0]).toBe('email');
+  });
+
+  it.each(['fullName', 'rut', 'direccion', 'birthDate', 'heightCm', 'waistCm', 'hipsCm', 'shoeSize', 'hobbies', 'ocupacion', 'phone', 'email'])(
     'exige %s',
     (field) => {
       const result = candidateFullProfileRegistrationSchema.safeParse(validFullProfile({ [field]: undefined }));
@@ -166,11 +174,10 @@ describe('submitCandidateRegistration — ficha ampliada', () => {
       hobbies: 'Bailar, leer y pintar',
       ocupacion: 'Estudiante de enfermería',
       instagram: '@camila.fuentes',
+      email: 'camila.fuentes@correo.cl',
       status: 'APPLICANT',
     });
     expect(data.birthDate.toISOString()).toBe('2003-04-10T00:00:00.000Z');
-    // Sin correo: no hay confirmación que enviar, y la ficha queda sin él.
-    expect(data.email).toBeUndefined();
   });
 
   it('rechaza un envío sin fecha de nacimiento si el certamen usa la ficha ampliada (formulario viejo)', async () => {

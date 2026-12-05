@@ -14,7 +14,7 @@ import { Arrow, Check } from './icons';
  * qué quiere participar) más lo que el certamen exija (declarar ser chilena,
  * Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
  * pide en cambio dirección, fecha de nacimiento, medidas, calzado, hobbies y
- * actividad (sin edad, comuna, correo ni motivación). Lo usan el micrositio del certamen y la página de
+ * actividad (sin edad, comuna ni motivación). Lo usan el micrositio del certamen y la página de
  * inscripción (`/register/candidate/[token]`). Valida con el mismo esquema
  * que el servidor (`candidateSelfRegistrationSchema`) y envía a
  * `/api/public/candidates/{token}/apply`.
@@ -160,6 +160,7 @@ export function CandidateApplicationForm({
     const payload = fullProfile
       ? {
           ...shared,
+          email: values.email,
           direccion: values.direccion,
           birthDate: values.birthDate,
           heightCm: numberOrUndefined(values.heightCm),
@@ -297,14 +298,11 @@ export function CandidateApplicationForm({
         <Field id="insc-phone" label="Teléfono de contacto" error={errors.phone}>
           <input id="insc-phone" type="tel" value={values.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" placeholder="+56 9 1234 5678" required {...described('phone')} />
         </Field>
-        {fullProfile ? (
-          instagramField
-        ) : (
-          <Field id="insc-email" label="Correo electrónico" error={errors.email}>
-            <input id="insc-email" type="email" value={values.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" required {...described('email')} />
-          </Field>
-        )}
+        <Field id="insc-email" label="Correo electrónico" error={errors.email}>
+          <input id="insc-email" type="email" value={values.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" required {...described('email')} />
+        </Field>
       </div>
+      {instagramField}
       {fullProfile ? (
         <>
           <div className="pgs-form-grid">
@@ -328,9 +326,7 @@ export function CandidateApplicationForm({
             <input id="insc-ocupacion" value={values.ocupacion} onChange={(e) => set('ocupacion', e.target.value)} placeholder="Trabajo o estudios" required {...described('ocupacion')} />
           </Field>
         </>
-      ) : (
-        instagramField
-      )}
+      ) : null}
       {requirements.photo && (
         <Field id="insc-photoUrl" label="Tu foto" error={errors.photoUrl}>
           <div className="pgs-photo">

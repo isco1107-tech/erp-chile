@@ -67,7 +67,7 @@ export default function RegistrationRequirementsFields({
       {checkbox(
         'candidateFullProfile',
         'Ficha ampliada',
-        'En vez de edad, comuna, correo y motivación, el formulario pide dirección, fecha de nacimiento, medidas (estatura, cintura y caderas), calzado, hobbies y actividad, más teléfono e Instagram.'
+        'En vez de edad, comuna y motivación, el formulario pide dirección, fecha de nacimiento, medidas (estatura, cintura y caderas), calzado, hobbies y actividad, además de correo, teléfono e Instagram.'
       )}
     </fieldset>
   );

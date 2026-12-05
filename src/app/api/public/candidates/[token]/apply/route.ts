@@ -25,7 +25,7 @@ import { TURNSTILE_FIELD, verifyTurnstile } from '@/lib/security/turnstile';
  * internet. Recibe la inscripción en JSON: los 8 datos de siempre (nombre, RUT,
  * edad, comuna, teléfono, correo, Instagram y motivación) o, si el certamen
  * tiene «ficha ampliada», dirección, fecha de nacimiento, medidas, calzado,
- * hobbies y actividad; la foto, si el certamen la
+ * hobbies y actividad (y correo, como el estándar); la foto, si el certamen la
  * pide, se sube antes por `/photo` y aquí llega solo su URL, así que
  * el cuerpo es chico y se acota a `MAX_BODY_BYTES`. La empresa y el certamen
  * salen SIEMPRE del token del link, nunca del cuerpo.
@@ -88,6 +88,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     fullName: body.fullName,
     rut: body.rut,
     phone: body.phone,
+    email: body.email,
     instagram: typeof body.instagram === 'string' ? body.instagram : undefined,
     photoUrl: text(body.photoUrl),
     declaraNacionalidadChilena: body.declaraNacionalidadChilena === true ? true : undefined,
@@ -111,7 +112,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
         ...common,
         age: typeof body.age === 'string' && body.age.trim() !== '' ? Number(body.age) : body.age,
         comuna: body.comuna,
-        email: body.email,
         motivacion: body.motivacion,
       });
   if (!parsed.success) {
