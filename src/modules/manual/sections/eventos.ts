@@ -22,7 +22,7 @@ export const EVENTOS_SECTIONS: ManualSection[] = [
           'Completa código, nombre, presupuesto de ingresos y de gastos, fechas de inicio y término y estado.',
           'Indica la fecha y hora de la gala final (alimenta la cuenta regresiva del sitio y el checklist), el recinto con su dirección y el WhatsApp para dudas.',
           'Escribe el "Instagram del certamen" (se muestra en el sitio y en la inscripción).',
-          'En "Requisitos de inscripción" define la edad mínima y marca lo que se le exige a la postulante: "Ser chilena" (lo declara con una casilla), "Instagram de la candidata" y "Foto de la candidata" (la sube en el formulario). Lo marcado se exige al enviar la postulación y se publica como requisito en el formulario y en las preguntas frecuentes del sitio.',
+          'En "Requisitos de inscripción" define la edad mínima y marca lo que se le exige a la postulante: "Ser chilena" (lo declara con una casilla), "Instagram de la candidata" y "Foto de la candidata" (la sube en el formulario). Lo marcado se exige al enviar la postulación y se publica como requisito en el formulario y en las preguntas frecuentes del sitio. Marca "Ficha ampliada" si quieres que el formulario pida dirección, fecha de nacimiento, medidas (estatura, cintura y caderas), número de calzado, hobbies y actividad, además de nombre, RUT, teléfono e Instagram, en vez de edad, comuna, correo y motivación: solo cambia el formulario de ESE certamen.',
           'Haz clic en "Crear proyecto". Los requisitos se pueden cambiar después en "Editar certamen" o en "Convocatoria".',
         ],
         tip: 'El Asistente puede crearlo por ti: "crea el certamen Reina de Viña 2027, código RV27, gala el 15 de febrero".',
@@ -154,7 +154,7 @@ export const EVENTOS_SECTIONS: ManualSection[] = [
         permission: 'candidates:write',
         steps: [
           'En Candidatas & Staff usa "Convocatoria": elige el estado, las fechas de apertura y cierre y el cupo máximo.',
-          'En "Requisitos de inscripción" ajusta la edad mínima y marca "Ser chilena", "Instagram de la candidata" y "Foto de la candidata" según lo que quieras exigir. Si pides foto, la postulante la sube en el formulario (JPG, PNG o WEBP, hasta 5 MB) y no puede enviarlo sin ella.',
+          'En "Requisitos de inscripción" ajusta la edad mínima y marca "Ser chilena", "Instagram de la candidata" y "Foto de la candidata" según lo que quieras exigir. Si pides foto, la postulante la sube en el formulario (JPG, PNG o WEBP, hasta 5 MB) y no puede enviarlo sin ella. Con "Ficha ampliada" el formulario pide dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad (la edad se calcula sola desde la fecha de nacimiento).',
           'Completa el contacto para postulantes (correo, WhatsApp, Instagram), el lugar y horario de clases y "Qué incluye la inscripción".',
           'Copia el enlace de postulación (también está en el centro de mando como "Postulación de candidatas") y compártelo: mientras esté abierta, las postulantes se registran solas y aparecen como fichas nuevas.',
         ],

@@ -195,6 +195,8 @@ export default async function CandidateDetailPage({ params }: { params: Promise<
             <Field label="Talla vestido" value={candidate.dressSize} />
             <Field label="Talla zapato" value={candidate.shoeSize} />
             <Field label="Estatura" value={candidate.heightCm ? `${candidate.heightCm} cm` : null} />
+            <Field label="Cintura" value={candidate.waistCm ? `${candidate.waistCm} cm` : null} />
+            <Field label="Caderas" value={candidate.hipsCm ? `${candidate.hipsCm} cm` : null} />
           </div>
         </SectionCard>
 
@@ -203,6 +205,7 @@ export default async function CandidateDetailPage({ params }: { params: Promise<
             <Field label="Comuna" value={candidate.comuna} />
             <Field label="Ocupación" value={candidate.ocupacion} />
             <Field label="Instagram" value={candidate.instagram} />
+            <Field label="Hobbies" value={candidate.hobbies} />
             <Field label="Idiomas" value={candidate.idiomas} />
             {canSeeSensitive && <Field label="Dirección" value={candidate.direccion} />}
           </div>

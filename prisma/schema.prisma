@@ -2691,6 +2691,10 @@ model Project {
   requireChileanNationality  Boolean                     @default(false)
   requireCandidateInstagram  Boolean                     @default(true)
   requireCandidatePhoto      Boolean                     @default(false)
+  /// «Ficha ampliada»: el formulario público pide dirección, fecha de nacimiento,
+  /// medidas (estatura, cintura, caderas), calzado, hobbies y actividad en vez de
+  /// edad, comuna, correo y motivación. Por certamen; apagada = el formulario de siempre.
+  candidateFullProfile       Boolean                     @default(false)
   /// Cupo máximo de postulaciones aceptadas; `null` = sin límite.
   maxCandidates              Int?
   /// Costo pagado a la franquicia matriz por candidata aceptada (CLP), y lo
@@ -3310,7 +3314,8 @@ model Candidate {
   email                   String?
   phone                   String?
   /// Obligatoria en fichas creadas desde el panel; `null` en postulaciones del
-  /// formulario público, que solo pide la edad (`declaredAge`).
+  /// formulario público estándar, que solo pide la edad (`declaredAge`). La
+  /// «ficha ampliada» (`Project.candidateFullProfile`) sí la pide.
   birthDate               DateTime?
   /// Edad declarada por la postulante en el formulario público, al momento de
   /// postular. Solo se usa cuando no hay `birthDate`.
@@ -3318,6 +3323,11 @@ model Candidate {
   dressSize               String?
   shoeSize                String?
   heightCm                Int?
+  /// Medidas que pide la «ficha ampliada» del formulario público (en cm).
+  waistCm                 Int?
+  hipsCm                  Int?
+  /// Hobbies (texto libre) de la «ficha ampliada»; la actividad va en `ocupacion`.
+  hobbies                 String?
   emergencyContactName    String?
   emergencyContactPhone   String?
   /// Nombre/RUT del padre, madre o representante legal — solo se completa si

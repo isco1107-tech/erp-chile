@@ -43,6 +43,9 @@ const EMPTY_FORM = {
   dressSize: '',
   shoeSize: '',
   heightCm: '',
+  waistCm: '',
+  hipsCm: '',
+  hobbies: '',
   emergencyContactName: '',
   emergencyContactPhone: '',
   guardianName: '',
@@ -156,6 +159,9 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
         dressSize: editingCandidate.dressSize ?? '',
         shoeSize: editingCandidate.shoeSize ?? '',
         heightCm: editingCandidate.heightCm != null ? String(editingCandidate.heightCm) : '',
+        waistCm: editingCandidate.waistCm != null ? String(editingCandidate.waistCm) : '',
+        hipsCm: editingCandidate.hipsCm != null ? String(editingCandidate.hipsCm) : '',
+        hobbies: editingCandidate.hobbies ?? '',
         emergencyContactName: editingCandidate.emergencyContactName ?? '',
         emergencyContactPhone: editingCandidate.emergencyContactPhone ?? '',
         guardianName: editingCandidate.guardianName ?? '',
@@ -235,6 +241,8 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
       ...form,
       email: form.email || undefined,
       heightCm: form.heightCm ? Number(form.heightCm) : undefined,
+      waistCm: form.waistCm ? Number(form.waistCm) : undefined,
+      hipsCm: form.hipsCm ? Number(form.hipsCm) : undefined,
     };
 
     const schema = editingCandidate ? candidateUpdateSchema : candidateCreateSchema;
@@ -406,6 +414,10 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
             <Input id="ocupacion" value={form.ocupacion} onChange={(e) => update('ocupacion', e.target.value)} />
           </div>
           <div>
+            <Label htmlFor="hobbies">Hobbies</Label>
+            <Input id="hobbies" value={form.hobbies} onChange={(e) => update('hobbies', e.target.value)} />
+          </div>
+          <div>
             <Label htmlFor="instagram">Instagram</Label>
             <Input id="instagram" value={form.instagram} onChange={(e) => update('instagram', e.target.value)} placeholder="@usuario" />
           </div>
@@ -470,6 +482,16 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
               aria-invalid={!!errors.heightCm}
             />
             {errors.heightCm && <p className="mt-1 text-sm text-destructive">{errors.heightCm}</p>}
+          </div>
+          <div>
+            <Label htmlFor="waistCm">Cintura (cm)</Label>
+            <Input id="waistCm" type="number" min={0} value={form.waistCm} onChange={(e) => update('waistCm', e.target.value)} aria-invalid={!!errors.waistCm} />
+            {errors.waistCm && <p className="mt-1 text-sm text-destructive">{errors.waistCm}</p>}
+          </div>
+          <div>
+            <Label htmlFor="hipsCm">Caderas (cm)</Label>
+            <Input id="hipsCm" type="number" min={0} value={form.hipsCm} onChange={(e) => update('hipsCm', e.target.value)} aria-invalid={!!errors.hipsCm} />
+            {errors.hipsCm && <p className="mt-1 text-sm text-destructive">{errors.hipsCm}</p>}
           </div>
         </div>
       </div>

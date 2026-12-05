@@ -4,6 +4,7 @@ import type { CandidateStatus } from '@prisma/client';
 import { cleanRut, validateRut } from '@/lib/chile/rut';
 import { regions } from '@/lib/chile/locations';
 import { isAllowedStoredFile } from '@/lib/security/blob-url';
+import { ageInSantiago } from '@/lib/chile/timezone';
 
 const rutField = z
   .string()
@@ -66,6 +67,9 @@ export const candidateCreateSchema = z.object({
   dressSize: z.string().max(20, 'Máximo 20 caracteres').optional(),
   shoeSize: z.string().max(20, 'Máximo 20 caracteres').optional(),
   heightCm: z.number().int('La estatura debe ser un número entero').positive('La estatura debe ser mayor a cero').nullable().optional(),
+  waistCm: z.number().int('La cintura debe ser un número entero').positive('La cintura debe ser mayor a cero').nullable().optional(),
+  hipsCm: z.number().int('Las caderas deben ser un número entero').positive('Las caderas deben ser mayor a cero').nullable().optional(),
+  hobbies: z.string().max(300, 'Máximo 300 caracteres').optional(),
   emergencyContactName: z.string().max(150, 'Máximo 150 caracteres').optional(),
   emergencyContactPhone: z.string().max(30, 'Máximo 30 caracteres').optional(),
   guardianName: z.string().max(150, 'Máximo 150 caracteres').optional(),
@@ -116,35 +120,41 @@ export type CandidateUpdateInput = z.infer<typeof candidateUpdateSchema>;
 /** Mayoría de edad en Chile: bajo esto se exigen los datos del apoderado. */
 export const MINOR_AGE = 18;
 
+/** Teléfono del formulario público (estándar y ficha ampliada). */
+const publicPhoneField = z
+  .string()
+  .trim()
+  .min(8, 'Escribe un teléfono de contacto')
+  .max(30, 'Máximo 30 caracteres')
+  .regex(/^[+\d\s().-]+$/, 'El teléfono solo puede tener números');
+
+/** Usuario, "@usuario" o el link del perfil → "@usuario"; se rechaza lo que no sea un usuario válido. Vacío = sin dato. */
+const publicInstagramField = z
+  .string()
+  .trim()
+  .max(120, 'Máximo 120 caracteres')
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return undefined;
+    const handle = normalizeInstagramHandle(value);
+    if (!handle) {
+      ctx.addIssue({ code: 'custom', message: 'Escribe solo tu usuario de Instagram (ej. @tuusuario)' });
+      return z.NEVER;
+    }
+    return `@${handle}`;
+  });
+
 export const candidateSelfRegistrationSchema = z
   .object({
     fullName: z.string().trim().min(3, 'Escribe tu nombre completo').max(180, 'Máximo 180 caracteres'),
     rut: rutField,
     age: z.number('Ingresa tu edad').int('La edad debe ser un número entero').min(1, 'Ingresa tu edad').max(99, 'Revisa tu edad'),
     comuna: z.string().trim().min(2, 'Escribe la comuna donde vives').max(80, 'Máximo 80 caracteres'),
-    phone: z
-      .string()
-      .trim()
-      .min(8, 'Escribe un teléfono de contacto')
-      .max(30, 'Máximo 30 caracteres')
-      .regex(/^[+\d\s().-]+$/, 'El teléfono solo puede tener números'),
+    phone: publicPhoneField,
     email: z.string().trim().email('Escribe un correo válido').max(180, 'Máximo 180 caracteres'),
     // Usuario, "@usuario" o el link del perfil → "@usuario"; se rechaza lo que no sea un usuario válido.
     // Que sea obligatorio lo decide el certamen (`requireCandidateInstagram`): vacío = sin dato.
-    instagram: z
-      .string()
-      .trim()
-      .max(120, 'Máximo 120 caracteres')
-      .optional()
-      .transform((value, ctx) => {
-        if (!value) return undefined;
-        const handle = normalizeInstagramHandle(value);
-        if (!handle) {
-          ctx.addIssue({ code: 'custom', message: 'Escribe solo tu usuario de Instagram (ej. @tuusuario)' });
-          return z.NEVER;
-        }
-        return `@${handle}`;
-      }),
+    instagram: publicInstagramField,
     // Foto subida por la propia postulante (`/api/public/candidates/{token}/photo`); el servidor
     // comprueba que sea de la carpeta de postulaciones de esa empresa.
     photoUrl: z.string().trim().url('La foto no es válida').max(1000).optional(),
@@ -176,6 +186,108 @@ export const CANDIDATE_HONEYPOT_FIELD = 'website';
 
 export type CandidateSelfRegistrationInput = z.infer<typeof candidateSelfRegistrationSchema>;
 
+/** Edad máxima que acepta el formulario (la misma que el de siempre). */
+const MAX_APPLICATION_AGE = 99;
+
+/** Fecha `AAAA-MM-DD` (la de `<input type="date">`) → medianoche UTC, como se guarda `birthDate`. */
+const birthDateField = z
+  .string('Ingresa tu fecha de nacimiento')
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ingresa tu fecha de nacimiento')
+  .transform((value, ctx) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      ctx.addIssue({ code: 'custom', message: 'La fecha de nacimiento no es válida' });
+      return z.NEVER;
+    }
+    return date;
+  });
+
+/** Medida en centímetros: entero entre `min` y `max`. */
+function measureField(label: string, min: number, max: number) {
+  return z
+    .number(`Ingresa tu ${label}`)
+    .int(`Tu ${label} debe ser un número entero, en centímetros`)
+    .min(min, `Revisa tu ${label}: debe estar entre ${min} y ${max} cm`)
+    .max(max, `Revisa tu ${label}: debe estar entre ${min} y ${max} cm`);
+}
+
+/** Número de calzado chileno: «38» o «37,5» (se guarda siempre con coma). */
+const shoeSizeField = z
+  .string('Ingresa tu número de calzado')
+  .trim()
+  .regex(/^\d{2}([.,]5)?$/, 'Escribe tu número de calzado, por ejemplo 38 o 37,5')
+  .refine((value) => {
+    const n = Number(value.replace(',', '.'));
+    return n >= 20 && n <= 50;
+  }, 'Revisa tu número de calzado: debe estar entre 20 y 50')
+  .transform((value) => value.replace('.', ','));
+
+/**
+ * «Ficha ampliada» (`Project.candidateFullProfile`): en vez de edad, comuna,
+ * correo y motivación, la postulante entrega dirección, fecha de nacimiento,
+ * medidas (estatura, cintura y caderas), calzado, hobbies y actividad, además
+ * de nombre, RUT, teléfono e Instagram. La edad NO se escribe: sale de la fecha
+ * de nacimiento (`age`, calculada con el «hoy» de Santiago) para que la edad
+ * mínima y la regla del apoderado funcionen igual que en el formulario estándar.
+ */
+export const candidateFullProfileRegistrationSchema = z
+  .object({
+    fullName: z.string().trim().min(3, 'Escribe tu nombre completo').max(180, 'Máximo 180 caracteres'),
+    rut: rutField,
+    direccion: z.string().trim().min(5, 'Escribe tu dirección (calle, número y comuna)').max(200, 'Máximo 200 caracteres'),
+    birthDate: birthDateField,
+    heightCm: measureField('estatura', 100, 230),
+    waistCm: measureField('medida de cintura', 40, 200),
+    hipsCm: measureField('medida de caderas', 50, 250),
+    shoeSize: shoeSizeField,
+    hobbies: z.string().trim().min(2, 'Cuéntanos tus hobbies').max(300, 'Máximo 300 caracteres'),
+    ocupacion: z.string().trim().min(2, 'Cuéntanos qué actividad realizas (trabajo o estudios)').max(150, 'Máximo 150 caracteres'),
+    phone: publicPhoneField,
+    instagram: publicInstagramField,
+    photoUrl: z.string().trim().url('La foto no es válida').max(1000).optional(),
+    declaraNacionalidadChilena: z.boolean().optional(),
+    guardianName: z.string().trim().max(150, 'Máximo 150 caracteres').optional(),
+    guardianRut: z.string().trim().max(12, 'Máximo 12 caracteres').optional(),
+    aceptaTratamientoDatos: z.literal(true, 'Debes aceptar la política de privacidad para inscribirte'),
+  })
+  .superRefine((data, ctx) => {
+    const age = ageInSantiago(data.birthDate);
+    if (age < 1 || age > MAX_APPLICATION_AGE) {
+      ctx.addIssue({ code: 'custom', path: ['birthDate'], message: 'Revisa tu fecha de nacimiento' });
+      return;
+    }
+    if (age >= MINOR_AGE) return;
+    if (!data.guardianName || data.guardianName.length < 3) {
+      ctx.addIssue({ code: 'custom', path: ['guardianName'], message: 'Como eres menor de edad, indica el nombre de tu madre, padre o apoderado' });
+    }
+    if (!data.guardianRut || !validateRut(cleanRut(data.guardianRut))) {
+      ctx.addIssue({ code: 'custom', path: ['guardianRut'], message: 'Ingresa un RUT válido de tu apoderado' });
+    }
+  })
+  .transform((data) => ({ ...data, age: ageInSantiago(data.birthDate) }));
+
+export type CandidateFullProfileRegistrationInput = z.infer<typeof candidateFullProfileRegistrationSchema>;
+
+/**
+ * Lo que recibe `submitCandidateRegistration`: el formulario estándar o la ficha
+ * ampliada. Correo, comuna y motivación solo vienen en el estándar; lo demás,
+ * solo en la ficha ampliada.
+ */
+export type CandidateApplicationInput = Omit<CandidateSelfRegistrationInput, 'email' | 'comuna' | 'motivacion'> & {
+  email?: string;
+  comuna?: string;
+  motivacion?: string;
+  direccion?: string;
+  birthDate?: Date;
+  heightCm?: number;
+  waistCm?: number;
+  hipsCm?: number;
+  shoeSize?: string;
+  hobbies?: string;
+  ocupacion?: string;
+};
+
 /** Cambio de estado desde el panel interno: `motivoDescarte` solo se exige al
  * pasar a `REJECTED` (Sección 6 — "motivo obligatorio al descartar"). */
 export const candidateStatusChangeSchema = z
@@ -201,6 +313,7 @@ export const registrationSettingsSchema = z
     requireChileanNationality: z.boolean().default(false),
     requireCandidateInstagram: z.boolean().default(true),
     requireCandidatePhoto: z.boolean().default(false),
+    candidateFullProfile: z.boolean().default(false),
     maxCandidates: z.number().int().positive().nullable().optional(),
     // Contacto del certamen para las postulantes (mismas columnas que edita el micrositio).
     contactEmail: contactEmailField,
