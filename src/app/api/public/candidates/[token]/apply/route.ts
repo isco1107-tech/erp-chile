@@ -1,7 +1,7 @@
 import { allowVisitorConfirmationEmail, checkLayeredRateLimit } from '@/lib/security/durable-rate-limit';
 import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { candidateSelfRegistrationSchema, CANDIDATE_HONEYPOT_FIELD } from '@/modules/candidates/schema';
+import { candidateFullProfileRegistrationSchema, candidateSelfRegistrationSchema, CANDIDATE_HONEYPOT_FIELD } from '@/modules/candidates/schema';
 import {
   submitCandidateRegistration,
   RegistrationNotFoundError,
@@ -22,8 +22,10 @@ import { TURNSTILE_FIELD, verifyTurnstile } from '@/lib/security/turnstile';
 
 /**
  * Endpoint público de postulación: sin autenticación, accesible desde
- * internet. Recibe los 8 datos de la inscripción en JSON (nombre, RUT, edad,
- * comuna, teléfono, correo, Instagram y motivación); la foto, si el certamen la
+ * internet. Recibe la inscripción en JSON: los 8 datos de siempre (nombre, RUT,
+ * edad, comuna, teléfono, correo, Instagram y motivación) o, si el certamen
+ * tiene «ficha ampliada», dirección, fecha de nacimiento, medidas, calzado,
+ * hobbies y actividad (y correo, como el estándar); la foto, si el certamen la
  * pide, se sube antes por `/photo` y aquí llega solo su URL, así que
  * el cuerpo es chico y se acota a `MAX_BODY_BYTES`. La empresa y el certamen
  * salen SIEMPRE del token del link, nunca del cuerpo.
@@ -76,28 +78,45 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const human = await verifyTurnstile(body[TURNSTILE_FIELD], clientIp !== 'unknown' ? clientIp : null, 'candidate-application');
   if (!human.ok) return jsonError(human.error, 403);
 
-  const parsed = candidateSelfRegistrationSchema.safeParse({
+  // La empresa y el certamen salen del token; el certamen decide qué ficha se pide.
+  const project = await prisma.project.findUnique({ where: { candidateRegistrationToken: token }, select: { companyId: true, candidateFullProfile: true } });
+  if (!project) return jsonError('Link de inscripción inválido o expirado', 403);
+  const companyId = project.companyId;
+
+  const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value : undefined);
+  const common = {
     fullName: body.fullName,
     rut: body.rut,
-    age: typeof body.age === 'string' && body.age.trim() !== '' ? Number(body.age) : body.age,
-    comuna: body.comuna,
     phone: body.phone,
     email: body.email,
     instagram: typeof body.instagram === 'string' ? body.instagram : undefined,
-    photoUrl: typeof body.photoUrl === 'string' && body.photoUrl.trim() !== '' ? body.photoUrl : undefined,
+    photoUrl: text(body.photoUrl),
     declaraNacionalidadChilena: body.declaraNacionalidadChilena === true ? true : undefined,
-    motivacion: body.motivacion,
-    guardianName: typeof body.guardianName === 'string' && body.guardianName.trim() !== '' ? body.guardianName : undefined,
-    guardianRut: typeof body.guardianRut === 'string' && body.guardianRut.trim() !== '' ? body.guardianRut : undefined,
+    guardianName: text(body.guardianName),
+    guardianRut: text(body.guardianRut),
     aceptaTratamientoDatos: body.aceptaTratamientoDatos,
-  });
+  };
+  const parsed = project.candidateFullProfile
+    ? candidateFullProfileRegistrationSchema.safeParse({
+        ...common,
+        direccion: body.direccion,
+        birthDate: body.birthDate,
+        heightCm: body.heightCm,
+        waistCm: body.waistCm,
+        hipsCm: body.hipsCm,
+        shoeSize: body.shoeSize,
+        hobbies: body.hobbies,
+        ocupacion: body.ocupacion,
+      })
+    : candidateSelfRegistrationSchema.safeParse({
+        ...common,
+        age: typeof body.age === 'string' && body.age.trim() !== '' ? Number(body.age) : body.age,
+        comuna: body.comuna,
+        motivacion: body.motivacion,
+      });
   if (!parsed.success) {
     return jsonError(parsed.error.issues[0]?.message ?? 'Datos inválidos', 400);
   }
-
-  const project = await prisma.project.findUnique({ where: { candidateRegistrationToken: token }, select: { companyId: true } });
-  if (!project) return jsonError('Link de inscripción inválido o expirado', 403);
-  const companyId = project.companyId;
 
   try {
     const { candidate, folio } = await submitCandidateRegistration(token, parsed.data, {

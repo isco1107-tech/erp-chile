@@ -12,7 +12,7 @@ import { constraintInvolves } from '@/lib/prisma-errors';
 import { PRIVACY_POLICY_VERSION, isLegalEntityRut } from '@/lib/privacy/constants';
 import type {
   CandidateCreateInput,
-  CandidateSelfRegistrationInput,
+  CandidateApplicationInput,
   CandidateStatusChangeInput,
   CandidateUpdateInput,
   RegistrationSettingsInput,
@@ -147,6 +147,9 @@ export async function createCandidate(companyId: string, data: CandidateCreateIn
       dressSize: data.dressSize || undefined,
       shoeSize: data.shoeSize || undefined,
       heightCm: data.heightCm ?? undefined,
+      waistCm: data.waistCm ?? undefined,
+      hipsCm: data.hipsCm ?? undefined,
+      hobbies: data.hobbies || undefined,
       emergencyContactName: data.emergencyContactName || undefined,
       emergencyContactPhone: data.emergencyContactPhone || undefined,
       guardianName: data.guardianName || undefined,
@@ -191,6 +194,9 @@ export async function updateCandidate(
     dressSize: emptyToNull(data.dressSize),
     shoeSize: emptyToNull(data.shoeSize),
     heightCm: data.heightCm,
+    waistCm: data.waistCm,
+    hipsCm: data.hipsCm,
+    hobbies: emptyToNull(data.hobbies),
     emergencyContactName: emptyToNull(data.emergencyContactName),
     emergencyContactPhone: emptyToNull(data.emergencyContactPhone),
     guardianName: emptyToNull(data.guardianName),
@@ -682,6 +688,7 @@ export interface RegistrationSettings {
   requireChileanNationality: boolean;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
+  candidateFullProfile: boolean;
   maxCandidates: number | null;
   /** Contacto del certamen que ven las postulantes (vacío = no se muestra). */
   contactEmail: string | null;
@@ -714,6 +721,7 @@ export async function getRegistrationSettings(companyId: string, projectId: stri
       requireChileanNationality: true,
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
+      candidateFullProfile: true,
       maxCandidates: true,
       publicContactEmail: true,
       publicWhatsapp: true,
@@ -751,6 +759,7 @@ export async function updateRegistrationSettings(
       requireChileanNationality: data.requireChileanNationality,
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
+      candidateFullProfile: data.candidateFullProfile,
       maxCandidates: data.maxCandidates ?? null,
       publicContactEmail: data.contactEmail,
       publicWhatsapp: data.contactWhatsapp,
@@ -928,7 +937,7 @@ export interface SubmitRegistrationMeta {
  */
 export async function submitCandidateRegistration(
   token: string,
-  data: CandidateSelfRegistrationInput,
+  data: CandidateApplicationInput,
   meta: SubmitRegistrationMeta
 ): Promise<{ candidate: Candidate; folio: string }> {
   const project = await prisma.project.findUnique({
@@ -944,6 +953,7 @@ export async function submitCandidateRegistration(
       requireChileanNationality: true,
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
+      candidateFullProfile: true,
       maxCandidates: true,
     },
   });
@@ -954,6 +964,12 @@ export async function submitCandidateRegistration(
 
   const rutClean = cleanRut(data.rut);
   if (!validateRut(rutClean)) throw new Error('RUT inválido');
+
+  // La ficha ampliada exige la fecha de nacimiento (de ella sale la edad): un envío sin ella
+  // viene de un formulario viejo, abierto antes de que el certamen cambiara de ficha.
+  if (project.candidateFullProfile && !data.birthDate) {
+    throw new RegistrationRequirementError('El formulario cambió mientras lo llenabas. Recarga la página e inscríbete de nuevo.');
+  }
 
   if (data.age < project.minCandidateAge) {
     throw new BelowMinimumAgeError(`Debes tener al menos ${project.minCandidateAge} años cumplidos para postular.`);
@@ -1024,6 +1040,14 @@ export async function submitCandidateRegistration(
           email: data.email,
           phone: data.phone,
           declaredAge: data.age,
+          birthDate: data.birthDate,
+          direccion: data.direccion,
+          heightCm: data.heightCm,
+          waistCm: data.waistCm,
+          hipsCm: data.hipsCm,
+          shoeSize: data.shoeSize,
+          hobbies: data.hobbies,
+          ocupacion: data.ocupacion,
           guardianName: data.guardianName || undefined,
           guardianRut: data.guardianRut ? formatRut(cleanRut(data.guardianRut)) : undefined,
           status: 'APPLICANT',

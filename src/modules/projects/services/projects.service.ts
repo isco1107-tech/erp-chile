@@ -24,6 +24,7 @@ export async function createProject(companyId: string, data: ProjectCreateInput)
       requireChileanNationality: data.requireChileanNationality,
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
+      candidateFullProfile: data.candidateFullProfile,
     },
   });
 }
@@ -52,6 +53,7 @@ export async function updateProject(companyId: string, id: string, data: Project
       requireChileanNationality: data.requireChileanNationality,
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
+      candidateFullProfile: data.candidateFullProfile,
     },
   });
   if (result.count === 0) throw new Error('Proyecto no encontrado');

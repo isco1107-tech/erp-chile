@@ -13,6 +13,11 @@ export interface RegistrationRequirements {
   instagram: boolean;
   /** Debe subir una foto suya. */
   photo: boolean;
+  /**
+   * «Ficha ampliada»: el formulario pide dirección, fecha de nacimiento, medidas,
+   * calzado, hobbies y actividad en vez de edad, comuna, correo y motivación.
+   */
+  fullProfile: boolean;
 }
 
 export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
@@ -20,6 +25,7 @@ export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
   chileanNationality: false,
   instagram: true,
   photo: false,
+  fullProfile: false,
 };
 
 /** Arma los requisitos desde las columnas de `Project`. */
@@ -28,12 +34,14 @@ export function requirementsFromProject(project: {
   requireChileanNationality: boolean;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
+  candidateFullProfile: boolean;
 }): RegistrationRequirements {
   return {
     minAge: project.minCandidateAge,
     chileanNationality: project.requireChileanNationality,
     instagram: project.requireCandidateInstagram,
     photo: project.requireCandidatePhoto,
+    fullProfile: project.candidateFullProfile,
   };
 }
 

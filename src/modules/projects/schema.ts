@@ -43,6 +43,7 @@ export const projectCreateSchema = z.object({
   requireChileanNationality: z.boolean().optional(),
   requireCandidateInstagram: z.boolean().optional(),
   requireCandidatePhoto: z.boolean().optional(),
+  candidateFullProfile: z.boolean().optional(),
 });
 
 export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;

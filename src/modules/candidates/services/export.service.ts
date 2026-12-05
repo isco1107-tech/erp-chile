@@ -3,6 +3,7 @@ import { CANDIDATE_STATUS_LABELS } from '../schema';
 import { listCandidatesForExport, type CandidateListFilters } from './candidates.service';
 import { formatRut } from '@/lib/chile/rut';
 import { ageInSantiago } from '@/lib/chile/timezone';
+import { safeCell } from '@/modules/exports/services/excel';
 
 const BRAND = 'FF1E3A5F';
 
@@ -28,6 +29,13 @@ export async function buildCandidateApplicationsWorkbook(companyId: string, filt
     { header: 'Teléfono', key: 'phone', width: 16 },
     { header: 'Comuna', key: 'comuna', width: 18 },
     { header: 'Instagram', key: 'instagram', width: 18 },
+    { header: 'Dirección', key: 'direccion', width: 30 },
+    { header: 'Actividad', key: 'ocupacion', width: 22 },
+    { header: 'Hobbies', key: 'hobbies', width: 26 },
+    { header: 'Estatura (cm)', key: 'heightCm', width: 12 },
+    { header: 'Cintura (cm)', key: 'waistCm', width: 12 },
+    { header: 'Caderas (cm)', key: 'hipsCm', width: 12 },
+    { header: 'Calzado', key: 'shoeSize', width: 10 },
     { header: '¿Por qué quiere participar?', key: 'motivacion', width: 40 },
     { header: 'Estado', key: 'status', width: 18 },
     { header: 'Motivo descarte', key: 'motivoDescarte', width: 26 },
@@ -52,6 +60,14 @@ export async function buildCandidateApplicationsWorkbook(companyId: string, filt
       phone: c.phone ?? '',
       comuna: c.comuna ?? '',
       instagram: c.instagram ?? '',
+      // Texto escrito por la postulante en el formulario público: sin fórmulas.
+      direccion: safeCell(c.direccion),
+      ocupacion: safeCell(c.ocupacion),
+      hobbies: safeCell(c.hobbies),
+      heightCm: c.heightCm ?? '',
+      waistCm: c.waistCm ?? '',
+      hipsCm: c.hipsCm ?? '',
+      shoeSize: safeCell(c.shoeSize),
       motivacion: c.motivacion ?? '',
       status: CANDIDATE_STATUS_LABELS[c.status],
       motivoDescarte: c.motivoDescarte ?? '',

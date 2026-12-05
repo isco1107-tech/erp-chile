@@ -7,17 +7,23 @@ import {
 import { candidateSelfRegistrationSchema } from '@/modules/candidates/schema';
 import { pageantFaq } from '@/lib/events/pageant-site';
 
-const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true };
+const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true, fullProfile: false };
 
 describe('requisitos de inscripción', () => {
   it('arma los requisitos desde las columnas del certamen', () => {
     expect(
-      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true })
-    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true });
+      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true, candidateFullProfile: false })
+    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true, fullProfile: false });
+  });
+
+  it('la ficha ampliada es por certamen y parte apagada', () => {
+    const base = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: true, requireCandidatePhoto: false };
+    expect(requirementsFromProject({ ...base, candidateFullProfile: true }).fullProfile).toBe(true);
+    expect(requirementsFromProject({ ...base, candidateFullProfile: false }).fullProfile).toBe(false);
   });
 
   it('lista solo lo que el certamen exige', () => {
-    expect(describeRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false })).toEqual(['Tener al menos 18 años']);
+    expect(describeRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false })).toEqual(['Tener al menos 18 años']);
     expect(describeRequirements(all)).toEqual([
       'Tener al menos 21 años',
       'Ser chilena',
@@ -34,7 +40,7 @@ describe('requisitos de inscripción', () => {
   });
 
   it('no exige lo que el certamen no pidió', () => {
-    expect(checkRegistrationRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false }, { age: 18 })).toEqual({});
+    expect(checkRegistrationRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false }, { age: 18 })).toEqual({});
   });
 
   it('la carpeta de fotos es por empresa', () => {

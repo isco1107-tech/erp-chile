@@ -175,6 +175,22 @@ for (const name of fixtures) {
     });
     await page.waitForTimeout(100);
     const problems = await page.evaluate(collectProblems, '.pgs');
+    // Formulario de inscripción con la «ficha ampliada»: se revisa vacío y con TODOS sus errores a la vista
+    // (los mensajes de error alargan cada campo y es donde se desborda un formulario).
+    if (name === 'fichaAmpliada') {
+      const form = page.locator('.pgs-form');
+      if (!(await form.count())) problems.push({ kind: 'formulario', detail: 'No se dibujó el formulario de inscripción' });
+      else {
+        const fields = await page.evaluate(() => ['direccion', 'birthDate', 'heightCm', 'waistCm', 'hipsCm', 'shoeSize', 'hobbies', 'ocupacion', 'email', 'phone', 'instagram', 'photoUrl'].filter((id) => !document.getElementById(`insc-${id}`)));
+        if (fields.length) problems.push({ kind: 'formulario', detail: `Faltan campos de la ficha ampliada: ${fields.join(', ')}` });
+        await page.locator('.pgs-form button[type=submit]').click();
+        await page.waitForTimeout(250);
+        const withErrors = await page.evaluate(collectProblems, '.pgs');
+        const shown = await page.locator('.pgs-field-error').count();
+        if (shown < 10) problems.push({ kind: 'formulario', detail: `Al enviar vacío debían verse al menos 10 errores y se ven ${shown}` });
+        problems.push(...withErrors.map((p) => ({ ...p, kind: `formulario-con-errores:${p.kind}` })));
+      }
+    }
     if (name === 'portadaLogos') {
       const logoProblems = await page.evaluate(({ width }) => {
         const layer = (id) => document.querySelector(`[data-pageant-layer="portada-${id}"]`);

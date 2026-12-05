@@ -63,6 +63,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
       requireChileanNationality: settings.requireChileanNationality,
       requireCandidateInstagram: settings.requireCandidateInstagram,
       requireCandidatePhoto: settings.requireCandidatePhoto,
+      candidateFullProfile: settings.candidateFullProfile,
       maxCandidates: settings.maxCandidates,
       contactEmail: settings.contactEmail ?? '',
       contactWhatsapp: settings.contactWhatsapp ?? '',
@@ -154,6 +155,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
                   requireChileanNationality: settings.requireChileanNationality,
                   requireCandidateInstagram: settings.requireCandidateInstagram,
                   requireCandidatePhoto: settings.requireCandidatePhoto,
+                  candidateFullProfile: settings.candidateFullProfile,
                 }}
                 onChange={(next) => setSettings({ ...settings, ...next })}
               />

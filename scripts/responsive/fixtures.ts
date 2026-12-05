@@ -63,7 +63,7 @@ export function baseSite(overrides: Partial<PublicPageantSite> = {}): PublicPage
     ],
     tickets: { href: '/tickets/abc', fromPrice: 15000 },
     voting: { href: '/votar/abc', pricePerVote: 1000 },
-    registration: { href: '/register/candidate/abc', token: 'abc', closesAt: '2026-10-19T23:00:00.000Z', minAge: 18, requirements: { minAge: 18, chileanNationality: true, instagram: true, photo: true }, maxCandidates: 12, benefits: ['Clases de pasarela', 'Sesión de fotos profesional'], classesNote: 'Sábados 10:00 h, Gimnasio Municipal' },
+    registration: { href: '/register/candidate/abc', token: 'abc', closesAt: '2026-10-19T23:00:00.000Z', minAge: 18, requirements: { minAge: 18, chileanNationality: true, instagram: true, photo: true, fullProfile: false }, maxCandidates: 12, benefits: ['Clases de pasarela', 'Sesión de fotos profesional'], classesNote: 'Sábados 10:00 h, Gimnasio Municipal' },
     candidateSide: true,
     registrationNotice: null,
     voteRanking: [
@@ -282,6 +282,13 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
       { id: 'w1', name: 'Fernanda Silva', title: 'Ganadora', year: null, note: null, photoUrl: PHOTO, featured: true },
       { id: 'w2', name: 'Catalina Muñoz', title: 'Virreina', year: null, note: null, photoUrl: PHOTO, featured: false },
     ],
+  }),
+  // «Ficha ampliada»: el formulario de inscripción pide dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad.
+  fichaAmpliada: baseSite({
+    name: 'Fiesta de la Primavera Temuco',
+    slug: 'ficha-ampliada',
+    accent: 'primavera',
+    registration: { ...baseSite().registration!, requirements: { minAge: 18, chileanNationality: false, instagram: true, photo: true, fullProfile: true } },
   }),
   convocatoriaCerrada: baseSite({ registration: null, registrationNotice: { state: 'soon', opensAtLabel: '19 de octubre' } }),
   // Acento Primavera + estudio visual después de la portada (pétalos, historia, carrusel de logos). Logos servidos por `img.test`.

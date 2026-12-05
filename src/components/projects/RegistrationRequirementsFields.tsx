@@ -8,6 +8,7 @@ export interface RequirementsValue {
   requireChileanNationality: boolean;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
+  candidateFullProfile: boolean;
 }
 
 /**
@@ -27,7 +28,7 @@ export default function RegistrationRequirementsFields({
   error?: string;
   idPrefix?: string;
 }) {
-  const checkbox = (key: 'requireChileanNationality' | 'requireCandidateInstagram' | 'requireCandidatePhoto', label: string, hint: string) => (
+  const checkbox = (key: 'requireChileanNationality' | 'requireCandidateInstagram' | 'requireCandidatePhoto' | 'candidateFullProfile', label: string, hint: string) => (
     <label htmlFor={`${idPrefix}-${key}`} className="flex cursor-pointer items-start gap-2.5 text-sm">
       <input
         id={`${idPrefix}-${key}`}
@@ -63,6 +64,11 @@ export default function RegistrationRequirementsFields({
       {checkbox('requireChileanNationality', 'Ser chilena', 'La postulante debe declararlo con una casilla al inscribirse.')}
       {checkbox('requireCandidateInstagram', 'Instagram de la candidata', 'Debe escribir su usuario de Instagram.')}
       {checkbox('requireCandidatePhoto', 'Foto de la candidata', 'Debe subir una foto suya en el formulario (JPG, PNG o WEBP, hasta 5 MB).')}
+      {checkbox(
+        'candidateFullProfile',
+        'Ficha ampliada',
+        'En vez de edad, comuna y motivación, el formulario pide dirección, fecha de nacimiento, medidas (estatura, cintura y caderas), calzado, hobbies y actividad, además de correo, teléfono e Instagram.'
+      )}
     </fieldset>
   );
 }

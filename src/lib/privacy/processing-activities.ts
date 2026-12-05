@@ -72,7 +72,8 @@ export const PROCESSING_ACTIVITIES: readonly ProcessingActivity[] = [
     dataCategories: [
       'Nombre completo y RUT',
       'Edad o fecha de nacimiento',
-      'Teléfono, correo, comuna e Instagram',
+      'Teléfono, correo, comuna, dirección e Instagram',
+      'Medidas (estatura, cintura, caderas) y calzado, hobbies y actividad, cuando el certamen usa la ficha ampliada',
       'Motivación para postular',
       'Fotografías',
       'Condiciones médicas y certificado médico',
