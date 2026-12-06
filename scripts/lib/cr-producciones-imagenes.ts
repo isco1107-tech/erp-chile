@@ -158,6 +158,18 @@ export async function shareImage(logo: Buffer, photo: Buffer): Promise<Processed
   );
 }
 
+/**
+ * Foto propia de la productora para la galería (las que se agregan con
+ * `--fotos`): derecha según su EXIF, sin transparencia, a lo más 1600 px por
+ * lado y sin metadatos (`sharp` no los copia salvo que se le pida).
+ */
+export async function galleryPhoto(photo: Buffer): Promise<ProcessedImage> {
+  return done(
+    sharp(photo).rotate().flatten({ background: WARM_BLACK }).resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }),
+    'image/jpeg',
+  );
+}
+
 /** Logo de un auspiciador: sin márgenes y a lo más 480 × 240, conservando la transparencia. */
 export async function sponsorLogo(logo: Buffer): Promise<ProcessedImage> {
   const trimmed = await sharp(logo).ensureAlpha().trim().png().toBuffer();

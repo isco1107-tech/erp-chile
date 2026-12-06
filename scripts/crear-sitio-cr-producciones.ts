@@ -15,6 +15,7 @@ import {
   saveWebSiteContent,
   updateWebSiteSettings,
 } from '../src/modules/web-sites/services/web-sites.service';
+import { readPhotoFolder } from './lib/cr-producciones-fotos';
 import * as images from './lib/cr-producciones-imagenes';
 import { buildCrSite, CR_ALTS, CR_SITE, type CrImages } from './lib/cr-producciones-sitio';
 import { assertScriptCanRun } from './lib/guard-production';
@@ -46,6 +47,8 @@ import { assertScriptCanRun } from './lib/guard-production';
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --commit
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --commit --publicar
  *   (--empresa "<RUT o razón social>" si la búsqueda por «CR Producciones» no da con una sola)
+ *   (--fotos <carpeta> suma una galería con fotos propias de la productora,
+ *    descritas en <carpeta>/fotos.json; ver `scripts/lib/cr-producciones-fotos.ts`)
  */
 
 const SCRIPT = 'crear-sitio-cr-producciones';
@@ -83,9 +86,13 @@ interface PreparedFile {
   image: images.ProcessedImage;
 }
 
-type Slot = Exclude<keyof CrImages, 'sponsors'> | 'og' | 'favicon';
+type Slot = Exclude<keyof CrImages, 'sponsors' | 'photos'> | 'og' | 'favicon';
 
-async function prepareFiles(): Promise<{ slots: Record<Slot, PreparedFile>; sponsors: Array<PreparedFile & { name: string }> }> {
+type PreparedPhoto = PreparedFile & { caption: string };
+
+async function prepareFiles(
+  photoFolder: string | null,
+): Promise<{ slots: Record<Slot, PreparedFile>; sponsors: Array<PreparedFile & { name: string }>; photos: PreparedPhoto[] }> {
   const [director, logo, winnerTemuco, winnerLoncoche, missUniverse, spring] = await Promise.all([
     download(images.CR_SOURCES.director),
     download(images.CR_SOURCES.logo),
@@ -103,6 +110,7 @@ async function prepareFiles(): Promise<{ slots: Record<Slot, PreparedFile>; spon
     winnerLoncoche: { fileName: 'victoria-jimenez-miss-universo-loncoche-2026.jpg', alt: CR_ALTS.winnerLoncoche, image: await images.portrait(winnerLoncoche) },
     missUniverse: { fileName: 'miss-universe-temuco.jpg', alt: CR_ALTS.missUniverse, image: await images.logoOnDark(missUniverse) },
     spring: { fileName: 'fiesta-primavera-verano-temuco.jpg', alt: CR_ALTS.spring, image: await images.fitWithBlur(spring) },
+    logoTile: { fileName: 'cr-producciones-logo-cuadrado.jpg', alt: CR_ALTS.logoTile, image: await images.logoOnDark(logo, 1200, 1200) },
     og: { fileName: 'cr-producciones-compartir.jpg', alt: 'CR Producciones', image: await images.shareImage(logo, director) },
     favicon: { fileName: 'cr-producciones-icono.png', alt: 'CR Producciones', image: await images.logoBadge(logo, 192) },
   };
@@ -116,10 +124,20 @@ async function prepareFiles(): Promise<{ slots: Record<Slot, PreparedFile>; spon
       console.warn(`  · Logo de ${sponsor.name}: ${error instanceof Error ? error.message : String(error)} (se omite).`);
     }
   }
-  return { slots, sponsors };
+  // Fotos propias (--fotos): un error aquí SÍ detiene el script, porque quien las eligió espera verlas.
+  const photos: PreparedPhoto[] = [];
+  if (photoFolder) {
+    for (const [index, photo] of (await readPhotoFolder(photoFolder)).entries())
+      photos.push({ fileName: `momento-${index + 1}-${fileSlug(photo.descripcion).slice(0, 60).replace(/-$/, '')}.jpg`, alt: photo.descripcion, caption: photo.pie, image: await images.galleryPhoto(photo.bytes) });
+  }
+  return { slots, sponsors, photos };
 }
 
-function siteImages(urls: Record<Slot, string>, sponsors: Array<{ name: string; url: string }>): CrImages {
+function siteImages(
+  urls: Record<Slot, string>,
+  sponsors: Array<{ name: string; url: string }>,
+  photos: Array<{ url: string; alt: string; caption: string }>,
+): CrImages {
   return {
     logo: urls.logo,
     logoBadge: urls.logoBadge,
@@ -129,7 +147,9 @@ function siteImages(urls: Record<Slot, string>, sponsors: Array<{ name: string; 
     winnerLoncoche: urls.winnerLoncoche,
     missUniverse: urls.missUniverse,
     spring: urls.spring,
+    logoTile: urls.logoTile,
     sponsors,
+    photos,
   };
 }
 
@@ -177,14 +197,23 @@ async function main() {
   console.log(`Grupos activos de la academia: ${academyGroups.length ? academyGroups.join(', ') : 'ninguno (la ficha no pregunta por grupo)'}`);
 
   console.log('Bajando y preparando las fotos publicadas por la productora…');
-  const { slots, sponsors } = await prepareFiles();
-  for (const file of [...Object.values(slots), ...sponsors])
+  const photoFolder = arg('--fotos')?.trim() || null;
+  const { slots, sponsors, photos } = await prepareFiles(photoFolder);
+  if (photoFolder) console.log(`Fotos propias de ${photoFolder}: ${photos.length}`);
+  for (const file of [...Object.values(slots), ...sponsors, ...photos])
     console.log(`  · ${file.fileName} (${file.image.width}×${file.image.height}, ${Math.round(file.image.bytes.byteLength / 1024)} KB)`);
 
   // Revisión completa antes de escribir nada: mismo esquema y misma lista «qué le falta» que el panel.
   const placeholder = (file: PreparedFile) => `https://ejemplo.public.blob.vercel-storage.com/web-sites/${company.id}/simulacion/${file.fileName}`;
   const draftUrls = Object.fromEntries(Object.entries(slots).map(([slot, file]) => [slot, placeholder(file)])) as Record<Slot, string>;
-  const draft = buildCrSite(siteImages(draftUrls, sponsors.map((s) => ({ name: s.name, url: placeholder(s) }))), { academyGroups });
+  const draft = buildCrSite(
+    siteImages(
+      draftUrls,
+      sponsors.map((s) => ({ name: s.name, url: placeholder(s) })),
+      photos.map((photo) => ({ url: placeholder(photo), alt: photo.alt, caption: photo.caption })),
+    ),
+    { academyGroups },
+  );
   const report = evaluateReadiness({
     kind: 'CORPORATE',
     mode: 'GUIDED',
@@ -228,8 +257,10 @@ async function main() {
     for (const [slot, file] of Object.entries(slots) as Array<[Slot, PreparedFile]>) urls[slot] = await upload(file);
     const sponsorUrls: Array<{ name: string; url: string }> = [];
     for (const sponsor of sponsors) sponsorUrls.push({ name: sponsor.name, url: await upload(sponsor) });
+    const photoUrls: Array<{ url: string; alt: string; caption: string }> = [];
+    for (const photo of photos) photoUrls.push({ url: await upload(photo), alt: photo.alt, caption: photo.caption });
 
-    const site = buildCrSite(siteImages(urls, sponsorUrls), { academyGroups });
+    const site = buildCrSite(siteImages(urls, sponsorUrls, photoUrls), { academyGroups });
     await saveWebSiteContent(company.id, created.id, { document: site.document, theme: site.theme });
     await updateWebSiteSettings(company.id, created.id, {
       name: CR_SITE.name,

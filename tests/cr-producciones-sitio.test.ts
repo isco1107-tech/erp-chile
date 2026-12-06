@@ -1,4 +1,5 @@
-import { buildCrSite, CR_ALTS, CR_PRESS, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
+import { parsePhotoManifest } from '../scripts/lib/cr-producciones-fotos';
+import { buildCrSite, CR_ALTS, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
 import { blockImageUrls, blockTexts } from '@/lib/web-sites/blocks';
 import { DESTINATION_INFO, formProblems } from '@/lib/web-sites/forms';
 import { evaluateReadiness } from '@/lib/web-sites/readiness';
@@ -17,6 +18,8 @@ const IMAGES: CrImages = {
   winnerLoncoche: `${FOLDER}/miss-loncoche.jpg`,
   missUniverse: `${FOLDER}/miss-universe-temuco.jpg`,
   spring: `${FOLDER}/fiesta-primavera.jpg`,
+  logoTile: `${FOLDER}/logo-cuadrado.jpg`,
+  photos: [],
   sponsors: [
     { url: `${FOLDER}/auspiciador-1.png`, name: 'Infame Restobar' },
     { url: `${FOLDER}/auspiciador-2.png`, name: 'Deja Vu' },
@@ -124,8 +127,61 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     expect(press.items.map((item) => item.href)).toEqual(CR_PRESS.map((note) => note.href));
     for (const item of press.items) {
       expect(new URL(item.href).protocol).toBe('https:');
-      expect(item.text).toMatch(/ · \d{1,2} de [a-z]+ de 2026/);
+      expect(item.text).toMatch(/ · \d{1,2} de [a-z]+ de 20\d\d/);
     }
+  });
+
+  it('la portada dice quién es: CR Producciones en el texto y su logo en el collage', () => {
+    const hero = document.pages[0]?.blocks.find((block) => block.type === 'hero');
+    expect(hero?.type).toBe('hero');
+    if (hero?.type !== 'hero') return;
+    expect(hero.eyebrow).toContain('CR Producciones');
+    expect(hero.subtitle).toMatch(/^CR Producciones /);
+    expect(hero.images.map((image) => image.url)).toContain(IMAGES.logoTile);
+  });
+
+  it('la cita de prensa va palabra por palabra, con quién la dijo y dónde', () => {
+    const quote = allBlocks(document).find((block) => block.type === 'testimonials');
+    expect(quote?.type === 'testimonials' && quote.items).toEqual([{ ...CR_QUOTE, photoUrl: IMAGES.winnerTemuco, rating: 0 }]);
+    expect(CR_PRESS[0]?.source).toContain('10 de mayo de 2026');
+  });
+
+  it('las fotos propias forman su galería, con su descripción; sin fotos no hay galería', () => {
+    expect(allBlocks(document).some((block) => block.type === 'gallery' && block.id === 'inicio-momentos')).toBe(false);
+    const photos = [
+      { url: `${FOLDER}/momento-1.jpg`, alt: 'Alumnas en una clase de pasarela de la academia', caption: 'Academia 2026' },
+      { url: `${FOLDER}/momento-2.jpg`, alt: 'Candidatas en la gala final', caption: '' },
+    ];
+    const withPhotos = buildCrSite({ ...IMAGES, photos });
+    const gallery = allBlocks(withPhotos.document).find((block) => block.id === 'inicio-momentos');
+    expect(gallery?.type === 'gallery' && gallery.images).toEqual(photos);
+    const report = evaluateReadiness({
+      kind: 'CORPORATE',
+      mode: 'GUIDED',
+      seoTitle: CR_SITE.seoTitle,
+      seoDescription: CR_SITE.seoDescription,
+      logoUrl: IMAGES.logo,
+      theme: withPhotos.theme,
+      document: withPhotos.document,
+      features: { hasWebSites: true, hasAcademy: true },
+    });
+    expect(report.score).toBe(100);
+  });
+
+  it('fotos.json: cada foto con su descripción, solo nombres de archivo y sin repetir', () => {
+    expect(parsePhotoManifest([{ archivo: 'clase.jpg', descripcion: 'Alumnas en una clase de pasarela' }])).toEqual([
+      { archivo: 'clase.jpg', descripcion: 'Alumnas en una clase de pasarela', pie: '' },
+    ]);
+    expect(() => parsePhotoManifest([{ archivo: 'clase.jpg', descripcion: '' }])).toThrow(/describe qué muestra/);
+    expect(() => parsePhotoManifest([{ archivo: '../.env', descripcion: 'Alumnas en una clase de pasarela' }])).toThrow(/solo el nombre/);
+    expect(() => parsePhotoManifest([{ archivo: 'sub/clase.jpg', descripcion: 'Alumnas en una clase de pasarela' }])).toThrow(/solo el nombre/);
+    expect(() =>
+      parsePhotoManifest([
+        { archivo: 'A.jpg', descripcion: 'Alumnas en una clase de pasarela' },
+        { archivo: 'a.jpg', descripcion: 'Otra foto de la misma clase' },
+      ]),
+    ).toThrow(/repetido/);
+    expect(() => parsePhotoManifest([])).toThrow(/ninguna foto/);
   });
 
   it('sin textos de ejemplo', () => {

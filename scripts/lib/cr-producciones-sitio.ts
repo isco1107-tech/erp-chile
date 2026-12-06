@@ -24,10 +24,13 @@ import { whatsappHref } from '../../src/lib/web-sites/urls';
  * - crproducciones.online (sitio de la academia): clases de pasarela,
  *   WhatsApp +56 9 6593 1533.
  * - Instagram @cr.producciones.modelaje.
- * - Prensa (`CR_PRESS`, leída el 6 de diciembre de 2026): las coronaciones de
- *   Krishna Sandoval (Mega y Tiempo21) y de Victoria Jiménez (Mega), y las 13
- *   finalistas de Miss Universo Chile 2026, entre ellas las dos (Mega). Ninguna
- *   nota nombra a la productora: el sitio las presenta como prensa de SUS reinas.
+ * - Prensa (`CR_PRESS`, leída el 6 de diciembre de 2026): Araucanía Diario y
+ *   El diario de la Araucanía (26 de abril de 2025) presentan a Carolina Riffo
+ *   como directora de Miss Universe Temuco, con su gala final el 28 de abril
+ *   de 2025 en el Teatro Municipal; El Austral (10 de mayo de 2026) entrevista
+ *   a Krishna Sandoval, que dice «Carolina Riffo nos ha ayudado mucho»
+ *   (`CR_QUOTE`); Mega y Tiempo21 cubren las coronaciones 2026 y las 13
+ *   finalistas nacionales. Ninguna nota nombra a «CR Producciones».
  *
  * Lo que no está publicado (lugar y horario de las clases, valores, edades,
  * fechas de las próximas galas) NO se escribe: se responde por WhatsApp o al
@@ -54,8 +57,18 @@ export const CR_CONTACT = {
   springInstagram: 'https://www.instagram.com/fiestaprimaveratco/',
 } as const;
 
-/** Notas de prensa sobre las reinas de la productora, con su titular, medio y fecha tal como se publicaron. */
+/** Notas de prensa sobre la productora, su directora y sus reinas, con su titular, medio y fecha tal como se publicaron. */
 export const CR_PRESS = [
+  {
+    title: '«Llegar hoy al Miss Universo Chile es cumplir un sueño»',
+    source: 'El Austral de La Araucanía · 10 de mayo de 2026 · Entrevista a Krishna Sandoval',
+    href: 'https://www.litoralpress.cl/SimbiuPDF/2026/05/10/6643596.pdf',
+  },
+  {
+    title: 'Últimas entradas a la venta para la gran final de Miss Universe Temuco',
+    source: 'Araucanía Diario · 26 de abril de 2025 · Habla Carolina Riffo, directora del certamen',
+    href: 'https://araucaniadiario.cl/contenido/28531/ultimas-entradas-a-la-venta-para-la-gran-final-de-miss-universe-temuco',
+  },
   {
     title: 'De Perquenco al mundo: Krishna Sandoval, la nueva Miss Universo Temuco 2026',
     source: 'Mega · 3 de mayo de 2026',
@@ -96,11 +109,26 @@ export interface CrImages {
   missUniverse: string;
   /** Afiche de la Fiesta de Primavera·Verano Temuco, en 4:3. */
   spring: string;
+  /** El logo de CR Producciones centrado sobre negro cálido, cuadrado (una casilla del collage de la portada). */
+  logoTile: string;
   /** Auspiciadores de la Fiesta de la Primavera, con el nombre que publicó la productora. Sin logos no hay sección. */
   sponsors: Array<{ url: string; name: string }>;
+  /**
+   * Fotos propias de la productora (de su Instagram, por ejemplo) que se suman
+   * con `--fotos`, cada una con la descripción que escribió quien las eligió.
+   * Sin fotos no hay galería.
+   */
+  photos: ReadonlyArray<{ url: string; alt: string; caption: string }>;
 }
 
-export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors'>, string> = {
+/** Krishna Sandoval en El Austral de La Araucanía (10 de mayo de 2026, p. 7), palabra por palabra. */
+export const CR_QUOTE = {
+  quote: 'Sigo con clases de pasarela, por ejemplo. Carolina Riffo nos ha ayudado mucho.',
+  author: 'Krishna Sandoval',
+  role: 'Miss Universo Temuco 2026 · El Austral, 10 de mayo de 2026',
+} as const;
+
+export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors' | 'photos'>, string> = {
   logo: 'CR Producciones',
   logoBadge: 'CR Producciones',
   director: 'Carolina Riffo, directora de CR Producciones, con el reconocimiento a la Mejor Directora en el escenario de Miss Universe Chile 2026',
@@ -109,6 +137,7 @@ export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors'>, string> = {
   winnerLoncoche: 'Victoria Jiménez, Miss Universo Loncoche 2026',
   missUniverse: 'Logo de Miss Universe Temuco',
   spring: 'Logo de la Fiesta de Primavera·Verano Temuco',
+  logoTile: 'Logo de CR Producciones',
 };
 
 /** Negro cálido y oro del logo de CR Producciones. El fondo «oscuro» de fábrica es azul marino: las franjas oscuras usan el principal. */
@@ -223,6 +252,15 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         { title: 'Empiezas tus clases', text: 'Te sumas a las clases de pasarela de la academia de CR Producciones.' },
       ],
     },
+    {
+      // La reina cuenta, en la prensa, que sigue con clases de pasarela con Carolina Riffo.
+      id: 'testimonio',
+      type: 'testimonials',
+      variant: 'spotlight',
+      heading: 'En palabras de nuestra reina',
+      items: [{ ...CR_QUOTE, photoUrl: images.winnerTemuco, rating: 0 }],
+      style: { background: 'soft', pattern: 'petals' },
+    },
     { ...enrollForm, style: { background: 'muted', pattern: 'dots', shape: 'curve' } },
     {
       id: 'dudas',
@@ -276,15 +314,15 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           id: 'portada',
           type: 'hero',
           variant: 'collage',
-          eyebrow: 'Temuco · La Araucanía',
+          eyebrow: 'CR Producciones · Temuco',
           title: 'Pasarela, coronas y escenario',
           subtitle:
-            'Somos la academia de modelaje y la productora de Miss Universo Temuco/Loncoche/Pucón y de la Fiesta de Primavera·Verano. Nos dirige Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
+            'CR Producciones es la academia de modelaje y la productora de Miss Universo Temuco/Loncoche/Pucón y de la Fiesta de Primavera·Verano. La dirige Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
           imageUrl: images.director,
           images: [
             { url: images.winnerTemuco, alt: CR_ALTS.winnerTemuco, caption: '' },
             { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: '' },
-            { url: images.spring, alt: CR_ALTS.spring, caption: '' },
+            { url: images.logoTile, alt: CR_ALTS.logoTile, caption: '' },
           ],
           ctaLabel: 'Inscríbete en la academia',
           ctaHref: enrollHref,
@@ -344,13 +382,26 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           items: winners,
           style: stage('slant'),
         },
+        ...(images.photos.length > 0
+          ? [
+              {
+                id: 'momentos',
+                type: 'gallery',
+                variant: 'masonry',
+                columns: '3',
+                heading: 'Momentos CR Producciones',
+                images: images.photos.map((photo) => ({ url: photo.url, alt: photo.alt, caption: photo.caption })),
+                style: { background: 'default', shape: 'curve' },
+              },
+            ]
+          : []),
         {
           id: 'prensa',
           type: 'features',
           variant: 'numbered',
           columns: '2',
           heading: 'En la prensa',
-          intro: 'Lo que publicaron los medios sobre nuestras reinas 2026.',
+          intro: 'Lo que han publicado los medios sobre nuestros certámenes, nuestra directora y nuestras reinas.',
           items: CR_PRESS.map((note) => ({ title: note.title, text: note.source, href: note.href })),
           style: { background: 'muted', pattern: 'rings' },
         },
@@ -518,6 +569,11 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             variant: 'alternating',
             heading: 'Hitos',
             items: [
+              {
+                date: 'Abril 2025',
+                title: 'La primera gala de Miss Universe Temuco',
+                text: 'Bajo la dirección de Carolina Riffo, la gala final se celebra el 28 de abril en el Teatro Municipal de Temuco.',
+              },
               { date: '2026', title: 'Mejor Directora de Miss Universe Chile', text: 'Carolina Riffo recibe el reconocimiento a la Mejor Directora de Miss Universe Chile 2026.' },
               { date: 'Mayo 2026', title: 'Nuestras reinas', text: 'Krishna Sandoval es coronada Miss Universo Temuco 2026 y Victoria Jiménez, Miss Universo Loncoche 2026.' },
               { date: 'Agosto 2026', title: 'Dos finalistas nacionales', text: 'Krishna Sandoval y Victoria Jiménez quedan entre las 13 finalistas de Miss Universo Chile 2026.' },
