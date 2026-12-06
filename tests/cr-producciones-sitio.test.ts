@@ -1,4 +1,4 @@
-import { buildCrSite, CR_ALTS, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
+import { buildCrSite, CR_ALTS, CR_PRESS, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
 import { blockImageUrls, blockTexts } from '@/lib/web-sites/blocks';
 import { DESTINATION_INFO, formProblems } from '@/lib/web-sites/forms';
 import { evaluateReadiness } from '@/lib/web-sites/readiness';
@@ -115,6 +115,17 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     expect(logos?.type === 'logos' && logos.items.map((item) => item.alt)).toEqual(['Infame Restobar', 'Deja Vu']);
     const withoutSponsors = buildCrSite({ ...IMAGES, sponsors: [] });
     expect(allBlocks(withoutSponsors.document).some((block) => block.type === 'logos')).toBe(false);
+  });
+
+  it('«En la prensa» enlaza cada nota publicada, con su medio y fecha', () => {
+    const press = allBlocks(document).find((block) => block.id === 'inicio-prensa');
+    expect(press?.type).toBe('features');
+    if (press?.type !== 'features') return;
+    expect(press.items.map((item) => item.href)).toEqual(CR_PRESS.map((note) => note.href));
+    for (const item of press.items) {
+      expect(new URL(item.href).protocol).toBe('https:');
+      expect(item.text).toMatch(/ · \d{1,2} de [a-z]+ de 2026/);
+    }
   });
 
   it('sin textos de ejemplo', () => {

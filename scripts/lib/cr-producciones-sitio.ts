@@ -15,7 +15,7 @@ import { whatsappHref } from '../../src/lib/web-sites/urls';
  * - missuniversotemuco.com (micrositio del certamen, hecho con Aether):
  *   descripción de Miss Universo Temuco/Loncoche/Pucón, requisitos y proceso
  *   de postulación, ganadoras 2026 (Krishna Sandoval, Miss Universo Temuco;
- *   Victoria Jimenez, Miss Universo Loncoche), la directora Carolina Riffo
+ *   Victoria Jiménez, Miss Universo Loncoche), la directora Carolina Riffo
  *   («CEO-CR Producciones», «Mejor Directora Miss Universe Chile 2026»),
  *   WhatsApp +56 9 8990 1046 e Instagram @missuniversetemuco.
  * - fiestaprimaveraverano.online (micrositio de la fiesta): CR Producciones,
@@ -24,6 +24,10 @@ import { whatsappHref } from '../../src/lib/web-sites/urls';
  * - crproducciones.online (sitio de la academia): clases de pasarela,
  *   WhatsApp +56 9 6593 1533.
  * - Instagram @cr.producciones.modelaje.
+ * - Prensa (`CR_PRESS`, leída el 6 de diciembre de 2026): las coronaciones de
+ *   Krishna Sandoval (Mega y Tiempo21) y de Victoria Jiménez (Mega), y las 13
+ *   finalistas de Miss Universo Chile 2026, entre ellas las dos (Mega). Ninguna
+ *   nota nombra a la productora: el sitio las presenta como prensa de SUS reinas.
  *
  * Lo que no está publicado (lugar y horario de las clases, valores, edades,
  * fechas de las próximas galas) NO se escribe: se responde por WhatsApp o al
@@ -50,6 +54,30 @@ export const CR_CONTACT = {
   springInstagram: 'https://www.instagram.com/fiestaprimaveratco/',
 } as const;
 
+/** Notas de prensa sobre las reinas de la productora, con su titular, medio y fecha tal como se publicaron. */
+export const CR_PRESS = [
+  {
+    title: 'De Perquenco al mundo: Krishna Sandoval, la nueva Miss Universo Temuco 2026',
+    source: 'Mega · 3 de mayo de 2026',
+    href: 'https://www.mega.cl/programas/miss-universo-chile/noticias/214649-miss-krishna-sandoval-temuco-miss-universo-chile-2026.html',
+  },
+  {
+    title: 'Krishna Sandoval es coronada Miss Universo Temuco 2026',
+    source: 'Tiempo21 · 4 de mayo de 2026',
+    href: 'https://www.tiempo21.cl/krishna-sandoval-es-coronada-miss-universo-temuco-2026/',
+  },
+  {
+    title: 'Bailarina de ballet clásico: Victoria Jiménez es la nueva Miss Universo Loncoche',
+    source: 'Mega · 3 de mayo de 2026',
+    href: 'https://www.mega.cl/programas/miss-universo-chile/noticias/214646-miss-temuco-victoria-jimenez-fotos-instagram-miss-universo-chile-2026.html',
+  },
+  {
+    title: 'Conoce a las 13 candidatas del Miss Universo Chile 2026',
+    source: 'Mega · 2 de agosto de 2026 · Krishna Sandoval y Victoria Jiménez, entre las 13 finalistas',
+    href: 'https://www.mega.cl/programas/miss-universo-chile/noticias/218372-miss-universo-chile-2026-finalistas-todas-las-candidatas.html',
+  },
+] as const;
+
 /** Las imágenes del sitio, ya subidas a la biblioteca del sitio (`web-sites/{companyId}/{siteId}/…`). */
 export interface CrImages {
   /** Logo dorado sin fondo (encabezado y pie oscuros). */
@@ -62,7 +90,7 @@ export interface CrImages {
   directorClose: string;
   /** Krishna Sandoval, Miss Universo Temuco 2026. */
   winnerTemuco: string;
-  /** Victoria Jimenez, Miss Universo Loncoche 2026. */
+  /** Victoria Jiménez, Miss Universo Loncoche 2026. */
   winnerLoncoche: string;
   /** Logo de Miss Universe Temuco sobre negro, en 4:3. */
   missUniverse: string;
@@ -78,7 +106,7 @@ export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors'>, string> = {
   director: 'Carolina Riffo, directora de CR Producciones, con el reconocimiento a la Mejor Directora en el escenario de Miss Universe Chile 2026',
   directorClose: 'Carolina Riffo sostiene el reconocimiento a la Mejor Directora de Miss Universe Chile 2026',
   winnerTemuco: 'Krishna Sandoval, Miss Universo Temuco 2026',
-  winnerLoncoche: 'Victoria Jimenez, Miss Universo Loncoche 2026',
+  winnerLoncoche: 'Victoria Jiménez, Miss Universo Loncoche 2026',
   missUniverse: 'Logo de Miss Universe Temuco',
   spring: 'Logo de la Fiesta de Primavera·Verano Temuco',
 };
@@ -96,7 +124,7 @@ export const CR_THEME: WebSiteTheme = themeSchema.parse({
   headingCase: 'normal',
   spacing: 'airy',
   width: 'normal',
-  animation: 'fade',
+  animation: 'rise',
   cardStyle: 'bordered',
   headingWeight: 'regular',
 });
@@ -161,39 +189,46 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
     highlights: ['Inscripción en línea, en pocos minutos', 'Te contactamos para confirmar tu grupo y horario', `¿Dudas? WhatsApp ${nb(CR_CONTACT.academyPhone)}`],
   } as const;
 
+  // Franjas oscuras con destellos dorados en movimiento (se detienen fuera de pantalla y con «reducir movimiento»).
+  const stage = (shape: string, spacing = 'lg') => ({ background: 'primary', pattern: 'petals', shape, spacing });
+  const winners = [
+    { name: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026', photoUrl: images.winnerTemuco, bio: '' },
+    { name: 'Victoria Jiménez', role: 'Miss Universo Loncoche 2026', photoUrl: images.winnerLoncoche, bio: '' },
+  ];
+
   const academyBlocks: Array<Record<string, unknown>> = [
     {
       id: 'portada',
       type: 'hero',
-      variant: 'minimal',
+      variant: 'gradient',
       eyebrow: 'Academia de modelaje',
-      title: 'Aprende pasarela con CR Producciones',
+      title: 'Clases de pasarela con quienes producen Miss Universo',
       subtitle:
-        'Clases de pasarela con el equipo que produce Miss Universo Temuco/Loncoche/Pucón. Completa la ficha y te contactamos para confirmar tu grupo y horario.',
-      ctaLabel: 'Completar la ficha',
+        'La academia de CR Producciones, en Temuco. Llena la ficha desde tu celular y te llamamos para confirmar tu grupo y tu horario.',
+      ctaLabel: 'Llenar la ficha',
       ctaHref: '', // se completa abajo con el ancla de la ficha
-      secondaryLabel: 'Escríbenos por WhatsApp',
+      secondaryLabel: 'Preguntar por WhatsApp',
       secondaryHref: wsAcademy,
-      style: { background: 'primary', spacing: 'lg' },
+      style: stage('wave'),
     },
     {
       id: 'pasos',
       type: 'steps',
-      variant: 'cards',
-      heading: 'Así te inscribes',
-      intro: 'En tres pasos, desde tu celular.',
+      variant: 'timeline',
+      heading: 'De la ficha a la pasarela',
+      intro: 'Tres pasos, sin trámites en papel.',
       items: [
-        { title: 'Completa tu ficha', text: 'Llena el formulario de esta página con tus datos y los de tu contacto de emergencia.' },
-        { title: 'Te contactamos', text: 'Revisamos tu inscripción y te llamamos o escribimos para confirmar tu grupo y horario.' },
-        { title: 'Comienzas tus clases', text: 'Te sumas a las clases de pasarela de la academia de CR Producciones.' },
+        { title: 'Llenas tu ficha', text: 'Tus datos y los de tu contacto de emergencia, en el formulario de esta página.' },
+        { title: 'Te llamamos', text: 'Revisamos tu inscripción y te contactamos por teléfono o WhatsApp para confirmar tu grupo y horario.' },
+        { title: 'Empiezas tus clases', text: 'Te sumas a las clases de pasarela de la academia de CR Producciones.' },
       ],
     },
-    { ...enrollForm, style: { background: 'muted' } },
+    { ...enrollForm, style: { background: 'muted', pattern: 'dots', shape: 'curve' } },
     {
       id: 'dudas',
       type: 'faq',
-      variant: 'accordion',
-      heading: 'Preguntas frecuentes',
+      variant: 'split',
+      heading: 'Lo que más nos preguntan',
       items: [
         {
           question: '¿Qué pasa después de enviar mi ficha?',
@@ -225,88 +260,122 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
   const enrollHref = pageLink(PAGE.academy, formAnchor);
   (academyPage.blocks[0] as Record<string, unknown>).ctaHref = enrollHref;
 
+  // Cifras: solo hechos publicados por la productora (nunca una cifra estimada).
+  const facts = [
+    { value: '2026', label: 'Carolina Riffo, Mejor Directora de Miss Universe Chile' },
+    { value: '3', label: 'comunas en Miss Universo: Temuco, Loncoche y Pucón' },
+    { value: '2', label: 'finalistas en Miss Universo Chile 2026: Krishna Sandoval y Victoria Jiménez' },
+    ...(images.sponsors.length > 1 ? [{ value: String(images.sponsors.length), label: 'locales auspician la Fiesta de Primavera·Verano' }] : []),
+  ];
+  const sponsorLogos = images.sponsors.map((sponsor) => ({ imageUrl: sponsor.url, alt: sponsor.name, href: '' }));
+
   const raw = {
     pages: [
       page(PAGE.home, 'Inicio', '', CR_SITE.seoTitle, CR_SITE.seoDescription, [
         {
           id: 'portada',
           type: 'hero',
-          variant: 'split',
-          eyebrow: 'Academia de modelaje · Certámenes · Eventos',
-          title: 'Tu camino a la pasarela empieza aquí',
+          variant: 'collage',
+          eyebrow: 'Temuco · La Araucanía',
+          title: 'Pasarela, coronas y escenario',
           subtitle:
-            'En CR Producciones enseñamos pasarela y producimos certámenes de belleza y eventos. Nos dirige Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
+            'Somos la academia de modelaje y la productora de Miss Universo Temuco/Loncoche/Pucón y de la Fiesta de Primavera·Verano. Nos dirige Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
           imageUrl: images.director,
+          images: [
+            { url: images.winnerTemuco, alt: CR_ALTS.winnerTemuco, caption: '' },
+            { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: '' },
+            { url: images.spring, alt: CR_ALTS.spring, caption: '' },
+          ],
           ctaLabel: 'Inscríbete en la academia',
           ctaHref: enrollHref,
-          secondaryLabel: 'Conoce los certámenes',
+          secondaryLabel: 'Ver los certámenes',
           secondaryHref: pageLink(PAGE.pageants),
-          style: { background: 'primary', spacing: 'lg' },
+          style: stage('curve'),
         },
         {
           id: 'cinta',
           type: 'marquee',
-          variant: 'scroll',
+          variant: 'big',
           speed: 'slow',
           items: [
-            { text: 'Academia de modelaje' },
-            { text: 'Clases de pasarela' },
-            { text: 'Miss Universo Temuco/Loncoche/Pucón' },
-            { text: 'Fiesta de Primavera·Verano Temuco' },
-            { text: 'Producción de certámenes y eventos' },
+            // Palabras cortas: con «reducir movimiento» la cinta gigante queda quieta, una palabra por línea.
+            { text: 'Pasarela' },
+            { text: 'Coronas' },
+            { text: 'Escenario' },
+            { text: 'Temuco' },
           ],
-          style: { background: 'accent', spacing: 'sm' },
+          style: { background: 'default', spacing: 'sm' },
         },
         {
           id: 'servicios',
           type: 'features',
-          variant: 'cards',
+          variant: 'zigzag',
           columns: '3',
-          heading: 'Lo que hacemos',
-          intro: 'Una academia y una productora: preparamos a quienes suben a la pasarela y producimos los escenarios donde brillan.',
+          heading: 'Academia, certámenes y la fiesta de la ciudad',
+          intro: 'Preparamos a quienes suben a la pasarela y producimos los escenarios donde brillan.',
           items: [
             {
-              icon: 'graduation-cap',
+              imageUrl: images.directorClose,
               title: 'Academia de modelaje',
-              text: 'Clases de pasarela para desfilar con seguridad y presencia. La inscripción es en línea y te contactamos para confirmar tu grupo.',
+              text: 'Clases de pasarela con el equipo de Carolina Riffo. Te inscribes en línea y te llamamos para confirmar tu grupo.',
               href: pageLink(PAGE.academy),
             },
             {
-              icon: 'award',
-              title: 'Certámenes de belleza',
-              text: 'Producimos Miss Universo Temuco/Loncoche/Pucón, la plataforma para representar a la ciudad en el certamen nacional.',
+              imageUrl: images.missUniverse,
+              title: 'Miss Universo Temuco/Loncoche/Pucón',
+              text: 'El certamen regional que lleva a sus reinas a representar a su ciudad en el certamen nacional.',
               href: pageLink(PAGE.pageants),
             },
             {
-              icon: 'sparkles',
-              title: 'Eventos para la ciudad',
-              text: 'Junto a la Ilustre Municipalidad de Temuco recuperamos la Fiesta de Primavera·Verano: su reina, los carros alegóricos y la fiesta de toda la ciudad.',
+              imageUrl: images.spring,
+              title: 'Fiesta de Primavera·Verano',
+              text: 'Con la Ilustre Municipalidad de Temuco recuperamos la fiesta: su reina, los carros alegóricos y la ciudad en la calle.',
               href: pageLink(PAGE.pageants),
             },
           ],
+          style: { shape: 'slant' },
         },
         {
           id: 'reinas',
           type: 'team',
           variant: 'portrait',
-          heading: 'Nuestras reinas 2026',
+          heading: 'Reinas 2026',
           intro: 'Coronadas en Miss Universo Temuco/Loncoche/Pucón, una producción de CR Producciones.',
-          items: [
-            { name: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026', photoUrl: images.winnerTemuco, bio: '' },
-            { name: 'Victoria Jimenez', role: 'Miss Universo Loncoche 2026', photoUrl: images.winnerLoncoche, bio: '' },
-          ],
+          items: winners,
+          style: stage('slant'),
         },
+        {
+          id: 'prensa',
+          type: 'features',
+          variant: 'numbered',
+          columns: '2',
+          heading: 'En la prensa',
+          intro: 'Lo que publicaron los medios sobre nuestras reinas 2026.',
+          items: CR_PRESS.map((note) => ({ title: note.title, text: note.source, href: note.href })),
+          style: { background: 'muted', pattern: 'rings' },
+        },
+        {
+          id: 'cifras',
+          type: 'stats',
+          variant: 'divided',
+          heading: '',
+          intro: '',
+          items: facts,
+        },
+        ...(sponsorLogos.length > 0
+          ? [{ id: 'auspiciadores', type: 'logos', variant: 'carousel', backdrop: 'dark', heading: 'Nos acompañan en la Fiesta de Primavera·Verano', items: sponsorLogos, style: { background: 'muted', pattern: 'dots' } }]
+          : []),
         {
           id: 'invitacion',
           type: 'cta',
           variant: 'band',
-          title: '¿Lista para subirte a la pasarela?',
-          text: 'Completa la ficha de inscripción en línea y te contactamos para confirmar tu grupo y horario.',
+          title: 'La pasarela te está esperando',
+          text: 'Llena la ficha de inscripción en un par de minutos y te contactamos para confirmar tu grupo y horario.',
           buttonLabel: 'Quiero inscribirme',
           buttonHref: enrollHref,
-          secondaryLabel: 'Escríbenos por WhatsApp',
+          secondaryLabel: 'Escribir por WhatsApp',
           secondaryHref: wsAcademy,
-          style: { background: 'primary' },
+          style: { background: 'image', backgroundImage: images.director, overlay: 72 },
         },
       ]),
       academyPage,
@@ -320,12 +389,18 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           {
             id: 'portada',
             type: 'hero',
-            variant: 'minimal',
+            variant: 'collage',
             eyebrow: 'Certámenes y eventos',
             title: 'Escenarios para brillar en La Araucanía',
             subtitle:
               'Producimos Miss Universo Temuco/Loncoche/Pucón y, junto a la Ilustre Municipalidad de Temuco, la Fiesta de Primavera·Verano. Cada certamen recibe sus postulaciones en su propio sitio.',
-            style: { background: 'primary', spacing: 'lg' },
+            // La primera foto va alta (dos filas): un retrato; el logo va en un cuadro.
+            imageUrl: images.winnerTemuco,
+            images: [
+              { url: images.missUniverse, alt: CR_ALTS.missUniverse, caption: '' },
+              { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: '' },
+            ],
+            style: stage('curve'),
           },
           {
             id: 'miss-universo',
@@ -343,19 +418,21 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           },
           {
             id: 'ganadoras',
-            type: 'team',
-            variant: 'portrait',
-            heading: 'Ganadoras 2026',
-            items: [
-              { name: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026', photoUrl: images.winnerTemuco, bio: '' },
-              { name: 'Victoria Jimenez', role: 'Miss Universo Loncoche 2026', photoUrl: images.winnerLoncoche, bio: '' },
+            type: 'gallery',
+            variant: 'polaroid',
+            columns: '3',
+            heading: 'Momentos 2026',
+            images: [
+              { url: images.winnerTemuco, alt: CR_ALTS.winnerTemuco, caption: 'Krishna Sandoval · Miss Universo Temuco 2026 · Finalista nacional' },
+              { url: images.director, alt: CR_ALTS.director, caption: 'Carolina Riffo · Mejor Directora 2026' },
+              { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: 'Victoria Jiménez · Miss Universo Loncoche 2026 · Finalista nacional' },
             ],
-            style: { background: 'muted' },
+            style: { background: 'muted', pattern: 'rings', shape: 'wave' },
           },
           {
             id: 'proceso',
             type: 'steps',
-            variant: 'horizontal',
+            variant: 'timeline',
             heading: 'Tu camino a la corona',
             intro: 'Así se postula a Miss Universo Temuco/Loncoche/Pucón.',
             items: [
@@ -367,7 +444,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           {
             id: 'primavera',
             type: 'split',
-            variant: 'standard',
+            variant: 'wide',
             imageSide: 'right',
             eyebrow: 'Una tradición que vuelve',
             heading: 'Fiesta de Primavera·Verano Temuco',
@@ -377,31 +454,21 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             alt: CR_ALTS.spring,
             buttonLabel: 'Ver la fiesta y su convocatoria',
             buttonHref: CR_CONTACT.springSite,
-            style: { background: 'muted' },
+            style: { background: 'soft', pattern: 'petals', shape: 'curve' },
           },
-          ...(images.sponsors.length > 0
-            ? [
-                {
-                  id: 'auspiciadores',
-                  type: 'logos',
-                  variant: 'carousel',
-                  backdrop: 'dark',
-                  heading: 'Auspiciadores de la Fiesta de Primavera·Verano',
-                  items: images.sponsors.map((sponsor) => ({ imageUrl: sponsor.url, alt: sponsor.name, href: '' })),
-                },
-              ]
+          ...(sponsorLogos.length > 0
+            ? [{ id: 'auspiciadores', type: 'logos', variant: 'cards', backdrop: 'dark', heading: 'Auspiciadores de la Fiesta de Primavera·Verano', items: sponsorLogos }]
             : []),
           {
             id: 'auspicios',
             type: 'cta',
-            variant: 'banner',
+            variant: 'gradient',
             title: '¿Tu marca quiere ser parte?',
             text: 'Nuestros certámenes abren espacios de promoción para marcas, empresas y emprendedores. Conversemos sobre cómo auspiciar.',
             buttonLabel: 'Quiero auspiciar',
             buttonHref: wsSponsor,
             secondaryLabel: 'Ir a contacto',
             secondaryHref: pageLink(PAGE.contact),
-            style: { background: 'primary' },
           },
         ],
       ),
@@ -415,16 +482,17 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           {
             id: 'portada',
             type: 'hero',
-            variant: 'minimal',
+            variant: 'split-left',
             eyebrow: 'Nosotros',
             title: 'Somos CR Producciones',
-            subtitle: 'Academia de modelaje y productora de certámenes de belleza y eventos, dirigida por Carolina Riffo.',
-            style: { background: 'primary', spacing: 'lg' },
+            subtitle: 'Academia de modelaje y productora de certámenes de belleza y eventos en Temuco, dirigida por Carolina Riffo.',
+            imageUrl: images.director,
+            style: stage('curve'),
           },
           {
             id: 'quienes-somos',
             type: 'text',
-            variant: 'sidebar',
+            variant: 'lead',
             heading: 'Quiénes somos',
             body:
               '**CR Producciones** es una academia de modelaje y una productora de certámenes de belleza y eventos.\n\nEn la academia enseñamos pasarela. Como productora, hacemos Miss Universo Temuco/Loncoche/Pucón y, junto a la Ilustre Municipalidad de Temuco y los locales de avenida Alemania, recuperamos la Fiesta de Primavera·Verano Temuco.',
@@ -442,31 +510,33 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             alt: CR_ALTS.directorClose,
             buttonLabel: 'Escríbenos',
             buttonHref: pageLink(PAGE.contact),
+            style: { background: 'muted', pattern: 'rings', shape: 'wave' },
           },
           {
             id: 'hitos',
             type: 'timeline',
-            variant: 'vertical',
+            variant: 'alternating',
             heading: 'Hitos',
             items: [
               { date: '2026', title: 'Mejor Directora de Miss Universe Chile', text: 'Carolina Riffo recibe el reconocimiento a la Mejor Directora de Miss Universe Chile 2026.' },
-              { date: '2026', title: 'Nuestras reinas', text: 'Krishna Sandoval es Miss Universo Temuco 2026 y Victoria Jimenez, Miss Universo Loncoche 2026.' },
+              { date: 'Mayo 2026', title: 'Nuestras reinas', text: 'Krishna Sandoval es coronada Miss Universo Temuco 2026 y Victoria Jiménez, Miss Universo Loncoche 2026.' },
+              { date: 'Agosto 2026', title: 'Dos finalistas nacionales', text: 'Krishna Sandoval y Victoria Jiménez quedan entre las 13 finalistas de Miss Universo Chile 2026.' },
               {
                 date: 'Hoy',
                 title: 'La Fiesta de Primavera·Verano vuelve a Temuco',
                 text: 'Junto a la Ilustre Municipalidad de Temuco y los locales de avenida Alemania recuperamos la fiesta para una nueva generación.',
               },
             ],
-            style: { background: 'muted' },
           },
           {
             id: 'invitacion',
             type: 'cta',
-            variant: 'card',
+            variant: 'band',
             title: 'Súmate a la academia',
             text: 'Aprende pasarela con el equipo que produce Miss Universo Temuco/Loncoche/Pucón.',
-            buttonLabel: 'Completar la ficha',
+            buttonLabel: 'Llenar la ficha',
             buttonHref: enrollHref,
+            style: stage('none', 'auto'),
           },
         ],
       ),
@@ -480,11 +550,11 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           {
             id: 'portada',
             type: 'hero',
-            variant: 'minimal',
+            variant: 'gradient',
             eyebrow: 'Contacto',
             title: 'Hablemos',
             subtitle: 'Escríbenos por WhatsApp, síguenos en Instagram o déjanos un mensaje y te respondemos.',
-            style: { background: 'primary', spacing: 'lg' },
+            style: stage('wave'),
           },
           {
             id: 'contacto',
@@ -515,14 +585,14 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
               // Sin el número: el bloque de contacto de arriba ya lo muestra, y en 280 px no cabe en una línea.
               { label: 'WhatsApp de certámenes y auspicios', href: whatsappHref(CR_CONTACT.pageantPhone) ?? '', icon: 'phone' },
             ],
-            style: { background: 'muted' },
+            style: { background: 'muted', pattern: 'dots' },
           },
         ],
       ),
     ],
     header: {
       layout: 'classic',
-      style: 'primary',
+      style: 'transparent',
       sticky: true,
       showLogo: true,
       showName: true,
