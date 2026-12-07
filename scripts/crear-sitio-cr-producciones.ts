@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { formatRut, validateRut } from '../src/lib/chile/rut';
+import { getAppUrl } from '../src/lib/email/mailer';
 import { prisma } from '../src/lib/prisma';
 import { del, put } from '../src/lib/storage/blob';
 import { SNIFFED_IMAGE_EXTENSION, sniffImageType, type SniffedImageType } from '../src/lib/security/file-signature';
@@ -13,7 +14,6 @@ import {
   MAX_ASSET_BYTES,
   assertCanAddAsset,
   createWebSite,
-  publicSiteUrl,
   publishWebSite,
   registerAsset,
   saveWebSiteContent,
@@ -273,8 +273,15 @@ async function main() {
     throw error;
   }
 
-  console.log(`\nListo. Panel: /dashboard/web-sites/${site.id}`);
-  console.log(publish ? `Publicado en: ${publicSiteUrl(site.slug)}` : 'Quedó como borrador: revísalo en el panel (vista previa por dispositivos) y publícalo desde ahí.');
+  // Sin APP_URL en el .env, getAppUrl() cae en localhost: entonces se muestra la ruta dentro de Aether.
+  const appUrl = getAppUrl();
+  const link = (route: string) => (appUrl.includes('localhost') ? `${route} (en tu dominio de Aether)` : `${appUrl}${route}`);
+  console.log(`\nListo. Vista previa en el panel: ${link(`/dashboard/web-sites/${site.id}`)}`);
+  console.log(
+    publish
+      ? `Publicado en: ${link(`/web/${site.slug}`)}`
+      : 'Quedó como BORRADOR: no es público. En el panel, «Vista previa» lo muestra en Escritorio, Tablet y Celular; para publicarlo, «Publicar» → «Publicar ahora».'
+  );
 }
 
 main()
