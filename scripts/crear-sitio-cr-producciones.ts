@@ -97,13 +97,13 @@ interface PreparedFile {
   image: images.ProcessedImage;
 }
 
-type Slot = Exclude<keyof CrImages, 'sponsors' | 'photos' | 'municipality'> | 'og' | 'favicon';
+type Slot = Exclude<keyof CrImages, 'photos' | 'municipality'> | 'og' | 'favicon';
 
 type PreparedPhoto = PreparedFile & { caption: string };
 
 async function prepareFiles(
   photoFolder: string | null,
-): Promise<{ slots: Record<Slot, PreparedFile>; municipality: PreparedFile | null; sponsors: Array<PreparedFile & { name: string }>; photos: PreparedPhoto[] }> {
+): Promise<{ slots: Record<Slot, PreparedFile>; municipality: PreparedFile | null; photos: PreparedPhoto[] }> {
   const [director, logo, winnerTemuco, winnerLoncoche, missUniverse, spring] = await Promise.all([
     download(images.CR_SOURCES.director),
     download(images.CR_SOURCES.logo),
@@ -133,29 +133,18 @@ async function prepareFiles(
   } catch (error) {
     console.warn(`  · Logo de la Municipalidad de Temuco: ${error instanceof Error ? error.message : String(error)} (se omite).`);
   }
-  // Un auspiciador que ya no esté publicado se omite: no detiene el sitio.
-  const sponsors: Array<PreparedFile & { name: string }> = [];
-  for (const sponsor of images.CR_SPONSOR_SOURCES) {
-    try {
-      const image = await images.sponsorLogo(await download(sponsor.url));
-      sponsors.push({ name: sponsor.name, fileName: `auspiciador-${fileSlug(sponsor.name)}.png`, alt: sponsor.name, image });
-    } catch (error) {
-      console.warn(`  · Logo de ${sponsor.name}: ${error instanceof Error ? error.message : String(error)} (se omite).`);
-    }
-  }
   // Fotos propias (--fotos): un error aquí SÍ detiene el script, porque quien las eligió espera verlas.
   const photos: PreparedPhoto[] = [];
   if (photoFolder) {
     for (const [index, photo] of (await readPhotoFolder(photoFolder)).entries())
       photos.push({ fileName: `momento-${index + 1}-${fileSlug(photo.descripcion).slice(0, 60).replace(/-$/, '')}.jpg`, alt: photo.descripcion, caption: photo.pie, image: await images.galleryPhoto(photo.bytes) });
   }
-  return { slots, municipality, sponsors, photos };
+  return { slots, municipality, photos };
 }
 
 function siteImages(
   urls: Record<Slot, string>,
   municipality: string | null,
-  sponsors: Array<{ name: string; url: string }>,
   photos: Array<{ url: string; alt: string; caption: string }>,
 ): CrImages {
   return {
@@ -170,7 +159,6 @@ function siteImages(
     logoTile: urls.logoTile,
     springWide: urls.springWide,
     ...(municipality ? { municipality } : {}),
-    sponsors,
     photos,
   };
 }
@@ -250,9 +238,9 @@ async function main() {
 
   console.log('Bajando y preparando las fotos publicadas por la productora…');
   const photoFolder = arg('--fotos')?.trim() || null;
-  const { slots, municipality, sponsors, photos } = await prepareFiles(photoFolder);
+  const { slots, municipality, photos } = await prepareFiles(photoFolder);
   if (photoFolder) console.log(`Fotos propias de ${photoFolder}: ${photos.length}`);
-  for (const file of [...Object.values(slots), ...(municipality ? [municipality] : []), ...sponsors, ...photos])
+  for (const file of [...Object.values(slots), ...(municipality ? [municipality] : []), ...photos])
     console.log(`  · ${file.fileName} (${file.image.width}×${file.image.height}, ${Math.round(file.image.bytes.byteLength / 1024)} KB)`);
 
   // Revisión completa antes de escribir nada: mismo esquema y misma lista «qué le falta» que el panel.
@@ -262,7 +250,6 @@ async function main() {
     siteImages(
       draftUrls,
       municipality ? placeholder(municipality) : null,
-      sponsors.map((s) => ({ name: s.name, url: placeholder(s) })),
       photos.map((photo) => ({ url: placeholder(photo), alt: photo.alt, caption: photo.caption })),
     ),
     { academyGroups },
@@ -337,12 +324,10 @@ async function main() {
     const urls = {} as Record<Slot, string>;
     for (const [slot, file] of Object.entries(slots) as Array<[Slot, PreparedFile]>) urls[slot] = await upload(file);
     const municipalityUrl = municipality ? await upload(municipality) : null;
-    const sponsorUrls: Array<{ name: string; url: string }> = [];
-    for (const sponsor of sponsors) sponsorUrls.push({ name: sponsor.name, url: await upload(sponsor) });
     const photoUrls: Array<{ url: string; alt: string; caption: string }> = [];
     for (const photo of photos) photoUrls.push({ url: await upload(photo), alt: photo.alt, caption: photo.caption });
 
-    const site = buildCrSite(siteImages(urls, municipalityUrl, sponsorUrls, photoUrls), { academyGroups });
+    const site = buildCrSite(siteImages(urls, municipalityUrl, photoUrls), { academyGroups });
     await saveWebSiteContent(company.id, created.id, { document: site.document, theme: site.theme });
     contentSaved = true;
     await updateWebSiteSettings(company.id, created.id, {

@@ -36,17 +36,6 @@ export const CR_SOURCES = {
   municipality: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795059153060-40912f95.webp'),
 } as const;
 
-/** «Auspiciadores de la Fiesta de la Primavera» publicados en fiestaprimaveraverano.online, con el nombre que les dio la productora. */
-export const CR_SPONSOR_SOURCES: ReadonlyArray<{ name: string; url: string }> = [
-  { name: 'Infame Restobar', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140745904-2b9d6189.png') },
-  { name: 'Deja Vu', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140772033-e6ce068c.png') },
-  { name: 'Tanuki Restobar', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140782094-b3771c98.png') },
-  { name: 'Azotea', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140799063-4ee376f6.png') },
-  { name: 'Beermania', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140810013-b9b67214.png') },
-  { name: 'Vittoria', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140827761-9eabdc89.png') },
-  { name: 'Casa Birra', url: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795140835579-7506256e.png') },
-];
-
 /** Negro cálido del tema del sitio. */
 const WARM_BLACK = '#17130d';
 
@@ -172,7 +161,7 @@ export async function galleryPhoto(photo: Buffer): Promise<ProcessedImage> {
   );
 }
 
-/** Logo de un auspiciador: sin márgenes y a lo más 480 × 240, conservando la transparencia. */
+/** Logo sobre fondo transparente (el de la municipalidad): sin márgenes y a lo más 480 × 240, conservando la transparencia. */
 export async function sponsorLogo(logo: Buffer): Promise<ProcessedImage> {
   const trimmed = await sharp(logo).ensureAlpha().trim().png().toBuffer();
   return done(sharp(trimmed).resize({ width: 480, height: 240, fit: 'inside', withoutEnlargement: true }), 'image/png');

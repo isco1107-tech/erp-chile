@@ -168,7 +168,6 @@ const CR_FIXTURE = buildCrSite({
   logoTile: IMG.square,
   springWide: IMG.wide,
   municipality: IMG.logo,
-  sponsors: ['Infame Restobar', 'Deja Vu', 'Tanuki Restobar'].map((name) => ({ url: IMG.logo, name })),
   photos: [],
 });
 
