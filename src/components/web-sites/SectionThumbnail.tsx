@@ -10,7 +10,7 @@ import { cx } from './site/parts';
 import SectionFrame from './site/SectionFrame';
 import { renderSection } from './site/sections';
 import { SITE_CSS } from './site/site-css';
-import { resolveAlign, sectionLook, toneVariables } from './site/tone';
+import { resolveAlign, sectionBleeds, sectionLook, toneVariables } from './site/tone';
 
 /** Ancho al que se dibuja la sección antes de achicarla: el de un notebook (sobre 64 rem, para ver el diseño de escritorio completo). */
 const STAGE_WIDTH = 1080;
@@ -63,7 +63,7 @@ function SectionThumbnailInner({ block, theme, document, height = 150, className
     <div ref={box} aria-hidden="true" inert className={cx('relative w-full overflow-hidden rounded-md border border-border bg-background', className)} style={{ height }}>
       <div className={cx('ws-root pointer-events-none absolute top-0 left-0', SITE_FONT_CLASSES)} style={rootStyle} data-btn={theme.buttonStyle} data-card={theme.cardStyle} data-anim="none" data-still="">
         <div className="@container">
-          <SectionFrame ctx={ctx} block={block} anchor={`${block.id}-${block.variant}`} look={look} align={align} bleed={block.type === 'image' && block.size === 'full'} glow={block.type === 'hero' && (block.variant === 'center' || block.variant === 'full' || block.variant === 'card')} nextTone="default">
+          <SectionFrame ctx={ctx} block={block} anchor={`${block.id}-${block.variant}`} look={look} align={align} bleed={sectionBleeds(block)} glow={block.type === 'hero' && (block.variant === 'center' || block.variant === 'full' || block.variant === 'card')} nextTone="default">
             {renderSection(block, ctx, align === 'center', look, theme)}
           </SectionFrame>
         </div>

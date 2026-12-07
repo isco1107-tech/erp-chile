@@ -166,8 +166,14 @@ const ICON_OPTIONS = ['', ...SITE_ICONS] as const;
 // Las etiquetas y descripciones de cada diseño viven en `variants.ts`.
 // ---------------------------------------------------------------------------
 
-export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked'] as const;
+export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked', 'showcase'] as const;
 export const galleryImageSchema = z.object({ url: link, alt: text(160), caption: text(120) });
+/**
+ * Foto extra de la portada. En el collage solo se usan foto y descripción; en
+ * la «Vitrina» cada una es una diapositiva: `caption` es su titular, `eyebrow`
+ * la etiqueta sobre él y `buttonLabel` + `href` su botón.
+ */
+export const heroImageSchema = galleryImageSchema.extend({ eyebrow: text(40), buttonLabel: text(40), href: link });
 export const heroBlockSchema = z.object({
   ...base,
   type: z.literal('hero'),
@@ -176,8 +182,8 @@ export const heroBlockSchema = z.object({
   title: text(120),
   subtitle: text(300),
   imageUrl: link,
-  /** Fotos extra del diseño "collage" (la principal es `imageUrl`). */
-  images: z.array(galleryImageSchema).max(MAX_HERO_IMAGES).default([]),
+  /** Fotos extra del collage o diapositivas de la «Vitrina» (la principal es `imageUrl`). */
+  images: z.array(heroImageSchema).max(MAX_HERO_IMAGES).default([]),
   ctaLabel: text(40),
   ctaHref: link,
   secondaryLabel: text(40),
@@ -1392,6 +1398,7 @@ export function blockLinks(block: WebSiteBlock): BlockLink[] {
     case 'hero':
       button(block.ctaLabel, block.ctaHref, 'el botón de la portada');
       button(block.secondaryLabel, block.secondaryHref, 'el segundo botón de la portada');
+      if (block.variant === 'showcase') block.images.forEach((image, index) => button(image.buttonLabel, image.href, `el botón de la diapositiva ${index + 2}`));
       break;
     case 'cta':
       button(block.buttonLabel, block.buttonHref, 'el botón del llamado a la acción');

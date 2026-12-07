@@ -122,6 +122,7 @@ async function prepareFiles(
     missUniverse: { fileName: 'miss-universe-temuco.jpg', alt: CR_ALTS.missUniverse, image: await images.logoOnDark(missUniverse) },
     spring: { fileName: 'fiesta-primavera-verano-temuco.jpg', alt: CR_ALTS.spring, image: await images.fitWithBlur(spring) },
     logoTile: { fileName: 'cr-producciones-logo-cuadrado.jpg', alt: CR_ALTS.logoTile, image: await images.logoOnDark(logo, 1200, 1200) },
+    springWide: { fileName: 'fiesta-primavera-verano-temuco-ancho.jpg', alt: CR_ALTS.springWide, image: await images.fitWithBlur(spring, 1920, 1080) },
     og: { fileName: 'cr-producciones-compartir.jpg', alt: 'CR Producciones', image: await images.shareImage(logo, director) },
     favicon: { fileName: 'cr-producciones-icono.png', alt: 'CR Producciones', image: await images.logoBadge(logo, 192) },
   };
@@ -167,6 +168,7 @@ function siteImages(
     missUniverse: urls.missUniverse,
     spring: urls.spring,
     logoTile: urls.logoTile,
+    springWide: urls.springWide,
     ...(municipality ? { municipality } : {}),
     sponsors,
     photos,

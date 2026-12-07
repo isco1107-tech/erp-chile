@@ -109,8 +109,10 @@ export interface CrImages {
   missUniverse: string;
   /** Afiche de la Fiesta de Primavera·Verano Temuco, en 4:3. */
   spring: string;
-  /** El logo de CR Producciones centrado sobre negro cálido, cuadrado (una casilla del collage de la portada). */
+  /** El logo de CR Producciones centrado sobre negro cálido, cuadrado (logo en un cuadro). */
   logoTile: string;
+  /** El afiche de la Fiesta de Primavera·Verano en 16:9, con el resto relleno de la misma imagen desenfocada (diapositiva de la «Vitrina»). */
+  springWide: string;
   /**
    * Logo de la Ilustre Municipalidad de Temuco, que organiza la Fiesta de
    * Primavera·Verano junto a CR Producciones (así aparece en el pie de
@@ -144,6 +146,7 @@ export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors' | 'photos' | 'mu
   missUniverse: 'Logo de Miss Universe Temuco',
   spring: 'Logo de la Fiesta de Primavera·Verano Temuco',
   logoTile: 'Logo de CR Producciones',
+  springWide: 'Logo de la Fiesta de Primavera·Verano Temuco',
 };
 
 /** Negro cálido y oro del logo de CR Producciones. El fondo «oscuro» de fábrica es azul marino: las franjas oscuras usan el principal. */
@@ -327,40 +330,65 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
     pages: [
       page(PAGE.home, 'Inicio', '', CR_SITE.seoTitle, CR_SITE.seoDescription, [
         {
+          // Portada de canal de TV: cuatro diapositivas a pantalla completa que pasan solas (con pausa).
           id: 'portada',
           type: 'hero',
-          variant: 'collage',
+          variant: 'showcase',
           eyebrow: 'CR Producciones · Temuco',
           title: 'Pasarela, coronas y escenario',
           subtitle:
             'CR Producciones es la academia de modelaje y la productora de Miss Universo Temuco/Loncoche/Pucón y de la Fiesta de Primavera·Verano. La dirige Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
           imageUrl: images.director,
           images: [
-            { url: images.winnerTemuco, alt: CR_ALTS.winnerTemuco, caption: '' },
-            { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: '' },
-            { url: images.logoTile, alt: CR_ALTS.logoTile, caption: '' },
+            {
+              url: images.winnerTemuco,
+              alt: CR_ALTS.winnerTemuco,
+              eyebrow: 'Miss Universo Temuco 2026',
+              caption: 'Krishna Sandoval: de Perquenco a la final de Miss Universo Chile',
+              buttonLabel: 'Ver los certámenes',
+              href: pageLink(PAGE.pageants),
+            },
+            {
+              url: images.winnerLoncoche,
+              alt: CR_ALTS.winnerLoncoche,
+              eyebrow: 'Miss Universo Loncoche 2026',
+              caption: 'Victoria Jiménez, bailarina de ballet clásico y finalista nacional',
+              buttonLabel: 'Ver los certámenes',
+              href: pageLink(PAGE.pageants),
+            },
+            {
+              url: images.springWide,
+              alt: CR_ALTS.springWide,
+              eyebrow: 'Una tradición que vuelve',
+              caption: 'La Fiesta de Primavera·Verano vuelve a Temuco',
+              buttonLabel: 'Ver la fiesta',
+              href: CR_CONTACT.springSite,
+            },
           ],
           ctaLabel: 'Inscríbete en la academia',
           ctaHref: enrollHref,
           secondaryLabel: 'Ver los certámenes',
           secondaryHref: pageLink(PAGE.pageants),
-          style: stage('curve'),
+          style: { reveal: 'none' },
         },
         {
-          id: 'cinta',
+          // Cinta de titulares, como el «último minuto» de un canal: solo hechos publicados.
+          id: 'titulares',
           type: 'marquee',
-          variant: 'big',
-          speed: 'slow',
+          variant: 'scroll',
+          speed: 'normal',
           items: [
-            // Palabras cortas: con «reducir movimiento» la cinta gigante queda quieta, una palabra por línea.
-            { text: 'Pasarela' },
-            { text: 'Coronas' },
-            { text: 'Escenario' },
-            { text: 'Temuco' },
+            { text: 'Krishna Sandoval · Miss Universo Temuco 2026' },
+            { text: 'Victoria Jiménez · Miss Universo Loncoche 2026' },
+            { text: 'Carolina Riffo · Mejor Directora Miss Universe Chile 2026' },
+            { text: 'Dos finalistas en Miss Universo Chile 2026' },
+            { text: 'Vuelve la Fiesta de Primavera·Verano Temuco' },
+            { text: 'Academia de modelaje · Inscripción en línea' },
           ],
-          style: { background: 'default', spacing: 'sm' },
+          style: { background: 'accent' },
         },
         {
+          // Foto y texto alternados: los logos del certamen y de la fiesta se ven enteros, sin texto encima.
           id: 'servicios',
           type: 'features',
           variant: 'zigzag',
@@ -412,13 +440,14 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             ]
           : []),
         {
+          // Fila deslizable de notas, como las filas de un canal (con flechas y con el dedo).
           id: 'prensa',
           type: 'features',
-          variant: 'numbered',
-          columns: '2',
+          variant: 'carousel',
+          columns: '3',
           heading: 'En la prensa',
           intro: 'Lo que han publicado los medios sobre nuestros certámenes, nuestra directora y nuestras reinas.',
-          items: CR_PRESS.map((note) => ({ title: note.title, text: note.source, href: note.href })),
+          items: CR_PRESS.map((note) => ({ title: note.title, text: note.source, href: note.href, icon: 'award' })),
           style: { background: 'muted', pattern: 'grain', reveal: 'slide' },
         },
         {
@@ -459,18 +488,44 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           {
             id: 'portada',
             type: 'hero',
-            variant: 'collage',
+            variant: 'showcase',
             eyebrow: 'Certámenes y eventos',
             title: 'Escenarios para brillar en La Araucanía',
             subtitle:
               'Producimos Miss Universo Temuco/Loncoche/Pucón y, junto a la Ilustre Municipalidad de Temuco, la Fiesta de Primavera·Verano. Cada certamen recibe sus postulaciones en su propio sitio.',
-            // La primera foto va alta (dos filas): un retrato; el logo va en un cuadro.
             imageUrl: images.winnerTemuco,
             images: [
-              { url: images.missUniverse, alt: CR_ALTS.missUniverse, caption: '' },
-              { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: '' },
+              {
+                // La directora del certamen (el logo se ve entero justo abajo, en «Certamen regional»).
+                url: images.director,
+                alt: CR_ALTS.director,
+                eyebrow: 'Certamen regional',
+                caption: 'Miss Universo Temuco, Loncoche y Pucón, dirigido por Carolina Riffo',
+                buttonLabel: 'Postular en missuniversotemuco.com',
+                href: CR_CONTACT.missUniverseSite,
+              },
+              {
+                url: images.winnerLoncoche,
+                alt: CR_ALTS.winnerLoncoche,
+                eyebrow: 'Finalista nacional 2026',
+                caption: 'Victoria Jiménez, Miss Universo Loncoche 2026',
+                buttonLabel: '',
+                href: '',
+              },
+              {
+                url: images.springWide,
+                alt: CR_ALTS.springWide,
+                eyebrow: 'Una tradición que vuelve',
+                caption: 'Fiesta de Primavera·Verano Temuco',
+                buttonLabel: 'Ver la fiesta',
+                href: CR_CONTACT.springSite,
+              },
             ],
-            style: stage('curve'),
+            ctaLabel: 'Postular a Miss Universo',
+            ctaHref: CR_CONTACT.missUniverseSite,
+            secondaryLabel: 'Quiero auspiciar',
+            secondaryHref: wsSponsor,
+            style: { reveal: 'none' },
           },
           {
             id: 'miss-universo',

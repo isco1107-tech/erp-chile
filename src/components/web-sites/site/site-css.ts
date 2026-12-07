@@ -153,6 +153,48 @@ export const SITE_CSS = `
 .ws-cbtn{display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;border-radius:999px;border:1px solid var(--s-line);background-color:var(--s-card);color:var(--s-fg);cursor:pointer;transition:opacity .15s ease,transform .15s ease}
 .ws-cbtn:hover{transform:translateY(-1px)}
 .ws-cbtn:disabled{opacity:.35;cursor:default;transform:none}
+
+/* Portada «Vitrina» (como la de un canal de TV): diapositivas apiladas que se funden y pestañas con barra de avance abajo. */
+.ws-under-header[data-ws-variant=showcase]{padding-top:0}
+.ws-show{position:relative;isolation:isolate;overflow:clip;text-align:left}
+.ws-show-stack{display:grid;touch-action:pan-y}
+.ws-show-slide{grid-area:1/1;position:relative;display:flex;flex-direction:column;opacity:0;visibility:hidden}
+.ws-show-slide[data-active]{opacity:1;visibility:visible;z-index:1}
+.ws-show-media{position:relative;flex:1 0 auto;min-height:75cqi;overflow:clip;background-color:var(--ws-dark)}
+.ws-show-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 24%;transform-origin:60% 40%}
+.ws-show-shade{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to top,var(--ws-dark) 0,color-mix(in srgb,var(--ws-dark) 55%,transparent) 22%,transparent 50%),linear-gradient(to bottom,color-mix(in srgb,var(--ws-dark) 60%,transparent) 0,transparent 32%)}
+.ws-show-copy{position:relative;z-index:1;flex:none;display:flex;flex-direction:column;justify-content:flex-start;width:100%;max-width:var(--ws-max);margin:-2.25rem auto 0;padding:0 1.25rem 5.5rem}
+@container (min-width:48rem){
+.ws-show-slide{min-height:max(34rem,min(88svh,58rem))}
+.ws-show-media{position:absolute;inset:0;min-height:0}
+.ws-show-copy{flex:1 1 auto}
+.ws-show-shade{background-image:linear-gradient(to top,color-mix(in srgb,var(--ws-dark) 94%,transparent) 0,color-mix(in srgb,var(--ws-dark) 62%,transparent) 34%,color-mix(in srgb,var(--ws-dark) 8%,transparent) 68%,color-mix(in srgb,var(--ws-dark) 45%,transparent) 100%),linear-gradient(to right,color-mix(in srgb,var(--ws-dark) 70%,transparent),transparent 62%)}
+.ws-show-copy{justify-content:flex-end;margin-top:0;padding:8rem 2rem 10.5rem}
+}
+.ws-show-chip{display:inline-flex;align-items:center;gap:.55rem;padding:.4rem .85rem;font-size:.74rem;font-weight:700;line-height:1.2;letter-spacing:.16em;text-transform:uppercase;border-radius:calc(var(--ws-radius) * .6);background-color:var(--ws-accent);color:var(--ws-on-accent);box-shadow:0 10px 30px -12px color-mix(in srgb,var(--ws-accent) 85%,transparent)}
+.ws-show-dot{width:.5rem;height:.5rem;flex:none;border-radius:999px;background-color:currentColor}
+.ws-show-nav{position:absolute;inset-inline:0;bottom:0;z-index:2;padding-bottom:1.4rem;background-color:transparent}
+@container (min-width:42rem){.ws-show-nav{padding-bottom:2rem}}
+.ws-show-tab{display:block;width:100%;padding:1rem 0 .5rem;text-align:left;color:var(--s-fg);cursor:pointer;opacity:.72;transition:opacity .2s ease}
+.ws-show-tab:hover,.ws-show-tab:focus-visible,.ws-show-tab[aria-current=true]{opacity:1}
+.ws-show-tab:focus-visible{outline:2px solid var(--s-fg);outline-offset:4px}
+.ws-show-track{display:block;height:3px;overflow:hidden;border-radius:3px;background-color:color-mix(in srgb,var(--s-fg) 28%,transparent)}
+.ws-show-bar{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background-color:var(--ws-accent)}
+.ws-show-tab[aria-current=true] .ws-show-bar{transform:scaleX(1)}
+.ws-show-thumb{width:4.25rem;aspect-ratio:16/10;flex:none;object-fit:cover;border-radius:calc(var(--ws-radius) * .5)}
+.ws-show-tab-text{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.86rem;font-weight:600;line-height:1.3}
+.ws-show-pause{background-color:color-mix(in srgb,var(--ws-dark) 55%,transparent);border-color:color-mix(in srgb,var(--s-fg) 45%,transparent);color:var(--s-fg)}
+.ws-show[data-paused] :is(.ws-show-bar,.ws-show-img),.ws-show[data-offscreen] :is(.ws-show-bar,.ws-show-img){animation-play-state:paused}
+@keyframes ws-show-zoom{from{transform:scale(1.12)}to{transform:scale(1)}}
+@keyframes ws-show-copy{from{opacity:0;transform:translate3d(0,1.75rem,0)}}
+@keyframes ws-show-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media screen and (prefers-reduced-motion:no-preference){
+.ws-root[data-motion]:not([data-still]) .ws-show-slide{transition:opacity .9s ease,visibility 0s linear .9s}
+.ws-root[data-motion]:not([data-still]) .ws-show-slide[data-active]{transition:opacity .9s ease,visibility 0s}
+.ws-root[data-motion]:not([data-still]) .ws-show-slide[data-active] .ws-show-img{will-change:transform;animation:ws-show-zoom 12s ease-out both}
+.ws-root[data-motion]:not([data-still]) .ws-show-slide[data-active] .ws-show-copy{animation:ws-show-copy .9s cubic-bezier(.2,.75,.25,1) .2s both}
+.ws-root[data-motion]:not([data-still]) .ws-show-bar[data-run]{animation:ws-show-bar var(--ws-show-s,7s) linear both}
+}
 .ws-noscroll{scrollbar-width:none}
 .ws-noscroll::-webkit-scrollbar{display:none}
 

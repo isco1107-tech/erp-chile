@@ -270,6 +270,25 @@ await Promise.all(Array.from({ length: workers }, async () => {
     );
     if (hidden.length) problems.push({ kind: 'contenido-invisible', detail: `Quedó invisible: ${[...new Set(hidden)].slice(0, 5).join(', ')}` });
 
+    // Portada «Vitrina»: tocar la segunda pestaña muestra su diapositiva (y la anterior se oculta), sin desbordes.
+    const slideTab = page.locator('.ws-show-tab').nth(1);
+    if (await slideTab.count()) {
+      await slideTab.scrollIntoViewIfNeeded();
+      await slideTab.click();
+      // Con movimiento, las diapositivas se funden en 0,9 s.
+      await page.waitForTimeout(1200);
+      const ok = await page.evaluate(() => {
+        const slides = [...document.querySelectorAll('.ws-show-slide')];
+        const second = slides[1];
+        const first = slides[0];
+        if (!second || !first) return false;
+        return second.hasAttribute('data-active') && Number(getComputedStyle(second).opacity) > 0.9 && getComputedStyle(first).visibility === 'hidden';
+      });
+      if (!ok) problems.push({ kind: 'vitrina', detail: 'Al tocar la segunda pestaña de la vitrina no se mostró su diapositiva' });
+      const after = await page.evaluate(collectProblems, '.ws-root');
+      for (const p of after) if (!problems.some((q) => q.detail === p.detail)) problems.push({ ...p, detail: `(con otra diapositiva) ${p.detail}` });
+    }
+
     // Pestañas: la segunda se muestra al tocarla.
     const tab = page.getByRole('tab').nth(1);
     if (await tab.count()) {

@@ -91,6 +91,8 @@ export function sectionLook(block: WebSiteBlock): SectionLook {
       if (heroPhoto) return { tone: 'dark', image: heroPhoto, overlay, fx: null };
       return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx };
     }
+    // La «Vitrina» pinta sus propias fotos con velo oscuro: la franja es oscura (y el encabezado transparente, claro).
+    if (block.variant === 'showcase') return { tone: chosen === 'default' && !fx ? 'dark' : chosen, image: null, overlay, fx };
     if (block.variant === 'gradient') return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx: fx ?? (chosen === 'default' ? 'gradient' : null) };
     return { tone: chosen, image: null, overlay, fx };
   }
@@ -115,11 +117,16 @@ export function spacingClass(block: WebSiteBlock): string {
     case 'lg':
       return 'ws-sp-lg';
     case 'auto':
-      if (block.type === 'hero') return block.variant === 'minimal' ? 'ws-sp-md' : 'ws-sp-hero';
+      if (block.type === 'hero') return block.variant === 'minimal' ? 'ws-sp-md' : block.variant === 'showcase' ? 'ws-sp-none' : 'ws-sp-hero';
       if (block.type === 'divider') return 'ws-sp-none';
       if (block.type === 'marquee') return block.variant === 'big' ? 'ws-sp-sm' : 'ws-sp-xs';
       return 'ws-sp-md';
   }
+}
+
+/** ¿El contenido va de borde a borde, sin el margen lateral? (Imagen «a todo el ancho» y la portada «Vitrina».) */
+export function sectionBleeds(block: WebSiteBlock): boolean {
+  return (block.type === 'image' && block.size === 'full') || (block.type === 'hero' && block.variant === 'showcase');
 }
 
 export type Alignment = 'left' | 'center';

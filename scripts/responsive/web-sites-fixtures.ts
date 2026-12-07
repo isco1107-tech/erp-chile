@@ -4,6 +4,7 @@ import { SAMPLE_WEEK } from '@/lib/web-sites/section-samples';
 import { documentFromBlocks, type SiteDocument } from '@/lib/web-sites/site';
 import { kitTheme, parseTheme, THEME_KITS, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { layoutsOf } from '@/lib/web-sites/variants';
+import { buildCrSite } from '../lib/cr-producciones-sitio';
 import { CREATIVE_FIXTURE } from './creative-fixture';
 
 /**
@@ -39,7 +40,7 @@ function stress(type: BlockType, variant: string, index: number): WebSiteBlock {
   const raw: Record<string, unknown> = (() => {
     switch (type) {
       case 'hero':
-        return { eyebrow: 'Desde 1998 en Temuco/Longuimay', title: LONG_TITLE, subtitle: LONG_TEXT, imageUrl: IMG.wide, images: [{ url: IMG.tall, alt: 'Foto' }, { url: IMG.square, alt: 'Foto' }, { url: IMG.wide, alt: 'Foto' }], ctaLabel: 'Cotizar por WhatsApp ahora', ctaHref: URL, secondaryLabel: 'Ver trabajos realizados', secondaryHref: '#x' };
+        return { eyebrow: 'Desde 1998 en Temuco/Longuimay', title: LONG_TITLE, subtitle: LONG_TEXT, imageUrl: IMG.wide, images: [{ url: IMG.tall, alt: 'Foto', eyebrow: 'Temuco/Longuimay 2026', caption: `${HUGE_WORD} y un titular de diapositiva bastante largo`, buttonLabel: 'Ver todos los trabajos realizados', href: URL }, { url: IMG.square, alt: 'Foto', caption: LONG_TITLE }, { url: IMG.wide, alt: 'Foto' }], ctaLabel: 'Cotizar por WhatsApp ahora', ctaHref: URL, secondaryLabel: 'Ver trabajos realizados', secondaryHref: '#x' };
       case 'text':
         return { heading: `${HUGE_WORD} y un título de sección bastante largo`, body: `${LONG_TEXT}\n\n**Negrita** con ${URL} y ${EMAIL} sin espacios.\n\n- Primer punto de la lista\n- Segundo punto con ${HUGE_WORD}\n\n${LONG_TEXT}` };
       case 'split':
@@ -150,7 +151,26 @@ export interface WebSiteFixture {
   name: string;
   theme: WebSiteTheme;
   document: SiteDocument;
+  /** Página que se muestra (por defecto, la de inicio). */
+  pageId?: string;
 }
+
+/** El sitio real de CR Producciones (`scripts/lib/cr-producciones-sitio.ts`) con fotos de prueba en cada lugar. */
+const CR_FIXTURE = buildCrSite({
+  logo: IMG.logo,
+  logoBadge: IMG.square,
+  director: IMG.wide,
+  directorClose: IMG.wide,
+  winnerTemuco: IMG.tall,
+  winnerLoncoche: IMG.tall,
+  missUniverse: IMG.wide,
+  spring: IMG.wide,
+  logoTile: IMG.square,
+  springWide: IMG.wide,
+  municipality: IMG.logo,
+  sponsors: ['Infame Restobar', 'Deja Vu', 'Tanuki Restobar'].map((name) => ({ url: IMG.logo, name })),
+  photos: [],
+});
 
 const STYLES = ['none', 'dots', 'grid', 'diagonal', 'rings'] as const;
 const SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps'] as const;
@@ -225,6 +245,9 @@ export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
       return [`estilo-${id}`, { name: 'Estilo completo con nombre largo', theme: parseTheme({ ...kitTheme(kit), animation: 'none' }), document: { ...doc, header: { ...doc.header, layout: 'split', style: 'floating', ctaLabel: 'Agenda una demo', ctaHref: '#x' }, footer: { ...doc.footer, layout: 'centered' } } }];
     })
   ),
+  // Un sitio real armado con estos diseños: CR Producciones (portada «Vitrina», cinta de titulares, filas deslizables).
+  'sitio-cr': { name: 'CR Producciones', theme: CR_FIXTURE.theme, document: CR_FIXTURE.document },
+  'sitio-cr-certamenes': { name: 'CR Producciones', theme: CR_FIXTURE.theme, document: CR_FIXTURE.document, pageId: 'certamenes' },
   // Sitios por rubro tal como los arma el asistente (con su encabezado y su pie).
   ...Object.fromEntries(
     ['restaurant', 'tech', 'creative', 'home-services'].map((id) => {

@@ -70,7 +70,7 @@ type LayoutRegistry = { [T in BlockType]: LayoutInfo<T> };
 
 export const BLOCK_LAYOUTS: LayoutRegistry = {
   hero: {
-    hint: '“Dividida” va muy bien para servicios y profesionales. “Pantalla completa” o “Tarjeta”, con una foto propia bonita, lucen en restaurantes, turismo y belleza. “Degradado” no necesita foto.',
+    hint: '“Dividida” va muy bien para servicios y profesionales. “Pantalla completa” o “Tarjeta”, con una foto propia bonita, lucen en restaurantes, turismo y belleza. “Degradado” no necesita foto. “Vitrina” luce varias noticias o eventos, cada uno con su titular y su botón.',
     options: [
       { value: 'center', label: 'Centrada', description: 'Título al centro sobre color o foto.' },
       { value: 'split', label: 'Dividida', description: 'Texto a la izquierda y foto a la derecha.', photos: true },
@@ -82,6 +82,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'editorial', label: 'Editorial', description: 'Título enorme, estilo revista, y la foto a lo ancho.', photos: true },
       { value: 'gradient', label: 'Degradado', description: 'Fondo de colores de tu marca con brillo suave.' },
       { value: 'stacked', label: 'Foto abajo', description: 'Texto centrado y una foto grande debajo, como las apps.', photos: true },
+      { value: 'showcase', label: 'Vitrina', description: 'Fotos a pantalla completa que pasan solas, como la portada de un canal de TV.', photos: true },
     ],
   },
   text: {

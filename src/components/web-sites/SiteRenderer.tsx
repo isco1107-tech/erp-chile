@@ -13,7 +13,7 @@ import { renderSection } from './site/sections';
 import SiteFooter, { footerTone } from './site/SiteFooter';
 import SiteHeader, { Announcement } from './site/SiteHeader';
 import { PAGE_TRANSITION_CSS, SITE_CSS } from './site/site-css';
-import { blockHeadingText, resolveAlign, sectionLook, toneVariables, type Tone } from './site/tone';
+import { blockHeadingText, resolveAlign, sectionBleeds, sectionLook, toneVariables, type Tone } from './site/tone';
 
 /**
  * Pinta un sitio armado en modo guiado: encabezado con menú, las secciones de
@@ -196,7 +196,7 @@ export default function SiteRenderer({
                     anchor={anchors.get(block.id) ?? block.id}
                     look={look}
                     align={resolveAlign(block)}
-                    bleed={block.type === 'image' && block.size === 'full'}
+                    bleed={sectionBleeds(block)}
                     glow={block.type === 'hero' && (block.variant === 'center' || block.variant === 'full' || block.variant === 'card')}
                     underHeader={overlay && index === 0}
                     nextTone={nextTones[index]}
