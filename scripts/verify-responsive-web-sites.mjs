@@ -423,7 +423,12 @@ await Promise.all(Array.from({ length: workers }, async () => {
       for (let y = 0; y < total; y += Math.round(device.height * 0.6)) {
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(120);
-        const found = await page.evaluate(() => {
+        // La línea de tiempo de `view()` avanza al dibujar el cuadro siguiente, no al hacer scroll:
+        // con la máquina cargada, 120 ms pueden pasar sin cuadro. Se esperan dos cuadros reales y,
+        // si algo aparece invisible, se mira otra vez tras otro respiro (solo cuenta lo que sigue así).
+        const frames = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await frames();
+        const scan = () => page.evaluate(() => {
           const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
           const inView = (r) => r.top >= -1 && r.bottom <= window.innerHeight + 1;
           return [...document.querySelectorAll('main section [class]')]
@@ -444,6 +449,13 @@ await Promise.all(Array.from({ length: workers }, async () => {
             })
             .map((el) => `${el.className.toString().split(' ').slice(0, 2).join('.')} («${(el.textContent ?? '').trim().slice(0, 24)}»)`);
         });
+        let found = await scan();
+        if (found.length) {
+          await page.waitForTimeout(400);
+          await frames();
+          const again = new Set(await scan());
+          found = found.filter((c) => again.has(c));
+        }
         found.forEach((c) => faded.add(c));
       }
       if (faded.size) problems.push({ kind: 'movimiento-invisible', detail: `Con movimiento, quedó invisible en pantalla: ${[...faded].slice(0, 5).join(', ')}` });
