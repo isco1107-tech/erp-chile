@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { PublicStatus } from '@/components/public/PublicShell';
 import { AcademySiteDocument, academySiteMetadata } from '@/components/public/academy/AcademySiteDocument';
-import { getPublicAcademySite } from '@/modules/academy/services/academy-site.service';
+import { getAcademyWebSiteRedirect, getPublicAcademySite } from '@/modules/academy/services/academy-site.service';
 
 /**
  * Micrositio público de la academia. Server Component: los datos se resuelven
@@ -12,7 +12,9 @@ import { getPublicAcademySite } from '@/modules/academy/services/academy-site.se
  * consultar dos veces entre `generateMetadata` y la página. La dirección
  * `/academia/inscripcion/[token]` (formulario) tiene su propia ruta y el slug
  * `inscripcion` está reservado. Con dominio propio verificado, redirige (307)
- * a la raíz de ese dominio, igual que un certamen.
+ * a la raíz de ese dominio, igual que un certamen. Si no, y la empresa tiene
+ * un sitio web publicado que inscribe en la academia, esta dirección lleva a
+ * ese sitio (aunque el micrositio esté sin publicar).
  */
 const loadSite = cache((slug: string) => getPublicAcademySite(slug));
 
@@ -26,6 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function AcademySitePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const site = await loadSite(slug);
+  if (!site?.customDomain) {
+    const webSite = await getAcademyWebSiteRedirect(slug);
+    if (webSite) redirect(webSite);
+  }
   if (!site) {
     return <PublicStatus variant="error" title="Esta academia no está disponible" message="El link no existe o el sitio todavía no fue publicado." />;
   }

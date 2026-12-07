@@ -707,12 +707,12 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
         <summary className="cursor-pointer select-none p-4 text-sm font-semibold">
           Micrositio propio de la academia{' '}
           <span className="font-normal text-muted-foreground">
-            ({published ? `publicado en ${site?.liveDomain ?? publicPath}` : site ? 'borrador' : 'sin crear'})
+            ({site?.liveDomain ? `publicado en ${site.liveDomain}` : site ? `${publicPath} lleva a ${main.domain ?? main.url}` : 'sin crear'})
           </span>
         </summary>
         <div className="border-t p-4">
           <p className="mb-4 text-xs text-muted-foreground">
-            Es una página aparte, armada solo con los datos de la academia. Si el sitio web de arriba ya presenta la academia, puedes dejarla sin publicar.
+            Es una página aparte, armada solo con los datos de la academia. Mientras el sitio web de arriba inscriba en la academia, la dirección {publicPath} lleva a ese sitio; el micrositio solo se ve en su propio dominio, si le conectas uno.
           </p>
           {editor}
         </div>

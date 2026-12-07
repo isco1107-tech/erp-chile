@@ -69,6 +69,25 @@ export interface AcademyLinkedWebSite {
   forms: string[];
 }
 
+/**
+ * A dónde manda `/academia/{slug}` cuando la academia tiene un sitio web que
+ * inscribe en ella (ver `listAcademyWebSites`): esa es su página pública. Con
+ * dominio propio verificado de la academia manda ese dominio (lo resuelve la
+ * página), así que acá no se redirige. `null` = se muestra el micrositio.
+ */
+export async function getAcademyWebSiteRedirect(slug: string): Promise<string | null> {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
+  const academy = await prisma.academySite.findFirst({
+    where: { slug },
+    select: { companyId: true, customDomainVerifiedAt: true, company: { select: { status: true, features: { select: { hasAcademy: true } } } } },
+  });
+  if (!academy || academy.customDomainVerifiedAt) return null;
+  if (academy.company.status !== 'ACTIVE' && academy.company.status !== 'TRIAL') return null;
+  if (!academy.company.features?.hasAcademy) return null;
+  const [main] = await listAcademyWebSites(academy.companyId);
+  return main?.url ?? null;
+}
+
 /** Sitios web publicados de esta empresa cuyos formularios inscriben en la academia. */
 export async function listAcademyWebSites(companyId: string): Promise<AcademyLinkedWebSite[]> {
   const rows = await prisma.webSite.findMany({

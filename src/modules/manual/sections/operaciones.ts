@@ -264,7 +264,7 @@ export const OPERACIONES_SECTIONS: ManualSection[] = [
           'En Sitios web, agrega al sitio una sección de formulario cuyo destino sea la academia (por ejemplo, la ficha de inscripción) y publícalo.',
           'En Academia, la pestaña "Sitio web" muestra ese sitio arriba, con su dominio: cada envío de su formulario llega a la pestaña Inscripciones.',
           'Haz clic en "Editar en Sitios web" para cambiarlo, o en "Ver sitio" para abrirlo.',
-          'El micrositio propio de la academia queda más abajo, en "Micrositio propio de la academia": si el sitio web ya presenta la academia, puedes dejarlo sin publicar.',
+          'El micrositio propio de la academia queda más abajo, en "Micrositio propio de la academia". Su dirección /academia/... ahora lleva al sitio web (si el micrositio tiene un dominio propio verificado, ese dominio sigue mostrándolo).',
         ],
         tip: 'Si hay varios sitios publicados que inscriben en la academia, arriba aparece el que tiene dominio propio, y los demás se nombran debajo.',
       },

@@ -23,7 +23,7 @@ import {
   starterAcademyContent,
   type ReadinessInput,
 } from '@/lib/academy/site';
-import { getPublicAcademySite, imagesProblem, listAcademyWebSites } from '@/modules/academy/services/academy-site.service';
+import { getAcademyWebSiteRedirect, getPublicAcademySite, imagesProblem, listAcademyWebSites } from '@/modules/academy/services/academy-site.service';
 import { createBlock } from '@/lib/web-sites/blocks';
 import { parseCreativeSite } from '@/lib/web-sites/creative';
 
@@ -310,6 +310,24 @@ describe('Sitio web de la academia (módulo Sitios web)', () => {
     expect(where).toMatchObject({ companyId: 'empresa-1', status: 'PUBLISHED', company: { features: { hasWebSites: true } } });
     expect(sites.map((site) => site.url)).toEqual(['https://crproducciones.online', '/web/sitio-a']);
     expect(sites[0].forms).toEqual(['Ficha de inscripción']);
+  });
+
+  it('/academia/{slug} lleva al sitio web que inscribe, salvo que la academia tenga su propio dominio verificado', async () => {
+    const academy = (verified: Date | null, status = 'ACTIVE', hasAcademy = true) => ({ companyId: 'empresa-1', customDomainVerifiedAt: verified, company: { status, features: { hasAcademy } } });
+    mockPrisma.webSite.findMany.mockResolvedValue([row('c', [enrollment], 'crproducciones.online')]);
+    mockPrisma.academySite.findFirst.mockResolvedValueOnce(academy(null));
+    expect(await getAcademyWebSiteRedirect('cr-producciones')).toBe('https://crproducciones.online');
+    expect(mockPrisma.webSite.findMany.mock.calls.at(-1)?.[0].where.companyId).toBe('empresa-1');
+    mockPrisma.academySite.findFirst.mockResolvedValueOnce(academy(new Date()));
+    expect(await getAcademyWebSiteRedirect('cr-producciones')).toBeNull();
+    mockPrisma.academySite.findFirst.mockResolvedValueOnce(academy(null, 'SUSPENDED'));
+    expect(await getAcademyWebSiteRedirect('cr-producciones')).toBeNull();
+    mockPrisma.academySite.findFirst.mockResolvedValueOnce(academy(null, 'ACTIVE', false));
+    expect(await getAcademyWebSiteRedirect('cr-producciones')).toBeNull();
+    mockPrisma.webSite.findMany.mockResolvedValue([]);
+    mockPrisma.academySite.findFirst.mockResolvedValueOnce(academy(null));
+    expect(await getAcademyWebSiteRedirect('cr-producciones')).toBeNull();
+    expect(await getAcademyWebSiteRedirect('Otra/Ruta')).toBeNull();
   });
 
   it('un formulario oculto no hace del sitio el de la academia', async () => {
