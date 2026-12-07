@@ -8,7 +8,7 @@ import { prisma } from '../src/lib/prisma';
 import { del, put } from '../src/lib/storage/blob';
 import { SNIFFED_IMAGE_EXTENSION, sniffImageType, type SniffedImageType } from '../src/lib/security/file-signature';
 import { evaluateReadiness } from '../src/lib/web-sites/readiness';
-import { whatsappHref } from '../src/lib/web-sites/urls';
+import { siteSlugProblem, whatsappHref } from '../src/lib/web-sites/urls';
 import { createWebSiteSchema, saveWebSiteContentSchema, webSiteSettingsSchema } from '../src/modules/web-sites/schema';
 import {
   MAX_ASSET_BYTES,
@@ -43,13 +43,17 @@ import { buildCrSite, CR_CHECKS, CR_PHOTOS, CR_SITE, crSlotFromFile, type CrPhot
  *
  * Simulación por defecto. La `DATABASE_URL` local es la de PRODUCCIÓN
  * (CLAUDE.md §5): escribir exige `--commit`. Es aditivo: crea un sitio y no
- * toca nada más; si la empresa ya tiene un sitio con ese nombre, se detiene.
+ * toca nada más; si la empresa ya tiene un sitio con ese nombre, se detiene,
+ * salvo que se pida otra dirección con `--direccion <slug>`: entonces crea un
+ * sitio APARTE en `/web/<slug>` y no toca el existente (si esa dirección ya
+ * está ocupada, se detiene en vez de inventar otra).
  * Queda como borrador para revisarlo en el panel; `--publicar` lo publica
  * (pasando la misma lista «Qué le falta» que exige el panel).
  *
  * Uso (`--conditions=react-server` permite importar los servicios `server-only`):
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --fotos ./cr-producciones-fotos
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --fotos ./cr-producciones-fotos --commit
+ *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --fotos ./cr-producciones-fotos --direccion cr-producciones-nuevo --commit
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --empresa "76.123.456-7" --fotos ./fotos --commit --publicar
  */
 
@@ -109,6 +113,13 @@ async function main() {
   const search = arg('--empresa')?.trim() || 'CR Producciones';
   const photosFolder = arg('--fotos');
   const whatsapp = arg('--whatsapp')?.trim() || CR_SITE.whatsapp;
+  // --direccion: sitio aparte en otra dirección pública, aunque ya exista uno con el mismo nombre.
+  const requestedSlug = arg('--direccion')?.trim().toLowerCase() || null;
+  const slugProblem = requestedSlug ? siteSlugProblem(requestedSlug) : null;
+  if (slugProblem) {
+    console.error(`«${requestedSlug}» no sirve como dirección: ${slugProblem}.`);
+    process.exit(1);
+  }
   if (!whatsappHref(whatsapp)) {
     console.error(`«${whatsapp}» no es un número de WhatsApp válido. Escríbelo con código de país, por ejemplo +56 9 1234 5678.`);
     process.exit(1);
@@ -152,12 +163,19 @@ async function main() {
   if (!features.hasAcademy) console.warn('  ! Sin el módulo «Academia», las fichas de inscripción quedarán solo en la bandeja del sitio.');
 
   const existing = await prisma.webSite.findFirst({ where: { companyId: company.id, name: CR_SITE.name }, select: { id: true, slug: true, status: true } });
-  if (existing) {
-    console.error(`La empresa ya tiene el sitio «${CR_SITE.name}» (/web/${existing.slug}, ${existing.status}). No se crea otro: edítalo desde el panel.`);
+  if (existing && requestedSlug) {
+    console.log(`  · Ya existe «${CR_SITE.name}» (/web/${existing.slug}, ${existing.status}): no se toca; se crea uno aparte en /web/${requestedSlug}.`);
+  } else if (existing) {
+    console.error(`La empresa ya tiene el sitio «${CR_SITE.name}» (/web/${existing.slug}, ${existing.status}). No se crea otro: edítalo desde el panel, o usa --direccion <otra-direccion> para crear uno aparte.`);
     process.exit(1);
   }
   // La dirección pública /web/<slug> es única entre TODAS las empresas: por eso esta consulta no filtra por empresa.
-  const slugTaken = await prisma.webSite.findFirst({ where: { slug: CR_SITE.slug }, select: { id: true } });
+  const slug = requestedSlug ?? CR_SITE.slug;
+  const slugTaken = await prisma.webSite.findFirst({ where: { slug }, select: { id: true } });
+  if (slugTaken && requestedSlug) {
+    console.error(`La dirección /web/${requestedSlug} ya la usa otro sitio: elige otra con --direccion.`);
+    process.exit(1);
+  }
   if (slugTaken) console.warn(`  ! La dirección /web/${CR_SITE.slug} ya la usa otro sitio: se arma una a partir del nombre.`);
 
   // Datos públicos del sitio, solo los que existen.
@@ -209,7 +227,7 @@ async function main() {
   const site = await createWebSite(
     company.id,
     { name: `Script ${SCRIPT}` },
-    createWebSiteSchema.parse({ name: CR_SITE.name, slug: slugTaken ? '' : CR_SITE.slug, kind: 'CORPORATE', mode: 'GUIDED' })
+    createWebSiteSchema.parse({ name: CR_SITE.name, slug: slugTaken ? '' : slug, kind: 'CORPORATE', mode: 'GUIDED' })
   );
   console.log(`\nSitio creado: ${site.id} (/web/${site.slug})`);
 
