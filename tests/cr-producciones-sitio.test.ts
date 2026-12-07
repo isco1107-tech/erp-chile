@@ -21,10 +21,6 @@ const IMAGES: CrImages = {
   logoTile: `${FOLDER}/logo-cuadrado.jpg`,
   springWide: `${FOLDER}/fiesta-primavera-ancho.jpg`,
   photos: [],
-  sponsors: [
-    { url: `${FOLDER}/auspiciador-1.png`, name: 'Infame Restobar' },
-    { url: `${FOLDER}/auspiciador-2.png`, name: 'Deja Vu' },
-  ],
 };
 
 describe('Sitio web de CR Producciones (contenido del script)', () => {
@@ -134,7 +130,7 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
   });
 
   it('usa solo las imágenes subidas al sitio, cada una con su descripción', () => {
-    const own = new Set([...Object.values(IMAGES).filter((value) => typeof value === 'string'), ...IMAGES.sponsors.map((sponsor) => sponsor.url)]);
+    const own = new Set(Object.values(IMAGES).filter((value) => typeof value === 'string'));
     const used = allBlocks(document).flatMap(blockImageUrls).filter(Boolean);
     expect(used.length).toBeGreaterThan(0);
     for (const url of used) expect(own.has(url)).toBe(true);
@@ -142,11 +138,8 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
       if (block.type === 'split') expect(Object.values(CR_ALTS)).toContain(block.alt);
   });
 
-  it('los auspiciadores van con su nombre; sin logos no hay sección vacía', () => {
-    const logos = allBlocks(document).find((block) => block.id.endsWith('-auspiciadores'));
-    expect(logos?.type === 'logos' && logos.items.map((item) => item.alt)).toEqual(['Infame Restobar', 'Deja Vu']);
-    const withoutSponsors = buildCrSite({ ...IMAGES, sponsors: [] });
-    expect(allBlocks(withoutSponsors.document).some((block) => block.type === 'logos')).toBe(false);
+  it('no habla de auspicios: ni secciones, ni botones, ni textos', () => {
+    expect(JSON.stringify(document).toLowerCase()).not.toMatch(/auspic/);
   });
 
   it('«En la prensa» enlaza cada nota publicada, con su medio y fecha', () => {

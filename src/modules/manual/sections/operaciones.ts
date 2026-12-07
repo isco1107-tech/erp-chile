@@ -258,6 +258,17 @@ export const OPERACIONES_SECTIONS: ManualSection[] = [
         tip: 'El botón "Inscríbete" del sitio lleva al formulario de inscripción; al publicar se crea el link si aún no existía. El sitio nunca muestra alumnas, RUT, contactos ni pagos: solo lo que escribes aquí, los grupos con su horario y, si lo activas, el número de alumnas.',
       },
       {
+        id: 'academia-sitio-web-enlazado',
+        title: 'Usar un sitio de Sitios web como el sitio de la academia',
+        steps: [
+          'En Sitios web, agrega al sitio una sección de formulario cuyo destino sea la academia (por ejemplo, la ficha de inscripción) y publícalo.',
+          'En Academia, la pestaña "Sitio web" muestra ese sitio arriba, con su dominio: cada envío de su formulario llega a la pestaña Inscripciones.',
+          'Haz clic en "Editar en Sitios web" para cambiarlo, o en "Ver sitio" para abrirlo.',
+          'El micrositio propio de la academia queda más abajo, en "Micrositio propio de la academia". Su dirección /academia/... ahora lleva al sitio web (si el micrositio tiene un dominio propio verificado, ese dominio sigue mostrándolo).',
+        ],
+        tip: 'Si hay varios sitios publicados que inscriben en la academia, arriba aparece el que tiene dominio propio, y los demás se nombran debajo.',
+      },
+      {
         id: 'academia-dominio',
         title: 'Publicar el sitio de la academia en su propio dominio',
         steps: [

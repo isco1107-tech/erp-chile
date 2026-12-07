@@ -119,8 +119,6 @@ export interface CrImages {
    * fiestaprimaveraverano.online). Sin él, la sección «Organizan» no aparece.
    */
   municipality?: string;
-  /** Auspiciadores de la Fiesta de la Primavera, con el nombre que publicó la productora. Sin logos no hay sección. */
-  sponsors: Array<{ url: string; name: string }>;
   /**
    * Fotos propias de la productora (de su Instagram, por ejemplo) que se suman
    * con `--fotos`, cada una con la descripción que escribió quien las eligió.
@@ -136,7 +134,7 @@ export const CR_QUOTE = {
   role: 'Miss Universo Temuco 2026 · El Austral, 10 de mayo de 2026',
 } as const;
 
-export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors' | 'photos' | 'municipality'>, string> = {
+export const CR_ALTS: Record<Exclude<keyof CrImages, 'photos' | 'municipality'>, string> = {
   logo: 'CR Producciones',
   logoBadge: 'CR Producciones',
   director: 'Carolina Riffo, directora de CR Producciones, con el reconocimiento a la Mejor Directora en el escenario de Miss Universe Chile 2026',
@@ -216,7 +214,6 @@ function page(id: string, title: string, slug: string, seoTitle: string, seoDesc
  */
 export function buildCrSite(images: CrImages, options: { academyGroups?: string[] } = {}): { document: SiteDocument; theme: WebSiteTheme } {
   const wsAcademy = whatsappHref(CR_CONTACT.academyPhone, 'Hola, quiero información sobre la academia de CR Producciones') ?? '';
-  const wsSponsor = whatsappHref(CR_CONTACT.pageantPhone, 'Hola, quiero auspiciar un certamen de CR Producciones') ?? '';
 
   // El enlace a la ficha usa el ancla real de su sección (la misma regla del renderizador).
   const enrollForm = {
@@ -322,9 +319,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
     { value: '2026', label: 'Carolina Riffo, Mejor Directora de Miss Universe Chile' },
     { value: '3', label: 'comunas en Miss Universo: Temuco, Loncoche y Pucón' },
     { value: '2', label: 'finalistas en Miss Universo Chile 2026: Krishna Sandoval y Victoria Jiménez' },
-    ...(images.sponsors.length > 1 ? [{ value: String(images.sponsors.length), label: 'locales auspician la Fiesta de Primavera·Verano' }] : []),
   ];
-  const sponsorLogos = images.sponsors.map((sponsor) => ({ imageUrl: sponsor.url, alt: sponsor.name, href: '' }));
 
   const raw = {
     pages: [
@@ -460,9 +455,6 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           items: facts,
           style: { ...stage('none', 'md', 'aurora'), reveal: 'pop' },
         },
-        ...(sponsorLogos.length > 0
-          ? [{ id: 'auspiciadores', type: 'logos', variant: 'carousel', backdrop: 'dark', heading: 'Nos acompañan en la Fiesta de Primavera·Verano', items: sponsorLogos, style: { background: 'muted', pattern: 'dots' } }]
-          : []),
         {
           id: 'invitacion',
           type: 'cta',
@@ -523,8 +515,6 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             ],
             ctaLabel: 'Postular a Miss Universo',
             ctaHref: CR_CONTACT.missUniverseSite,
-            secondaryLabel: 'Quiero auspiciar',
-            secondaryHref: wsSponsor,
             style: { reveal: 'none' },
           },
           {
@@ -535,7 +525,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             eyebrow: 'Certamen regional',
             heading: 'Miss Universo Temuco/Loncoche/Pucón',
             body:
-              'Un certamen regional de alto impacto que busca destacar la belleza, la inteligencia y el empoderamiento de las mujeres, y que les da una plataforma única para representar a la ciudad en el certamen nacional.\n\nTambién abre oportunidades de promoción y posicionamiento para marcas, empresas y emprendedores.\n\n**Para postular:** tener al menos 18 años, ser chilena y subir una foto tuya en el formulario del certamen.',
+              'Un certamen regional de alto impacto que busca destacar la belleza, la inteligencia y el empoderamiento de las mujeres, y que les da una plataforma única para representar a la ciudad en el certamen nacional.\n\n**Para postular:** tener al menos 18 años, ser chilena y subir una foto tuya en el formulario del certamen.',
             imageUrl: images.missUniverse,
             alt: CR_ALTS.missUniverse,
             buttonLabel: 'Postular en missuniversotemuco.com',
@@ -598,21 +588,6 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
                 },
               ]
             : []),
-          ...(sponsorLogos.length > 0
-            ? [{ id: 'auspiciadores', type: 'logos', variant: 'cards', backdrop: 'dark', heading: 'Auspiciadores de la Fiesta de Primavera·Verano', items: sponsorLogos }]
-            : []),
-          {
-            id: 'auspicios',
-            type: 'cta',
-            variant: 'gradient',
-            title: '¿Tu marca quiere ser parte?',
-            text: 'Nuestros certámenes abren espacios de promoción para marcas, empresas y emprendedores. Conversemos sobre cómo auspiciar.',
-            buttonLabel: 'Quiero auspiciar',
-            buttonHref: wsSponsor,
-            secondaryLabel: 'Ir a contacto',
-            secondaryHref: pageLink(PAGE.contact),
-            style: { pattern: 'aurora' },
-          },
         ],
       ),
       page(
@@ -694,7 +669,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         'Contacto',
         'contacto',
         'Contacto · CR Producciones',
-        'Escríbele a CR Producciones por WhatsApp, síguenos en Instagram o déjanos un mensaje: academia de modelaje, certámenes y auspicios.',
+        'Escríbele a CR Producciones por WhatsApp, síguenos en Instagram o déjanos un mensaje: academia de modelaje y certámenes.',
         [
           {
             id: 'portada',
@@ -710,7 +685,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             type: 'contact',
             variant: 'split',
             heading: 'Escríbenos',
-            text: `Academia e información general: WhatsApp ${nb(CR_CONTACT.academyPhone)}. Miss Universo Temuco/Loncoche/Pucón y auspicios: WhatsApp ${nb(CR_CONTACT.pageantPhone)}.`,
+            text: `Academia e información general: WhatsApp ${nb(CR_CONTACT.academyPhone)}. Miss Universo Temuco/Loncoche/Pucón: WhatsApp ${nb(CR_CONTACT.pageantPhone)}.`,
             phone: CR_CONTACT.academyPhone,
             whatsapp: CR_CONTACT.academyPhone,
             showForm: true,
@@ -732,7 +707,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
               { label: 'Sitio de Miss Universo Temuco', href: CR_CONTACT.missUniverseSite, icon: 'globe' },
               { label: 'Sitio de la Fiesta de Primavera·Verano', href: CR_CONTACT.springSite, icon: 'globe' },
               // Sin el número: el bloque de contacto de arriba ya lo muestra, y en 280 px no cabe en una línea.
-              { label: 'WhatsApp de certámenes y auspicios', href: whatsappHref(CR_CONTACT.pageantPhone) ?? '', icon: 'phone' },
+              { label: 'WhatsApp de certámenes', href: whatsappHref(CR_CONTACT.pageantPhone) ?? '', icon: 'phone' },
             ],
             style: { background: 'muted', pattern: 'dots' },
           },
