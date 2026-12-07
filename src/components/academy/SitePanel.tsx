@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, ExternalLink, ImagePlus, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -36,7 +37,7 @@ import { academySiteImageUrls } from '@/lib/academy/site';
 import { SiteDesignAssistant } from '@/components/web-sites/SiteDesignAssistant';
 import { academyDesignSchema } from '@/lib/web-sites/ai-designer';
 import DomainPanel from '@/components/hosting/DomainPanel';
-import type { AcademySiteEditorData } from '@/modules/academy/services/academy-site.service';
+import type { AcademyLinkedWebSite, AcademySiteEditorData } from '@/modules/academy/services/academy-site.service';
 
 /**
  * Editor del micrositio de la academia (pestaña «Sitio web»). Todo se arma
@@ -307,7 +308,7 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
   const readiness: ReadinessItem[] = data.readiness;
   const pending = readiness.filter((item) => !item.done);
 
-  return (
+  const editor = (
     <div className="space-y-4">
       <CreativeStudio target="academy" resourceId={site?.id ?? 'academy'} name={form.name} value={form.content.creative} disabled={disabled} images={academySiteImageUrls({ heroImageUrl: form.heroImageUrl, content: form.content })} onChange={(creative) => setContent('creative', creative)} />
       <SiteDesignAssistant disabled={disabled} context={{ target: 'academy', current: academyDesignSchema.parse(form.content) }} onApply={(proposal) => { if (proposal.target === 'academy') { setForm((previous) => previous ? { ...previous, content: { ...previous.content, ...proposal.design } } : previous); toast.success('Propuesta aplicada al editor: revisa y guarda los cambios'); } }} />
@@ -695,5 +696,61 @@ export default function SitePanel({ canManage }: { canManage: boolean }) {
       )}
       {!canManage && <p className="text-sm text-muted-foreground">Solo el dueño y los administradores pueden editar el sitio.</p>}
     </div>
+  );
+
+  const [main] = data.linkedWebSites;
+  if (!main) return editor;
+  return (
+    <div className="space-y-4">
+      <LinkedWebSiteCard site={main} others={data.linkedWebSites.slice(1)} />
+      <details className="group rounded-xl border bg-card">
+        <summary className="cursor-pointer select-none p-4 text-sm font-semibold">
+          Micrositio propio de la academia{' '}
+          <span className="font-normal text-muted-foreground">
+            ({published ? `publicado en ${site?.liveDomain ?? publicPath}` : site ? 'borrador' : 'sin crear'})
+          </span>
+        </summary>
+        <div className="border-t p-4">
+          <p className="mb-4 text-xs text-muted-foreground">
+            Es una página aparte, armada solo con los datos de la academia. Si el sitio web de arriba ya presenta la academia, puedes dejarla sin publicar.
+          </p>
+          {editor}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/**
+ * El sitio web (módulo Sitios web) que inscribe en la academia: es el «Sitio
+ * web» de la academia. Se edita en Sitios web; acá solo se muestra.
+ */
+function LinkedWebSiteCard({ site, others }: { site: AcademyLinkedWebSite; others: AcademyLinkedWebSite[] }) {
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge tone="success">Publicado</StatusBadge>
+        <h3 className="text-sm font-semibold">{site.name}</h3>
+        <a href={site.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary underline-offset-2 hover:underline">
+          {site.domain ?? site.url} <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Este es el sitio web de la academia. {site.forms.length === 1 ? `Su formulario «${site.forms[0]}» inscribe` : `Sus formularios ${site.forms.map((title) => `«${title}»`).join(', ')} inscriben`} directo en la academia: cada envío llega a la pestaña Inscripciones.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/dashboard/web-sites/${site.id}`} className={buttonVariants({ size: 'sm' })}>
+          Editar en Sitios web
+        </Link>
+        <a href={site.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+          Ver sitio
+        </a>
+      </div>
+      {others.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          También inscriben en la academia: {others.map((other) => other.domain ?? other.name).join(', ')}.
+        </p>
+      )}
+    </section>
   );
 }

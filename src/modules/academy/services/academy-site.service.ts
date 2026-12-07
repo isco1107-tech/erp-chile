@@ -3,6 +3,8 @@ import { constraintInvolves } from '@/lib/prisma-errors';
 import { assignDefaultDomain } from '@/lib/hosting/default-domain.service';
 import { isAllowedBlobUrl, blobPathnameStartsWith } from '@/lib/security/blob-url';
 import { blockVideoUrls } from '@/lib/web-sites/blocks';
+import { parseSiteDocument } from '@/lib/web-sites/site';
+import { siteForms } from '@/lib/web-sites/site-forms';
 import { formatWhatsappNumber, storedInstagramHandles, formatInstagramHandlesForForm } from '@/lib/events/pageant-contact';
 import {
   academySiteImagePrefix,
@@ -49,6 +51,38 @@ export interface AcademySiteEditorData {
   readiness: ReadinessItem[];
   /** Nombre de la empresa, para sugerir el del sitio al crearlo. */
   companyName: string;
+  /**
+   * Sitios web publicados de la empresa (módulo Sitios web) con un formulario
+   * visible que inscribe en la academia: esos son el sitio web de la academia.
+   * Primero el que tiene dominio propio verificado y luego el más reciente.
+   */
+  linkedWebSites: AcademyLinkedWebSite[];
+}
+
+export interface AcademyLinkedWebSite {
+  id: string;
+  name: string;
+  /** Dirección pública: el dominio propio verificado o `/web/{slug}`. */
+  url: string;
+  domain: string | null;
+  /** Títulos de los formularios que inscriben en la academia. */
+  forms: string[];
+}
+
+/** Sitios web publicados de esta empresa cuyos formularios inscriben en la academia. */
+export async function listAcademyWebSites(companyId: string): Promise<AcademyLinkedWebSite[]> {
+  const rows = await prisma.webSite.findMany({
+    where: { companyId, status: 'PUBLISHED', mode: 'GUIDED', company: { features: { hasWebSites: true } } },
+    select: { id: true, name: true, slug: true, customDomain: true, customDomainVerifiedAt: true, publishedAt: true, publishedBlocks: true, publishedTheme: true },
+    orderBy: { publishedAt: 'desc' },
+  });
+  const linked = rows.flatMap((row) => {
+    const forms = siteForms(parseSiteDocument(row.publishedBlocks, row.publishedTheme)).filter((form) => !form.hidden && form.destination === 'academy');
+    if (forms.length === 0) return [];
+    const domain = row.customDomainVerifiedAt ? row.customDomain : null;
+    return [{ id: row.id, name: row.name, url: domain ? `https://${domain}` : `/web/${row.slug}`, domain, forms: forms.map((form) => form.title) }];
+  });
+  return [...linked.filter((site) => site.domain), ...linked.filter((site) => !site.domain)];
 }
 
 async function activeGroupCount(companyId: string): Promise<number> {
@@ -87,17 +121,18 @@ function toEditorView(row: {
 }
 
 export async function getAcademySiteForEditor(companyId: string): Promise<AcademySiteEditorData> {
-  const [row, company, token, groups] = await Promise.all([
+  const [row, company, token, groups, linkedWebSites] = await Promise.all([
     prisma.academySite.findFirst({ where: { companyId } }),
     prisma.company.findFirst({ where: { id: companyId }, select: { businessName: true } }),
     getEnrollmentToken(companyId),
     activeGroupCount(companyId),
+    listAcademyWebSites(companyId),
   ]);
   const site = row ? toEditorView(row) : null;
   const readiness = site
     ? academySiteReadiness({ ...site, instagramHandle: row?.instagramHandle ?? null, hasEnrollmentLink: Boolean(token), activeGroups: groups })
     : [];
-  return { site, readiness, companyName: company?.businessName ?? '' };
+  return { site, readiness, companyName: company?.businessName ?? '', linkedWebSites };
 }
 
 /** Las fotos del sitio deben ser de nuestro almacenamiento y de la carpeta de esta empresa. */

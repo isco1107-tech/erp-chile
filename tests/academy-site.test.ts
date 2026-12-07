@@ -9,6 +9,7 @@ const mockPrisma = {
   academyGroup: { findMany: jest.fn(), count: jest.fn() },
   academyStudent: { count: jest.fn() },
   companySettings: { findUnique: jest.fn() },
+  webSite: { findMany: jest.fn() },
 };
 jest.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 
@@ -22,7 +23,7 @@ import {
   starterAcademyContent,
   type ReadinessInput,
 } from '@/lib/academy/site';
-import { getPublicAcademySite, imagesProblem } from '@/modules/academy/services/academy-site.service';
+import { getPublicAcademySite, imagesProblem, listAcademyWebSites } from '@/modules/academy/services/academy-site.service';
 import { createBlock } from '@/lib/web-sites/blocks';
 import { parseCreativeSite } from '@/lib/web-sites/creative';
 
@@ -277,5 +278,42 @@ describe('lectura pública', () => {
     expect(site?.director).toBeNull();
     expect(site?.gallery).toEqual([]);
     expect(site?.faq).toEqual([]);
+  });
+});
+
+describe('Sitio web de la academia (módulo Sitios web)', () => {
+  const field = (id: string, label: string, role: string) => ({ id, label, type: 'text', required: true, role, help: '', options: [] });
+  const enrollment = {
+    id: 'ficha',
+    type: 'form',
+    heading: 'Ficha de inscripción',
+    purpose: 'enrollment',
+    destination: 'academy',
+    fields: [field('nombre', 'Nombre completo', 'name'), field('rut', 'RUT', 'rut'), field('nacimiento', 'Fecha de nacimiento', 'birthDate')],
+  };
+  const contact = { id: 'contacto', type: 'contact', heading: 'Escríbenos', showForm: true, destination: 'inbox' };
+  const row = (id: string, blocks: unknown[], domain: string | null) => ({
+    id,
+    name: `Sitio ${id}`,
+    slug: `sitio-${id}`,
+    customDomain: domain,
+    customDomainVerifiedAt: domain ? new Date('2026-12-07T12:00:00Z') : null,
+    publishedAt: new Date('2026-12-07T12:00:00Z'),
+    publishedBlocks: { version: 2, pages: [{ id: 'inicio', title: 'Inicio', slug: '', blocks }] },
+    publishedTheme: null,
+  });
+
+  it('solo cuentan los sitios publicados de ESTA empresa con un formulario que inscribe; primero el de dominio propio', async () => {
+    mockPrisma.webSite.findMany.mockResolvedValue([row('a', [enrollment], null), row('b', [contact], 'otro.cl'), row('c', [enrollment, contact], 'crproducciones.online')]);
+    const sites = await listAcademyWebSites('empresa-1');
+    const where = mockPrisma.webSite.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ companyId: 'empresa-1', status: 'PUBLISHED', company: { features: { hasWebSites: true } } });
+    expect(sites.map((site) => site.url)).toEqual(['https://crproducciones.online', '/web/sitio-a']);
+    expect(sites[0].forms).toEqual(['Ficha de inscripción']);
+  });
+
+  it('un formulario oculto no hace del sitio el de la academia', async () => {
+    mockPrisma.webSite.findMany.mockResolvedValue([row('a', [{ ...enrollment, hidden: true }], 'crproducciones.online')]);
+    expect(await listAcademyWebSites('empresa-1')).toEqual([]);
   });
 });
