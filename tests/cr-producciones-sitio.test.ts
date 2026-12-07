@@ -19,6 +19,7 @@ const IMAGES: CrImages = {
   missUniverse: `${FOLDER}/miss-universe-temuco.jpg`,
   spring: `${FOLDER}/fiesta-primavera.jpg`,
   logoTile: `${FOLDER}/logo-cuadrado.jpg`,
+  springWide: `${FOLDER}/fiesta-primavera-ancho.jpg`,
   photos: [],
   sponsors: [
     { url: `${FOLDER}/auspiciador-1.png`, name: 'Infame Restobar' },
@@ -159,13 +160,31 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     }
   });
 
-  it('la portada dice quién es: CR Producciones en el texto y su logo en el collage', () => {
+  it('la portada es una vitrina de canal: dice quién es y cada diapositiva lleva foto, descripción, titular y destino', () => {
     const hero = document.pages[0]?.blocks.find((block) => block.type === 'hero');
     expect(hero?.type).toBe('hero');
     if (hero?.type !== 'hero') return;
+    expect(hero.variant).toBe('showcase');
     expect(hero.eyebrow).toContain('CR Producciones');
     expect(hero.subtitle).toMatch(/^CR Producciones /);
-    expect(hero.images.map((image) => image.url)).toContain(IMAGES.logoTile);
+    expect(hero.imageUrl).toBe(IMAGES.director);
+    expect(hero.images.map((image) => image.url)).toEqual([IMAGES.winnerTemuco, IMAGES.winnerLoncoche, IMAGES.springWide]);
+    for (const slide of hero.images) {
+      expect(Object.values(CR_ALTS)).toContain(slide.alt);
+      expect(slide.caption.length).toBeGreaterThan(10);
+      expect(slide.buttonLabel && slide.href).toBeTruthy();
+    }
+    // Ninguna sección de la portada anima su entrada sobre las diapositivas (ya se funden solas).
+    expect(hero.style.reveal).toBe('none');
+  });
+
+  it('la cinta de titulares solo cuenta hechos publicados, cada uno corto para leerse al pasar', () => {
+    const ticker = allBlocks(document).find((block) => block.id === 'inicio-titulares');
+    expect(ticker?.type).toBe('marquee');
+    if (ticker?.type !== 'marquee') return;
+    expect(ticker.items.length).toBeGreaterThanOrEqual(4);
+    for (const item of ticker.items) expect(item.text.length).toBeLessThanOrEqual(60);
+    expect(ticker.items.map((item) => item.text).join(' ')).toContain('Mejor Directora');
   });
 
   it('la cita de prensa va palabra por palabra, con quién la dijo y dónde', () => {

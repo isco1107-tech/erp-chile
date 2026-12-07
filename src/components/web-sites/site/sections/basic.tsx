@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FONT_STACKS, headingFitFactor, type WebSiteTheme } from '@/lib/web-sites/theme';
+import { safeImageSrc } from '@/lib/web-sites/urls';
+import HeroShowcase, { type ShowcaseSlide } from '../HeroShowcase';
 import { cx, Fit, hasPhoto, heroTitleClass, Photo, RichText, SectionHeading, HeadingTag, TitleText } from '../parts';
 import type { SectionLook } from '../tone';
 import { ActionButtons, type SectionProps } from './shared';
@@ -48,6 +50,93 @@ function Collage({ ctx, photos }: { ctx: SectionProps<'hero'>['ctx']; photos: { 
       <div className="translate-y-6">{photo(3, 'aspect-square shadow-lg')}</div>
     </div>
   );
+}
+
+/**
+ * Una diapositiva de la «Vitrina». En pantallas anchas, la foto llena la
+ * franja con un velo y el texto va abajo a la izquierda; en el celular, la
+ * foto va arriba (al menos 4:3, y crece hasta igualar la diapositiva más
+ * alta) y el texto debajo, como en las apps de los canales: así un logo o un
+ * afiche no se pierde recortado.
+ */
+function ShowcaseSlideView({ ctx, src, alt, eager, eyebrow, title, text, buttons }: { ctx: SectionProps<'hero'>['ctx']; src: string; alt: string; eager: boolean; eyebrow: string; title: ReactNode; text: string; buttons: ReactNode }) {
+  return (
+    <>
+      <div className="ws-show-media">
+        <Photo ctx={ctx} src={src} alt={alt} eager={eager} className="ws-show-img" />
+        <span aria-hidden="true" className="ws-show-shade" />
+      </div>
+      <div className="ws-show-copy ws-tone-dark">
+        <div className="max-w-3xl">
+          {eyebrow && (
+            <p className="ws-show-chip">
+              <span aria-hidden="true" className="ws-show-dot" />
+              {eyebrow}
+            </p>
+          )}
+          {title}
+          {text && <p className="ws-muted mt-5 max-w-2xl text-lg leading-relaxed @2xl:text-xl">{text}</p>}
+          {buttons}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Showcase({ block, ctx }: SectionProps<'hero'>) {
+  const Tag = ctx.h1BlockId === block.id ? 'h1' : 'h2';
+  const SlideTag = Tag === 'h1' ? 'h2' : 'h3';
+  const slides: ShowcaseSlide[] = [
+    {
+      title: block.title || block.eyebrow,
+      thumb: safeImageSrc(block.imageUrl),
+      content: (
+        <ShowcaseSlideView
+          ctx={ctx}
+          src={block.imageUrl}
+          alt=""
+          eager
+          eyebrow={block.eyebrow}
+          title={
+            block.title && (
+              <Fit className="mt-5">
+                <Tag className={cx('ws-h ws-t-hero', heroTitleClass(ctx))}>
+                  <TitleText ctx={ctx} text={block.title} />
+                </Tag>
+              </Fit>
+            )
+          }
+          text={block.subtitle}
+          buttons={<ActionButtons ctx={ctx} center={false} primary={{ label: block.ctaLabel, href: block.ctaHref }} secondary={{ label: block.secondaryLabel, href: block.secondaryHref }} />}
+        />
+      ),
+    },
+    ...block.images
+      .filter((image) => safeImageSrc(image.url) || image.caption.trim())
+      .map((image) => ({
+        title: image.caption || image.alt,
+        thumb: safeImageSrc(image.url),
+        content: (
+          <ShowcaseSlideView
+            ctx={ctx}
+            src={image.url}
+            alt={image.alt}
+            eager={false}
+            eyebrow={image.eyebrow}
+            title={
+              image.caption && (
+                <Fit className="mt-5">
+                  <SlideTag className="ws-h ws-t-lg">{image.caption}</SlideTag>
+                </Fit>
+              )
+            }
+            text=""
+            buttons={<ActionButtons ctx={ctx} center={false} primary={{ label: image.buttonLabel, href: image.href }} />}
+          />
+        ),
+      })),
+  ];
+  return <HeroShowcase slides={slides} label={block.title || 'Destacados'} />;
 }
 
 export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { look: SectionLook }) {
@@ -144,6 +233,8 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
           )}
         </div>
       );
+    case 'showcase':
+      return <Showcase block={block} ctx={ctx} center={false} />;
     case 'gradient':
     case 'center':
       return text;

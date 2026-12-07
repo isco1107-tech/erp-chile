@@ -4,6 +4,7 @@ import {
   faqItemSchema,
   featureItemSchema,
   galleryImageSchema,
+  heroImageSchema,
   MAX_GALLERY_IMAGES,
   MAX_HERO_IMAGES,
   MAX_LIST_ITEMS,
@@ -152,7 +153,8 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
   const set = (patch: Partial<BlockOf<'hero'>>) => onChange({ ...block, ...patch });
   const usesImage = block.variant !== 'minimal' && block.variant !== 'gradient';
   const sideImage =
-    block.variant === 'split' || block.variant === 'split-left' || block.variant === 'collage' || block.variant === 'editorial' || block.variant === 'stacked';
+    block.variant === 'split' || block.variant === 'split-left' || block.variant === 'collage' || block.variant === 'editorial' || block.variant === 'stacked' || block.variant === 'showcase';
+  const showcase = block.variant === 'showcase';
   return (
     <div className="space-y-5">
       <TextField
@@ -195,22 +197,26 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
       ) : (
         <Tip>Este diseño de portada no lleva foto. Si quieres una imagen, elige otro diseño arriba.</Tip>
       )}
-      {block.variant === 'collage' ? (
+      {block.variant === 'collage' || showcase ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            Fotos extra del collage ({block.images.length}/{MAX_HERO_IMAGES})
+            {showcase ? 'Más diapositivas' : 'Fotos extra del collage'} ({block.images.length}/{MAX_HERO_IMAGES})
           </p>
-          <Tip>El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.</Tip>
+          <Tip>
+            {showcase
+              ? 'La primera diapositiva usa el título, la frase y los botones de arriba. Cada diapositiva extra lleva su foto, su titular y, si quieres, una etiqueta y un botón. Pasan solas cada pocos segundos y se pueden pausar.'
+              : 'El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.'}
+          </Tip>
           <ListEditor
-            idPrefix={`${block.id}-collage`}
-            noun="foto"
+            idPrefix={`${block.id}-${showcase ? 'slides' : 'collage'}`}
+            noun={showcase ? 'diapositiva' : 'foto'}
             items={block.images}
             max={MAX_HERO_IMAGES}
             disabled={disabled}
-            addLabel="Agregar foto al collage"
-            createItem={() => galleryImageSchema.parse({})}
+            addLabel={showcase ? 'Agregar diapositiva' : 'Agregar foto al collage'}
+            createItem={() => heroImageSchema.parse({})}
             onChange={(images) => set({ images })}
-            summary={(image) => image.alt}
+            summary={(image) => (showcase ? image.caption || image.alt : image.alt)}
             renderItem={(image, update) => (
               <>
                 <ImagePicker
@@ -227,6 +233,35 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
                   placeholder="Ej.: Equipo trabajando en terreno"
                   warning={image.url && !image.alt.trim() ? 'Falta la descripción de la foto.' : null}
                 />
+                {showcase ? (
+                  <>
+                    <TextField
+                      label="Titular de la diapositiva"
+                      value={image.caption}
+                      onChange={(caption) => update({ caption })}
+                      max={120}
+                      disabled={disabled}
+                      placeholder="Ej.: Abrimos nuestra nueva sucursal en Temuco"
+                    />
+                    <TextField
+                      label="Etiqueta sobre el titular (opcional)"
+                      value={image.eyebrow}
+                      onChange={(eyebrow) => update({ eyebrow })}
+                      max={40}
+                      disabled={disabled}
+                      placeholder="Ej.: Novedad"
+                    />
+                    <TextField
+                      label="Texto del botón (opcional)"
+                      value={image.buttonLabel}
+                      onChange={(buttonLabel) => update({ buttonLabel })}
+                      max={40}
+                      disabled={disabled}
+                      placeholder="Ej.: Ver más"
+                    />
+                    <LinkField label="El botón lleva a…" value={image.href} onChange={(href) => update({ href })} document={document} pageId={pageId} disabled={disabled} />
+                  </>
+                ) : null}
               </>
             )}
           />
