@@ -173,6 +173,14 @@ describe('secciones nuevas', () => {
     expect(pauses).toEqual(expect.arrayContaining(['.ws-marquee:has(a:hover) .ws-marquee-track', '.ws-marquee:has(:focus-visible) .ws-marquee-track']));
   });
 
+  it('las palabras «contorno» de la cinta grande se ven: el trazo usa el color del texto, así que lo transparente es solo el relleno', () => {
+    const rule = SITE_CSS.match(/\.ws-outline-text\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('-webkit-text-stroke:1.5px currentColor');
+    expect(rule).toContain('-webkit-text-fill-color:transparent');
+    // Con `color:transparent`, currentColor también es transparente y la palabra desaparecía.
+    expect(rule).not.toMatch(/(^|;)color:transparent/);
+  });
+
   it('con «reducir movimiento» la cinta queda quieta pero con todos sus elementos a la vista, en varias líneas', () => {
     const reduced = [...SITE_CSS.matchAll(/@media \(prefers-reduced-motion:reduce\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]!).join('\n');
     expect(reduced).toMatch(/\.ws-marquee-track\{animation:none;[^}]*flex-wrap:wrap/);

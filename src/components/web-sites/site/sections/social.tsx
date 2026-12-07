@@ -260,7 +260,7 @@ export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
       return (
         <div>
           {heading}
-          <ul className="grid grid-cols-2 gap-3 @md:grid-cols-3 @3xl:grid-cols-4 @2xl:gap-5">
+          <ul className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-4 @2xl:gap-5">
             {items.map((item, index) => (
               <li key={index} className="min-w-0">
                 {sponsorCard(item)}

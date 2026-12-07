@@ -51,6 +51,34 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     expect(themeProblems(theme)).toEqual([]);
   });
 
+  it('con todo el movimiento del motor: cascada, títulos por palabra, brillo, cifras que cuentan y progreso', () => {
+    expect(theme).toMatchObject({ cascade: true, titleEffect: 'words', hoverEffect: 'glow', counters: true, scrollProgress: true, pageTransitions: true });
+    const reveals = allBlocks(document).map((block) => block.style?.reveal).filter(Boolean);
+    expect(new Set(reveals).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('«Organizan» muestra a la productora y a la municipalidad solo si el logo de esta existe', () => {
+    expect(allBlocks(document).some((block) => block.id.endsWith('-organizan'))).toBe(false);
+    const municipality = `${FOLDER}/municipalidad-de-temuco.png`;
+    const withMunicipality = buildCrSite({ ...IMAGES, municipality });
+    const organizan = allBlocks(withMunicipality.document).find((block) => block.id.endsWith('-organizan'));
+    expect(organizan?.type === 'logos' && organizan.items.map((item) => [item.imageUrl, item.alt])).toEqual([
+      [IMAGES.logoBadge, 'CR Producciones'],
+      [municipality, 'Ilustre Municipalidad de Temuco'],
+    ]);
+    const report = evaluateReadiness({
+      kind: 'CORPORATE',
+      mode: 'GUIDED',
+      seoTitle: CR_SITE.seoTitle,
+      seoDescription: CR_SITE.seoDescription,
+      logoUrl: IMAGES.logo,
+      theme: withMunicipality.theme,
+      document: withMunicipality.document,
+      features: { hasWebSites: true, hasAcademy: true },
+    });
+    expect(report.score).toBe(100);
+  });
+
   it('cinco páginas con su dirección y un SEO que Google muestra completo', () => {
     expect(document.pages.map((page) => page.slug)).toEqual(['', 'academia', 'certamenes', 'nosotros', 'contacto']);
     for (const page of document.pages) {
@@ -114,7 +142,7 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
   });
 
   it('los auspiciadores van con su nombre; sin logos no hay sección vacía', () => {
-    const logos = allBlocks(document).find((block) => block.type === 'logos');
+    const logos = allBlocks(document).find((block) => block.id.endsWith('-auspiciadores'));
     expect(logos?.type === 'logos' && logos.items.map((item) => item.alt)).toEqual(['Infame Restobar', 'Deja Vu']);
     const withoutSponsors = buildCrSite({ ...IMAGES, sponsors: [] });
     expect(allBlocks(withoutSponsors.document).some((block) => block.type === 'logos')).toBe(false);

@@ -305,6 +305,19 @@ await Promise.all(Array.from({ length: workers }, async () => {
     // mouse encima (en el computador se veían quietas porque se pausaban al pasar el puntero)
     // y, con «reducir movimiento», quedan quietas sin cortar ningún elemento.
     const marquees = page.locator('.ws-marquee');
+    // Las medidas de un sitio con movimiento se tomaron con «reducir movimiento», donde la
+    // cinta queda quieta en varias líneas: el giro (y si cubre la pantalla) se revisa sin él.
+    if (moving && (await marquees.count())) {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const short = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        return [...document.querySelectorAll('.ws-marquee-group:not(.ws-marquee-dup)')]
+          .map((group) => group.getBoundingClientRect().width)
+          .filter((width) => width < vw - 0.5)
+          .map((width) => ({ width: Math.round(width), vw }));
+      });
+      for (const { width, vw } of short) problems.push({ kind: 'cinta-corta', detail: `La cinta mide ${width}px y la pantalla ${vw}px: al girar quedaría vacía` });
+    }
     for (let i = 0; i < (await marquees.count()); i++) {
       const band = marquees.nth(i);
       await band.scrollIntoViewIfNeeded();

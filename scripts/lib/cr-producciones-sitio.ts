@@ -111,6 +111,12 @@ export interface CrImages {
   spring: string;
   /** El logo de CR Producciones centrado sobre negro cálido, cuadrado (una casilla del collage de la portada). */
   logoTile: string;
+  /**
+   * Logo de la Ilustre Municipalidad de Temuco, que organiza la Fiesta de
+   * Primavera·Verano junto a CR Producciones (así aparece en el pie de
+   * fiestaprimaveraverano.online). Sin él, la sección «Organizan» no aparece.
+   */
+  municipality?: string;
   /** Auspiciadores de la Fiesta de la Primavera, con el nombre que publicó la productora. Sin logos no hay sección. */
   sponsors: Array<{ url: string; name: string }>;
   /**
@@ -128,7 +134,7 @@ export const CR_QUOTE = {
   role: 'Miss Universo Temuco 2026 · El Austral, 10 de mayo de 2026',
 } as const;
 
-export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors' | 'photos'>, string> = {
+export const CR_ALTS: Record<Exclude<keyof CrImages, 'sponsors' | 'photos' | 'municipality'>, string> = {
   logo: 'CR Producciones',
   logoBadge: 'CR Producciones',
   director: 'Carolina Riffo, directora de CR Producciones, con el reconocimiento a la Mejor Directora en el escenario de Miss Universe Chile 2026',
@@ -156,6 +162,15 @@ export const CR_THEME: WebSiteTheme = themeSchema.parse({
   animation: 'rise',
   cardStyle: 'bordered',
   headingWeight: 'regular',
+  // Movimiento de gala: el título de cada portada entra palabra por palabra, las tarjetas aparecen
+  // una tras otra y se iluminan de oro al pasar el mouse, las cifras cuentan y las páginas se funden.
+  // Todo queda quieto para quien pidió «reducir movimiento».
+  cascade: true,
+  titleEffect: 'words',
+  hoverEffect: 'glow',
+  counters: true,
+  scrollProgress: true,
+  pageTransitions: true,
 });
 
 const PAGE = { home: 'inicio', academy: 'academia', pageants: 'certamenes', about: 'nosotros', contact: 'contacto' } as const;
@@ -218,8 +233,9 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
     highlights: ['Inscripción en línea, en pocos minutos', 'Te contactamos para confirmar tu grupo y horario', `¿Dudas? WhatsApp ${nb(CR_CONTACT.academyPhone)}`],
   } as const;
 
-  // Franjas oscuras con destellos dorados en movimiento (se detienen fuera de pantalla y con «reducir movimiento»).
-  const stage = (shape: string, spacing = 'lg') => ({ background: 'primary', pattern: 'petals', shape, spacing });
+  // Franjas oscuras de escenario: destellos dorados que caen (`petals`), luces de gala que flotan (`orbs`)
+  // o un resplandor que se desplaza (`aurora`). Se detienen fuera de pantalla y con «reducir movimiento».
+  const stage = (shape: string, spacing = 'lg', pattern: 'petals' | 'orbs' | 'aurora' = 'petals') => ({ background: 'primary', pattern, shape, spacing });
   const winners = [
     { name: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026', photoUrl: images.winnerTemuco, bio: '' },
     { name: 'Victoria Jiménez', role: 'Miss Universo Loncoche 2026', photoUrl: images.winnerLoncoche, bio: '' },
@@ -259,7 +275,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
       variant: 'spotlight',
       heading: 'En palabras de nuestra reina',
       items: [{ ...CR_QUOTE, photoUrl: images.winnerTemuco, rating: 0 }],
-      style: { background: 'soft', pattern: 'petals' },
+      style: { background: 'soft', pattern: 'petals', reveal: 'zoom' },
     },
     { ...enrollForm, style: { background: 'muted', pattern: 'dots', shape: 'curve' } },
     {
@@ -371,7 +387,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
               href: pageLink(PAGE.pageants),
             },
           ],
-          style: { shape: 'slant' },
+          style: { shape: 'slant', reveal: 'flip' },
         },
         {
           id: 'reinas',
@@ -380,7 +396,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           heading: 'Reinas 2026',
           intro: 'Coronadas en Miss Universo Temuco/Loncoche/Pucón, una producción de CR Producciones.',
           items: winners,
-          style: stage('slant'),
+          style: stage('slant', 'lg', 'orbs'),
         },
         ...(images.photos.length > 0
           ? [
@@ -403,15 +419,17 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           heading: 'En la prensa',
           intro: 'Lo que han publicado los medios sobre nuestros certámenes, nuestra directora y nuestras reinas.',
           items: CR_PRESS.map((note) => ({ title: note.title, text: note.source, href: note.href })),
-          style: { background: 'muted', pattern: 'rings' },
+          style: { background: 'muted', pattern: 'grain', reveal: 'slide' },
         },
         {
+          // Las cifras cuentan desde cero al aparecer (el año 2026 se muestra tal cual: no se cuenta).
           id: 'cifras',
           type: 'stats',
           variant: 'divided',
           heading: '',
           intro: '',
           items: facts,
+          style: { ...stage('none', 'md', 'aurora'), reveal: 'pop' },
         },
         ...(sponsorLogos.length > 0
           ? [{ id: 'auspiciadores', type: 'logos', variant: 'carousel', backdrop: 'dark', heading: 'Nos acompañan en la Fiesta de Primavera·Verano', items: sponsorLogos, style: { background: 'muted', pattern: 'dots' } }]
@@ -426,7 +444,8 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           buttonHref: enrollHref,
           secondaryLabel: 'Escribir por WhatsApp',
           secondaryHref: wsAcademy,
-          style: { background: 'image', backgroundImage: images.director, overlay: 72 },
+          // La foto de la directora se acerca muy despacio detrás del llamado (como en un documental).
+          style: { background: 'image', backgroundImage: images.director, overlay: 72, bgMotion: 'zoom' },
         },
       ]),
       academyPage,
@@ -478,7 +497,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
               { url: images.director, alt: CR_ALTS.director, caption: 'Carolina Riffo · Mejor Directora 2026' },
               { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: 'Victoria Jiménez · Miss Universo Loncoche 2026 · Finalista nacional' },
             ],
-            style: { background: 'muted', pattern: 'rings', shape: 'wave' },
+            style: { background: 'muted', pattern: 'rings', shape: 'wave', reveal: 'pop' },
           },
           {
             id: 'proceso',
@@ -507,6 +526,23 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             buttonHref: CR_CONTACT.springSite,
             style: { background: 'soft', pattern: 'petals', shape: 'curve' },
           },
+          ...(images.municipality
+            ? [
+                {
+                  // Los dos organizadores que firman la fiesta en su propio sitio.
+                  id: 'organizan',
+                  type: 'logos',
+                  variant: 'cards',
+                  backdrop: 'card',
+                  heading: 'Organizan la Fiesta de Primavera·Verano',
+                  items: [
+                    { imageUrl: images.logoBadge, alt: 'CR Producciones', href: '' },
+                    { imageUrl: images.municipality, alt: 'Ilustre Municipalidad de Temuco', href: '' },
+                  ],
+                  style: { spacing: 'md' },
+                },
+              ]
+            : []),
           ...(sponsorLogos.length > 0
             ? [{ id: 'auspiciadores', type: 'logos', variant: 'cards', backdrop: 'dark', heading: 'Auspiciadores de la Fiesta de Primavera·Verano', items: sponsorLogos }]
             : []),
@@ -520,6 +556,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             buttonHref: wsSponsor,
             secondaryLabel: 'Ir a contacto',
             secondaryHref: pageLink(PAGE.contact),
+            style: { pattern: 'aurora' },
           },
         ],
       ),
@@ -567,6 +604,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             id: 'hitos',
             type: 'timeline',
             variant: 'alternating',
+            style: { reveal: 'slide' },
             heading: 'Hitos',
             items: [
               {
@@ -592,7 +630,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             text: 'Aprende pasarela con el equipo que produce Miss Universo Temuco/Loncoche/Pucón.',
             buttonLabel: 'Llenar la ficha',
             buttonHref: enrollHref,
-            style: stage('none', 'auto'),
+            style: stage('none', 'auto', 'orbs'),
           },
         ],
       ),
@@ -610,7 +648,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             eyebrow: 'Contacto',
             title: 'Hablemos',
             subtitle: 'Escríbenos por WhatsApp, síguenos en Instagram o déjanos un mensaje y te respondemos.',
-            style: stage('wave'),
+            style: stage('wave', 'lg', 'aurora'),
           },
           {
             id: 'contacto',

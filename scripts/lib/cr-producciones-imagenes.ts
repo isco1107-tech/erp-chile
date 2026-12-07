@@ -32,6 +32,8 @@ export const CR_SOURCES = {
   missUniverse: source('pageant-covers', 'cmunjgbgt000604i8ojkywuzg-1791228637186.png'),
   /** Afiche horizontal de la Fiesta de Primavera·Verano Temuco (portada del certamen). */
   spring: source('pageant-covers', 'cmwmx2t4ma9f5a42a6b99-1795814089846.png'),
+  /** Logo de la Ilustre Municipalidad de Temuco, coorganizadora de la fiesta (fiestaprimaveraverano.online, 501 × 326, sin fondo). */
+  municipality: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795059153060-40912f95.webp'),
 } as const;
 
 /** «Auspiciadores de la Fiesta de la Primavera» publicados en fiestaprimaveraverano.online, con el nombre que les dio la productora. */
