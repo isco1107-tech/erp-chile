@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useId, useRef, useState } from 'react';
-import { Monitor, Smartphone, Tablet } from 'lucide-react';
+import { Monitor, Smartphone, Sparkles, Tablet } from 'lucide-react';
 import type { WebSiteTheme } from '@/lib/web-sites/theme';
 import type { SiteDocument } from '@/lib/web-sites/site';
 import { cn } from '@/lib/utils';
@@ -115,6 +115,8 @@ export const PreviewPane = memo(function PreviewPane(props: PreviewPaneProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const handledScroll = useRef(0);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  // Movimiento en la vista previa: apagado para editar tranquilo; al encenderlo se vuelve a pintar y se repiten las entradas.
+  const [motion, setMotion] = useState(false);
 
   // Medidas del marco donde se dibuja el sitio (cambian al redimensionar la ventana o al pasar de una a dos columnas).
   useEffect(() => {
@@ -173,7 +175,22 @@ export const PreviewPane = memo(function PreviewPane(props: PreviewPaneProps) {
             </div>
           ) : null}
         </div>
-        <div role="group" aria-label="Tamaño de la vista previa" className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {guided ? (
+            <button
+              type="button"
+              aria-pressed={motion}
+              onClick={() => setMotion((value) => !value)}
+              title="Muestra las animaciones al bajar, el título animado y los efectos como en el sitio publicado"
+              className={cn(
+                'flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
+                motion ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" /> {motion ? 'Con movimiento' : 'Ver con movimiento'}
+            </button>
+          ) : null}
+          <div role="group" aria-label="Tamaño de la vista previa" className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
           {DEVICES.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -188,6 +205,7 @@ export const PreviewPane = memo(function PreviewPane(props: PreviewPaneProps) {
               <Icon className="size-3.5" aria-hidden="true" /> <span className="max-sm:sr-only">{label}</span>
             </button>
           ))}
+          </div>
         </div>
       </div>
       <div ref={viewportRef} className="h-[70vh] min-h-[420px] overflow-auto bg-muted lg:h-[calc(100vh-13rem)]">
@@ -197,6 +215,8 @@ export const PreviewPane = memo(function PreviewPane(props: PreviewPaneProps) {
             style={box.width > 0 ? { width: frameWidth, zoom: scale, minHeight: box.height / scale } : undefined}
           >
             <SiteRenderer
+              key={motion ? 'motion' : 'still'}
+              previewMotion={motion}
               name={guided.name}
               logoUrl={guided.logoUrl}
               theme={guided.theme}

@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { assignDefaultDomain } from '@/lib/hosting/default-domain.service';
 import { isAllowedBlobUrl, blobPathnameStartsWith } from '@/lib/security/blob-url';
+import { blockVideoUrls } from '@/lib/web-sites/blocks';
 import { formatWhatsappNumber, storedInstagramHandles, formatInstagramHandlesForForm } from '@/lib/events/pageant-contact';
 import {
   academySiteImagePrefix,
@@ -105,6 +106,8 @@ export function imagesProblem(companyId: string, input: Pick<AcademySiteInput, '
   for (const url of academySiteImageUrls({ heroImageUrl: input.heroImageUrl, content: input.content })) {
     if (!isAllowedBlobUrl(url) || !blobPathnameStartsWith(url, prefix)) return 'Una de las fotos no es válida. Súbela de nuevo desde el editor.';
   }
+  // Aquí no se suben videos: un fondo de video solo puede ser un enlace de YouTube o Vimeo.
+  if ((input.content.creative?.blocks ?? []).some((block) => blockVideoUrls(block).length > 0)) return 'Los videos de fondo solo pueden ser enlaces de YouTube o Vimeo.';
   return null;
 }
 

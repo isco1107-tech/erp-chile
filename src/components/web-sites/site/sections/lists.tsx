@@ -1,4 +1,5 @@
 import CommerceCatalogSection from '@/components/store-builder/CommerceCatalogSection';
+import CountUp from '../CountUp';
 import { ArrowRight, Check } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { safeImageSrc, whatsappHref } from '@/lib/web-sites/urls';
@@ -296,7 +297,7 @@ export function StatsSection({ block, ctx, center }: SectionProps<'stats'>) {
   const stat = (item: (typeof items)[number], className?: string) => (
     <>
       <Fit>
-        <p className={cx('ws-h ws-t-stat [color:var(--s-mark)]', className)}>{item.value}</p>
+        <p className={cx('ws-h ws-t-stat [color:var(--s-mark)]', className)}>{ctx.counters ? <CountUp value={item.value} /> : item.value}</p>
       </Fit>
       {item.label && <p className="ws-muted mt-2 text-xs font-medium tracking-wide break-words uppercase @md:text-sm @md:tracking-wider">{item.label}</p>}
     </>

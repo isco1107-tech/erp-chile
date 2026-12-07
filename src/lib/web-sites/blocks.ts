@@ -4,7 +4,7 @@ import { FORM_CONSENTS, FORM_DEAL_TYPES, FORM_DESTINATIONS, FORM_PURPOSES, conta
 import { SITE_ICONS } from './icons';
 import { richTextLinks } from './rich-text';
 import { fontOverrideSchema } from './theme';
-import { slugify } from './urls';
+import { backgroundVideoSource, slugify } from './urls';
 
 /**
  * Bloques (secciones) de una página armada en modo guiado. Una página es una
@@ -91,15 +91,20 @@ const choice = <const T extends readonly [string, ...string[]]>(values: T, fallb
 // Estilo de la sección (común a todos los bloques)
 // ---------------------------------------------------------------------------
 
-export const SECTION_BACKGROUNDS = ['default', 'muted', 'primary', 'accent', 'dark', 'image', 'gradient', 'soft'] as const;
+export const SECTION_BACKGROUNDS = ['default', 'muted', 'primary', 'accent', 'dark', 'image', 'gradient', 'soft', 'video'] as const;
 export type SectionBackground = (typeof SECTION_BACKGROUNDS)[number];
 export const SECTION_SPACINGS = ['auto', 'none', 'sm', 'md', 'lg'] as const;
 export type SectionSpacing = (typeof SECTION_SPACINGS)[number];
 export const SECTION_ALIGNS = ['auto', 'left', 'center'] as const;
 export type SectionAlign = (typeof SECTION_ALIGNS)[number];
 /** Textura suave sobre el fondo de la franja (puntos, cuadrícula, líneas): CSS fijo, nunca una imagen. */
-/** `petals` es la única animada: pétalos que caen y destellos dorados (se pausa fuera de pantalla). */
-export const SECTION_PATTERNS = ['none', 'dots', 'grid', 'diagonal', 'rings', 'petals'] as const;
+/**
+ * `petals`, `aurora` y `orbs` se mueven (pétalos que caen; manchas de color que
+ * flotan; burbujas de luz que suben): solo animan `transform`/`opacity` y se
+ * pausan fuera de pantalla y con «reducir movimiento». `grain` es un grano de
+ * película fijo.
+ */
+export const SECTION_PATTERNS = ['none', 'dots', 'grid', 'diagonal', 'rings', 'petals', 'aurora', 'orbs', 'grain'] as const;
 export type SectionPattern = (typeof SECTION_PATTERNS)[number];
 /** Forma del borde inferior de la franja (se dibuja con el color de la sección siguiente). */
 export const SECTION_SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps'] as const;
@@ -107,6 +112,15 @@ export type SectionShape = (typeof SECTION_SHAPES)[number];
 /** Ancho del contenido de la franja: el del sitio, más angosto (lectura) o más ancho. */
 export const SECTION_WIDTHS = ['auto', 'narrow', 'wide'] as const;
 export type SectionWidth = (typeof SECTION_WIDTHS)[number];
+/**
+ * Movimiento de la foto o el video de fondo: quieto, «parallax» (se desplaza
+ * más lento que la página al bajar) o «acercamiento lento» (efecto Ken Burns).
+ */
+export const SECTION_BG_MOTIONS = ['none', 'parallax', 'zoom'] as const;
+export type SectionBgMotion = (typeof SECTION_BG_MOTIONS)[number];
+/** Cómo aparece ESTA sección al bajar: la del tema (`auto`), ninguna o una propia. Misma lista que `ANIMATION_OPTIONS` del tema. */
+export const SECTION_REVEALS = ['auto', 'none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop'] as const;
+export type SectionReveal = (typeof SECTION_REVEALS)[number];
 
 export const blockStyleSchema = z.object({
   canvas: canvasSchema.optional(),
@@ -114,8 +128,16 @@ export const blockStyleSchema = z.object({
   background: choice(SECTION_BACKGROUNDS, 'default'),
   /** Foto de fondo (solo con `background: 'image'`); se oscurece con `overlay` para que el texto se lea. */
   backgroundImage: link,
+  /**
+   * Video de fondo (solo con `background: 'video'`): un MP4/WebM subido a la
+   * biblioteca del sitio o un enlace de YouTube/Vimeo (ver `backgroundVideoSource`).
+   * Va mudo, en bucle y sin controles; `backgroundImage` es su imagen de espera.
+   */
+  backgroundVideo: link,
   /** Oscurecimiento de la foto de fondo, 0–90 %. */
   overlay: z.number().int().min(0).max(90).default(55).catch(55),
+  bgMotion: choice(SECTION_BG_MOTIONS, 'none'),
+  reveal: choice(SECTION_REVEALS, 'auto'),
   spacing: choice(SECTION_SPACINGS, 'auto'),
   align: choice(SECTION_ALIGNS, 'auto'),
   font: fontOverrideSchema,
@@ -1278,6 +1300,16 @@ export function blockTexts(block: WebSiteBlock): string[] {
         if (element.alt) out.push(element.alt);
       }
   return out;
+}
+
+/** Videos subidos (archivos de nuestro almacenamiento) que usa un bloque; los enlaces de YouTube/Vimeo no cuentan. */
+export function blockVideoUrls(block: WebSiteBlock): string[] {
+  // Se revisa aunque el fondo elegido no sea «Video»: no queda guardado un video ajeno esperando a que alguien cambie el fondo.
+  const raw = block.style.backgroundVideo.trim();
+  if (!raw) return [];
+  const video = backgroundVideoSource(raw);
+  // Un archivo se revisa por su carpeta; un valor que no es ni archivo ni YouTube/Vimeo se rechaza igual al guardar.
+  return !video || video.kind === 'file' ? [raw] : [];
 }
 
 /** Todas las URLs de imagen que usa un bloque (incluida la foto de fondo de la sección). */

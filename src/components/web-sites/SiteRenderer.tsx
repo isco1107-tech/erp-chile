@@ -5,13 +5,14 @@ import { themeVariables, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { SITE_FONT_CLASSES } from './site-fonts';
 import type { RenderCtx, StoreRenderInfo } from './site/context';
 import { MobileActionBar, WhatsappFloat } from './site/FloatingActions';
+import MotionRuntime from './site/MotionRuntime';
 import { buildNavItems } from './site/nav';
 import { cx } from './site/parts';
 import SectionFrame, { EmptyBlock } from './site/SectionFrame';
 import { renderSection } from './site/sections';
 import SiteFooter, { footerTone } from './site/SiteFooter';
 import SiteHeader, { Announcement } from './site/SiteHeader';
-import { SITE_CSS } from './site/site-css';
+import { PAGE_TRANSITION_CSS, SITE_CSS } from './site/site-css';
 import { blockHeadingText, resolveAlign, sectionLook, toneVariables, type Tone } from './site/tone';
 
 /**
@@ -70,6 +71,12 @@ export interface SiteRendererProps {
   extraCss?: string;
   /** `false` cuando quien lo incrusta ya puso la hoja (`SITE_CSS`) una vez: el micrositio intercala varios tramos. */
   withCss?: boolean;
+  /**
+   * Solo vista previa: mostrar el movimiento (apariciones al bajar, títulos,
+   * cascada, parallax) como en el sitio publicado. Por omisión la vista previa
+   * va quieta para editar tranquilo.
+   */
+  previewMotion?: boolean;
 }
 
 export default function SiteRenderer({
@@ -95,8 +102,10 @@ export default function SiteRenderer({
   rootClassName,
   extraCss = '',
   withCss = true,
+  previewMotion = false,
 }: SiteRendererProps) {
   const preview = mode === 'preview';
+  const motion = !preview || previewMotion;
   const source = document ?? documentFromBlocks(blocks ?? [], theme);
   const doc = embedded ? { ...source, header: { ...source.header, enabled: false }, footer: { ...source.footer, enabled: false } } : source;
   const requested = pageId ? (preview ? findPage(doc, pageId) : publishedPages(doc).find((entry) => entry.id === pageId)) : null;
@@ -122,6 +131,8 @@ export default function SiteRenderer({
     // La pantalla de la tienda trae su propio título principal.
     h1BlockId: embedded || content ? null : (shown.find((block) => blockHeadingText(block))?.id ?? null),
     siteWidth: theme.width,
+    titleEffect: theme.titleEffect,
+    counters: theme.counters,
     store: preview && !commerce ? undefined : store,
     commerce,
     renderCanvasLayer,
@@ -153,9 +164,16 @@ export default function SiteRenderer({
       data-ws-root=""
       data-btn={theme.buttonStyle}
       data-card={theme.cardStyle}
-      data-anim={preview ? 'none' : theme.animation}
+      data-anim={motion ? theme.animation : 'none'}
+      data-motion={motion ? '' : undefined}
+      data-cascade={theme.cascade ? '' : undefined}
+      data-hover={theme.hoverEffect}
+      data-title-fx={theme.titleEffect}
     >
       {withCss && <style>{SITE_CSS + extraCss}</style>}
+      {!preview && !embedded && theme.pageTransitions && <style>{PAGE_TRANSITION_CSS}</style>}
+      {!preview && !embedded && theme.scrollProgress && <div aria-hidden="true" className="ws-scroll-progress" />}
+      {(theme.hoverEffect === 'tilt' || theme.hoverEffect === 'spotlight') && <MotionRuntime effect={theme.hoverEffect} />}
       <div className={cx('@container flex flex-col', !preview && !embedded && 'min-h-dvh')}>
         {!preview && !embedded && (
           <a href={`#${mainId}`} className="ws-skip">

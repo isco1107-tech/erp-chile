@@ -42,6 +42,8 @@ import WebSiteMessagesPanel from './WebSiteMessagesPanel';
 import { canRedo, canUndo, emptyHistory, recordChange, redoStep, structureSignature, undoStep, type HistoryState } from './editor-history';
 import {
   EditorAssetsContext,
+  isVideoAsset,
+  uploadWebSiteVideo,
   isEditorTab,
   settingsEqual,
   useDebouncedValue,
@@ -338,10 +340,13 @@ export default function WebSiteEditor({
   const assetsContext = useMemo<EditorAssetsContextValue>(
     () => ({
       siteId: site.id,
-      assets,
+      // Imágenes y videos de fondo comparten la biblioteca del sitio; los selectores de imagen solo ven imágenes.
+      assets: assets.filter((asset) => !isVideoAsset(asset)),
       readOnly,
       addAsset,
-      ...(isStore ? { uploadAsset: (file: File, alt?: string) => uploadWebSiteImage(site.id, file, alt, '/api/store/asset-upload') } : {}),
+      ...(isStore
+        ? { uploadAsset: (file: File, alt?: string) => uploadWebSiteImage(site.id, file, alt, '/api/store/asset-upload') }
+        : { videos: assets.filter(isVideoAsset), uploadVideo: (file: File) => uploadWebSiteVideo(site.id, file) }),
     }),
     [site.id, assets, readOnly, addAsset, isStore],
   );

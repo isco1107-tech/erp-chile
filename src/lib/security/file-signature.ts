@@ -96,3 +96,32 @@ export async function sniffAllowedUpload(
   if (!sniffed || !allowed.has(sniffed)) return null;
   return { contentType: sniffed, extension: SNIFFED_UPLOAD_EXTENSION[sniffed] };
 }
+
+// ---------------------------------------------------------------------------
+// Video de fondo de los sitios web (MP4 y WebM)
+// ---------------------------------------------------------------------------
+
+export type SniffedVideoType = 'video/mp4' | 'video/webm';
+
+const FTYP_MAGIC = [0x66, 0x74, 0x79, 0x70]; // "ftyp", en el byte 4 de un MP4
+const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
+const WEBM_DOCTYPE = [0x77, 0x65, 0x62, 0x6d]; // "webm"
+/**
+ * Marcas de MP4 que reproducen los navegadores. `ftyp` también abre HEIC/AVIF
+ * (imágenes) y MOV de QuickTime, que no se aceptan: solo esta lista.
+ */
+const MP4_BRANDS = new Set(['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'mp4v', 'dash', 'MSNV']);
+
+/** `null` si los bytes no son un MP4 de una marca conocida ni un WebM. */
+export function sniffVideoType(bytes: Uint8Array): SniffedVideoType | null {
+  if (matchesMagic(bytes, FTYP_MAGIC, 4) && bytes.length >= 12) {
+    const brand = String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!);
+    return MP4_BRANDS.has(brand) ? 'video/mp4' : null;
+  }
+  if (matchesMagic(bytes, EBML_MAGIC)) {
+    // El tipo de documento ("webm") va en la cabecera EBML, dentro de los primeros bytes.
+    const head = bytes.subarray(0, Math.min(bytes.length, 64));
+    for (let index = 4; index + WEBM_DOCTYPE.length <= head.length; index += 1) if (matchesMagic(head, WEBM_DOCTYPE, index)) return 'video/webm';
+  }
+  return null;
+}

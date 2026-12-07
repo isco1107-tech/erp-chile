@@ -173,7 +173,7 @@ export const SPACING_INFO: Record<SiteSpacing, { label: string; description: str
 
 export const WIDTH_OPTIONS = ['narrow', 'normal', 'wide'] as const;
 export type SiteWidth = (typeof WIDTH_OPTIONS)[number];
-export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide'] as const;
+export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop'] as const;
 export type SiteAnimation = (typeof ANIMATION_OPTIONS)[number];
 export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description: string }> = {
   none: { label: 'Sin animación', description: 'Todo aparece de inmediato.' },
@@ -181,6 +181,39 @@ export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description:
   rise: { label: 'Subir', description: 'Aparecen y suben un poco al bajar.' },
   zoom: { label: 'Acercar', description: 'Aparecen con un leve acercamiento.' },
   slide: { label: 'Deslizar', description: 'Entran desde un costado al bajar.' },
+  flip: { label: 'Inclinar', description: 'Se enderezan en 3D, como una hoja que se levanta.' },
+  pop: { label: 'Rebote', description: 'Crecen con un pequeño rebote; alegre y juvenil.' },
+};
+
+// ---------------------------------------------------------------------------
+// Movimiento y efectos (lo que hoy traen los sitios hechos con IA)
+//
+// Todo es de listas cerradas y se pinta con CSS fijo de `site-css.ts`: el
+// movimiento solo anima `transform`/`opacity`, respeta «reducir movimiento»
+// y lo que se repite sin fin se pausa fuera de pantalla. Los valores de
+// fábrica dejan un sitio guardado igual que antes; los sitios nuevos parten
+// con `NEW_SITE_THEME`.
+// ---------------------------------------------------------------------------
+
+/** Efecto del título principal de la portada. */
+export const TITLE_EFFECTS = ['none', 'words', 'gradient', 'marker'] as const;
+export type SiteTitleEffect = (typeof TITLE_EFFECTS)[number];
+export const TITLE_EFFECT_INFO: Record<SiteTitleEffect, { label: string; description: string }> = {
+  none: { label: 'Sin efecto', description: 'El título aparece tal cual.' },
+  words: { label: 'Palabra por palabra', description: 'Las palabras suben una tras otra al abrir la página.' },
+  gradient: { label: 'Degradado', description: 'El título se pinta con un degradado de tus colores.' },
+  marker: { label: 'Subrayado vivo', description: 'Un trazo de tu color de acento se dibuja bajo la última palabra.' },
+};
+
+/** Qué pasa al pasar el mouse sobre una tarjeta (servicios, planes, testimonios…). */
+export const HOVER_EFFECTS = ['lift', 'tilt', 'spotlight', 'glow', 'none'] as const;
+export type SiteHoverEffect = (typeof HOVER_EFFECTS)[number];
+export const HOVER_EFFECT_INFO: Record<SiteHoverEffect, { label: string; description: string }> = {
+  lift: { label: 'Elevar', description: 'La tarjeta sube un poco y proyecta sombra.' },
+  tilt: { label: 'Inclinación 3D', description: 'La tarjeta se inclina siguiendo el mouse.' },
+  spotlight: { label: 'Foco de luz', description: 'Un brillo suave sigue al mouse dentro de la tarjeta.' },
+  glow: { label: 'Borde brillante', description: 'El borde se ilumina con tu color de acento.' },
+  none: { label: 'Quietas', description: 'Las tarjetas no reaccionan al mouse.' },
 };
 
 const hex = z.string().regex(HEX_COLOR_RE, 'Color inválido');
@@ -200,6 +233,16 @@ export const themeSchema = z.object({
   spacing: pick(SPACING_OPTIONS, 'normal'),
   width: pick(WIDTH_OPTIONS, 'normal'),
   animation: pick(ANIMATION_OPTIONS, 'none'),
+  /** Tarjetas, fotos y elementos de una sección aparecen uno tras otro, no todos juntos. */
+  cascade: z.boolean().default(false),
+  titleEffect: pick(TITLE_EFFECTS, 'none'),
+  hoverEffect: pick(HOVER_EFFECTS, 'lift'),
+  /** Las cifras de «Cifras» cuentan desde cero cuando aparecen en pantalla. */
+  counters: z.boolean().default(false),
+  /** Barra fina arriba que se llena a medida que se baja por la página. */
+  scrollProgress: z.boolean().default(false),
+  /** Fundido suave al pasar de una página del sitio a otra (View Transitions). */
+  pageTransitions: z.boolean().default(false),
   cardStyle: pick(CARD_STYLES, 'bordered'),
   headingWeight: pick(HEADING_WEIGHTS, 'bold'),
   /**
@@ -216,7 +259,18 @@ export type WebSiteTheme = z.infer<typeof themeSchema>;
 export const DEFAULT_THEME: WebSiteTheme = themeSchema.parse({});
 
 /** Tema con el que parte un sitio nuevo (los antiguos conservan el suyo). */
-export const NEW_SITE_THEME: WebSiteTheme = themeSchema.parse({ animation: 'rise', headingFont: 'same', font: 'inter' });
+export const NEW_SITE_THEME: WebSiteTheme = themeSchema.parse({
+  animation: 'rise',
+  headingFont: 'same',
+  font: 'inter',
+  cascade: true,
+  titleEffect: 'words',
+  counters: true,
+  pageTransitions: true,
+});
+
+/** Campos del tema que forman el «movimiento» del sitio (los aplica un estilo completo sin contar para reconocerlo). */
+export type ThemeMotion = Pick<WebSiteTheme, 'cascade' | 'titleEffect' | 'hoverEffect' | 'counters' | 'scrollProgress' | 'pageTransitions'>;
 
 /** Tema guardado → tema completo. Un valor inválido cae al de fábrica, campo por campo. */
 export function parseTheme(raw: unknown): WebSiteTheme {
@@ -336,6 +390,8 @@ export interface ThemeKit {
   /** Paleta de `THEME_PALETTES`. */
   palette: string;
   style: Pick<WebSiteTheme, 'font' | 'headingFont' | 'buttonStyle' | 'radius' | 'cardStyle' | 'headingWeight' | 'headingCase' | 'spacing' | 'animation' | 'width'>;
+  /** Movimiento que trae el estilo (títulos, tarjetas, cifras…). No cuenta para reconocer el estilo activo. */
+  motion?: Partial<ThemeMotion>;
 }
 
 /**
@@ -344,41 +400,56 @@ export interface ThemeKit {
  * combinan entre sí. Todos pasan `themeProblems` (lo vigila un test).
  */
 export const THEME_KITS: ThemeKit[] = [
-  { id: 'minimal', label: 'Minimalista', description: 'Blanco, gris y mucho aire. Arquitectura, diseño, fotografía.', palette: 'graphite', style: { font: 'inter', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' } },
-  { id: 'luxury', label: 'Lujo dorado', description: 'Tinta y oro con serifa elegante. Joyería, hoteles, eventos.', palette: 'aether', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'outline', radius: 'none', cardStyle: 'bordered', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' } },
-  { id: 'startup', label: 'Startup', description: 'Moderno y confiable, con degradados. Software y servicios digitales.', palette: 'cobalt', style: { font: 'dm-sans', headingFont: 'jakarta', buttonStyle: 'gradient', radius: 'medium', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'wide' } },
-  { id: 'brutal', label: 'Neo brutal', description: 'Bordes gruesos y sombras duras. Marcas jóvenes y atrevidas.', palette: 'lemon', style: { font: 'jakarta', headingFont: 'syne', buttonStyle: 'brutal', radius: 'medium', cardStyle: 'brutal', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' } },
-  { id: 'editorial', label: 'Editorial', description: 'Serifa de revista y líneas finas. Estudios creativos y escritores.', palette: 'sand', style: { font: 'figtree', headingFont: 'instrument-serif', buttonStyle: 'outline', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' } },
+  { id: 'minimal', label: 'Minimalista', description: 'Blanco, gris y mucho aire. Arquitectura, diseño, fotografía.', palette: 'graphite', style: { font: 'inter', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' }, motion: { hoverEffect: 'none' } },
+  { id: 'luxury', label: 'Lujo dorado', description: 'Tinta y oro con serifa elegante. Joyería, hoteles, eventos.', palette: 'aether', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'outline', radius: 'none', cardStyle: 'bordered', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' }, motion: { titleEffect: 'gradient', hoverEffect: 'glow' } },
+  { id: 'startup', label: 'Startup', description: 'Moderno y confiable, con degradados. Software y servicios digitales.', palette: 'cobalt', style: { font: 'dm-sans', headingFont: 'jakarta', buttonStyle: 'gradient', radius: 'medium', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'wide' }, motion: { titleEffect: 'gradient', hoverEffect: 'spotlight', scrollProgress: true } },
+  { id: 'brutal', label: 'Neo brutal', description: 'Bordes gruesos y sombras duras. Marcas jóvenes y atrevidas.', palette: 'lemon', style: { font: 'jakarta', headingFont: 'syne', buttonStyle: 'brutal', radius: 'medium', cardStyle: 'brutal', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' }, motion: { titleEffect: 'marker' } },
+  { id: 'editorial', label: 'Editorial', description: 'Serifa de revista y líneas finas. Estudios creativos y escritores.', palette: 'sand', style: { font: 'figtree', headingFont: 'instrument-serif', buttonStyle: 'outline', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' }, motion: { hoverEffect: 'none' } },
   { id: 'organic', label: 'Orgánico', description: 'Verdes suaves y formas redondas. Bienestar, huertas, cosmética natural.', palette: 'sage', style: { font: 'figtree', headingFont: 'fraunces', buttonStyle: 'pill', radius: 'round', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' } },
-  { id: 'playful', label: 'Juvenil', description: 'Colores alegres y redondeados. Niños, cumpleaños, helados.', palette: 'coral', style: { font: 'quicksand', headingFont: 'rubik', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'zoom', width: 'normal' } },
+  { id: 'playful', label: 'Juvenil', description: 'Colores alegres y redondeados. Niños, cumpleaños, helados.', palette: 'coral', style: { font: 'quicksand', headingFont: 'rubik', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'zoom', width: 'normal' }, motion: { titleEffect: 'marker', hoverEffect: 'tilt' } },
   { id: 'corporate', label: 'Corporativo', description: 'Sobrio y ordenado. Consultoras, contadores, ingeniería.', palette: 'navy', style: { font: 'work-sans', headingFont: 'manrope', buttonStyle: 'solid', radius: 'soft', cardStyle: 'bordered', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'fade', width: 'wide' } },
-  { id: 'neon', label: 'Neón nocturno', description: 'Oscuro con brillos. Discotecas, gaming, música electrónica.', palette: 'neon', style: { font: 'outfit', headingFont: 'unbounded', buttonStyle: 'glow', radius: 'medium', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'uppercase', spacing: 'normal', animation: 'zoom', width: 'wide' } },
-  { id: 'boutique', label: 'Boutique', description: 'Pastel y mayúsculas finas. Tiendas de ropa, accesorios, regalos.', palette: 'blush', style: { font: 'raleway', headingFont: 'josefin', buttonStyle: 'soft', radius: 'round', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'uppercase', spacing: 'airy', animation: 'fade', width: 'normal' } },
+  { id: 'neon', label: 'Neón nocturno', description: 'Oscuro con brillos. Discotecas, gaming, música electrónica.', palette: 'neon', style: { font: 'outfit', headingFont: 'unbounded', buttonStyle: 'glow', radius: 'medium', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'uppercase', spacing: 'normal', animation: 'zoom', width: 'wide' }, motion: { titleEffect: 'gradient', hoverEffect: 'glow', scrollProgress: true } },
+  { id: 'boutique', label: 'Boutique', description: 'Pastel y mayúsculas finas. Tiendas de ropa, accesorios, regalos.', palette: 'blush', style: { font: 'raleway', headingFont: 'josefin', buttonStyle: 'soft', radius: 'round', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'uppercase', spacing: 'airy', animation: 'fade', width: 'normal' }, motion: { titleEffect: 'marker' } },
   { id: 'retro', label: 'Retro', description: 'Cálido y con carácter setentero. Cafeterías, vinilos, tiendas vintage.', palette: 'tangerine', style: { font: 'dm-sans', headingFont: 'abril', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'regular', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' } },
   { id: 'gourmet', label: 'Gourmet', description: 'Tonos tierra y serifa clásica. Restaurantes y productos gourmet.', palette: 'terracotta', style: { font: 'lora', headingFont: 'playfair', buttonStyle: 'solid', radius: 'soft', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' } },
   { id: 'wellness', label: 'Salud y bienestar', description: 'Limpio, fresco y tranquilo. Clínicas, kinesiología, psicología.', palette: 'mint', style: { font: 'figtree', headingFont: 'outfit', buttonStyle: 'soft', radius: 'round', cardStyle: 'shadow', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' } },
-  { id: 'sport', label: 'Deportivo', description: 'Energía y titulares potentes. Gimnasios, clubes, academias deportivas.', palette: 'sunset', style: { font: 'rubik', headingFont: 'bebas', buttonStyle: 'solid', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'uppercase', spacing: 'compact', animation: 'slide', width: 'wide' } },
+  { id: 'sport', label: 'Deportivo', description: 'Energía y titulares potentes. Gimnasios, clubes, academias deportivas.', palette: 'sunset', style: { font: 'rubik', headingFont: 'bebas', buttonStyle: 'solid', radius: 'none', cardStyle: 'flat', headingWeight: 'regular', headingCase: 'uppercase', spacing: 'compact', animation: 'slide', width: 'wide' }, motion: { hoverEffect: 'tilt', scrollProgress: true } },
   { id: 'wedding', label: 'Nupcial', description: 'Delicado y elegante. Matrimonios, novias, banquetería.', palette: 'champagne', style: { font: 'raleway', headingFont: 'cormorant', buttonStyle: 'outline', radius: 'none', cardStyle: 'bordered', headingWeight: 'light', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'narrow' } },
-  { id: 'tech-dark', label: 'Tecnología oscura', description: 'Fondo oscuro y acentos turquesa. Inteligencia artificial, software.', palette: 'aurora', style: { font: 'inter', headingFont: 'space-grotesk', buttonStyle: 'gradient', radius: 'medium', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'wide' } },
+  { id: 'tech-dark', label: 'Tecnología oscura', description: 'Fondo oscuro y acentos turquesa. Inteligencia artificial, software.', palette: 'aurora', style: { font: 'inter', headingFont: 'space-grotesk', buttonStyle: 'gradient', radius: 'medium', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'wide' }, motion: { titleEffect: 'gradient', hoverEffect: 'spotlight', scrollProgress: true } },
   { id: 'artisan', label: 'Artesanal', description: 'Hecho a mano, cálido y cercano. Repostería, cerámica, tejidos.', palette: 'cocoa', style: { font: 'quicksand', headingFont: 'caveat', buttonStyle: 'pill', radius: 'round', cardStyle: 'flat', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' } },
   { id: 'heritage', label: 'Tradición', description: 'Serifas clásicas y tonos vino. Viñas, notarías, hoteles históricos.', palette: 'wine', style: { font: 'eb-garamond', headingFont: 'cinzel', buttonStyle: 'outline', radius: 'none', cardStyle: 'bordered', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'fade', width: 'normal' } },
-  { id: 'espresso', label: 'Barra oscura', description: 'Café oscuro y dorado. Barberías, bares, cafeterías de especialidad.', palette: 'espresso', style: { font: 'dm-sans', headingFont: 'fraunces', buttonStyle: 'solid', radius: 'soft', cardStyle: 'flat', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' } },
-  { id: 'press', label: 'Prensa', description: 'Para leer mucho y bien. Blogs, medios, abogados, escritores.', palette: 'slate', style: { font: 'merriweather', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'bordered', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'none', width: 'narrow' } },
-  { id: 'spring-fest', label: 'Fiesta de primavera', description: 'Verde bosque, rosado y destellos dorados. Fiestas de primavera, reinas, carros alegóricos.', palette: 'primavera', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' } },
+  { id: 'espresso', label: 'Barra oscura', description: 'Café oscuro y dorado. Barberías, bares, cafeterías de especialidad.', palette: 'espresso', style: { font: 'dm-sans', headingFont: 'fraunces', buttonStyle: 'solid', radius: 'soft', cardStyle: 'flat', headingWeight: 'bold', headingCase: 'normal', spacing: 'normal', animation: 'rise', width: 'normal' }, motion: { hoverEffect: 'spotlight' } },
+  { id: 'press', label: 'Prensa', description: 'Para leer mucho y bien. Blogs, medios, abogados, escritores.', palette: 'slate', style: { font: 'merriweather', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'bordered', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'none', width: 'narrow' }, motion: { cascade: false, titleEffect: 'none', hoverEffect: 'none', counters: false, scrollProgress: true } },
+  { id: 'spring-fest', label: 'Fiesta de primavera', description: 'Verde bosque, rosado y destellos dorados. Fiestas de primavera, reinas, carros alegóricos.', palette: 'primavera', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' }, motion: { titleEffect: 'marker' } },
   { id: 'spring-copihue', label: 'Primavera copihue', description: 'Vino de copihue, dorado y rosado. La fiesta de primavera con menos verde: galas, reinas y carros alegóricos.', palette: 'copihue', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' } },
 ];
 
 /** Tema que deja un estilo completo (los colores salen de su paleta). */
 export function kitTheme(kit: ThemeKit): Partial<WebSiteTheme> {
+  return { ...kitLook(kit), ...KIT_MOTION_BASE, ...kit.motion };
+}
+
+/** Lo que reconoce un estilo: colores y estilo, sin el movimiento (un sitio antiguo sigue viendo su estilo marcado). */
+function kitLook(kit: ThemeKit): Partial<WebSiteTheme> {
   const palette = THEME_PALETTES.find((entry) => entry.id === kit.palette);
   return { ...(palette ? palette.colors : {}), ...kit.style };
 }
+
+/** Movimiento con que un estilo completo deja el sitio si no trae el suyo: el de un sitio nuevo. */
+const KIT_MOTION_BASE: ThemeMotion = {
+  cascade: true,
+  titleEffect: 'words',
+  hoverEffect: 'lift',
+  counters: true,
+  scrollProgress: false,
+  pageTransitions: true,
+};
 
 /** Estilo completo que coincide exactamente con el tema, si lo hay. */
 export function activeKit(theme: WebSiteTheme): ThemeKit | null {
   return (
     THEME_KITS.find((kit) => {
-      const patch = kitTheme(kit) as Record<string, unknown>;
+      const patch = kitLook(kit) as Record<string, unknown>;
       return Object.entries(patch).every(([key, value]) => {
         const current = theme[key as keyof WebSiteTheme];
         return typeof value === 'string' && typeof current === 'string' ? value.toLowerCase() === current.toLowerCase() : value === current;

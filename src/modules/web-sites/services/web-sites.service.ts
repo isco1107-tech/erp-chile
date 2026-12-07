@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import { getAppUrl } from '@/lib/email/mailer';
 import { blobPathnameStartsWith, isAllowedBlobUrl } from '@/lib/security/blob-url';
-import { blockImageUrls, type WebSiteBlock } from '@/lib/web-sites/blocks';
+import { blockImageUrls, blockVideoUrls, type WebSiteBlock } from '@/lib/web-sites/blocks';
 import { DEFAULT_MAX_WEB_SITES } from '@/lib/web-sites/constants';
 import { MAX_HTML_BYTES, sanitizeHtml } from '@/lib/web-sites/html';
 import { quotaReachedMessage, siteQuota, type SiteQuota } from '@/lib/web-sites/quota';
@@ -153,6 +153,14 @@ function assertOwnImages(companyId: string, urls: string[]): void {
     if (!isAllowedBlobUrl(url) || !prefixes.some((prefix) => blobPathnameStartsWith(url, prefix))) {
       throw new WebSiteError('Una imagen no viene de la biblioteca del sitio. Súbela desde "Imágenes" y elígela ahí.');
     }
+  }
+}
+
+/** Un video de fondo subido debe estar en la biblioteca de sitios de ESTA empresa (los de YouTube/Vimeo no pasan por acá). */
+function assertOwnVideos(companyId: string, urls: string[]): void {
+  for (const url of urls) {
+    if (!isAllowedBlobUrl(url) || !blobPathnameStartsWith(url, `web-sites/${companyId}/`))
+      throw new WebSiteError('El video de fondo debe subirse desde el sitio (MP4 o WebM) o ser un enlace de YouTube o Vimeo.');
   }
 }
 
@@ -420,6 +428,7 @@ export async function saveWebSiteContent(companyId: string, id: string, input: S
   if (incoming) {
     if (site.mode !== 'GUIDED') throw new WebSiteError('Este sitio usa HTML propio: no tiene secciones.');
     assertOwnImages(companyId, allBlocks(incoming).flatMap(blockImageUrls));
+    assertOwnVideos(companyId, allBlocks(incoming).flatMap(blockVideoUrls));
     if (!site.store?.standalone && allBlocks(incoming).some((block) => block.type === 'catalog' && block.store))
       throw new WebSiteError('Los productos con carrito se editan desde el creador Ecommerce.');
     // Un sitio con tienda: /tienda, /carrito… son de la tienda. Se rechazan páginas NUEVAS con esos nombres; una que ya

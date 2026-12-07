@@ -56,6 +56,18 @@ const ECOSYSTEM_ZONES = [
  * el visor de PDF de Chrome/Edge se monta como un plugin embebido y con
  * `object-src 'none'` la pestaña queda en blanco. Todo lo demás es idéntico.
  */
+/**
+ * Origen público de R2 (`R2_PUBLIC_URL`), si está configurado: los videos de
+ * fondo de los sitios web se sirven desde ahí o desde Vercel Blob (legado).
+ */
+function r2MediaOrigin() {
+  try {
+    return process.env.R2_PUBLIC_URL ? ` ${new URL(process.env.R2_PUBLIC_URL).origin}` : '';
+  } catch {
+    return '';
+  }
+}
+
 function appCsp(objectSrc) {
   return [
     "default-src 'self'",
@@ -63,6 +75,8 @@ function appCsp(objectSrc) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
     "font-src 'self'",
+    // Videos de fondo de los sitios web: solo de nuestro almacenamiento (ver `backgroundVideoSource`).
+    `media-src 'self' https://*.public.blob.vercel-storage.com${r2MediaOrigin()}`,
     "connect-src 'self' https://generativelanguage.googleapis.com https://challenges.cloudflare.com",
     "frame-src 'self' https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com/maps https://open.spotify.com https://w.soundcloud.com https://calendly.com https://docs.google.com/forms/ https://calendar.google.com/calendar/",
     `object-src ${objectSrc}`,

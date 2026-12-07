@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { ImageIcon } from 'lucide-react';
 import { parseRichText, type RichInline } from '@/lib/web-sites/rich-text';
 import { safeImageSrc } from '@/lib/web-sites/urls';
@@ -184,6 +184,50 @@ export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, si
  */
 export function Fit({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx('ws-fit', className)}>{children}</div>;
+}
+
+/**
+ * Texto del título de la portada con su efecto (`theme.titleEffect`):
+ * «Palabra por palabra» envuelve cada palabra (suben una tras otra al abrir
+ * la página), «Subrayado vivo» marca la última palabra y «Degradado» lo pone
+ * `heroTitleClass`. Los espacios quedan como texto: el lector de pantalla y el
+ * buscador leen el título igual que siempre.
+ */
+export function TitleText({ ctx, text }: { ctx: RenderCtx; text: string }) {
+  const effect = ctx.titleEffect ?? 'none';
+  if (effect !== 'words' && effect !== 'marker') return <>{text}</>;
+  const parts = text.split(/(\s+)/).filter((part) => part !== '');
+  let last = -1;
+  parts.forEach((part, position) => {
+    if (!/^\s+$/.test(part)) last = position;
+  });
+  let order = 0;
+  return (
+    <>
+      {parts.map((part, position) => {
+        if (/^\s+$/.test(part)) return part;
+        if (effect === 'marker')
+          return position === last ? (
+            <span key={position} className="ws-marker">
+              {part}
+            </span>
+          ) : (
+            part
+          );
+        const style = { '--w': order++ } as CSSProperties;
+        return (
+          <span key={position} className="ws-word" style={style}>
+            {part}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+/** Clase extra del título de la portada según el efecto del tema. */
+export function heroTitleClass(ctx: RenderCtx): string | false {
+  return ctx.titleEffect === 'gradient' && 'ws-title-gradient';
 }
 
 /** Título de una sección sin el envoltorio (para diseños que lo ubican en otra parte). */

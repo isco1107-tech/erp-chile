@@ -248,6 +248,16 @@ await Promise.all(Array.from({ length: workers }, async () => {
       }));
       await Promise.race([Promise.all(pending), new Promise((resolve) => setTimeout(resolve, 4000))]);
     });
+    // Con movimiento (animación al bajar, cascada, título por palabras), lo que aún no
+    // entra en pantalla está a medio animar: las medidas se toman con «reducir
+    // movimiento» (todo quieto y en su lugar) y al final se baja por la página
+    // comprobando que todo lo que queda en pantalla se vea.
+    const moving = await page.evaluate(() => {
+      const r = document.querySelector('.ws-root');
+      return Boolean(r && r.hasAttribute('data-motion') && (r.getAttribute('data-anim') !== 'none' || r.hasAttribute('data-cascade') || r.getAttribute('data-title-fx') !== 'none' || r.querySelector('[data-reveal]')));
+    });
+    const stillMedia = moving ? 'reduce' : 'no-preference';
+    if (moving) await page.emulateMedia({ reducedMotion: 'reduce' });
     const problems = await page.evaluate(collectProblems, '.ws-root');
     for (const message of errors) problems.push({ kind: 'error-js', detail: message });
 
@@ -327,7 +337,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
         })
       );
       if (cut.length) problems.push({ kind: 'cinta-cortada', detail: `Con «reducir movimiento», la cinta ${cut.join(', ')} deja elementos cortados o fuera de la vista` });
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.emulateMedia({ reducedMotion: stillMedia });
     }
 
     // Comparador antes/después: el teclado mueve la línea.
@@ -387,6 +397,44 @@ await Promise.all(Array.from({ length: workers }, async () => {
       const after = await page.evaluate(collectProblems, '.ws-root');
       for (const p of after) if (!problems.some((q) => q.detail === p.detail)) problems.push({ ...p, detail: `(con el menú abierto) ${p.detail}` });
       await menu.click();
+    }
+
+    // Movimiento: bajando por la página, todo lo que queda entero en pantalla se ve
+    // (las secciones y tarjetas terminan de aparecer; nada se queda transparente).
+    if (moving) {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(1200);
+      const total = await page.evaluate(() => document.documentElement.scrollHeight);
+      const faded = new Set();
+      for (let y = 0; y < total; y += Math.round(device.height * 0.6)) {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(120);
+        const found = await page.evaluate(() => {
+          const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+          const inView = (r) => r.top >= -1 && r.bottom <= window.innerHeight + 1;
+          return [...document.querySelectorAll('main section [class]')]
+            .filter((el) => !el.closest('[aria-hidden="true"], [hidden], .ws-marquee'))
+            .filter((el) => {
+              if (el.getBoundingClientRect().height <= 0 || !inView(el.getBoundingClientRect()) || !(el.textContent ?? '').trim()) return false;
+              // Opacidad efectiva (la del elemento por la de sus contenedores) y qué contenedores están a medio aparecer.
+              let opacity = 1;
+              const fading = [];
+              for (let node = el; node && node !== document.body; node = node.parentElement) {
+                const own = Number(getComputedStyle(node).opacity);
+                opacity *= own;
+                if (own < 0.99) fading.push(node);
+              }
+              // Lo que sigue entrando por abajo todavía puede estar apareciendo; lo que ya entró entero
+              // (o el final de la página, donde no se puede bajar más) tiene que verse.
+              return opacity < 0.1 && (atBottom || fading.every((node) => inView(node.getBoundingClientRect())));
+            })
+            .map((el) => `${el.className.toString().split(' ').slice(0, 2).join('.')} («${(el.textContent ?? '').trim().slice(0, 24)}»)`);
+        });
+        found.forEach((c) => faded.add(c));
+      }
+      if (faded.size) problems.push({ kind: 'movimiento-invisible', detail: `Con movimiento, quedó invisible en pantalla: ${[...faded].slice(0, 5).join(', ')}` });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
     }
 
     await page.evaluate(() => window.scrollTo(0, 0));

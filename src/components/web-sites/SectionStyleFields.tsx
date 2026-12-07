@@ -1,13 +1,14 @@
 'use client';
 
 import { useId, type CSSProperties } from 'react';
-import { ChevronDown, ImageIcon } from 'lucide-react';
-import { SECTION_BACKGROUNDS, type BlockStyle, type BlockType, type SectionAlign, type SectionBackground, type SectionPattern, type SectionShape, type SectionSpacing, type SectionWidth } from '@/lib/web-sites/blocks';
+import { ChevronDown, Film, ImageIcon } from 'lucide-react';
+import { SECTION_BACKGROUNDS, type BlockStyle, type BlockType, type SectionAlign, type SectionBackground, type SectionBgMotion, type SectionPattern, type SectionReveal, type SectionShape, type SectionSpacing, type SectionWidth } from '@/lib/web-sites/blocks';
 import { readableOn, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { cn } from '@/lib/utils';
 import { ChoiceGroup } from './fields';
 import { ImagePicker } from './ImagePicker';
+import { BackgroundVideoField } from './BackgroundVideoField';
 import { Label } from '@/components/ui/label';
 
 interface SectionStyleFieldsProps {
@@ -26,6 +27,7 @@ const BACKGROUND_LABELS: Record<SectionBackground, { label: string; description:
   accent: { label: 'Acento', description: 'El color de los botones; úsalo poco.' },
   dark: { label: 'Oscuro', description: 'Fondo oscuro con texto claro.' },
   image: { label: 'Foto', description: 'Una foto detrás del texto.' },
+  video: { label: 'Video', description: 'Un video mudo y en bucle detrás del texto.' },
   gradient: { label: 'Degradado', description: 'Tu color principal con brillos del acento.' },
   soft: { label: 'Tinte suave', description: 'Fondo claro con un toque de tus colores.' },
 };
@@ -37,6 +39,7 @@ const NEUTRAL_SWATCH: Record<SectionBackground, string> = {
   accent: 'bg-accent-foreground/80 text-background',
   dark: 'bg-foreground text-background',
   image: 'bg-gradient-to-br from-foreground/70 to-foreground/30 text-background',
+  video: 'bg-gradient-to-br from-foreground/90 to-foreground/50 text-background',
   gradient: 'bg-gradient-to-br from-foreground/90 to-accent-foreground/70 text-background',
   soft: 'bg-gradient-to-br from-accent/60 to-card',
 };
@@ -55,6 +58,7 @@ function swatchStyle(background: SectionBackground, theme: SectionStyleFieldsPro
     case 'dark':
       return { backgroundColor: '#111827', color: '#f9fafb' };
     case 'image':
+    case 'video':
       return undefined;
     case 'gradient':
       return { backgroundColor: theme.primary, backgroundImage: `radial-gradient(70% 90% at 0% 0%, ${theme.accent}99, transparent 70%)`, color: readableOn(theme.primary) };
@@ -67,10 +71,10 @@ function Swatch({ background, theme }: { background: SectionBackground; theme: S
   const custom = swatchStyle(background, theme);
   return (
     <span
-      className={cn('flex h-12 flex-col justify-center gap-1 rounded-md border border-border px-2', !custom && NEUTRAL_SWATCH[background], background === 'image' && 'items-start')}
+      className={cn('flex h-12 flex-col justify-center gap-1 rounded-md border border-border px-2', !custom && NEUTRAL_SWATCH[background], (background === 'image' || background === 'video') && 'items-start')}
       style={custom}
     >
-      {background === 'image' ? <ImageIcon className="size-4 opacity-80" /> : null}
+      {background === 'image' ? <ImageIcon className="size-4 opacity-80" /> : background === 'video' ? <Film className="size-4 opacity-80" /> : null}
       <span className="block h-[3px] w-2/3 rounded-full bg-current opacity-80" />
       <span className="block h-[3px] w-1/2 rounded-full bg-current opacity-45" />
     </span>
@@ -98,6 +102,9 @@ const PATTERN_OPTIONS: { value: SectionPattern; label: string; description: stri
   { value: 'diagonal', label: 'Diagonales', description: 'Rayas diagonales muy tenues.' },
   { value: 'rings', label: 'Ondas', description: 'Círculos desde una esquina.' },
   { value: 'petals', label: 'Pétalos en movimiento', description: 'Pétalos que caen y destellos dorados, con el color de acento.' },
+  { value: 'aurora', label: 'Aurora en movimiento', description: 'Manchas de luz de tus colores que se desplazan lento.' },
+  { value: 'orbs', label: 'Burbujas de luz', description: 'Círculos suaves que flotan, con el color de acento.' },
+  { value: 'grain', label: 'Grano de película', description: 'Un grano fino, como foto analógica. Quieto.' },
 ];
 
 const PATTERN_PREVIEW: Record<SectionPattern, string> = {
@@ -107,7 +114,51 @@ const PATTERN_PREVIEW: Record<SectionPattern, string> = {
   diagonal: 'bg-[repeating-linear-gradient(45deg,currentColor_0_1px,transparent_1px_6px)]',
   rings: 'bg-[repeating-radial-gradient(circle_at_100%_0%,transparent_0_8px,currentColor_8px_9px)]',
   petals: 'bg-[radial-gradient(ellipse_3px_5px_at_30%_30%,currentColor_90%,transparent),radial-gradient(ellipse_4px_3px_at_70%_65%,currentColor_90%,transparent),radial-gradient(circle_1.5px_at_55%_20%,currentColor_90%,transparent)] bg-[length:16px_16px]',
+  aurora: 'bg-[radial-gradient(60%_80%_at_20%_30%,currentColor,transparent_70%),radial-gradient(50%_70%_at_85%_70%,currentColor,transparent_70%)] opacity-70',
+  orbs: 'bg-[radial-gradient(circle_7px_at_25%_35%,currentColor_80%,transparent),radial-gradient(circle_10px_at_70%_60%,currentColor_80%,transparent),radial-gradient(circle_4px_at_50%_15%,currentColor_80%,transparent)]',
+  grain: 'bg-[radial-gradient(currentColor_0.5px,transparent_1px)] bg-[length:3px_3px] opacity-80',
 };
+
+const BG_MOTION_OPTIONS: { value: SectionBgMotion; label: string; description: string }[] = [
+  { value: 'none', label: 'Quieto', description: 'El fondo no se mueve.' },
+  { value: 'parallax', label: 'Parallax', description: 'El fondo se desplaza más lento que el texto al bajar.' },
+  { value: 'zoom', label: 'Acercamiento lento', description: 'La foto se acerca muy despacio, como en un documental.' },
+];
+
+const REVEAL_OPTIONS: { value: SectionReveal; label: string; description: string }[] = [
+  { value: 'auto', label: 'La del diseño', description: 'La animación elegida en Diseño.' },
+  { value: 'none', label: 'Sin animación', description: 'Aparece quieta.' },
+  { value: 'fade', label: 'Aparecer', description: 'Se funde de transparente a visible.' },
+  { value: 'rise', label: 'Subir', description: 'Sube un poco mientras aparece.' },
+  { value: 'zoom', label: 'Acercar', description: 'Crece levemente al aparecer.' },
+  { value: 'slide', label: 'Deslizar', description: 'Entra desde un costado.' },
+  { value: 'flip', label: 'Inclinar', description: 'Se endereza como una tarjeta que gira.' },
+  { value: 'pop', label: 'Rebote', description: 'Aparece con un pequeño rebote.' },
+];
+
+function OverlayField({ id, value, disabled, label, onChange }: { id: string; value: number; disabled: boolean; label: string; onChange: (value: number) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id}>{label}</Label>
+        <span className="text-sm font-medium tabular-nums">{value} %</span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={90}
+        step={5}
+        value={value}
+        disabled={disabled}
+        aria-valuetext={`${value} por ciento`}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="w-full accent-[var(--color-primary)] disabled:opacity-50"
+      />
+      <p className="text-xs text-muted-foreground">Más oscuro = texto más legible. Si el fondo es claro o tiene mucho detalle, sube este valor.</p>
+    </div>
+  );
+}
 
 const SHAPE_OPTIONS: { value: SectionShape; label: string; description: string }[] = [
   { value: 'none', label: 'Recto', description: 'Borde horizontal de siempre.' },
@@ -157,19 +208,20 @@ function AlignSketch({ value }: { value: SectionAlign }) {
   );
 }
 
-/** Bloque plegable “Fondo y espacio”: fondo, foto de fondo, textura, borde, espacio, ancho y alineación. */
+/** Bloque plegable “Fondo, movimiento y espacio”: fondo (color, foto o video), textura, movimiento, borde, animación al aparecer, espacio, ancho y alineación. */
 export function SectionStyleFields({ style, onChange, disabled, type, theme }: SectionStyleFieldsProps) {
   const sliderId = useId();
   const photo = safeImageSrc(style.backgroundImage);
   const background = BACKGROUND_LABELS[style.background];
   const spacing = SPACING_OPTIONS.find((option) => option.value === style.spacing);
   const showAlign = type !== 'divider' && type !== 'image';
+  const media = style.background === 'image' || style.background === 'video';
 
   return (
     <details className="group rounded-lg border border-border bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
-          <span className="block text-sm font-semibold">Fondo, borde y espacio</span>
+          <span className="block text-sm font-semibold">Fondo, movimiento y espacio</span>
           <span className="block truncate text-xs text-muted-foreground">
             Fondo: {background.label} · Borde: {SHAPE_OPTIONS.find((option) => option.value === style.shape)?.label ?? 'Recto'} · Espacio: {spacing?.label ?? 'Automático'}
           </span>
@@ -196,25 +248,7 @@ export function SectionStyleFields({ style, onChange, disabled, type, theme }: S
           <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
             <ImagePicker label="Foto de fondo" value={style.backgroundImage} onChange={(backgroundImage) => onChange({ backgroundImage })} hint="Horizontal y de buena calidad. Usa fotos propias: las de internet se notan y pueden tener derechos de autor." />
             {!style.backgroundImage ? <p className="text-xs font-medium text-warning">Elige una foto para que el fondo se vea.</p> : null}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor={sliderId}>Oscurecer la foto</Label>
-                <span className="text-sm font-medium tabular-nums">{style.overlay} %</span>
-              </div>
-              <input
-                id={sliderId}
-                type="range"
-                min={0}
-                max={90}
-                step={5}
-                value={style.overlay}
-                disabled={disabled}
-                aria-valuetext={`${style.overlay} por ciento`}
-                onChange={(event) => onChange({ overlay: Number(event.target.value) })}
-                className="w-full accent-[var(--color-primary)] disabled:opacity-50"
-              />
-              <p className="text-xs text-muted-foreground">Más oscuro = texto más legible. Si la foto es clara o tiene mucho detalle, sube este valor.</p>
-            </div>
+            <OverlayField id={sliderId} label="Oscurecer la foto" value={style.overlay} disabled={disabled} onChange={(overlay) => onChange({ overlay })} />
             <div className="relative grid h-24 place-items-center overflow-hidden rounded-lg bg-muted" aria-hidden="true">
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -226,7 +260,31 @@ export function SectionStyleFields({ style, onChange, disabled, type, theme }: S
           </div>
         ) : null}
 
-        {style.background !== 'image' ? (
+        {style.background === 'video' ? (
+          <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+            <BackgroundVideoField value={style.backgroundVideo} disabled={disabled} onChange={(backgroundVideo) => onChange({ backgroundVideo })} />
+            <ImagePicker
+              label="Imagen mientras carga"
+              value={style.backgroundImage}
+              onChange={(backgroundImage) => onChange({ backgroundImage })}
+              hint="Se ve antes de que el video empiece, en celulares con ahorro de datos y para quien pidió «reducir movimiento». Ideal: un cuadro del mismo video."
+            />
+            <OverlayField id={sliderId} label="Oscurecer el fondo" value={style.overlay} disabled={disabled} onChange={(overlay) => onChange({ overlay })} />
+          </div>
+        ) : null}
+
+        {media ? (
+          <ChoiceGroup
+            label="Movimiento del fondo"
+            hint="Movimiento suave de la foto o del video al bajar por la página. Quien pidió «reducir movimiento» lo ve quieto."
+            value={style.bgMotion}
+            onChange={(next) => onChange({ bgMotion: next })}
+            disabled={disabled}
+            options={BG_MOTION_OPTIONS}
+          />
+        ) : null}
+
+        {!media ? (
           <ChoiceGroup
             label="Textura del fondo"
             hint="Un detalle sutil que da profundidad. Úsala en una o dos secciones, no en todas."
@@ -260,6 +318,15 @@ export function SectionStyleFields({ style, onChange, disabled, type, theme }: S
               </span>
             ),
           }))}
+        />
+
+        <ChoiceGroup
+          label="Cómo aparece al bajar"
+          hint="Cambia solo la animación de esta sección. Para verla mientras editas, usa «Ver con movimiento» sobre la vista previa."
+          value={style.reveal}
+          onChange={(next) => onChange({ reveal: next })}
+          disabled={disabled}
+          options={REVEAL_OPTIONS}
         />
 
         <ChoiceGroup
