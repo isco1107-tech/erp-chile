@@ -200,22 +200,23 @@ export function crSlotFromFile(fileName: string): CrPhotoSlot | null {
 // ---------------------------------------------------------------------------
 
 export const CR_THEME: WebSiteTheme = parseTheme({
-  primary: '#120e0a',
-  accent: '#a98530',
-  background: '#fbf7f0',
-  text: '#1f1b16',
-  font: 'raleway',
-  headingFont: 'playfair',
-  // Glamour: formas redondeadas, botones con brillo, tarjetas con sombra y
-  // secciones que entran con un acercamiento al bajar.
-  radius: 'round',
-  buttonStyle: 'glow',
-  headingCase: 'normal',
+  // Estilo de revista: fondo gris perla, tinta casi negra y oro viejo (el oro
+  // del logo, oscurecido para que se lea sobre el gris).
+  primary: '#141210',
+  accent: '#8a6a1f',
+  background: '#ebe9e4',
+  text: '#141210',
+  font: 'dm-sans',
+  // Títulos gigantes en una letra condensada y en mayúsculas.
+  headingFont: 'anton',
+  headingCase: 'uppercase',
+  headingWeight: 'regular',
+  radius: 'medium',
+  buttonStyle: 'pill',
   spacing: 'airy',
   width: 'wide',
-  animation: 'zoom',
-  cardStyle: 'shadow',
-  headingWeight: 'regular',
+  animation: 'rise',
+  cardStyle: 'flat',
 });
 
 // ---------------------------------------------------------------------------
@@ -296,9 +297,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'ini-portada',
           type: 'hero',
-          variant: 'full',
-          // Foto a todo el ancho con pétalos y destellos dorados que caen, y borde en curva.
-          style: { pattern: 'petals', shape: 'curve' },
+          variant: 'editorial',
           eyebrow: 'Academia de modelaje · Certámenes · Eventos',
           title: '¿Te atreves a brillar?',
           subtitle:
@@ -314,7 +313,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           type: 'marquee',
           variant: 'big',
           speed: 'normal',
-          style: { background: 'primary', shape: 'wave' },
           items: [
             { text: 'Academia de modelaje' },
             { text: 'Miss Universo Temuco' },
@@ -329,12 +327,12 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         },
         {
           id: 'ini-quienes',
-          type: 'text',
-          variant: 'lead',
-          style: { background: 'soft', pattern: 'rings' },
-          heading: 'Quiénes somos',
-          body:
-            'CR Producciones es una academia de modelaje y una productora de certámenes de belleza, eventos y sesiones de fotos con base en Temuco. Dirigimos Miss Universo Temuco, Loncoche y Pucón, y junto a nuestra directora, Carolina Riffo, somos el directorio oficial de Teen Universe Chile en La Araucanía.\n\nDetrás de cada candidata hay un equipo de profesionales, una familia y una comunidad que la acompaña. Trabajamos junto a diseñadores, fotógrafos y marcas para que cada una muestre lo mejor de sí.',
+          // Manifiesto en letras gigantes, como una portada de revista.
+          type: 'hero',
+          variant: 'center',
+          eyebrow: 'Quiénes somos',
+          title: 'Te acompañamos. Te preparamos. Potenciamos todo lo que llevas dentro.',
+          subtitle: 'Detrás de cada candidata hay un equipo de profesionales, una familia y una comunidad que la acompaña.',
         },
         {
           id: 'ini-servicios',
@@ -377,8 +375,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'ini-cifras',
           type: 'stats',
-          variant: 'cards',
-          style: { background: 'gradient', pattern: 'petals', shape: 'wave' },
+          variant: 'plain',
           items: [
             { value: '2026', label: 'Carolina Riffo, Mejor Directora Miss Universe Chile' },
             { value: '2', label: 'Reinas coronadas en 2026: Temuco y Loncoche' },
@@ -403,7 +400,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'ini-testimonio',
           type: 'testimonials',
           variant: 'spotlight',
-          style: { background: 'soft', shape: 'curve' },
           heading: 'Lo que dicen de nosotros',
           items: [
             {
@@ -418,7 +414,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'ini-2027',
           type: 'cta',
           variant: 'split',
-          style: { background: 'gradient', pattern: 'petals', shape: 'curve' },
+          style: { background: 'primary', pattern: 'petals' },
           title: 'Miss Universo Temuco 2027: inscripciones abiertas',
           text: 'Buscamos mujeres con carácter, propósito y ganas de brillar, que quieran representar a su comunidad y llevar su historia más lejos de lo que imaginan.',
           buttonLabel: 'Postula en el sitio oficial',
@@ -445,8 +441,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'aca-portada',
           type: 'hero',
-          variant: 'full',
-          style: { pattern: 'petals', shape: 'curve' },
+          variant: 'editorial',
           eyebrow: 'Academia de modelaje',
           title: 'La academia de CR Producciones',
           subtitle:
@@ -460,8 +455,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'aca-pasos',
           type: 'steps',
-          variant: 'cards',
-          style: { background: 'soft', pattern: 'dots', shape: 'wave' },
+          variant: 'horizontal',
           heading: 'Cómo inscribirte',
           items: [
             {
@@ -508,7 +502,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'aca-preguntas',
           type: 'faq',
           variant: 'split',
-          style: { shape: 'curve' },
           heading: 'Preguntas frecuentes',
           items: [
             {
@@ -538,7 +531,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'aca-dudas',
           type: 'cta',
           variant: 'band',
-          style: { background: 'gradient', pattern: 'petals' },
+          style: { background: 'primary', pattern: 'petals' },
           title: '¿Tienes dudas antes de inscribirte?',
           text: 'Escríbenos por WhatsApp y conversamos.',
           buttonLabel: 'Escribir por WhatsApp',
@@ -557,8 +550,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'cer-portada',
           type: 'hero',
-          variant: 'full',
-          style: { pattern: 'petals', shape: 'curve' },
+          variant: 'editorial',
           eyebrow: 'Certámenes de belleza',
           title: 'Miss Universo Temuco, Loncoche y Pucón',
           subtitle:
@@ -572,8 +564,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'cer-reinas',
           type: 'team',
-          variant: 'circles',
-          style: { background: 'soft', pattern: 'rings', shape: 'wave' },
+          variant: 'portrait',
           heading: 'Nuestras reinas 2026',
           items: [
             { name: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026', photoUrl: photo('reina-temuco') },
@@ -598,7 +589,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'cer-camino',
           type: 'steps',
           variant: 'timeline',
-          style: { background: 'primary', pattern: 'petals', shape: 'curve' },
+          style: { background: 'primary', pattern: 'petals' },
           heading: 'Tu camino a la corona',
           items: [
             { title: 'Postulación', text: 'Llena el formulario con tus datos de contacto y cuéntanos por qué quieres participar.' },
@@ -637,7 +628,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'cer-auspicios',
           type: 'cta',
           variant: 'banner',
-          style: { background: 'gradient', pattern: 'petals' },
+          style: { background: 'primary', pattern: 'petals' },
           title: 'Auspicia Miss Universo Temuco',
           text: 'Convertirse en patrocinador ofrece a tu empresa visibilidad ante una audiencia masiva y asociar tu marca con un evento de prestigio internacional.',
           buttonLabel: 'Quiero auspiciar',
@@ -658,8 +649,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'pro-portada',
           type: 'hero',
-          variant: 'full',
-          style: { pattern: 'petals', shape: 'curve' },
+          variant: 'editorial',
           eyebrow: 'Producción de eventos y sesiones',
           title: 'Producimos certámenes, eventos y sesiones de fotos',
           subtitle: 'Dirección y producción junto a diseñadores, fotógrafos y realizadores audiovisuales.',
@@ -672,7 +662,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           type: 'features',
           variant: 'cards',
           columns: '2',
-          style: { shape: 'wave' },
           heading: 'Lo que producimos',
           items: [
             {
@@ -700,8 +689,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'pro-galeria',
           type: 'gallery',
-          variant: 'polaroid',
-          style: { background: 'primary', pattern: 'petals', shape: 'curve' },
+          variant: 'bento',
           heading: 'Detrás de cámara',
           images: imagesOf(['moda', 'pullman', 'reinas', 'reinas-duo', 'chocolateamargo']),
         },
@@ -709,7 +697,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'pro-cotiza',
           type: 'form',
           variant: 'photo',
-          style: { background: 'soft', pattern: 'rings' },
           heading: 'Cotiza tu producción',
           intro: 'Cuéntanos qué necesitas y te contactamos para conversarlo.',
           purpose: 'quote',
@@ -749,12 +736,19 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
         {
           id: 'nos-portada',
           type: 'hero',
-          variant: 'full',
-          style: { pattern: 'petals', shape: 'curve' },
+          variant: 'editorial',
           eyebrow: 'Quiénes somos',
           title: 'Detrás de cada candidata hay un gran equipo',
           subtitle: 'CR Producciones es una academia de modelaje y productora de certámenes y eventos de Temuco, dirigida por Carolina Riffo.',
           imageUrl: photo('reinas-panoramica'),
+        },
+        {
+          id: 'nos-quienes',
+          type: 'text',
+          variant: 'columns',
+          heading: 'Quiénes somos',
+          body:
+            'CR Producciones es una academia de modelaje y una productora de certámenes de belleza, eventos y sesiones de fotos con base en Temuco. Dirigimos Miss Universo Temuco, Loncoche y Pucón, y junto a nuestra directora, Carolina Riffo, somos el directorio oficial de Teen Universe Chile en La Araucanía.\n\nDetrás de cada candidata hay un equipo de profesionales, una familia y una comunidad que la acompaña. Trabajamos junto a diseñadores, fotógrafos y marcas para que cada una muestre lo mejor de sí.',
         },
         {
           id: 'nos-directora',
@@ -774,7 +768,7 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'nos-frase',
           type: 'quote',
           variant: 'photo',
-          style: { background: 'gradient', pattern: 'petals', shape: 'wave' },
+          style: { background: 'primary', pattern: 'petals' },
           quote:
             'Sabemos todo el trabajo que hay detrás de cada candidata: de todo un equipo de profesionales, de la familia, del apoyo de los amigos y del cariño de todo un país.',
           author: 'Carolina Riffo',
@@ -823,7 +817,6 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
           id: 'nos-sumate',
           type: 'cta',
           variant: 'split',
-          style: { background: 'gradient', pattern: 'petals', shape: 'curve' },
           title: 'Sé parte de CR Producciones',
           text: 'Inscríbete en la academia o postula a nuestros certámenes.',
           buttonLabel: 'Inscribirme en la academia',
@@ -869,8 +862,8 @@ export function buildCrSite(input: CrSiteInput): { document: SiteDocument; theme
   const draft = {
     pages,
     header: {
-      layout: 'centered',
-      style: 'transparent',
+      layout: 'classic',
+      style: 'light',
       sticky: true,
       tagline: 'Academia de modelaje · Temuco',
       ctaLabel: 'Inscríbete',
