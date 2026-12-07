@@ -4,6 +4,7 @@ import { SAMPLE_WEEK } from '@/lib/web-sites/section-samples';
 import { documentFromBlocks, type SiteDocument } from '@/lib/web-sites/site';
 import { kitTheme, parseTheme, THEME_KITS, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { layoutsOf } from '@/lib/web-sites/variants';
+import { buildCrSite, CR_PHOTOS, CR_SITE, type CrPhotoSlot } from '../lib/cr-producciones-sitio';
 import { CREATIVE_FIXTURE } from './creative-fixture';
 
 /**
@@ -150,6 +151,8 @@ export interface WebSiteFixture {
   name: string;
   theme: WebSiteTheme;
   document: SiteDocument;
+  /** Página a pintar; por omisión la de inicio. */
+  pageId?: string;
 }
 
 const STYLES = ['none', 'dots', 'grid', 'diagonal', 'rings'] as const;
@@ -179,6 +182,32 @@ function groupDocument(types: BlockType[]): SiteDocument {
 
 const base = parseTheme({ animation: 'none', font: 'inter' });
 
+// Sitio de CR Producciones (`scripts/crear-sitio-cr-producciones.ts`), con cada foto reemplazada por una de su misma forma.
+const CR_SHAPES: Record<CrPhotoSlot, string> = {
+  logo: IMG.square,
+  directora: IMG.wide,
+  'directora-retrato': IMG.square,
+  reinas: IMG.square,
+  'reinas-panoramica': IMG.wide,
+  'reina-temuco': IMG.square,
+  'reina-loncoche': IMG.square,
+  'reinas-duo': IMG.wide,
+  'miss-universe-2027': IMG.square,
+  moda: IMG.tall,
+  lago: IMG.tall,
+  'lago-b': IMG.tall,
+  pullman: IMG.tall,
+  'teen-universe': IMG.wide,
+  chocolateamargo: IMG.square,
+  compartir: IMG.wide,
+};
+const CR = buildCrSite({
+  photos: Object.fromEntries(CR_PHOTOS.map((photo) => [photo.slot, CR_SHAPES[photo.slot]])),
+  academyGroups: ['Teens sábado', `Grupo ${HUGE_WORD}`, 'Martes y jueves de 18:30 a 20:00 en la sede de Temuco/Longuimay'],
+  contact: { email: EMAIL, phone: '+56912345678', address: 'Av. Alemania 1234, Temuco/Longuimay' },
+  quotesToCrm: true,
+});
+
 export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
   lienzo: { name: 'Estudio visual', theme: CREATIVE_FIXTURE.theme, document: documentFromBlocks(CREATIVE_FIXTURE.blocks) },
   ...Object.fromEntries(Object.entries(GROUPS).map(([name, types]) => [name, { name: `Sitio de pruebas ${HUGE_WORD}`, theme: base, document: groupDocument(types) }])),
@@ -198,5 +227,9 @@ export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
       const { document, theme } = industryDocument(industry, { name: 'Remodelaciones Temuco/Longuimay', contact: { email: EMAIL, phone: '+56912345678', address: 'Av. Alemania 1234, Temuco' } });
       return [`rubro-${id}`, { name: 'Remodelaciones Temuco/Longuimay', theme: parseTheme({ ...theme, animation: 'none' }), document }];
     })
+  ),
+  // CR Producciones: una página por caso (`cr-inicio`, `cr-academia`, …).
+  ...Object.fromEntries(
+    CR.document.pages.map((page) => [`cr-${page.slug || 'inicio'}`, { name: CR_SITE.name, theme: parseTheme({ ...CR.theme, animation: 'none' }), document: CR.document, pageId: page.id }])
   ),
 };

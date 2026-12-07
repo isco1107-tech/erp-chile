@@ -43,3 +43,6 @@ graphify-out/
 *.log
 /images*.jpg
 /Factura-*.webp
+
+# Fotos de terceros que usa scripts/crear-sitio-cr-producciones.ts: no van al repositorio (es público)
+/cr-producciones-fotos/

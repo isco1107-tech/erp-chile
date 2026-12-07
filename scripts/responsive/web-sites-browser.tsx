@@ -17,5 +17,5 @@ window.mountWebSite = (name: string) => {
   if (!fixture) throw new Error(`No existe el caso "${name}"`);
   const host = document.getElementById('root');
   if (!host) throw new Error('Falta #root');
-  createRoot(host).render(<SiteRenderer name={fixture.name} logoUrl="https://img.test/logo.svg" theme={fixture.theme} document={fixture.document} slug="pruebas" mode="public" />);
+  createRoot(host).render(<SiteRenderer name={fixture.name} logoUrl="https://img.test/logo.svg" theme={fixture.theme} document={fixture.document} pageId={fixture.pageId} slug="pruebas" mode="public" />);
 };

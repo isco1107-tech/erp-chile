@@ -13,6 +13,18 @@ export function footerTone(style: keyof typeof FOOTER_TONE): Tone {
   return FOOTER_TONE[style];
 }
 
+/**
+ * Tamaño del nombre gigante del pie «big»: más chico mientras más largo es el
+ * nombre. `cqi` mide el ancho del sitio completo, pero el nombre vive en la
+ * columna del pie (`--ws-max` menos su relleno de 2 rem por lado): pasado ese
+ * ancho deja de crecer, o en una pantalla de 1920 px una palabra como
+ * «Producciones» no cabía y se partía en dos líneas.
+ */
+export function bigNameSize(name: string): string {
+  const percent = Math.round(130 / Math.max(6, Math.min(40, name.length)));
+  return `clamp(1.5rem, min(${percent}cqi, calc((var(--ws-max) - 4rem) * ${percent / 100})), 12rem)`;
+}
+
 export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderCtx; name: string; logoUrl: string | null; items: NavItem[] }) {
   const footer = ctx.doc.footer;
   if (!footer.enabled) return null;
@@ -115,7 +127,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
         </div>
         <p className="ws-muted mt-12 border-t border-[color:var(--s-line)] pt-6 text-sm">{legend}</p>
         {footer.layout === 'big' && (
-          <p aria-hidden="true" className="ws-h mt-10 leading-[0.9] tracking-tight" style={{ fontSize: `clamp(1.5rem, ${Math.round(130 / Math.max(6, Math.min(40, name.length)))}cqi, 12rem)` }}>
+          <p aria-hidden="true" className="ws-h mt-10 leading-[0.9] tracking-tight" style={{ fontSize: bigNameSize(name) }}>
             {name}
           </p>
         )}
