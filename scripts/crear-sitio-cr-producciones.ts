@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { toFeatureFlags } from '../src/lib/auth/modules';
 import { prisma } from '../src/lib/prisma';
 import { SNIFFED_IMAGE_EXTENSION, sniffImageType } from '../src/lib/security/file-signature';
@@ -37,15 +39,24 @@ import { assertScriptCanRun } from './lib/guard-production';
  *
  * Simulación por defecto: baja y procesa las fotos, arma el sitio y lo revisa
  * con la lista «qué le falta», sin escribir nada. La `DATABASE_URL` local es
- * la de PRODUCCIÓN (CLAUDE.md §5): escribir exige `--commit`. Es aditivo:
- * crea un sitio y su biblioteca; si la empresa ya tiene un sitio con ese
- * nombre, se detiene. Si algo falla antes de terminar, borra lo que alcanzó a
- * crear.
+ * la de PRODUCCIÓN (CLAUDE.md §5): escribir exige `--commit`. Sin
+ * `--actualizar` es aditivo: crea un sitio y su biblioteca; si la empresa ya
+ * tiene un sitio con ese nombre, se detiene. Si algo falla antes de terminar,
+ * borra lo que alcanzó a crear.
+ *
+ * `--actualizar` reemplaza el BORRADOR del sitio que ya existe con esta
+ * versión (el público sigue viendo lo publicado hasta `--publicar`). Antes de
+ * escribir guarda en `respaldo-sitio-cr-producciones-<fecha>.json` (carpeta
+ * actual) el borrador, el tema y los ajustes anteriores; conserva nombre,
+ * dirección, cliente e indexación; reutiliza las imágenes de la biblioteca
+ * por nombre de archivo y solo sube las que faltan. Si algo falla, devuelve
+ * el borrador y el tema anteriores y borra lo que alcanzó a subir.
  *
  * Uso (correr con `--conditions=react-server`: los servicios son solo de servidor):
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --commit
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --commit --publicar
+ *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts --actualizar --commit [--publicar]
  *   (--empresa "<RUT o razón social>" si la búsqueda por «CR Producciones» no da con una sola)
  *   (--fotos <carpeta> suma una galería con fotos propias de la productora,
  *    descritas en <carpeta>/fotos.json; ver `scripts/lib/cr-producciones-fotos.ts`)
@@ -86,13 +97,13 @@ interface PreparedFile {
   image: images.ProcessedImage;
 }
 
-type Slot = Exclude<keyof CrImages, 'sponsors' | 'photos'> | 'og' | 'favicon';
+type Slot = Exclude<keyof CrImages, 'sponsors' | 'photos' | 'municipality'> | 'og' | 'favicon';
 
 type PreparedPhoto = PreparedFile & { caption: string };
 
 async function prepareFiles(
   photoFolder: string | null,
-): Promise<{ slots: Record<Slot, PreparedFile>; sponsors: Array<PreparedFile & { name: string }>; photos: PreparedPhoto[] }> {
+): Promise<{ slots: Record<Slot, PreparedFile>; municipality: PreparedFile | null; sponsors: Array<PreparedFile & { name: string }>; photos: PreparedPhoto[] }> {
   const [director, logo, winnerTemuco, winnerLoncoche, missUniverse, spring] = await Promise.all([
     download(images.CR_SOURCES.director),
     download(images.CR_SOURCES.logo),
@@ -114,6 +125,13 @@ async function prepareFiles(
     og: { fileName: 'cr-producciones-compartir.jpg', alt: 'CR Producciones', image: await images.shareImage(logo, director) },
     favicon: { fileName: 'cr-producciones-icono.png', alt: 'CR Producciones', image: await images.logoBadge(logo, 192) },
   };
+  // El logo de la municipalidad (coorganizadora de la fiesta) es opcional: si ya no está publicado, la sección «Organizan» no aparece.
+  let municipality: PreparedFile | null = null;
+  try {
+    municipality = { fileName: 'municipalidad-de-temuco.png', alt: 'Ilustre Municipalidad de Temuco', image: await images.sponsorLogo(await download(images.CR_SOURCES.municipality)) };
+  } catch (error) {
+    console.warn(`  · Logo de la Municipalidad de Temuco: ${error instanceof Error ? error.message : String(error)} (se omite).`);
+  }
   // Un auspiciador que ya no esté publicado se omite: no detiene el sitio.
   const sponsors: Array<PreparedFile & { name: string }> = [];
   for (const sponsor of images.CR_SPONSOR_SOURCES) {
@@ -130,11 +148,12 @@ async function prepareFiles(
     for (const [index, photo] of (await readPhotoFolder(photoFolder)).entries())
       photos.push({ fileName: `momento-${index + 1}-${fileSlug(photo.descripcion).slice(0, 60).replace(/-$/, '')}.jpg`, alt: photo.descripcion, caption: photo.pie, image: await images.galleryPhoto(photo.bytes) });
   }
-  return { slots, sponsors, photos };
+  return { slots, municipality, sponsors, photos };
 }
 
 function siteImages(
   urls: Record<Slot, string>,
+  municipality: string | null,
   sponsors: Array<{ name: string; url: string }>,
   photos: Array<{ url: string; alt: string; caption: string }>,
 ): CrImages {
@@ -148,6 +167,7 @@ function siteImages(
     missUniverse: urls.missUniverse,
     spring: urls.spring,
     logoTile: urls.logoTile,
+    ...(municipality ? { municipality } : {}),
     sponsors,
     photos,
   };
@@ -157,6 +177,7 @@ async function main() {
   assertScriptCanRun(SCRIPT);
   const commit = process.argv.includes('--commit');
   const publish = process.argv.includes('--publicar');
+  const updating = process.argv.includes('--actualizar');
   const search = arg('--empresa')?.trim() || 'CR Producciones';
 
   const companies = await prisma.company.findMany({
@@ -182,14 +203,43 @@ async function main() {
   if (!features.hasWebSites) console.warn('  ! La empresa no tiene el módulo «Sitios web»: el sitio no se verá hasta activarlo desde la Supersuite.');
   if (!features.hasAcademy) console.warn('  ! Sin el módulo «Academia» las inscripciones quedan solo en la bandeja del sitio, no en Academia → Inscripciones.');
 
-  const existing = await prisma.webSite.findFirst({
+  const matches = await prisma.webSite.findMany({
     where: { companyId: company.id, name: CR_SITE.name, status: { not: 'ARCHIVED' } },
-    select: { id: true, slug: true },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      mode: true,
+      status: true,
+      contactId: true,
+      indexable: true,
+      seoTitle: true,
+      seoDescription: true,
+      logoUrl: true,
+      ogImageUrl: true,
+      faviconUrl: true,
+      theme: true,
+      draftBlocks: true,
+    },
   });
-  if (existing) {
-    console.error(`La empresa ya tiene el sitio «${CR_SITE.name}» (/web/${existing.slug}). No se crea otro: edítalo desde el panel.`);
+  if (matches.length > 1) {
+    console.error(`La empresa tiene ${matches.length} sitios llamados «${CR_SITE.name}» (${matches.map((m) => `/web/${m.slug}`).join(', ')}). Archiva los que sobran desde el panel.`);
     process.exit(1);
   }
+  const existing = matches[0] ?? null;
+  if (existing && !updating) {
+    console.error(`La empresa ya tiene el sitio «${CR_SITE.name}» (/web/${existing.slug}). Para reemplazar su borrador con esta versión, repite con --actualizar.`);
+    process.exit(1);
+  }
+  if (!existing && updating) {
+    console.error(`--actualizar: la empresa no tiene un sitio «${CR_SITE.name}». Quita --actualizar para crearlo.`);
+    process.exit(1);
+  }
+  if (existing && existing.mode !== 'GUIDED') {
+    console.error(`El sitio «${CR_SITE.name}» está en modo HTML propio: no se reemplaza con secciones guiadas.`);
+    process.exit(1);
+  }
+  if (existing) console.log(`Se actualizará el borrador de /web/${existing.slug} (estado ${existing.status}).`);
 
   const academyGroups = (
     await prisma.academyGroup.findMany({ where: { companyId: company.id, isActive: true }, select: { name: true }, orderBy: { name: 'asc' } })
@@ -198,9 +248,9 @@ async function main() {
 
   console.log('Bajando y preparando las fotos publicadas por la productora…');
   const photoFolder = arg('--fotos')?.trim() || null;
-  const { slots, sponsors, photos } = await prepareFiles(photoFolder);
+  const { slots, municipality, sponsors, photos } = await prepareFiles(photoFolder);
   if (photoFolder) console.log(`Fotos propias de ${photoFolder}: ${photos.length}`);
-  for (const file of [...Object.values(slots), ...sponsors, ...photos])
+  for (const file of [...Object.values(slots), ...(municipality ? [municipality] : []), ...sponsors, ...photos])
     console.log(`  · ${file.fileName} (${file.image.width}×${file.image.height}, ${Math.round(file.image.bytes.byteLength / 1024)} KB)`);
 
   // Revisión completa antes de escribir nada: mismo esquema y misma lista «qué le falta» que el panel.
@@ -209,6 +259,7 @@ async function main() {
   const draft = buildCrSite(
     siteImages(
       draftUrls,
+      municipality ? placeholder(municipality) : null,
       sponsors.map((s) => ({ name: s.name, url: placeholder(s) })),
       photos.map((photo) => ({ url: placeholder(photo), alt: photo.alt, caption: photo.caption })),
     ),
@@ -233,14 +284,42 @@ async function main() {
   }
 
   if (!commit) {
-    console.log(`\nSIMULACIÓN: no se escribió nada. Repite con --commit para crear el sitio${publish ? ' (y --publicar para publicarlo)' : ''}.`);
+    console.log(
+      `\nSIMULACIÓN: no se escribió nada. Repite con --commit para ${existing ? 'actualizar el borrador' : 'crear el sitio'}${publish ? ' (y --publicar para publicarlo)' : ''}.`,
+    );
     return;
   }
 
-  const created = await createWebSite(company.id, { name: `script:${SCRIPT}` }, { name: CR_SITE.name, kind: 'CORPORATE', mode: 'GUIDED' });
+  // Respaldo local ANTES de escribir: con él se puede volver a la versión anterior.
+  if (existing) {
+    const backupPath = resolve(process.cwd(), `respaldo-sitio-cr-producciones-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+    writeFileSync(backupPath, JSON.stringify({ savedAt: new Date().toISOString(), site: existing }, null, 2));
+    console.log(`Respaldo del borrador anterior: ${backupPath}`);
+  }
+
+  const created = existing
+    ? { id: existing.id, slug: existing.slug }
+    : await createWebSite(company.id, { name: `script:${SCRIPT}` }, { name: CR_SITE.name, kind: 'CORPORATE', mode: 'GUIDED' });
+  // En una actualización, lo que ya está en la biblioteca del sitio se reutiliza por nombre de archivo (el más reciente).
+  const library = new Map<string, string>();
+  if (existing) {
+    const assets = await prisma.webSiteAsset.findMany({
+      where: { companyId: company.id, siteId: existing.id },
+      select: { url: true, fileName: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    for (const asset of assets) if (!library.has(asset.fileName)) library.set(asset.fileName, asset.url);
+  }
   const uploaded: string[] = [];
+  let reused = 0;
+  let contentSaved = false;
   try {
     const upload = async (file: PreparedFile): Promise<string> => {
+      const known = library.get(file.fileName);
+      if (known) {
+        reused += 1;
+        return known;
+      }
       await assertCanAddAsset(company.id, created.id, file.image.bytes.byteLength);
       const type = sniffImageType(new Uint8Array(file.image.bytes));
       if (!type) throw new Error(`${file.fileName} no quedó como PNG, JPG ni WEBP`);
@@ -255,25 +334,40 @@ async function main() {
     };
     const urls = {} as Record<Slot, string>;
     for (const [slot, file] of Object.entries(slots) as Array<[Slot, PreparedFile]>) urls[slot] = await upload(file);
+    const municipalityUrl = municipality ? await upload(municipality) : null;
     const sponsorUrls: Array<{ name: string; url: string }> = [];
     for (const sponsor of sponsors) sponsorUrls.push({ name: sponsor.name, url: await upload(sponsor) });
     const photoUrls: Array<{ url: string; alt: string; caption: string }> = [];
     for (const photo of photos) photoUrls.push({ url: await upload(photo), alt: photo.alt, caption: photo.caption });
 
-    const site = buildCrSite(siteImages(urls, sponsorUrls, photoUrls), { academyGroups });
+    const site = buildCrSite(siteImages(urls, municipalityUrl, sponsorUrls, photoUrls), { academyGroups });
     await saveWebSiteContent(company.id, created.id, { document: site.document, theme: site.theme });
+    contentSaved = true;
     await updateWebSiteSettings(company.id, created.id, {
       name: CR_SITE.name,
       slug: created.slug,
       seoTitle: CR_SITE.seoTitle,
       seoDescription: CR_SITE.seoDescription,
-      indexable: true,
+      // Al actualizar se respeta lo que la productora haya decidido en el panel.
+      indexable: existing ? existing.indexable : true,
       logoUrl: urls.logo,
       ogImageUrl: urls.og,
       faviconUrl: urls.favicon,
-      contactId: null,
+      contactId: existing ? existing.contactId : null,
     });
   } catch (error) {
+    if (existing) {
+      console.error('Falló antes de terminar: se devuelve el borrador anterior y se borra lo que alcanzó a subir.');
+      if (contentSaved)
+        await prisma.webSite
+          .updateMany({ where: { id: existing.id, companyId: company.id }, data: { draftBlocks: existing.draftBlocks ?? [], theme: existing.theme ?? {} } })
+          .catch(() => console.error('  ! No se pudo devolver el borrador anterior: restáuralo con el archivo de respaldo.'));
+      if (uploaded.length) {
+        await prisma.webSiteAsset.deleteMany({ where: { companyId: company.id, siteId: existing.id, url: { in: uploaded } } }).catch(() => undefined);
+        await del(uploaded).catch(() => console.error(`  ! Quedaron ${uploaded.length} archivo(s) sin borrar en web-sites/${company.id}/${existing.id}/.`));
+      }
+      throw error;
+    }
     console.error('Falló antes de terminar: se borra lo creado.');
     try {
       const removed = await deleteWebSite(company.id, created.id);
@@ -289,13 +383,19 @@ async function main() {
     data: {
       companyId: company.id,
       userEmail: `script:${SCRIPT}`,
-      action: 'CREATE',
+      action: existing ? 'UPDATE' : 'CREATE',
       entity: 'WebSite',
       entityId: created.id,
-      metadata: { name: CR_SITE.name, kind: 'CORPORATE', mode: 'GUIDED', slug: created.slug, images: uploaded.length },
+      metadata: existing
+        ? { event: 'script_update', name: CR_SITE.name, slug: created.slug, imagesUploaded: uploaded.length, imagesReused: reused }
+        : { name: CR_SITE.name, kind: 'CORPORATE', mode: 'GUIDED', slug: created.slug, images: uploaded.length },
     },
   });
-  console.log(`\nSitio creado en borrador: ${created.id}`);
+  console.log(
+    existing
+      ? `\nBorrador actualizado: ${created.id} (${uploaded.length} imagen(es) nueva(s), ${reused} reutilizada(s)).${publish ? '' : ' El público sigue viendo lo publicado hasta publicar.'}`
+      : `\nSitio creado en borrador: ${created.id}`,
+  );
 
   if (publish) {
     try {

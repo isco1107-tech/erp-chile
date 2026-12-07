@@ -43,3 +43,6 @@ graphify-out/
 *.log
 /images*.jpg
 /Factura-*.webp
+
+# Respaldos locales de scripts/crear-sitio-cr-producciones.ts --actualizar
+/respaldo-sitio-*.json

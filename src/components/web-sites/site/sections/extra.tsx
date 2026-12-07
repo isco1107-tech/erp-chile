@@ -230,10 +230,11 @@ export function MarqueeSection({ block }: SectionProps<'marquee'>) {
   }
   const big = block.variant === 'big';
   // Ancho estimado de un grupo con la letra más grande que puede tocar (texto 1,5 rem o título 7,25 rem): se repite hasta cubrir 2560 px.
+  // El ancho real depende de la tipografía (una angosta mide menos que la estimación), así que se cubre con holgura.
   const charPx = big ? 72 : 15;
   const gapPx = big ? 120 : 80;
   const groupPx = items.reduce((sum, item) => sum + item.text.length * charPx + gapPx, 0);
-  const repeat = Math.ceil(2600 / Math.max(1, groupPx));
+  const repeat = Math.ceil((2600 * 1.5) / Math.max(1, groupPx));
   const seconds = (MARQUEE_SECONDS[block.speed] * (big ? 1.6 : 1) * Math.max(1, groupPx * repeat)) / 2600;
   return (
     <Marquee

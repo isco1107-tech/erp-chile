@@ -115,9 +115,9 @@ export const SITE_CSS = `
 .ws-offset{position:absolute;inset:0;transform:translate(1rem,1rem);border-radius:calc(var(--ws-radius) * 1.4);background-color:var(--s-mark);opacity:.9}
 .ws-rule{height:1px;background-image:linear-gradient(90deg,transparent,var(--s-mark),transparent)}
 .ws-num{font-variant-numeric:tabular-nums;color:var(--s-mark)}
-.ws-outline-text{color:transparent;-webkit-text-stroke:1.5px currentColor}
+.ws-outline-text{-webkit-text-fill-color:transparent;-webkit-text-stroke:1.5px currentColor}
 @supports not (-webkit-text-stroke:1px) {
-.ws-outline-text{color:inherit}
+.ws-outline-text{-webkit-text-fill-color:currentColor}
 }
 
 .ws-marquee{position:relative;overflow:hidden}
