@@ -173,7 +173,7 @@ export const SPACING_INFO: Record<SiteSpacing, { label: string; description: str
 
 export const WIDTH_OPTIONS = ['narrow', 'normal', 'wide'] as const;
 export type SiteWidth = (typeof WIDTH_OPTIONS)[number];
-export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide'] as const;
+export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide', 'cinematic'] as const;
 export type SiteAnimation = (typeof ANIMATION_OPTIONS)[number];
 export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description: string }> = {
   none: { label: 'Sin animación', description: 'Todo aparece de inmediato.' },
@@ -181,6 +181,10 @@ export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description:
   rise: { label: 'Subir', description: 'Aparecen y suben un poco al bajar.' },
   zoom: { label: 'Acercar', description: 'Aparecen con un leve acercamiento.' },
   slide: { label: 'Deslizar', description: 'Entran desde un costado al bajar.' },
+  cinematic: {
+    label: 'Cinematográfica',
+    description: 'Los títulos aparecen palabra por palabra, las fotos se acercan y las tarjetas entran una a una, con una línea de avance arriba.',
+  },
 };
 
 const hex = z.string().regex(HEX_COLOR_RE, 'Color inválido');

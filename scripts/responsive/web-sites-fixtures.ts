@@ -232,4 +232,8 @@ export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
   ...Object.fromEntries(
     CR.document.pages.map((page) => [`cr-${page.slug || 'inicio'}`, { name: CR_SITE.name, theme: parseTheme({ ...CR.theme, animation: 'none' }), document: CR.document, pageId: page.id }])
   ),
+  // Animación «Cinematográfica» (títulos palabra por palabra): las mismas páginas con la animación encendida.
+  ...Object.fromEntries(
+    CR.document.pages.map((page) => [`cine-${page.slug || 'inicio'}`, { name: CR_SITE.name, theme: parseTheme({ ...CR.theme, animation: 'cinematic' }), document: CR.document, pageId: page.id }])
+  ),
 };

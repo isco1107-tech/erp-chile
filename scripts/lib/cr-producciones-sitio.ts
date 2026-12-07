@@ -215,7 +215,8 @@ export const CR_THEME: WebSiteTheme = parseTheme({
   buttonStyle: 'pill',
   spacing: 'airy',
   width: 'wide',
-  animation: 'rise',
+  // Títulos palabra por palabra, fotos que se acercan y tarjetas que entran una a una.
+  animation: 'cinematic',
   cardStyle: 'flat',
 });
 

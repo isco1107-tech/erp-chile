@@ -122,6 +122,7 @@ export default function SiteRenderer({
     // La pantalla de la tienda trae su propio título principal.
     h1BlockId: embedded || content ? null : (shown.find((block) => blockHeadingText(block))?.id ?? null),
     siteWidth: theme.width,
+    motion: !preview && theme.animation === 'cinematic',
     store: preview && !commerce ? undefined : store,
     commerce,
     renderCanvasLayer,
@@ -156,6 +157,7 @@ export default function SiteRenderer({
       data-anim={preview ? 'none' : theme.animation}
     >
       {withCss && <style>{SITE_CSS + extraCss}</style>}
+      {ctx.motion && !embedded && <div aria-hidden="true" className="ws-scroll-line" />}
       <div className={cx('@container flex flex-col', !preview && !embedded && 'min-h-dvh')}>
         {!preview && !embedded && (
           <a href={`#${mainId}`} className="ws-skip">

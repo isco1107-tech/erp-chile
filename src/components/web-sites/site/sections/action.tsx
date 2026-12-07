@@ -6,7 +6,7 @@ import SiteForm from '../../SiteForm';
 import { resolveIn, type RenderCtx } from '../context';
 import Countdown from '../Countdown';
 import { SiteIconView } from '../icons';
-import { cx, Fit, hasPhoto, Photo, SectionHeading } from '../parts';
+import { cx, Fit, hasPhoto, Photo, SectionHeading, Words } from '../parts';
 import SiteLink from '../SiteLink';
 import { SocialLinks } from '../SiteHeader';
 import { ctaCardTone } from '../tone';
@@ -29,7 +29,7 @@ export function CtaSection({ block, ctx, center, tone }: SectionProps<'cta'> & {
     <div className={cx('max-w-2xl', center && 'mx-auto')}>
       {block.title && (
         <Fit>
-          <Tag className="ws-h ws-t-2">{block.title}</Tag>
+          <Tag className="ws-h ws-t-2"><Words ctx={ctx} text={block.title} /></Tag>
         </Fit>
       )}
       {block.text && <p className="ws-muted mt-4 text-lg leading-relaxed">{block.text}</p>}
@@ -46,7 +46,7 @@ export function CtaSection({ block, ctx, center, tone }: SectionProps<'cta'> & {
         <div className={cx('max-w-3xl', center && 'mx-auto')}>
           {block.title && (
             <Fit>
-              <Tag className="ws-h ws-t-lg">{block.title}</Tag>
+              <Tag className="ws-h ws-t-lg"><Words ctx={ctx} text={block.title} /></Tag>
             </Fit>
           )}
           {block.text && <p className="ws-muted mt-5 text-lg leading-relaxed @2xl:text-xl">{block.text}</p>}
@@ -59,7 +59,7 @@ export function CtaSection({ block, ctx, center, tone }: SectionProps<'cta'> & {
           {glow}
           <div className="relative flex flex-col gap-6 @4xl:flex-row @4xl:items-center @4xl:justify-between @4xl:gap-10">
             <div className="min-w-0 @4xl:flex-1">
-              {block.title && <Tag className="ws-h text-2xl @2xl:text-3xl">{block.title}</Tag>}
+              {block.title && <Tag className="ws-h text-2xl @2xl:text-3xl"><Words ctx={ctx} text={block.title} /></Tag>}
               {block.text && <p className="ws-muted mt-2 leading-relaxed">{block.text}</p>}
             </div>
             {buttons(false, 'mt-0 shrink-0')}
@@ -74,7 +74,7 @@ export function CtaSection({ block, ctx, center, tone }: SectionProps<'cta'> & {
           <div className="flex flex-col justify-center px-6 py-10 @2xl:px-12 @2xl:py-14">
             {block.title && (
               <Fit>
-                <Tag className="ws-h ws-t-2">{block.title}</Tag>
+                <Tag className="ws-h ws-t-2"><Words ctx={ctx} text={block.title} /></Tag>
               </Fit>
             )}
             {block.text && <p className="ws-muted mt-4 text-lg leading-relaxed">{block.text}</p>}
@@ -326,7 +326,7 @@ export function LinksSection({ block, ctx }: SectionProps<'links'>) {
       ) : block.title ? (
         <Avatar name={block.title} className="mx-auto !size-24 text-3xl" />
       ) : null}
-      {block.title && <Tag className="ws-h mt-5 text-2xl @2xl:text-3xl">{block.title}</Tag>}
+      {block.title && <Tag className="ws-h mt-5 text-2xl @2xl:text-3xl"><Words ctx={ctx} text={block.title} /></Tag>}
       {block.text && <p className="ws-muted mx-auto mt-3 max-w-sm leading-relaxed">{block.text}</p>}
       {block.showSocial && <SocialLinks ctx={ctx} className="mt-4 justify-center" />}
       <ul className={cx('mt-8 grid gap-3', grid && '@md:grid-cols-2')}>

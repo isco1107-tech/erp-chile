@@ -211,6 +211,32 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 .ws-root[data-still] .ws-reveal{animation:none}
 }
 }
+/* Animación Cinematográfica: títulos palabra por palabra (ws-w), fotos que se acercan, tarjetas y listas que entran
+   una tras otra y una línea de avance arriba. Solo opacidad y transformaciones sueltas (translate, rotate, scale), que
+   no chocan con el transform del hover de las tarjetas. La portada (primera sección) anima por tiempo al cargar; el
+   resto, al bajar con view(). Sin soporte o con reducir movimiento, todo se ve quieto y completo. */
+@keyframes ws-word{from{opacity:0;translate:0 .65em;rotate:4deg}to{opacity:1;translate:none;rotate:none}}
+@keyframes ws-photo{from{opacity:0;scale:.9}to{opacity:1;scale:none}}
+@keyframes ws-item{from{opacity:0;translate:0 2.5rem}to{opacity:1;translate:none}}
+@keyframes ws-line{from{scale:0 1}to{scale:1 1}}
+.ws-scroll-line{display:none}
+@media screen and (prefers-reduced-motion:no-preference){
+.ws-root[data-anim=cinematic] .ws-w{display:inline-block;transform-origin:0 100%}
+.ws-root[data-anim=cinematic] main .ws-section:first-child .ws-w{animation:ws-word .8s cubic-bezier(.2,.8,.2,1) calc(.1s + var(--i,0) * 70ms) both}
+.ws-root[data-anim=cinematic] main .ws-section:first-child .ws-reveal img{animation:ws-photo 1.3s cubic-bezier(.2,.8,.2,1) .3s both}
+@supports (animation-timeline:view()){
+.ws-root[data-anim=cinematic] .ws-reveal{animation:ws-fade linear both;animation-timeline:view();animation-range:entry 0% entry 30%}
+.ws-root[data-anim=cinematic] main .ws-section:not(:first-child) .ws-w{animation:ws-word linear both;animation-timeline:view();animation-range:entry calc(var(--i,0) * 2%) cover calc(22% + var(--i,0) * 2%)}
+.ws-root[data-anim=cinematic] main .ws-section:not(:first-child) .ws-reveal img{animation:ws-photo linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
+.ws-root[data-anim=cinematic] .ws-reveal .ws-card,.ws-root[data-anim=cinematic] .ws-reveal li{animation:ws-item linear both;animation-timeline:view();animation-range:entry 0% cover 25%}
+.ws-root[data-anim=cinematic] .ws-reveal .ws-card:nth-child(3n+2),.ws-root[data-anim=cinematic] .ws-reveal li:nth-child(3n+2){animation-range:entry 6% cover 31%}
+.ws-root[data-anim=cinematic] .ws-reveal .ws-card:nth-child(3n),.ws-root[data-anim=cinematic] .ws-reveal li:nth-child(3n){animation-range:entry 12% cover 37%}
+}
+@supports (animation-timeline:scroll()){
+.ws-root[data-anim=cinematic] .ws-scroll-line{display:block;position:fixed;inset:0 0 auto 0;z-index:70;height:3px;pointer-events:none;background-color:var(--ws-accent);transform-origin:0 50%;animation:ws-line linear both;animation-timeline:scroll(root)}
+}
+.ws-root[data-still] .ws-w,.ws-root[data-still] .ws-reveal img,.ws-root[data-still] .ws-reveal .ws-card,.ws-root[data-still] .ws-reveal li{animation:none}
+}
 @media (prefers-reduced-motion:reduce){
 .ws-btn,.ws-card,.ws-logo,.ws-wa,.ws-navlink,.ws-tab,.ws-cbtn,.ws-field,.ws-choice,.ws-progress-bar{transition:none}
 .ws-btn:hover,.ws-card-hover:hover,.ws-wa:hover{transform:none}

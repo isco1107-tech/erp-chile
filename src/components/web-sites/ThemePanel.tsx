@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Ban, MoveRight, MoveUp, Sun, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Ban, Clapperboard, MoveRight, MoveUp, Sun, ZoomIn } from 'lucide-react';
 import {
   ANIMATION_INFO,
   ANIMATION_OPTIONS,
@@ -205,6 +205,7 @@ const ANIMATION_ICONS: Record<SiteAnimation, ReactNode> = {
   rise: <MoveUp className="size-5" />,
   zoom: <ZoomIn className="size-5" />,
   slide: <MoveRight className="size-5" />,
+  cinematic: <Clapperboard className="size-5" />,
 };
 
 /** Tarjeta en miniatura con el estilo elegido y los colores del sitio. */

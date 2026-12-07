@@ -1,6 +1,7 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { ImageIcon } from 'lucide-react';
 import { parseRichText, type RichInline } from '@/lib/web-sites/rich-text';
+import { MAX_WORD_STAGGER, splitWords } from '@/lib/web-sites/split-words';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from './context';
 import SiteLink from './SiteLink';
@@ -10,6 +11,34 @@ import { pageantNamedItem } from '@/lib/events/pageant-site-design';
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
+}
+
+/**
+ * Texto de un título. Con la animación «Cinematográfica» (`ctx.motion`) cada
+ * palabra va en su `<span class="ws-w">` con su orden (`--i`) para entrar una
+ * tras otra; los lectores de pantalla leen la copia entera (`sr-only`) y no
+ * las piezas. Sin esa animación, el texto tal cual.
+ */
+export function Words({ ctx, text }: { ctx: RenderCtx; text: string }) {
+  if (!ctx.motion) return <>{text}</>;
+  let order = 0;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {splitWords(text).map((piece, index) => (
+          <Fragment key={index}>
+            {piece.word && (
+              <span className="ws-w" style={{ '--i': Math.min(order++, MAX_WORD_STAGGER) } as CSSProperties}>
+                {piece.word}
+              </span>
+            )}
+            {piece.space}
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
 }
 
 /** Imagen remota del almacenamiento del cliente: solo https, sin `next/image`. */
@@ -168,7 +197,9 @@ export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, si
       {eyebrow && <p data-pageant-item={movable('eyebrow')} className="ws-eyebrow mb-3">{eyebrow}</p>}
       {title && (
         <Fit>
-          <Tag data-pageant-item={movable('title')} className={cx('ws-h', size === 'lg' ? 'ws-t-lg' : 'ws-t-2')}>{title}</Tag>
+          <Tag data-pageant-item={movable('title')} className={cx('ws-h', size === 'lg' ? 'ws-t-lg' : 'ws-t-2')}>
+            <Words ctx={ctx} text={title} />
+          </Tag>
         </Fit>
       )}
       {intro && <p data-pageant-item={movable('intro')} className="ws-muted mt-4 text-lg leading-relaxed">{intro}</p>}

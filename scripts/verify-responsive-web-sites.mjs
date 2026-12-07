@@ -251,6 +251,22 @@ await Promise.all(Array.from({ length: workers }, async () => {
     const problems = await page.evaluate(collectProblems, '.ws-root');
     for (const message of errors) problems.push({ kind: 'error-js', detail: message });
 
+    // Con una animación al bajar (view()), lo que está más abajo de la pantalla parte invisible a propósito: se
+    // recorre la página hasta el final como lo haría una persona y se revisa ahí. Lo que quedó atrás ya terminó de
+    // entrar; si algo sigue invisible, es un error de verdad (una animación que nunca termina).
+    if (await page.evaluate(() => (document.querySelector('.ws-root')?.getAttribute('data-anim') ?? 'none') !== 'none')) {
+      await page.evaluate(async () => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        for (let y = 0; y < document.documentElement.scrollHeight; y += Math.max(200, innerHeight / 3)) {
+          window.scrollTo(0, y);
+          await frame();
+        }
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await frame();
+      });
+      // La portada anima por tiempo al cargar (palabra por palabra): se espera a que termine.
+      await page.waitForTimeout(1600);
+    }
     // Contenido que no puede quedar invisible.
     const hidden = await page.evaluate(() =>
       [...document.querySelectorAll('main section [class]')]
@@ -259,6 +275,12 @@ await Promise.all(Array.from({ length: workers }, async () => {
         .map((el) => el.className.toString().split(' ').slice(0, 2).join('.'))
     );
     if (hidden.length) problems.push({ kind: 'contenido-invisible', detail: `Quedó invisible: ${[...new Set(hidden)].slice(0, 5).join(', ')}` });
+    // Las palabras de un título animado (Cinematográfica) son lo que se VE; la copia para lectores de pantalla es
+    // invisible a propósito. Por eso se revisan aparte de la regla anterior, que salta lo marcado aria-hidden.
+    const hiddenWords = await page.evaluate(() =>
+      [...document.querySelectorAll('main .ws-w')].filter((el) => Number(getComputedStyle(el).opacity) < 0.1).map((el) => el.textContent).slice(0, 5)
+    );
+    if (hiddenWords.length) problems.push({ kind: 'contenido-invisible', detail: `Palabras de un título que quedaron invisibles: ${hiddenWords.join(' ')}` });
 
     // Pestañas: la segunda se muestra al tocarla.
     const tab = page.getByRole('tab').nth(1);

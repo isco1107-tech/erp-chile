@@ -400,6 +400,7 @@ export const GESTION_SECTIONS: ManualSection[] = [
         steps: [
           'En la pestaña Diseño, "Estilos completos" cambia todo de un clic (colores, tipografías, botones, tarjetas, espacio y animación) sin tocar tus textos ni fotos.',
           'Después ajusta lo que quieras: "Paletas listas" o "Colores personalizados" (el sistema avisa si el texto no se lee bien sobre el fondo), "Combinaciones de tipografía" o "Tipografías por separado", "Estilo de los botones", "Tarjetas", "Títulos y bordes", "Espacio y ancho" y "Animación al bajar".',
+          'En "Animación al bajar", "Cinematográfica" hace que los títulos aparezcan palabra por palabra, las fotos se acerquen y las tarjetas entren una a una, con una línea de avance arriba. La vista previa del editor no anima: se ve en el sitio publicado. Quien tiene activado "reducir movimiento" en su teléfono o computador ve el sitio quieto y completo.',
           'En la pestaña Encabezado y pie elige el diseño del encabezado (Clásico, Centrado, Mínimo o Dividido) y su estilo (Claro, Color principal, Transparente, Oscuro o Flotante), y el del pie (Simple, En columnas, Centrado o Nombre gigante).',
         ],
       },

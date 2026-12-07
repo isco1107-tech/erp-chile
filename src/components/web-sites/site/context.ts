@@ -16,6 +16,11 @@ export interface RenderCtx {
   /** Dirección del sitio (la usa el formulario de contacto). */
   slug: string;
   preview: boolean;
+  /**
+   * Animación «Cinematográfica» en el sitio publicado: los títulos se pintan
+   * palabra por palabra (`Words`). Nunca en la vista previa del editor.
+   */
+  motion?: boolean;
   pageantBlockId?: string;
   renderCanvasLayer?: (blockId: string, element: CanvasElement, style: CSSProperties, content: ReactNode) => ReactNode;
   /** Prefijo de los ids de sección: `wsp-` en la vista previa para no chocar con el DOM del panel. */
