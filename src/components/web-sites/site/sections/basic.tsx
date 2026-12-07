@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FONT_STACKS, headingFitFactor, type WebSiteTheme } from '@/lib/web-sites/theme';
-import { cx, Fit, hasPhoto, Photo, RichText, SectionHeading, HeadingTag } from '../parts';
+import { cx, Fit, hasPhoto, heroTitleClass, Photo, RichText, SectionHeading, HeadingTag, TitleText } from '../parts';
 import type { SectionLook } from '../tone';
 import { ActionButtons, type SectionProps } from './shared';
 
@@ -60,7 +60,9 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
       {block.eyebrow && <p className="ws-eyebrow mb-5">{block.eyebrow}</p>}
       {block.title && (
         <Fit>
-          <Tag className="ws-h ws-t-hero">{block.title}</Tag>
+          <Tag className={cx('ws-h ws-t-hero', heroTitleClass(ctx))}>
+            <TitleText ctx={ctx} text={block.title} />
+          </Tag>
         </Fit>
       )}
       {block.subtitle && <p className={cx('ws-muted mt-6 max-w-2xl text-lg leading-relaxed @2xl:text-xl', center && 'mx-auto')}>{block.subtitle}</p>}
@@ -87,7 +89,9 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
           {block.eyebrow && <p className="ws-eyebrow mb-4">{block.eyebrow}</p>}
           {block.title && (
             <Fit>
-              <Tag className="ws-h ws-t-lg">{block.title}</Tag>
+              <Tag className={cx('ws-h ws-t-lg', heroTitleClass(ctx))}>
+                <TitleText ctx={ctx} text={block.title} />
+              </Tag>
             </Fit>
           )}
           {block.subtitle && <p className="ws-muted mt-5 text-lg leading-relaxed">{block.subtitle}</p>}
@@ -114,7 +118,9 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
           {block.eyebrow && <p className="ws-eyebrow mb-6">{block.eyebrow}</p>}
           {block.title && (
             <Fit className={cx('max-w-6xl', center && 'mx-auto')}>
-              <Tag className="ws-h ws-t-xl">{block.title}</Tag>
+              <Tag className={cx('ws-h ws-t-xl', heroTitleClass(ctx))}>
+                <TitleText ctx={ctx} text={block.title} />
+              </Tag>
             </Fit>
           )}
           {(block.subtitle || block.ctaLabel || block.secondaryLabel) && (

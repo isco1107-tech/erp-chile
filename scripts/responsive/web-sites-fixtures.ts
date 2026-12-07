@@ -179,8 +179,42 @@ function groupDocument(types: BlockType[]): SiteDocument {
 
 const base = parseTheme({ animation: 'none', font: 'inter' });
 
+/** Una sección con su estilo cambiado (fondo, video, movimiento, animación propia). */
+function styled(block: WebSiteBlock, style: Partial<WebSiteBlock['style']>): WebSiteBlock {
+  return { ...block, style: { ...block.style, ...style } } as WebSiteBlock;
+}
+
+/**
+ * Todo el movimiento encendido: animación al bajar, cascada, título por
+ * palabras (o subrayado vivo, con la palabra enorme al final), cifras que
+ * cuentan, efectos al pasar el mouse, fondos de video (YouTube y archivo),
+ * parallax, acercamiento lento, aurora, burbujas y grano, y una animación
+ * distinta por sección. El verificador mide con «reducir movimiento» y luego
+ * baja por la página revisando que nada en pantalla quede invisible.
+ */
+function motionDocument(heroTitle?: string): SiteDocument {
+  const types: BlockType[] = ['hero', 'features', 'stats', 'gallery', 'testimonials', 'pricing', 'cta', 'split'];
+  const blocks = types.map((type, i) => stress(type, layoutsOf(type)[i % layoutsOf(type).length]!.value, i));
+  const [hero, features, stats, gallery, testimonials, pricing, cta, split] = blocks as [WebSiteBlock, WebSiteBlock, WebSiteBlock, WebSiteBlock, WebSiteBlock, WebSiteBlock, WebSiteBlock, WebSiteBlock];
+  return documentFromBlocks([
+    styled(heroTitle ? ({ ...hero, title: heroTitle } as WebSiteBlock) : hero, { background: 'video', backgroundVideo: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', backgroundImage: IMG.wide, overlay: 55, bgMotion: 'parallax' }),
+    styled(features, { background: 'primary', pattern: 'aurora', reveal: 'flip' }),
+    styled(stats, { background: 'dark', pattern: 'orbs', reveal: 'pop' }),
+    styled(gallery, { reveal: 'slide' }),
+    styled(testimonials, { background: 'image', backgroundImage: IMG.wide, overlay: 60, bgMotion: 'zoom', reveal: 'zoom' }),
+    styled(pricing, { background: 'soft', pattern: 'grain' }),
+    styled(cta, { background: 'video', backgroundVideo: 'https://img.test/fondo.mp4', backgroundImage: IMG.square, overlay: 50, bgMotion: 'zoom', reveal: 'none' }),
+    styled(split, { background: 'muted', reveal: 'fade' }),
+  ]);
+}
+
+const motion = parseTheme({ font: 'inter', animation: 'rise', cascade: true, titleEffect: 'words', hoverEffect: 'tilt', counters: true, scrollProgress: true, pageTransitions: true });
+
 export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
   lienzo: { name: 'Estudio visual', theme: CREATIVE_FIXTURE.theme, document: documentFromBlocks(CREATIVE_FIXTURE.blocks) },
+  movimiento: { name: `Sitio en movimiento ${HUGE_WORD}`, theme: motion, document: motionDocument() },
+  'movimiento-subrayado': { name: 'Subrayado vivo', theme: { ...motion, titleEffect: 'marker', hoverEffect: 'spotlight', animation: 'pop' }, document: motionDocument(`Remodelaciones en Temuco/Longuimay ${HUGE_WORD}`) },
+  'movimiento-degradado': { name: 'Título con degradado', theme: { ...motion, titleEffect: 'gradient', hoverEffect: 'glow', animation: 'slide', cascade: false }, document: motionDocument() },
   ...Object.fromEntries(Object.entries(GROUPS).map(([name, types]) => [name, { name: `Sitio de pruebas ${HUGE_WORD}`, theme: base, document: groupDocument(types) }])),
   // Estilos completos con letras anchas y extremos: lo que más cuesta acomodar.
   ...Object.fromEntries(

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import BackgroundVideo from './BackgroundVideo';
 import CanvasScene from './CanvasScene';
+import LoopBox from './LoopBox';
+import { AuroraField, OrbField } from './MotionFields';
 import PetalField from './PetalField';
 import { BLOCK_INFO, type SectionShape, type WebSiteBlock } from '@/lib/web-sites/blocks';
 import type { RenderCtx } from './context';
@@ -59,7 +62,8 @@ interface FrameProps {
  */
 export default function SectionFrame({ ctx, block, anchor, look, align, bleed = false, glow = false, underHeader = false, nextTone, onSelect, selected = false, children }: FrameProps) {
   const label = block.style.canvas?.enabled && block.style.canvas.replaceContent ? 'Lienzo libre' : BLOCK_INFO[block.type].label;
-  const { pattern, shape, width } = block.style;
+  const { pattern, shape, width, bgMotion, reveal } = block.style;
+  const motionClass = bgMotion === 'zoom' ? 'ws-kenburns' : bgMotion === 'parallax' ? 'ws-parallax' : undefined;
   const shaped = shape !== 'none' && nextTone !== undefined;
   const canvas = block.style.canvas;
   const canvasOverlay = canvas?.enabled && canvas.fitContent && !canvas.replaceContent;
@@ -69,12 +73,18 @@ export default function SectionFrame({ ctx, block, anchor, look, align, bleed = 
       data-block-id={block.id}
       data-ws-type={block.type}
       data-ws-variant={block.variant}
+      data-reveal={reveal === 'auto' ? undefined : reveal}
       className={cx('ws-section ws-bg', `ws-tone-${look.tone}`, spacingClass(block), underHeader && 'ws-under-header', shaped && 'ws-has-shape', onSelect && 'group/sec isolate cursor-pointer')}
       onClick={onSelect ? () => onSelect(block.id) : undefined}
     >
-      {look.image && (
+      {(look.image || look.video) && (
         <>
-          <Img src={look.image} alt="" className="absolute inset-0 h-full w-full object-cover" eager />
+          {look.image && <BackgroundPhoto src={look.image} motionClass={look.video ? undefined : motionClass} />}
+          {look.video && (
+            <div className="ws-bg-clip">
+              <BackgroundVideo source={look.video} motionClass={motionClass} />
+            </div>
+          )}
           <div aria-hidden="true" className="ws-scrim absolute inset-0" style={{ opacity: look.overlay / 100 }} />
         </>
       )}
@@ -83,7 +93,11 @@ export default function SectionFrame({ ctx, block, anchor, look, align, bleed = 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,color-mix(in_srgb,var(--ws-accent)_38%,transparent),transparent_70%)] opacity-70" />
       )}
       {pattern === 'petals' && !look.image && <PetalField />}
-      {pattern !== 'none' && pattern !== 'petals' && !look.image && <div aria-hidden="true" className={cx('ws-pattern', `ws-pat-${pattern}`)} />}
+      {pattern === 'aurora' && !look.image && <AuroraField />}
+      {pattern === 'orbs' && !look.image && <OrbField />}
+      {pattern !== 'none' && pattern !== 'petals' && pattern !== 'aurora' && pattern !== 'orbs' && !look.image && (
+        <div aria-hidden="true" className={cx('ws-pattern', `ws-pat-${pattern}`)} />
+      )}
       <div className={cx('ws-reveal relative mx-auto w-full', bleed ? 'px-0' : cx(WIDTH_CLASS[width], 'px-5 @2xl:px-8'), align === 'center' && 'text-center')}>
         {(!canvas?.enabled || !canvas.replaceContent) && children}
         {canvas?.enabled && !canvasOverlay && <CanvasScene canvas={canvas} ctx={ctx} blockId={block.id} />}
@@ -121,6 +135,23 @@ export default function SectionFrame({ ctx, block, anchor, look, align, bleed = 
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Foto de fondo de la franja. Quieta, con «parallax» (se desplaza más lento que
+ * la página; CSS con `animation-timeline: view()`) o con «acercamiento lento»
+ * (se pausa fuera de pantalla). El recorte va con `overflow: clip`, que no
+ * crea un contenedor de scroll: con `hidden`, el parallax mediría contra la
+ * propia caja y no contra la página.
+ */
+function BackgroundPhoto({ src, motionClass }: { src: string; motionClass?: string }) {
+  if (!motionClass) return <Img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" eager />;
+  const photo = <Img src={src} alt="" className="ws-bg-media" eager />;
+  return (
+    <div aria-hidden="true" className="ws-bg-clip">
+      {motionClass === 'ws-kenburns' ? <LoopBox className="ws-kenburns">{photo}</LoopBox> : <div className={motionClass}>{photo}</div>}
+    </div>
   );
 }
 

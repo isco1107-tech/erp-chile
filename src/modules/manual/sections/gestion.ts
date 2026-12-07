@@ -390,7 +390,7 @@ export const GESTION_SECTIONS: ManualSection[] = [
         steps: [
           'En la pestaña Contenido abre una sección: arriba aparece "Diseño: …" con todos los diseños de ese tipo (en total hay más de 130), dibujados con tu propio contenido y tus colores.',
           'Toca otro diseño para cambiarlo: tus textos y fotos se mantienen. Si el diseño necesita fotos, súbelas en los campos de la sección; "Qué le falta" te avisa cuando un diseño con fotos quedó sin ellas.',
-          'Más abajo, en "Fondo, borde y espacio", elige el fondo (igual que la página, suave, color principal, acento, oscuro, foto, degradado o tinte suave), la textura del fondo, la forma del borde de abajo (ola, curva, diagonal, zigzag…), el espacio, el ancho y la alineación.',
+          'Más abajo, en "Fondo, movimiento y espacio", elige el fondo (igual que la página, suave, color principal, acento, oscuro, foto, video, degradado o tinte suave), la textura del fondo (entre ellas "Aurora en movimiento", "Burbujas de luz" y "Grano de película"), el "Movimiento del fondo" de una foto o video, la forma del borde de abajo (ola, curva, diagonal, zigzag…), "Cómo aparece al bajar", el espacio, el ancho y la alineación.',
         ],
       },
       {
@@ -399,8 +399,21 @@ export const GESTION_SECTIONS: ManualSection[] = [
         permission: 'websites:write',
         steps: [
           'En la pestaña Diseño, "Estilos completos" cambia todo de un clic (colores, tipografías, botones, tarjetas, espacio y animación) sin tocar tus textos ni fotos.',
-          'Después ajusta lo que quieras: "Paletas listas" o "Colores personalizados" (el sistema avisa si el texto no se lee bien sobre el fondo), "Combinaciones de tipografía" o "Tipografías por separado", "Estilo de los botones", "Tarjetas", "Títulos y bordes", "Espacio y ancho" y "Animación al bajar".',
+          'Después ajusta lo que quieras: "Paletas listas" o "Colores personalizados" (el sistema avisa si el texto no se lee bien sobre el fondo), "Combinaciones de tipografía" o "Tipografías por separado", "Estilo de los botones", "Tarjetas", "Títulos y bordes", "Espacio y ancho" y "Animación al bajar" (el movimiento se explica en "Animaciones y videos de fondo").',
           'En la pestaña Encabezado y pie elige el diseño del encabezado (Clásico, Centrado, Mínimo o Dividido) y su estilo (Claro, Color principal, Transparente, Oscuro o Flotante), y el del pie (Simple, En columnas, Centrado o Nombre gigante).',
+        ],
+      },
+      {
+        id: 'movimiento-y-videos',
+        title: 'Animaciones y videos de fondo',
+        permission: 'websites:write',
+        steps: [
+          'En la pestaña Diseño, "Animación al bajar" elige cómo aparecen las secciones (Aparecer, Subir, Acercar, Deslizar, Inclinar o Rebote) y "Elementos en cascada" hace que tarjetas y fotos aparezcan una tras otra.',
+          '"Título de la portada" agrega un efecto al título grande (Palabra por palabra, Degradado o Subrayado vivo) y "Efectos al pasar el mouse" cambia cómo reaccionan las tarjetas (Elevar, Inclinación 3D, Foco de luz, Borde brillante o Quietas).',
+          'En "Más efectos": "Cifras que cuentan" hace subir desde cero los números de la sección Cifras, "Barra de avance al bajar" muestra una línea arriba de la pantalla y "Transición entre páginas" funde el paso de una página a otra.',
+          'La vista previa se ve quieta para editar tranquilo: pulsa "Ver con movimiento" sobre ella para ver las animaciones como las verá el público.',
+          'Para un video de fondo: en la pestaña Contenido abre la sección, en "Fondo, movimiento y espacio" elige "Video" y pulsa "Subir video MP4 o WebM" (corto, mudo y de hasta 4 MB) o pega un enlace de YouTube o Vimeo. Agrega una "Imagen mientras carga" y sube "Oscurecer el fondo" si el texto no se lee bien.',
+          'El video se reproduce mudo y en bucle, con un botón para pausarlo. Quien pidió "reducir movimiento" en su teléfono o computador, o usa ahorro de datos, ve la imagen quieta. Los videos subidos aparecen en la pestaña Imágenes, en "Videos de fondo".',
         ],
       },
       {

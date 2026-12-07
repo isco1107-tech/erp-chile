@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { CanvasElement } from '@/lib/web-sites/canvas';
+import type { SiteTitleEffect } from '@/lib/web-sites/theme';
 import { pageLink, resolveLink, type ResolvedLink, type SiteDocument, type SitePage } from '@/lib/web-sites/site';
 
 /**
@@ -35,6 +36,10 @@ export interface RenderCtx {
    * publicado ni en la vista previa normal (lo que se ve es lo que se publica).
    */
   placeholders?: boolean;
+  /** Efecto del título de la portada (`theme.titleEffect`); sin él, el título va tal cual. */
+  titleEffect?: SiteTitleEffect;
+  /** Las cifras de «Cifras» cuentan al aparecer (`theme.counters`). */
+  counters?: boolean;
   /** Ancho del contenido del tema: el encabezado calcula con él si su menú cabe en una fila. */
   siteWidth?: 'narrow' | 'normal' | 'wide';
   /** El sitio tiene la tienda abierta: el encabezado muestra «Tienda» y el carrito. Nunca en la vista previa del editor. */

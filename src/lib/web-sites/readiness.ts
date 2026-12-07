@@ -9,7 +9,7 @@ import { blockForm } from './site-forms';
 import { isSampleText, KIND_INFO } from './templates';
 import { parseTheme, themeProblems } from './theme';
 import { BLOCK_LAYOUTS } from './variants';
-import { embedFrom, safeHref, videoEmbed, whatsappHref } from './urls';
+import { backgroundVideoSource, embedFrom, safeHref, videoEmbed, whatsappHref } from './urls';
 
 /**
  * "Qué le falta a mi sitio": la lista de comprobación que ve quien arma un
@@ -210,6 +210,8 @@ export function evaluateReadiness(input: ReadinessInput): ReadinessReport {
   const themeIssues = themeProblems(theme);
   const badMedia = placed.flatMap((entry) => {
     const { block } = entry;
+    if (block.style.background === 'video' && !backgroundVideoSource(block.style.backgroundVideo))
+      return [`el video de fondo de «${BLOCK_INFO[block.type].label}»${where(entry)} falta o no es un MP4/WebM subido ni un enlace de YouTube o Vimeo`];
     if (block.type === 'video' && block.url.trim() && !videoEmbed(block.url))
       return [`el video${block.heading ? ` «${block.heading}»` : ''}${where(entry)} no es un enlace de YouTube ni de Vimeo`];
     if (block.type === 'countdown' && block.target.trim() && Number.isNaN(Date.parse(block.target)))

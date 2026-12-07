@@ -301,10 +301,49 @@ export async function uploadWebSiteImage(siteId: string, file: File, alt?: strin
 
 export interface EditorAssetsContextValue {
   siteId: string;
+  /** Imágenes de la biblioteca (los videos van aparte, en `videos`). */
   assets: EditorAsset[];
   readOnly: boolean;
   addAsset: (asset: EditorAsset) => void;
   uploadAsset?: (file: File, alt?: string) => Promise<UploadOutcome>;
+  /**
+   * Videos de fondo subidos (solo el editor de sitios web). Sin `uploadVideo`
+   * (estudio de academia o certámenes) el fondo de video acepta solo enlaces
+   * de YouTube o Vimeo.
+   */
+  videos?: EditorAsset[];
+  uploadVideo?: (file: File) => Promise<UploadOutcome>;
+}
+
+/** ¿Es un video de la biblioteca? (Los sitios guardan imágenes y videos de fondo en la misma biblioteca.) */
+export function isVideoAsset(asset: Pick<EditorAsset, 'mimeType'>): boolean {
+  return asset.mimeType.startsWith('video/');
+}
+
+/** Mismo endpoint que las imágenes, con `kind=video`: MP4 o WebM validado por su firma binaria. */
+export async function uploadWebSiteVideo(siteId: string, file: File): Promise<UploadOutcome> {
+  const body = new FormData();
+  body.append('siteId', siteId);
+  body.append('kind', 'video');
+  body.append('file', file);
+  let response: Response;
+  try {
+    response = await fetch('/api/web-sites/asset-upload', { method: 'POST', body });
+  } catch {
+    return { ok: false, error: `${file.name}: no se pudo subir. Revisa tu conexión e inténtalo de nuevo.` };
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return { ok: false, error: response.status === 413 ? `${file.name}: el video es demasiado pesado.` : `${file.name}: no se pudo subir. Inténtalo de nuevo en un momento.` };
+  }
+  if (isRecord(payload) && payload.success === true) {
+    const asset = toAsset(payload.data);
+    if (asset) return { ok: true, asset };
+  }
+  const message = isRecord(payload) && typeof payload.error === 'string' ? payload.error : 'no se pudo subir. Inténtalo de nuevo.';
+  return { ok: false, error: `${file.name}: ${message}` };
 }
 
 export const EditorAssetsContext = createContext<EditorAssetsContextValue | null>(null);

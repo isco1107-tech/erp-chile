@@ -124,6 +124,48 @@ export function videoEmbed(raw: string | null | undefined): VideoEmbed | null {
   return null;
 }
 
+/** Formatos de video que se pueden subir para un fondo (por firma binaria, ver `sniffVideoType`). */
+export const VIDEO_FILE_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' } as const;
+export type VideoFileType = keyof typeof VIDEO_FILE_EXTENSIONS;
+
+export type BackgroundVideoSource = { kind: 'file'; src: string; type: VideoFileType } | { kind: 'youtube' | 'vimeo'; embedUrl: string };
+
+/**
+ * Video de fondo de una sección → cómo pintarlo, o `null` si no sirve.
+ *
+ * - Un archivo `.mp4`/`.webm` por `https:` se pinta con `<video muted loop>`.
+ *   Como con las fotos (`safeImageSrc`), al pintar no se puede comprobar el
+ *   host de nuestro almacenamiento; lo exige el servidor al guardar
+ *   (`blockVideoUrls` + `assertOwnVideos`) y la CSP (`media-src`) no deja
+ *   cargar videos de otro sitio.
+ * - Un enlace de YouTube o Vimeo se pinta con su reproductor en modo fondo
+ *   (mudo, en bucle, sin controles), armado con el ID extraído, nunca con la
+ *   URL escrita: mismos orígenes que la sección «Video».
+ */
+export function backgroundVideoSource(raw: string | null | undefined): BackgroundVideoSource | null {
+  const value = (raw ?? '').trim();
+  if (!value || value.length > 500) return null;
+  const embed = videoEmbed(value);
+  if (embed) {
+    const id = embed.embedUrl.split('/').pop() ?? '';
+    if (embed.provider === 'youtube') {
+      const params = new URLSearchParams({ autoplay: '1', mute: '1', loop: '1', playlist: id, controls: '0', playsinline: '1', rel: '0', disablekb: '1', iv_load_policy: '3', modestbranding: '1' });
+      return { kind: 'youtube', embedUrl: `${embed.embedUrl}?${params.toString()}` };
+    }
+    const params = new URLSearchParams({ background: '1', autoplay: '1', loop: '1', muted: '1', dnt: '1' });
+    return { kind: 'vimeo', embedUrl: `${embed.embedUrl}?${params.toString()}` };
+  }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return null;
+    const extension = /\.(mp4|webm)$/i.exec(url.pathname)?.[1]?.toLowerCase();
+    if (!extension) return null;
+    return { kind: 'file', src: url.toString(), type: extension === 'webm' ? 'video/webm' : 'video/mp4' };
+  } catch {
+    return null;
+  }
+}
+
 /** Mapa de Google para una dirección escrita (sin llave de API). `null` si no hay dirección. */
 export function mapEmbedUrl(address: string | null | undefined): string | null {
   const value = (address ?? '').trim();

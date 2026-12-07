@@ -6,14 +6,17 @@ import { StoreError } from '@/modules/ecommerce/errors';
 import { prisma } from '@/lib/prisma';
 import { assertStoreModule } from '@/modules/ecommerce/services/store-settings.service';
 import { captureException } from '@/lib/observability';
-import { SNIFFED_IMAGE_EXTENSION, sniffImageType } from '@/lib/security/file-signature';
+import { SNIFFED_IMAGE_EXTENSION, sniffImageType, sniffVideoType } from '@/lib/security/file-signature';
+import { VIDEO_FILE_EXTENSIONS } from '@/lib/web-sites/urls';
 import { MAX_ASSET_BYTES, WebSiteError, assertCanAddAsset, registerAsset } from '@/modules/web-sites/services/web-sites.service';
 
 /**
  * Sube una imagen a la biblioteca de un sitio. Route Handler y no Server
  * Action por el límite de 1 MB de cuerpo de estas. El tipo se valida por los
  * primeros bytes (JPG, PNG o WEBP), nunca por lo que declara el navegador: se
- * excluyen SVG y GIF a propósito (el SVG puede llevar scripts). La ruta del
+ * excluyen SVG y GIF a propósito (el SVG puede llevar scripts). Con
+ * `kind=video` (solo sitios web) acepta en cambio un MP4 o WebM corto para un
+ * fondo de sección, con el mismo tope de peso y la misma firma binaria. La ruta del
  * archivo lleva empresa y sitio; el sitio se comprueba contra la empresa de la sesión.
  */
 export async function uploadSiteAsset(req: Request, scope: 'website' | 'store') {
@@ -27,11 +30,13 @@ export async function uploadSiteAsset(req: Request, scope: 'website' | 'store') 
     const siteId = String(form.get('siteId') ?? '');
     const file = form.get('file');
     const alt = String(form.get('alt') ?? '').slice(0, 160);
+    const video = scope === 'website' && form.get('kind') === 'video';
+    const noun = video ? 'El video' : 'La imagen';
     if (!siteId) return NextResponse.json({ success: false, error: 'Falta el sitio' }, { status: 400 });
-    if (!(file instanceof File) || file.size === 0) return NextResponse.json({ success: false, error: 'Adjunta una imagen' }, { status: 400 });
+    if (!(file instanceof File) || file.size === 0) return NextResponse.json({ success: false, error: video ? 'Adjunta un video' : 'Adjunta una imagen' }, { status: 400 });
     if (file.size > MAX_ASSET_BYTES)
       return NextResponse.json(
-        { success: false, error: `La imagen supera los ${MAX_ASSET_BYTES / (1024 * 1024)} MB. Comprímela e intenta de nuevo.` },
+        { success: false, error: `${noun} supera los ${MAX_ASSET_BYTES / (1024 * 1024)} MB. Comprímel${video ? 'o' : 'a'} e intenta de nuevo.` },
         { status: 413 },
       );
 
@@ -48,10 +53,11 @@ export async function uploadSiteAsset(req: Request, scope: 'website' | 'store') 
     await assertCanAddAsset(session.companyId, siteId, file.size);
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = sniffImageType(bytes);
-    if (!type) return NextResponse.json({ success: false, error: 'La imagen debe ser JPG, PNG o WEBP' }, { status: 400 });
+    const type = video ? sniffVideoType(bytes) : sniffImageType(bytes);
+    if (!type) return NextResponse.json({ success: false, error: video ? 'El video debe ser MP4 o WebM' : 'La imagen debe ser JPG, PNG o WEBP' }, { status: 400 });
+    const extension = type === 'video/mp4' || type === 'video/webm' ? VIDEO_FILE_EXTENSIONS[type] : SNIFFED_IMAGE_EXTENSION[type];
 
-    const blob = await put(`web-sites/${session.companyId}/${siteId}/${crypto.randomUUID()}.${SNIFFED_IMAGE_EXTENSION[type]}`, Buffer.from(bytes), {
+    const blob = await put(`web-sites/${session.companyId}/${siteId}/${crypto.randomUUID()}.${extension}`, Buffer.from(bytes), {
       access: 'public',
       contentType: type,
       addRandomSuffix: false,
@@ -59,7 +65,7 @@ export async function uploadSiteAsset(req: Request, scope: 'website' | 'store') 
     try {
       const asset = await registerAsset(session.companyId, siteId, {
         url: blob.url,
-        fileName: file.name || 'imagen',
+        fileName: file.name || (video ? 'video' : 'imagen'),
         mimeType: type,
         sizeBytes: file.size,
         alt,

@@ -1,6 +1,6 @@
 import type { WebSiteBlock } from '@/lib/web-sites/blocks';
 import { contrastRatio, type WebSiteTheme } from '@/lib/web-sites/theme';
-import { safeImageSrc } from '@/lib/web-sites/urls';
+import { backgroundVideoSource, safeImageSrc, type BackgroundVideoSource } from '@/lib/web-sites/urls';
 
 /**
  * "Tonos" de una franja: el fondo y los colores que se derivan de él (texto,
@@ -58,6 +58,8 @@ export interface SectionLook {
   /** Oscurecimiento de la foto, 0–90. */
   overlay: number;
   fx: SectionFx;
+  /** Video de fondo (ya validado) o ausente; `image` es entonces su imagen de espera. */
+  video?: BackgroundVideoSource | null;
 }
 
 /** Foto de fondo pedida en el estilo de la sección, si es válida. */
@@ -73,8 +75,13 @@ function styleImage(block: WebSiteBlock): string | null {
 export function sectionLook(block: WebSiteBlock): SectionLook {
   const overlay = block.style.overlay;
   const background = block.style.background;
-  const chosen: Tone = background === 'image' || background === 'gradient' ? 'primary' : background === 'soft' ? 'default' : background;
+  const chosen: Tone = background === 'image' || background === 'gradient' || background === 'video' ? 'primary' : background === 'soft' ? 'default' : background;
   const fx: SectionFx = background === 'gradient' ? 'gradient' : background === 'soft' ? 'soft' : null;
+  if (background === 'video') {
+    const video = backgroundVideoSource(block.style.backgroundVideo);
+    // Sin video válido queda como una franja oscura (con la imagen de espera si la hay): «qué falta» lo avisa.
+    return { tone: 'dark', image: safeImageSrc(block.style.backgroundImage), overlay, fx: null, video };
+  }
   const photo = styleImage(block);
   if (photo) return { tone: 'dark', image: photo, overlay, fx: null };
 

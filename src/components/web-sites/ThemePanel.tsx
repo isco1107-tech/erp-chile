@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Ban, MoveRight, MoveUp, Sun, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Ban, FlipVertical2, Flashlight, Hand, MousePointer2, MoveRight, MoveUp, Rotate3d, Sparkles, Sun, ZoomIn } from 'lucide-react';
 import {
   ANIMATION_INFO,
   ANIMATION_OPTIONS,
@@ -12,6 +12,10 @@ import {
   CARD_STYLE_INFO,
   HEADING_WEIGHTS,
   HEADING_WEIGHT_INFO,
+  HOVER_EFFECTS,
+  HOVER_EFFECT_INFO,
+  TITLE_EFFECTS,
+  TITLE_EFFECT_INFO,
   kitTheme,
   THEME_KITS,
   FONT_OPTIONS,
@@ -32,6 +36,8 @@ import {
   type SiteFont,
   type SiteHeadingWeight,
   type SiteHeadingFont,
+  type SiteHoverEffect,
+  type SiteTitleEffect,
   type SiteRadius,
   type SiteSpacing,
   type SiteWidth,
@@ -41,7 +47,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { ChoiceGroup } from './fields';
+import { ChoiceGroup, SwitchRow } from './fields';
 import { SITE_FONT_CLASSES } from './site-fonts';
 
 type ColorKey = 'primary' | 'accent' | 'background' | 'text';
@@ -205,7 +211,39 @@ const ANIMATION_ICONS: Record<SiteAnimation, ReactNode> = {
   rise: <MoveUp className="size-5" />,
   zoom: <ZoomIn className="size-5" />,
   slide: <MoveRight className="size-5" />,
+  flip: <FlipVertical2 className="size-5" />,
+  pop: <Sparkles className="size-5" />,
 };
+
+const HOVER_ICONS: Record<SiteHoverEffect, ReactNode> = {
+  lift: <MoveUp className="size-5" />,
+  tilt: <Rotate3d className="size-5" />,
+  spotlight: <Flashlight className="size-5" />,
+  glow: <Sun className="size-5" />,
+  none: <Hand className="size-5" />,
+};
+
+/** Título de muestra con el efecto elegido, con las tipografías y colores del sitio. */
+function TitleEffectSample({ effect, theme }: { effect: SiteTitleEffect; theme: WebSiteTheme }) {
+  const style: CSSProperties = { ...fontFamily(headingFontOf(theme)), fontWeight: 700, fontSize: 15, color: theme.text };
+  if (effect === 'gradient')
+    Object.assign(style, { backgroundImage: `linear-gradient(100deg, ${theme.text} 10%, ${theme.accent} 70%)`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' });
+  if (effect === 'words')
+    return (
+      <span style={style}>
+        <span className="inline-block -translate-y-0.5 opacity-50">Tu</span> <span className="inline-block">marca</span>{' '}
+        <span className="inline-block translate-y-1 opacity-30">aquí</span>
+      </span>
+    );
+  if (effect === 'marker')
+    return (
+      <span style={style}>
+        Tu marca{' '}
+        <span style={{ backgroundImage: `linear-gradient(${theme.accent}73, ${theme.accent}73)`, backgroundRepeat: 'no-repeat', backgroundSize: '100% 40%', backgroundPosition: '0 90%' }}>aquí</span>
+      </span>
+    );
+  return <span style={style}>Tu marca aquí</span>;
+}
 
 /** Tarjeta en miniatura con el estilo elegido y los colores del sitio. */
 function CardSample({ variant, theme }: { variant: SiteCardStyle; theme: WebSiteTheme }) {
@@ -565,7 +603,10 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
         />
       </Section>
 
-      <Section title="Animación al bajar" description="Cómo aparecen las secciones cuando la persona baja por la página. Lo sutil suele verse más profesional.">
+      <Section
+        title="Animación al bajar"
+        description="Cómo aparecen las secciones cuando la persona baja por la página. Lo sutil suele verse más profesional. Para verlo mientras editas, usa «Ver con movimiento» sobre la vista previa."
+      >
         <ChoiceGroup<SiteAnimation>
           label="Animación"
           value={theme.animation}
@@ -581,6 +622,79 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
             ),
           }))}
         />
+        <SwitchRow
+          label="Elementos en cascada"
+          description="Tarjetas, fotos y elementos de cada sección aparecen uno tras otro, no todos juntos."
+          checked={theme.cascade}
+          disabled={disabled}
+          onChange={(cascade) => onChange({ cascade })}
+        />
+      </Section>
+
+      <Section title="Título de la portada" description="Un toque de movimiento o color en el título grande de la portada. Solo en la portada: el resto de los títulos se mantiene sobrio.">
+        <ChoiceGroup<SiteTitleEffect>
+          label="Efecto del título"
+          value={theme.titleEffect}
+          disabled={disabled}
+          columns={2}
+          onChange={(titleEffect) => onChange({ titleEffect })}
+          options={TITLE_EFFECTS.map((effect) => ({
+            value: effect,
+            label: TITLE_EFFECT_INFO[effect].label,
+            description: TITLE_EFFECT_INFO[effect].description,
+            preview: (
+              <Stage theme={theme} className="h-14">
+                <TitleEffectSample effect={effect} theme={theme} />
+              </Stage>
+            ),
+          }))}
+        />
+      </Section>
+
+      <Section title="Efectos al pasar el mouse" description="Cómo reaccionan las tarjetas de servicios, planes y testimonios al pasar el mouse. En celulares no hay mouse: ahí se ven quietas.">
+        <ChoiceGroup<SiteHoverEffect>
+          label="Tarjetas"
+          value={theme.hoverEffect}
+          disabled={disabled}
+          columns={3}
+          onChange={(hoverEffect) => onChange({ hoverEffect })}
+          options={HOVER_EFFECTS.map((effect) => ({
+            value: effect,
+            label: HOVER_EFFECT_INFO[effect].label,
+            description: HOVER_EFFECT_INFO[effect].description,
+            preview: <span className="grid h-14 place-items-center rounded-md border border-border bg-muted/50 text-accent-foreground">{HOVER_ICONS[effect]}</span>,
+          }))}
+        />
+      </Section>
+
+      <Section title="Más efectos" description="Detalles que hoy traen los sitios modernos. Todos respetan a quien pidió «reducir movimiento» en su teléfono o computador.">
+        <div className="space-y-3">
+          <SwitchRow
+            label="Cifras que cuentan"
+            description="Los números de la sección «Cifras» suben desde cero cuando aparecen en pantalla (por ejemplo, +1.200 clientes)."
+            checked={theme.counters}
+            disabled={disabled}
+            onChange={(counters) => onChange({ counters })}
+          />
+          <SwitchRow
+            label="Barra de avance al bajar"
+            description="Una línea fina arriba de la pantalla se llena a medida que la persona baja por la página."
+            checked={theme.scrollProgress}
+            disabled={disabled}
+            onChange={(scrollProgress) => onChange({ scrollProgress })}
+          />
+          <SwitchRow
+            label="Transición entre páginas"
+            description="Al pasar de una página del sitio a otra, el cambio se funde suavemente en vez de saltar."
+            checked={theme.pageTransitions}
+            disabled={disabled}
+            onChange={(pageTransitions) => onChange({ pageTransitions })}
+          />
+        </div>
+        <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+          <MousePointer2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          Los videos y fondos que se mueven se eligen en cada sección: pestaña Contenido → la sección → «Fondo, movimiento y espacio».
+        </p>
       </Section>
     </div>
   );

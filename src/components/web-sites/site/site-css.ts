@@ -63,7 +63,7 @@ export const SITE_CSS = `
 .ws-eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--s-mark)}
 .ws-muted{color:var(--s-muted)}
 .ws-card{background-color:var(--s-card);border:1px solid var(--s-line);border-radius:var(--ws-radius);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-.ws-card-hover:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgb(0 0 0 / .5);border-color:color-mix(in srgb,var(--s-mark) 55%,var(--s-line))}
+.ws-root:not([data-hover]) .ws-card-hover:hover,.ws-root[data-hover=lift] .ws-card-hover:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgb(0 0 0 / .5);border-color:color-mix(in srgb,var(--s-mark) 55%,var(--s-line))}
 .ws-pill{display:inline-flex;align-items:center;padding:.1rem .6rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.03em;line-height:1.5;color:var(--s-fg);background-color:color-mix(in srgb,var(--s-mark) 16%,transparent);border:1px solid color-mix(in srgb,var(--s-mark) 40%,transparent)}
 .ws-icon-tile{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:var(--ws-radius);color:var(--s-mark);background-color:color-mix(in srgb,var(--s-mark) 14%,transparent)}
 .ws-star{color:var(--s-mark)}
@@ -202,12 +202,16 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 @keyframes ws-rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
 @keyframes ws-zoom{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @keyframes ws-slide{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+@keyframes ws-flip{from{opacity:0;transform:perspective(1200px) rotateX(14deg) translateY(36px)}to{opacity:1;transform:none}}
+@keyframes ws-pop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.015)}100%{opacity:1;transform:none}}
 @media screen and (prefers-reduced-motion:no-preference){
 @supports (animation-timeline:view()){
-.ws-root[data-anim=fade] .ws-reveal{animation:ws-fade linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
-.ws-root[data-anim=rise] .ws-reveal{animation:ws-rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
-.ws-root[data-anim=zoom] .ws-reveal{animation:ws-zoom linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
-.ws-root[data-anim=slide] .ws-reveal{animation:ws-slide linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=fade] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=fade] .ws-reveal{animation:ws-fade linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=rise] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=rise] .ws-reveal{animation:ws-rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=zoom] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=zoom] .ws-reveal{animation:ws-zoom linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=slide] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=slide] .ws-reveal{animation:ws-slide linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=flip] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=flip] .ws-reveal{animation:ws-flip linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
+.ws-root[data-anim=pop] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=pop] .ws-reveal{animation:ws-pop linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
 .ws-root[data-still] .ws-reveal{animation:none}
 }
 }
@@ -215,6 +219,76 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 .ws-btn,.ws-card,.ws-logo,.ws-wa,.ws-navlink,.ws-tab,.ws-cbtn,.ws-field,.ws-choice,.ws-progress-bar{transition:none}
 .ws-btn:hover,.ws-card-hover:hover,.ws-wa:hover{transform:none}
 }
+
+/* ── Movimiento y efectos ─────────────────────────────────────────────────
+   Lo que entra al bajar o al abrir la página solo corre con data-motion (el
+   sitio publicado, o «Ver con movimiento» en el editor) y nunca con
+   data-still (miniaturas, capturas) ni con «reducir movimiento». Lo que se
+   repite sin fin (aurora, burbujas, acercamiento lento) se pausa fuera de
+   pantalla con data-offscreen. Solo se anima transform/opacity en capas
+   grandes; nada de filter ni mezclas. */
+.ws-count{font-variant-numeric:tabular-nums}
+.ws-bg-clip{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.ws-bg-clip .ws-bg-media,.ws-bgv-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ws-bgv{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.ws-bgv-frame{position:absolute;top:50%;left:50%;border:0;transform:translate(-50%,-50%);pointer-events:none}
+.ws-bgv-toggle{position:absolute;right:.9rem;bottom:calc(.9rem + var(--ws-shape-pad,0px));z-index:5;display:inline-flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;border-radius:999px;border:1px solid rgb(255 255 255 / .5);background-color:rgb(0 0 0 / .5);color:#fff;cursor:pointer;opacity:.8;transition:opacity .15s ease}
+.ws-bgv-toggle:hover,.ws-bgv-toggle:focus-visible{opacity:1}
+.ws-kenburns{position:absolute;inset:0;transform-origin:50% 40%;will-change:transform;animation:ws-kenburns 26s ease-in-out infinite alternate}
+.ws-kenburns[data-offscreen],.ws-root[data-still] .ws-kenburns{animation-play-state:paused}
+@keyframes ws-kenburns{from{transform:scale(1)}to{transform:scale(1.14) translate3d(-1.5%,-1%,0)}}
+.ws-parallax{position:absolute;inset:0}
+@keyframes ws-parallax{from{transform:translate3d(0,-9%,0)}to{transform:translate3d(0,9%,0)}}
+
+.ws-aurora{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.ws-aurora-blob{position:absolute;width:75%;aspect-ratio:1;border-radius:50%;opacity:.6;will-change:transform;animation:ws-aurora-a 22s ease-in-out infinite alternate}
+.ws-aurora-1{left:-18%;top:-38%;background-image:radial-gradient(closest-side,color-mix(in srgb,var(--ws-accent) 62%,transparent),transparent)}
+.ws-aurora-2{right:-24%;top:5%;background-image:radial-gradient(closest-side,color-mix(in oklab,var(--ws-accent) 45%,var(--ws-primary)),transparent);animation-name:ws-aurora-b;animation-duration:27s}
+.ws-aurora-3{left:18%;bottom:-55%;background-image:radial-gradient(closest-side,color-mix(in oklab,var(--ws-accent) 55%,#fff 25%),transparent);animation-duration:31s;animation-direction:alternate-reverse}
+.ws-aurora[data-offscreen] .ws-aurora-blob,.ws-root[data-still] .ws-aurora-blob{animation-play-state:paused}
+@keyframes ws-aurora-a{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(20%,14%,0) scale(1.18)}}
+@keyframes ws-aurora-b{from{transform:translate3d(0,0,0) scale(1.1)}to{transform:translate3d(-18%,12%,0) scale(.88)}}
+.ws-orbs{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
+.ws-orb{position:absolute;left:var(--x);bottom:-12%;width:var(--s);aspect-ratio:1;border-radius:50%;opacity:0;will-change:transform,opacity;background-image:radial-gradient(circle at 42% 38%,color-mix(in srgb,#fff 45%,var(--ws-accent)) 0,color-mix(in srgb,var(--ws-accent) 70%,transparent) 30%,color-mix(in srgb,var(--ws-accent) 22%,transparent) 55%,transparent 70%);animation:ws-orb var(--t) linear var(--d) infinite}
+.ws-orbs[data-offscreen] .ws-orb,.ws-root[data-still] .ws-orb{animation-play-state:paused}
+@keyframes ws-orb{0%{opacity:0;transform:translate3d(0,0,0)}12%{opacity:.75}80%{opacity:.5}100%{opacity:0;transform:translate3d(var(--dx),-125cqh,0)}}
+.ws-pat-grain{-webkit-mask-image:none;mask-image:none;opacity:.2;background-size:180px 180px;background-image:url(data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.8%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.5%20%200%200%200%200%20.5%20%200%200%200%200%20.5%20%200%200%200%20.9%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url%28%23n%29%27%2F%3E%3C%2Fsvg%3E)}
+
+.ws-word{display:inline-block}
+.ws-title-gradient{background-image:linear-gradient(100deg,var(--s-fg) 10%,var(--s-mark) 58%,color-mix(in oklab,var(--s-mark) 55%,var(--s-fg)));-webkit-background-clip:text;background-clip:text;color:transparent}
+@supports not ((background-clip:text) or (-webkit-background-clip:text)){.ws-title-gradient{color:inherit;background-image:none}}
+.ws-marker{background-image:linear-gradient(color-mix(in srgb,var(--s-mark) 45%,transparent),color-mix(in srgb,var(--s-mark) 45%,transparent));background-repeat:no-repeat;background-size:100% .32em;background-position:0 90%;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+.ws-root[data-hover=glow] :is(.ws-card-hover,.grid .ws-card):not(:has(form)):hover{border-color:var(--s-mark);box-shadow:0 0 0 1px var(--s-mark),0 14px 40px -14px color-mix(in srgb,var(--s-mark) 75%,transparent)}
+.ws-root[data-hover=spotlight] :is(.ws-card-hover,.grid .ws-card):not(:has(form))[data-pointer]{background-image:radial-gradient(circle 15rem at var(--ws-mx,50%) var(--ws-my,50%),color-mix(in srgb,var(--s-mark) 20%,transparent),transparent 72%)}
+.ws-root[data-hover=tilt] :is(.ws-card-hover,.grid .ws-card):not(:has(form)){transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,border-color .2s ease}
+.ws-root[data-hover=tilt] :is(.ws-card-hover,.grid .ws-card):not(:has(form))[data-pointer]{transform:perspective(900px) rotateX(var(--ws-rx,0deg)) rotateY(var(--ws-ry,0deg)) scale(1.02);transition:transform .12s ease-out,box-shadow .2s ease;box-shadow:0 24px 50px -28px rgb(0 0 0 / .55)}
+
+.ws-scroll-progress{position:fixed;left:0;right:0;top:0;z-index:70;height:3px;transform-origin:0 50%;transform:scaleX(0);pointer-events:none;display:none;background-image:linear-gradient(90deg,var(--ws-accent),color-mix(in oklab,var(--ws-accent) 45%,var(--ws-primary)))}
+@keyframes ws-scroll-progress{to{transform:scaleX(1)}}
+@supports (animation-timeline:scroll()){
+.ws-root[data-motion] .ws-scroll-progress{display:block;animation:ws-scroll-progress linear both;animation-timeline:scroll(root)}
+}
+
+@keyframes ws-word{from{opacity:0;transform:translate3d(0,.55em,0) rotate(2deg)}}
+@keyframes ws-marker{from{background-size:0% .32em}}
+@keyframes ws-item{from{opacity:0;translate:0 26px}}
+@media screen and (prefers-reduced-motion:no-preference){
+.ws-root[data-motion]:not([data-still]) .ws-word{animation:ws-word .8s cubic-bezier(.2,.75,.25,1) both;animation-delay:calc(var(--w,0) * 70ms + 120ms)}
+.ws-root[data-motion]:not([data-still]) .ws-marker{animation:ws-marker 1s cubic-bezier(.65,0,.35,1) .6s both}
+@supports (animation-timeline:view()){
+.ws-root[data-motion][data-cascade]:not([data-still]) .ws-section:not([data-reveal=none]) .ws-reveal .grid :not(.grid * *):not(form *){animation:ws-item linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+.ws-root[data-motion][data-cascade]:not([data-still]) .ws-section:not([data-reveal=none]) .ws-reveal .grid :nth-child(3n+2):not(.grid * *):not(form *){animation-range:entry 10% entry 65%}
+.ws-root[data-motion][data-cascade]:not([data-still]) .ws-section:not([data-reveal=none]) .ws-reveal .grid :nth-child(3n+3):not(.grid * *):not(form *){animation-range:entry 20% entry 75%}
+.ws-root[data-motion]:not([data-still]) .ws-parallax{inset:-14% 0;animation:ws-parallax linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+}
+}
+@media (prefers-reduced-motion:reduce){
+.ws-kenburns,.ws-aurora-blob{animation:none}
+.ws-orb{animation:none;opacity:.45;bottom:calc(var(--y) * 1%)}
+.ws-root[data-hover=tilt] :is(.ws-card-hover,.grid .ws-card)[data-pointer]{transform:none}
+}
+@media print{.ws-bgv,.ws-bgv-toggle,.ws-scroll-progress,.ws-aurora,.ws-orbs{display:none}}
 
 .ws-canvas{position:relative;container-type:inline-size;height:var(--canvas-height);isolation:isolate}
 .ws-canvas-element{position:absolute;left:var(--desktop-x);top:var(--desktop-y);width:var(--desktop-width);height:var(--desktop-height);font-size:clamp(10px,var(--canvas-font),160px);line-height:1.2;overflow:hidden}
@@ -233,4 +307,16 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 }
 @media (prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.ws-canvas-motion[data-motion=fade],.ws-canvas-motion[data-motion=rise],.ws-canvas-motion[data-motion=zoom]{animation-timeline:view();animation-range:entry 0% entry 70%;animation-delay:0s}}}
 @media print{.ws-canvas-motion{animation:none!important}}
+`;
+
+/**
+ * Fundido entre páginas del mismo sitio (View Transitions entre documentos).
+ * Va aparte porque declara una regla del documento entero: solo la pone el
+ * sitio publicado con `theme.pageTransitions`, nunca el editor ni un sitio
+ * incrustado. Con «reducir movimiento», sin transición.
+ */
+export const PAGE_TRANSITION_CSS = `
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.38s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 `;

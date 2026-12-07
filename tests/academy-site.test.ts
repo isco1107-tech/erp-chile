@@ -23,6 +23,8 @@ import {
   type ReadinessInput,
 } from '@/lib/academy/site';
 import { getPublicAcademySite, imagesProblem } from '@/modules/academy/services/academy-site.service';
+import { createBlock } from '@/lib/web-sites/blocks';
+import { parseCreativeSite } from '@/lib/web-sites/creative';
 
 const BLOB = 'https://abc.public.blob.vercel-storage.com';
 const own = (name: string) => `${BLOB}/academy-site/company-a/${name}.jpg`;
@@ -137,6 +139,17 @@ describe('contenido nuevo: acento, logo, cifras, testimonios e hitos', () => {
     expect(imagesProblem('company-a', { heroImageUrl: null, content: { ...base, disciplines: [{ title: 'Pasarela', text: '', photoUrl: foreign }] } })).not.toBeNull();
     expect(imagesProblem('company-a', { heroImageUrl: null, content: { ...base, testimonials: [{ name: 'Ana', role: '', text: 'Hola', photoUrl: foreign }] } })).not.toBeNull();
     expect(imagesProblem('company-a', { heroImageUrl: null, content: { ...base, logoUrl: own('logo'), disciplines: [{ title: 'Pasarela', text: '', photoUrl: own('c1') }] } })).toBeNull();
+  });
+
+  it('un fondo de video del estudio solo puede ser YouTube o Vimeo: aquí no se suben archivos', () => {
+    const base = emptyAcademyContent();
+    const withVideo = (backgroundVideo: string) => {
+      const hero = createBlock('hero');
+      return { ...base, creative: parseCreativeSite({ blocks: [{ ...hero, style: { ...hero.style, background: 'video', backgroundVideo } }] }) };
+    };
+    expect(imagesProblem('company-a', { heroImageUrl: null, content: withVideo('https://youtu.be/dQw4w9WgXcQ') })).toBeNull();
+    expect(imagesProblem('company-a', { heroImageUrl: null, content: withVideo(`${BLOB}/web-sites/company-b/s/x.mp4`) })).not.toBeNull();
+    expect(imagesProblem('company-a', { heroImageUrl: null, content: withVideo('https://evil.example.com/x.mp4') })).not.toBeNull();
   });
 
   it('respeta los topes de cifras, testimonios e hitos', () => {
