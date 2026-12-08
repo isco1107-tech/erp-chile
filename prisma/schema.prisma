@@ -299,6 +299,7 @@ model Company {
   workflowNotifications     WorkflowNotification[]
   dataSubjectRequests       DataSubjectRequest[]
   dataSubjectBlocks         DataSubjectBlock[]
+  consentRecords            ConsentRecord[]
   privacyIncidents          PrivacyIncident[]
   pushSubscriptions         PushSubscription[]
   opportunities             Opportunity[]
@@ -7145,6 +7146,34 @@ model DataSubjectBlock {
 
   @@index([companyId, email, releasedAt])
   @@index([companyId, rutClean, releasedAt])
+}
+
+/// Constancia de un consentimiento dado (o retirado) por un titular o, si es menor, por
+/// su padre, madre o tutor (arts. 12 y 16 quáter, Ley 21.719): qué finalidad, cuándo,
+/// con qué versión de la política y quién lo dio. Es la prueba que la empresa debe poder
+/// exhibir; retirarlo (`revokedAt`) no borra la constancia.
+model ConsentRecord {
+  id               String    @id @default(cuid())
+  companyId        String
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  subjectEmail     String
+  subjectRutClean  String?
+  /// Finalidad concreta (lista cerrada en `src/lib/privacy/consent.ts`).
+  purpose          String
+  policyVersion    String
+  /// `SUBJECT` (el propio titular) o `GUARDIAN` (padre, madre o tutor).
+  givenBy          String
+  guardianName     String?
+  /// Dónde se dio: `CANDIDATE_APPLICATION`, `ACADEMY_ENROLLMENT`, etc.
+  source           String
+  sourceId         String?
+  grantedAt        DateTime  @default(now())
+  revokedAt        DateTime?
+  revokedReason    String?
+  createdAt        DateTime  @default(now())
+
+  @@index([companyId, subjectEmail, purpose])
+  @@index([companyId, subjectRutClean])
 }
 
 enum PrivacyIncidentStatus {

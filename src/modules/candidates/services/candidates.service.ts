@@ -10,6 +10,7 @@ import { captureException } from '@/lib/observability';
 import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { PRIVACY_POLICY_VERSION, isLegalEntityRut } from '@/lib/privacy/constants';
+import { recordConsentTx } from '@/modules/data-protection/services/consent.service';
 import type {
   CandidateCreateInput,
   CandidateApplicationInput,
@@ -1064,6 +1065,19 @@ export async function submitCandidateRegistration(
           privacyPolicyVersion: PRIVACY_POLICY_VERSION,
           privacyGuardianProvided: Boolean(data.guardianName),
         },
+      });
+
+      // Constancia del consentimiento (art. 12): quién lo dio, con qué versión de la política y para qué.
+      await recordConsentTx(tx, {
+        companyId: project.companyId,
+        email: data.email ?? '',
+        rutClean,
+        purpose: 'CANDIDATE_APPLICATION',
+        policyVersion: PRIVACY_POLICY_VERSION,
+        givenBy: data.guardianName ? 'GUARDIAN' : 'SUBJECT',
+        guardianName: data.guardianName || null,
+        source: 'CANDIDATE_APPLICATION',
+        sourceId: created.id,
       });
 
       // `postulacion_historial` (bitácora de auditoría) = `AuditLog` genérico,

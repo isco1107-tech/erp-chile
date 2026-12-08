@@ -404,6 +404,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
         candidate: { create: jest.fn().mockResolvedValue({ id: 'cand-new' }), count: jest.fn().mockResolvedValue(3) },
         internalDocumentSequence: { upsert: jest.fn().mockResolvedValue({ currentFolio: 1 }) },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       };
       return cb(tx);
     }) as never);
@@ -426,6 +427,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
         candidate: { create: createMock, count: jest.fn().mockResolvedValue(5) },
         internalDocumentSequence: { upsert: jest.fn().mockResolvedValue({ currentFolio: 1 }) },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       };
       return cb(tx);
     }) as never);
@@ -451,6 +453,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
         internalDocumentSequence: { upsert: jest.fn().mockResolvedValue({ currentFolio: 1 }) },
         candidate: { create: jest.fn().mockResolvedValue({ id: 'cand-new' }) },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       };
       return cb(tx);
     }) as never);
@@ -510,6 +513,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
         internalDocumentSequence: { upsert: upsertMock },
         candidate: { create: createMock },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       };
       return cb(tx);
     }) as never);
@@ -541,6 +545,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
           }),
         },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       };
       return cb(tx);
     }) as never);
@@ -555,7 +560,9 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
     expect(capturedCreateArgs?.data.status).toBe('APPLICANT');
   });
   describe('constancia del consentimiento (Ley 21.719)', () => {
+    let consentCreate: jest.Mock;
     async function submitAndCapture(input: ReturnType<typeof buildRegistrationInput>, project: Parameters<typeof buildProjectRecord>[0] = {}) {
+      consentCreate = jest.fn().mockResolvedValue({});
       jest.spyOn(prisma.project, 'findUnique').mockResolvedValue(buildProjectRecord(project) as never);
       jest.spyOn(prisma.candidate, 'findFirst').mockResolvedValue(null);
       let captured: { data: Record<string, unknown> } | undefined;
@@ -569,6 +576,7 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
             }),
           },
           auditLog: { create: jest.fn().mockResolvedValue({}) },
+          consentRecord: { create: consentCreate },
         };
         return cb(tx);
       }) as never);
@@ -587,6 +595,17 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
       // Un certamen que acepta menores: sin edad mínima de 18.
       const data = await submitAndCapture(buildRegistrationInput({ age: 16, guardianName: 'María Soto', guardianRut: '12.345.678-5' }), { minCandidateAge: 14 });
       expect(data.privacyGuardianProvided).toBe(true);
+    });
+
+    it('guarda la constancia del consentimiento (art. 12), de la empresa del token', async () => {
+      await submitAndCapture(buildRegistrationInput());
+      const created = (consentCreate.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+      expect(created).toMatchObject({ companyId: 'company-1', purpose: 'CANDIDATE_APPLICATION', policyVersion: PRIVACY_POLICY_VERSION, givenBy: 'SUBJECT', sourceId: 'cand-new' });
+    });
+
+    it('si es menor, la constancia dice que consintió su apoderado', async () => {
+      await submitAndCapture(buildRegistrationInput({ age: 16, guardianName: 'María Soto', guardianRut: '12.345.678-5' }), { minCandidateAge: 14 });
+      expect((consentCreate.mock.calls[0]![0] as { data: Record<string, unknown> }).data).toMatchObject({ givenBy: 'GUARDIAN', guardianName: 'María Soto' });
     });
   });
 });

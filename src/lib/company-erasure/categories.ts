@@ -169,7 +169,7 @@ export const PROTECTED_TABLES: readonly string[] = [
   'User', 'UserSession', 'McpPersonalToken', 'McpOAuthGrant', 'AiProviderKey', 'CompanyMembership', 'CompanyFeatures', 'CompanySettings', 'RetailSettings', 'CustomRole',
   'Invitation', 'PushSubscription', 'PlatformAuditLog', 'CompanyErasureRequest', 'DataErasureRequest',
   // Constancias que la empresa debe conservar.
-  'AuditLog', 'DataSubjectRequest', 'DataSubjectBlock', 'PrivacyIncident',
+  'AuditLog', 'DataSubjectRequest', 'DataSubjectBlock', 'ConsentRecord', 'PrivacyIncident',
   // Estructura y configuración del negocio.
   'Warehouse', 'Account', 'AccountMapping', 'CostCenter', 'BankAccount', 'FolioSequence', 'InternalDocumentSequence', 'JournalEntrySequence',
   'DteCaf', 'DteCertificate', 'CompanyExchangeRate', 'BaseCurrencyChange', 'ShrinkageSettings', 'CustomerCareSettings', 'BillingSettings', 'DocumentTemplate',

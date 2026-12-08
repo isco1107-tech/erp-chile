@@ -33,3 +33,31 @@ DO $$ BEGIN
   ALTER TABLE "DataSubjectBlock" ADD CONSTRAINT "DataSubjectBlock_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- Constancia de consentimientos (arts. 12 y 16 quáter).
+CREATE TABLE IF NOT EXISTS "ConsentRecord" (
+    "id" TEXT NOT NULL,
+    "companyId" TEXT NOT NULL,
+    "subjectEmail" TEXT NOT NULL,
+    "subjectRutClean" TEXT,
+    "purpose" TEXT NOT NULL,
+    "policyVersion" TEXT NOT NULL,
+    "givenBy" TEXT NOT NULL,
+    "guardianName" TEXT,
+    "source" TEXT NOT NULL,
+    "sourceId" TEXT,
+    "grantedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "revokedAt" TIMESTAMP(3),
+    "revokedReason" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ConsentRecord_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "ConsentRecord_companyId_subjectEmail_purpose_idx" ON "ConsentRecord"("companyId", "subjectEmail", "purpose");
+CREATE INDEX IF NOT EXISTS "ConsentRecord_companyId_subjectRutClean_idx" ON "ConsentRecord"("companyId", "subjectRutClean");
+
+DO $$ BEGIN
+  ALTER TABLE "ConsentRecord" ADD CONSTRAINT "ConsentRecord_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

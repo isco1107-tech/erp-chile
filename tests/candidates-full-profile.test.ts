@@ -156,6 +156,7 @@ describe('submitCandidateRegistration — ficha ampliada', () => {
         candidate: { create },
         internalDocumentSequence: { upsert: jest.fn().mockResolvedValue({ currentFolio: 1 }) },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        consentRecord: { create: jest.fn().mockResolvedValue({}) },
       })) as never);
 
     const parsed = candidateFullProfileRegistrationSchema.parse(validFullProfile());
