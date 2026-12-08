@@ -39,3 +39,36 @@ export function closingProblem(incident: IncidentFacts): string | null {
   }
   return null;
 }
+
+export interface BreachNoticeInput {
+  companyName: string;
+  contactEmail?: string | null;
+  /** Qué pasó, en lenguaje claro. */
+  description: string;
+  dataCategoriesAffected: string;
+  effectsDescription: string;
+  preventiveMeasures: string;
+  containmentActions?: string | null;
+}
+
+/**
+ * Aviso a las personas afectadas (art. 14 sexies inc. 3): naturaleza de lo ocurrido, qué datos,
+ * posibles consecuencias y qué se hizo. Lenguaje claro y sin tecnicismos. Es un borrador: la
+ * empresa lo revisa antes de enviarlo.
+ */
+export function buildBreachNotice(input: BreachNoticeInput): { subject: string; text: string } {
+  const lines = [
+    'Hola,',
+    '',
+    `Te escribimos de ${input.companyName} para informarte de un incidente de seguridad que pudo afectar tus datos personales.`,
+    '',
+    `Qué pasó: ${input.description.trim()}`,
+    `Qué datos pudieron verse afectados: ${input.dataCategoriesAffected.trim()}`,
+    `Qué consecuencias podría tener para ti: ${input.effectsDescription.trim()}`,
+  ];
+  if (input.containmentActions?.trim()) lines.push(`Qué hicimos para contenerlo: ${input.containmentActions.trim()}`);
+  lines.push(`Qué haremos para que no se repita: ${input.preventiveMeasures.trim()}`);
+  lines.push('', 'Te recomendamos estar atento a mensajes o llamadas sospechosas que mencionen estos datos y no compartir claves ni códigos con nadie.');
+  if (input.contactEmail) lines.push('', `Si tienes dudas o quieres ejercer tus derechos, escríbenos a ${input.contactEmail}.`);
+  return { subject: `Aviso de seguridad de ${input.companyName} sobre tus datos personales`, text: lines.join('\n') };
+}

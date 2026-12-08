@@ -38,6 +38,10 @@
       "schedule": "0 4 1 * *"
     },
     {
+      "path": "/api/privacy/retention/cron",
+      "schedule": "0 5 1 * *"
+    },
+    {
       "path": "/api/payment-plans/overdue-reminder/cron",
       "schedule": "0 10 * * *"
     },

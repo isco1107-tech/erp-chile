@@ -5,6 +5,8 @@ import { cleanRut, formatRut } from '@/lib/chile/rut';
 import { isUniqueConstraintError } from '@/lib/prisma-errors';
 import { dayToDate, monthStart } from '@/lib/academy/billing';
 import { santiagoIsoDay } from '@/lib/academy/check-in';
+import { PRIVACY_POLICY_VERSION } from '@/lib/privacy/constants';
+import { recordConsentTx } from '@/modules/data-protection/services/consent.service';
 import { AcademyError } from './academy.service';
 import { emergencyContactSchema, type ApproveApplicationInput, type PublicApplicationInput } from '../schema';
 
@@ -188,9 +190,25 @@ export async function submitApplication(resolved: ResolvedEnrollment, data: Publ
   };
   const applicationData = { companyId: resolved.companyId, ...fields, consentAt: now, preferredGroupId };
 
+  // Constancia del consentimiento (art. 12): quién aceptó el aviso (el apoderado si es menor), con qué versión y para qué.
+  const consentOf = (applicationId: string) => ({
+    companyId: resolved.companyId,
+    email: data.email || data.guardianEmail || '',
+    rutClean,
+    purpose: 'ACADEMY_ENROLLMENT' as const,
+    policyVersion: PRIVACY_POLICY_VERSION,
+    givenBy: (data.guardianName ? 'GUARDIAN' : 'SUBJECT') as 'GUARDIAN' | 'SUBJECT',
+    guardianName: data.guardianName ?? null,
+    source: 'ACADEMY_ENROLLMENT',
+    sourceId: applicationId,
+  });
+
   if (!(await getAutoApproveEnrollments(resolved.companyId))) {
-    const created = await prisma.academyApplication.create({ data: applicationData, select: { id: true } });
-    return { created: true, id: created.id, studentId: null };
+    return prisma.$transaction(async (tx) => {
+      const created = await tx.academyApplication.create({ data: applicationData, select: { id: true } });
+      await recordConsentTx(tx, consentOf(created.id));
+      return { created: true, id: created.id, studentId: null };
+    });
   }
 
   // Aprobación automática: la ficha (cobrando desde el mes en curso) y la
@@ -212,6 +230,7 @@ export async function submitApplication(resolved: ResolvedEnrollment, data: Publ
         data: { ...applicationData, status: 'APPROVED', reviewedAt: now, studentId: created.id },
         select: { id: true },
       });
+      await recordConsentTx(tx, consentOf(application.id));
       return { created: true, id: application.id, studentId: created.id };
     });
   } catch (error) {

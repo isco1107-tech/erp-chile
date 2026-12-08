@@ -10,6 +10,7 @@ import { captureException } from '@/lib/observability';
 import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { PRIVACY_POLICY_VERSION, isLegalEntityRut } from '@/lib/privacy/constants';
+import { consentRequirement } from '@/lib/privacy/consent';
 import { recordConsentTx } from '@/modules/data-protection/services/consent.service';
 import type {
   CandidateCreateInput,
@@ -989,6 +990,12 @@ export async function submitCandidateRegistration(
   });
   const firstUnmet = Object.values(unmet)[0];
   if (firstUnmet) throw new RegistrationRequirementError(firstUnmet);
+
+  // Art. 16 quáter: si por su edad consiente su padre, madre o tutor el servidor
+  // lo exige aunque el formulario no lo haya pedido. Sin fecha de nacimiento rige la edad declarada de siempre.
+  if (consentRequirement({ birthDate: data.birthDate, sensitive: false }) === 'GUARDIAN' && !data.guardianName?.trim()) {
+    throw new RegistrationRequirementError('Por tu edad, el consentimiento debe darlo tu madre, padre o apoderado: indica su nombre y RUT.');
+  }
 
   // Chequeo temprano fuera de la transacción: da un 409 rápido en el caso
   // común (RUT repetido) sin gastar una transacción completa. La garantía

@@ -15,6 +15,7 @@ const mockPrisma = {
   academyStudent: { findFirst: jest.fn(), create: jest.fn() },
   academyAttendance: { createMany: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
   academyApplication: { findFirst: jest.fn(), create: jest.fn() },
+  consentRecord: { create: jest.fn().mockResolvedValue({}) },
   companySettings: { findUnique: jest.fn() },
   $transaction: jest.fn(),
 };
@@ -346,6 +347,8 @@ describe('inscripción pública con aprobación automática', () => {
     expect(student.notes).toContain('Grupo de interés al inscribirse: Juvenil');
     expect(mockPrisma.academyGroup.findFirst.mock.calls[1]![0].where).toEqual({ id: 'g1', companyId: CO });
     expect(mockPrisma.academyApplication.create.mock.calls[0]![0].data).toMatchObject({ companyId: CO, status: 'APPROVED', studentId: 'st1', preferredGroupId: 'g1' });
+    // Constancia del consentimiento (Ley 21.719, art. 12), de la empresa del token.
+    expect(mockPrisma.consentRecord.create.mock.calls[0]![0].data).toMatchObject({ companyId: CO, purpose: 'ACADEMY_ENROLLMENT', sourceId: 'a1' });
   });
 
   it('quien ya es alumna no se duplica', async () => {

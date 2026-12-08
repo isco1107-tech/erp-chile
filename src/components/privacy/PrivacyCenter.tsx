@@ -67,7 +67,7 @@ export default function PrivacyCenter({ companyName, contractedModules, requests
       )}
       {tab === 'search' && <PersonSearchPanel initial={searchSeed} />}
       {tab === 'activities' && <ActivitiesPanel companyName={companyName} contractedModules={contractedModules} />}
-      {tab === 'incidents' && <IncidentsPanel initial={incidents} />}
+      {tab === 'incidents' && <IncidentsPanel initial={incidents} companyName={companyName} />}
     </div>
   );
 }

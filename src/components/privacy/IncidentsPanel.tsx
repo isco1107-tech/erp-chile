@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { createPrivacyIncidentAction, updatePrivacyIncidentAction } from '@/modules/data-protection/actions/data-protection.actions';
-import { noticeGaps, subjectsMustBeNotified } from '@/lib/privacy/incidents';
+import { buildBreachNotice, noticeGaps, subjectsMustBeNotified } from '@/lib/privacy/incidents';
 import type { PrivacyIncident } from '@prisma/client';
 
 const STATUS_LABELS = { OPEN: 'Abierto', CONTAINED: 'Contenido', CLOSED: 'Cerrado' } as const;
@@ -26,10 +26,11 @@ function GuidanceBox({ incident }: { incident: PrivacyIncident }) {
   );
 }
 
-export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[] }) {
+export default function IncidentsPanel({ initial, companyName }: { initial: PrivacyIncident[]; companyName: string }) {
   const [incidents, setIncidents] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [draftOpen, setDraftOpen] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ title: '', description: '', detectedAt: new Date().toISOString().slice(0, 16), affectsSensitiveData: false, affectsMinors: false, affectsEconomicData: false, recordsAffected: '', containmentActions: '', dataCategoriesAffected: '', effectsDescription: '', preventiveMeasures: '' });
 
@@ -114,6 +115,29 @@ export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[]
                 <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={Boolean(incident.agencyNotifiedAt)} onChange={(e) => update(incident, { agencyNotified: e.target.checked })} /> Aviso a la Agencia{incident.agencyNotifiedAt && ` (${dateTimeLabel(incident.agencyNotifiedAt)})`}</label>
                 <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={Boolean(incident.subjectsNotifiedAt)} onChange={(e) => update(incident, { subjectsNotified: e.target.checked })} /> Aviso a los afectados{incident.subjectsNotifiedAt && ` (${dateTimeLabel(incident.subjectsNotifiedAt)})`}</label>
               </div>
+              {incident.status !== 'CLOSED' && noticeGaps(incident).length === 0 && (
+                <div>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setDraftOpen(draftOpen === incident.id ? null : incident.id)}>
+                    {draftOpen === incident.id ? 'Ocultar borrador del aviso' : 'Ver borrador del aviso a los afectados'}
+                  </Button>
+                  {draftOpen === incident.id && (
+                    <textarea
+                      readOnly
+                      rows={10}
+                      aria-label="Borrador del aviso a los afectados"
+                      className="mt-2 w-full rounded-lg border border-input bg-background px-3 py-2 text-xs"
+                      value={buildBreachNotice({
+                        companyName,
+                        description: incident.description,
+                        dataCategoriesAffected: incident.dataCategoriesAffected ?? '',
+                        effectsDescription: incident.effectsDescription ?? '',
+                        preventiveMeasures: incident.preventiveMeasures ?? '',
+                        containmentActions: incident.containmentActions,
+                      }).text}
+                    />
+                  )}
+                </div>
+              )}
               {incident.status !== 'CLOSED' && (
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="min-w-0 flex-1">
