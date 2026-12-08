@@ -82,7 +82,7 @@ describe('exportPersonalDataAction', () => {
       (getDataSubjectRequest as jest.Mock).mockResolvedValue(verifiedAccess({ type: 'PORTABILITY' }));
       const result = await exportPersonalDataAction('r1');
       expect(result.success).toBe(true);
-      expect(findPersonalData).toHaveBeenCalledWith('company-a', { email: 'ana@test.cl', rut: '123456785' }, { candidatesSensitive: false, payroll: false });
+      expect(findPersonalData).toHaveBeenCalledWith('company-a', { email: 'ana@test.cl', rut: '123456785' }, { candidatesSensitive: false, payroll: false, granted: [] });
     });
 
     it('si además tiene los permisos sensibles, los pasa a la búsqueda', async () => {
@@ -90,7 +90,7 @@ describe('exportPersonalDataAction', () => {
       permissions.add('payroll:read');
       (getDataSubjectRequest as jest.Mock).mockResolvedValue(verifiedAccess());
       await exportPersonalDataAction('r1');
-      expect(findPersonalData).toHaveBeenCalledWith('company-a', expect.anything(), { candidatesSensitive: true, payroll: true });
+      expect(findPersonalData).toHaveBeenCalledWith('company-a', expect.anything(), { candidatesSensitive: true, payroll: true, granted: [] });
     });
 
     it('la auditoría guarda la solicitud y una huella, no el correo ni el RUT', async () => {
@@ -114,10 +114,10 @@ describe('searchPersonalDataAction', () => {
 
   it('busca con los permisos sensibles que tenga quien consulta', async () => {
     await searchPersonalDataAction({ email: 'ana@test.cl' });
-    expect(findPersonalData).toHaveBeenLastCalledWith('company-a', { email: 'ana@test.cl', rut: undefined }, { candidatesSensitive: false, payroll: false });
+    expect(findPersonalData).toHaveBeenLastCalledWith('company-a', { email: 'ana@test.cl', rut: undefined }, { candidatesSensitive: false, payroll: false, granted: [] });
     permissions.add('candidates:sensitive');
     await searchPersonalDataAction({ email: 'ana@test.cl' });
-    expect(findPersonalData).toHaveBeenLastCalledWith('company-a', expect.anything(), { candidatesSensitive: true, payroll: false });
+    expect(findPersonalData).toHaveBeenLastCalledWith('company-a', expect.anything(), { candidatesSensitive: true, payroll: false, granted: [] });
   });
 
   it('audita la consulta con una huella y la solicitud de origen, sin el dato consultado', async () => {

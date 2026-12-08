@@ -14,6 +14,7 @@ import {
   updateDataSubjectRequestSchema,
   updatePrivacyIncidentSchema,
 } from '@/lib/privacy/schema';
+import type { SourcePermission } from '@/lib/privacy/data-map';
 import { prisma } from '@/lib/prisma';
 import * as requests from '../services/requests.service';
 import { buildPersonalDataExport, findPersonalData, type PersonalDataResult } from '../services/personal-data.service';
@@ -151,8 +152,15 @@ export async function extendDataSubjectRequestAction(id: string, input: unknown)
 /** Huella del identificador consultado: permite responder "¿quién consultó los datos de X?" sin guardar el dato en la auditoría. */
 const fingerprint = (value: string) => crypto.createHash('sha256').update(value.trim().toLowerCase()).digest('hex').slice(0, 16);
 
+/** Permisos de módulo que abren las demás fuentes del mapa de datos personales (`data-map.ts`). */
+const MODULE_SOURCE_PERMISSIONS = ['academy:read', 'memberbilling:read', 'websites:read', 'crm:read', 'treasury:read', 'expenses:approve'] as const satisfies readonly SourcePermission[];
+
 function accessOf(session: Parameters<typeof can>[0]) {
-  return { candidatesSensitive: can(session, 'candidates:sensitive'), payroll: can(session, 'payroll:read') };
+  return {
+    candidatesSensitive: can(session, 'candidates:sensitive'),
+    payroll: can(session, 'payroll:read'),
+    granted: MODULE_SOURCE_PERMISSIONS.filter((permission) => can(session, permission)),
+  };
 }
 
 /** Qué guarda la empresa de una persona (por correo y/o RUT). Solo lectura, y acotada a los permisos de quien consulta. */

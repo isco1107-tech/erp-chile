@@ -54,7 +54,7 @@ export default async function PoliticaPrivacidadPage({ searchParams }: { searchP
     <LegalDocumentLayout
       eyebrow={info?.projectName ?? 'Postulación al certamen'}
       title="Política de privacidad"
-      lastUpdated="2 de octubre de 2026"
+      lastUpdated="8 de diciembre de 2026"
       backHref="/"
       backLabel="Volver al inicio"
     >
@@ -63,7 +63,7 @@ export default async function PoliticaPrivacidadPage({ searchParams }: { searchP
         &ldquo;la organización&rdquo;) a través del formulario público de postulación al certamen, con qué finalidad
         los trata, cómo los protege y qué derechos tiene la titular de esos datos. Se rige por la Ley N.° 19.628 sobre
         Protección de la Vida Privada y por la Ley N.° 21.719 sobre Protección de Datos Personales, a medida que sus
-        disposiciones entren en vigencia (1 de diciembre de 2026).
+        disposiciones entren en vigencia (15 de octubre de 2027, según la Ley N.° 21.855).
       </p>
 
       <h2>1. Responsable del tratamiento</h2>

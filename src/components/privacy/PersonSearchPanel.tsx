@@ -16,6 +16,7 @@ const RETENTION_TEXT = {
   ERASABLE: { tone: 'info' as const, label: 'Se puede eliminar a pedido', hint: 'Elimínalo desde su ficha una vez resuelta la solicitud.' },
   LEGAL_RETENTION: { tone: 'warning' as const, label: 'Conservación legal', hint: 'Los documentos tributarios, contables y laborales no se eliminan mientras dure el plazo legal; se puede rectificar o limitar su uso.' },
   ACCOUNT: { tone: 'neutral' as const, label: 'Cuenta de usuario', hint: 'Se gestiona desde Equipo & Colaboradores.' },
+  SECURITY_LOG: { tone: 'neutral' as const, label: 'Traza de seguridad', hint: 'Se conserva por tiempo acotado como respaldo de seguridad; no se edita.' },
 };
 
 /** Valores que no conviene mostrar en pantalla (fechas ISO, booleans) con formato legible. */
@@ -108,7 +109,10 @@ export default function PersonSearchPanel({ initial }: { initial: SearchSeed | n
                     <h4 className="text-sm font-semibold">{section.label} ({section.records.length})</h4>
                     <StatusBadge tone={retention.tone}>{retention.label}</StatusBadge>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{retention.hint}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{section.retentionReason ?? retention.hint}</p>
+                  {section.related.length > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">Revisa además, desde su ficha: {section.related.join(', ')}.</p>
+                  )}
                   <ul className="mt-2 space-y-2">
                     {section.records.map((record) => (
                       <li key={record.id} className="rounded-lg bg-muted/40 p-2 text-xs">

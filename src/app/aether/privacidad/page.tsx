@@ -21,7 +21,7 @@ export default function AetherPrivacidadPage() {
     <LegalDocumentLayout
       eyebrow="Aether ERP Solutions"
       title="Política de privacidad de la plataforma"
-      lastUpdated="30 de octubre de 2026"
+      lastUpdated="8 de diciembre de 2026"
       backHref="/login"
       backLabel="Volver al inicio"
     >
@@ -29,7 +29,7 @@ export default function AetherPrivacidadPage() {
         Esta política describe cómo <strong>Aether ERP Solutions</strong> (en adelante, &ldquo;Aether&rdquo;) trata
         los datos personales al operar la plataforma de gestión empresarial (ERP/CRM) que ofrece a sus empresas
         clientes. Se rige por la Ley N.° 19.628 sobre Protección de la Vida Privada y por la Ley N.° 21.719 sobre
-        Protección de Datos Personales, a medida que sus disposiciones entren en vigencia (1 de diciembre de 2026).
+        Protección de Datos Personales, a medida que sus disposiciones entren en vigencia (15 de octubre de 2027, según la Ley N.° 21.855).
       </p>
       <p>
         Si llegaste aquí desde el formulario público de una empresa que usa Aether (por ejemplo, la postulación a un

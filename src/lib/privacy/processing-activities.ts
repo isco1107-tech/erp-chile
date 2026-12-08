@@ -24,7 +24,22 @@ export interface ProcessingActivity {
   id: string;
   name: string;
   /** Módulo contratado que la genera, para mostrarla solo si aplica; `always` = todas las empresas. */
-  module: 'always' | 'candidates' | 'hr' | 'ticketing' | 'public-voting' | 'payment-plans' | 'sponsorships' | 'customer-care' | 'messaging' | 'web-sites' | 'academy';
+  module:
+    | 'always'
+    | 'candidates'
+    | 'hr'
+    | 'ticketing'
+    | 'public-voting'
+    | 'payment-plans'
+    | 'sponsorships'
+    | 'customer-care'
+    | 'messaging'
+    | 'web-sites'
+    | 'academy'
+    | 'crm'
+    | 'member-billing'
+    | 'ecommerce'
+    | 'production';
   dataSubjects: string;
   dataCategories: string[];
   purpose: string;
@@ -204,6 +219,97 @@ export const PROCESSING_ACTIVITIES: readonly ProcessingActivity[] = [
     retention: 'Mientras la empresa los conserve.',
     recipients: ['Participantes de la conversación'],
     subprocessors: ['neon', 'vercel', 'cloudflare'],
+  },
+  {
+    id: 'crm',
+    name: 'CRM: prospectos, personas de contacto y oportunidades',
+    module: 'crm',
+    dataSubjects: 'Prospectos y personas de contacto de clientes potenciales o actuales',
+    dataCategories: ['Nombre', 'Organización', 'Correo', 'Teléfono', 'Actividades y notas comerciales', 'Monto estimado de la oportunidad'],
+    purpose: 'Gestionar el seguimiento comercial y responder a quien pidió información.',
+    legalBasis: ['CONSENT', 'LEGITIMATE_INTEREST', 'CONTRACT'],
+    sensitive: false,
+    retention: 'Mientras dure la relación comercial; prospectos sin movimiento, hasta 24 meses sugeridos.',
+    recipients: ['Equipo comercial de la empresa'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
+  },
+  {
+    id: 'member-billing',
+    name: 'Socios y cobros: mensualidades, cuotas y recordatorios',
+    module: 'member-billing',
+    dataSubjects: 'Socios, miembros o clientes con cobros periódicos o únicos',
+    dataCategories: ['Nombre', 'RUT', 'Correo', 'Teléfono', 'Mensualidades, cuotas y pagos', 'Recordatorios enviados'],
+    purpose: 'Controlar la cobranza y recordar los pagos pendientes.',
+    legalBasis: ['CONTRACT'],
+    sensitive: true,
+    retention: 'Mientras la persona sea socia; sugerido hasta 12 meses después de su baja, salvo respaldo contable.',
+    recipients: ['Tesorería de la empresa'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
+  },
+  {
+    id: 'ecommerce',
+    name: 'Tienda en línea: pedidos, despacho y pago',
+    module: 'ecommerce',
+    dataSubjects: 'Compradores de la tienda en línea',
+    dataCategories: ['Nombre', 'Correo', 'Teléfono', 'RUT (si pide factura)', 'Dirección de despacho', 'Productos, montos y estado del pago'],
+    purpose: 'Procesar el pedido, cobrarlo, despacharlo y emitir el documento tributario.',
+    legalBasis: ['CONTRACT', 'LEGAL_OBLIGATION'],
+    sensitive: false,
+    retention: 'Plazo de conservación contable y tributaria del documento emitido.',
+    recipients: ['Equipo de la tienda', 'Servicio de despacho y pasarela de pago que elija la empresa'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
+  },
+  {
+    id: 'supplier-portal',
+    name: 'Portal del proveedor',
+    module: 'always',
+    dataSubjects: 'Personas de proveedores con acceso al portal',
+    dataCategories: ['Nombre', 'Correo', 'Teléfono', 'Contraseña (solo su hash)', 'Cantidades de sus productos en stock'],
+    purpose: 'Que el proveedor vea el stock de sus propios productos y las órdenes de compra que le corresponden.',
+    legalBasis: ['CONTRACT'],
+    sensitive: false,
+    retention: 'Mientras el acceso esté activo.',
+    recipients: ['La propia persona y la empresa que la invitó'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
+  },
+  {
+    id: 'event-staff',
+    name: 'Equipo de producción y jurado de certámenes',
+    module: 'production',
+    dataSubjects: 'Jurados, equipo de producción y personal acreditado',
+    dataCategories: ['Nombre', 'Correo', 'Rol', 'Código QR de acreditación', 'IP y navegador desde donde el jurado envía sus planillas'],
+    purpose: 'Acreditar al equipo, controlar el acceso y asegurar la integridad de las planillas del jurado.',
+    legalBasis: ['CONTRACT', 'LEGITIMATE_INTEREST'],
+    sensitive: false,
+    retention: 'Hasta el cierre del evento; la IP de las planillas se seudonimiza después.',
+    recipients: ['Organización del evento'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
+  },
+  {
+    id: 'treasury-third-parties',
+    name: 'Terceros en tesorería: cheques, egresos, gastos y documentos recibidos',
+    module: 'always',
+    dataSubjects: 'Libradores de cheques, beneficiarios de pagos, proveedores de gastos y emisores de documentos recibidos',
+    dataCategories: ['Nombre o razón social', 'RUT', 'Montos y fechas'],
+    purpose: 'Registrar pagos, gastos y documentos para la contabilidad y los impuestos.',
+    legalBasis: ['LEGAL_OBLIGATION', 'CONTRACT'],
+    sensitive: true,
+    retention: 'Plazo de conservación tributaria y contable (en general 6 años; confirmar con el contador).',
+    recipients: ['Tesorería y contabilidad', 'Servicio de Impuestos Internos cuando corresponde'],
+    subprocessors: ['neon', 'vercel'],
+  },
+  {
+    id: 'privacy-requests',
+    name: 'Solicitudes de derechos sobre datos personales',
+    module: 'always',
+    dataSubjects: 'Personas que ejercen sus derechos de acceso, rectificación, supresión, oposición, portabilidad o bloqueo',
+    dataCategories: ['Nombre', 'Correo', 'RUT', 'Detalle de la solicitud', 'Constancia de identidad y de la respuesta'],
+    purpose: 'Responder las solicitudes dentro de plazo y probar que se respondieron (art. 11 de la ley).',
+    legalBasis: ['LEGAL_OBLIGATION'],
+    sensitive: false,
+    retention: 'Se conserva la constancia de la respuesta mientras pueda exigirse acreditarla ante la Agencia.',
+    recipients: ['Responsables de datos personales de la empresa'],
+    subprocessors: ['neon', 'vercel', 'brevo'],
   },
   {
     id: 'security',

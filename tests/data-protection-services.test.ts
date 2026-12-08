@@ -24,6 +24,7 @@ import {
 } from '@/modules/data-protection/services/requests.service';
 import { buildPersonalDataExport, findPersonalData } from '@/modules/data-protection/services/personal-data.service';
 import { addDays, computeDueDate } from '@/lib/privacy/deadlines';
+import { PERSONAL_DATA_SOURCES } from '@/lib/privacy/data-map';
 
 type Row = Record<string, unknown>;
 type Mocks = Record<string, jest.Mock>;
@@ -42,6 +43,11 @@ const MODELS = {
   user: ['findMany'],
 } as const;
 
+/** Las demás fuentes del mapa de datos personales: en estas pruebas no traen nada (se simulan para no tocar la base). */
+const OTHER_SOURCE_DELEGATES = PERSONAL_DATA_SOURCES.map((s) => s.model.charAt(0).toLowerCase() + s.model.slice(1)).filter(
+  (name) => !(name in MODELS) && name !== 'supplierPortalPerson'
+);
+
 function installDb(): Record<keyof typeof MODELS, Mocks> {
   const db: Record<string, Mocks> = {};
   for (const [model, methods] of Object.entries(MODELS)) {
@@ -52,6 +58,14 @@ function installDb(): Record<keyof typeof MODELS, Mocks> {
       }) as unknown as jest.Mock;
     }
   }
+  for (const name of OTHER_SOURCE_DELEGATES) {
+    const delegate = (prisma as unknown as Record<string, Delegate>)[name]!;
+    jest.spyOn(delegate, 'findMany').mockResolvedValue([] as never);
+    jest.spyOn(delegate, 'count').mockResolvedValue(0 as never);
+  }
+  jest.spyOn(prisma.supplierPortalMembership, 'findMany').mockResolvedValue([] as never);
+  // La búsqueda de datos de una persona también mira las solicitudes ARCO de esa persona (fuente `privacyRequests`).
+  db.dataSubjectRequest!.findMany!.mockResolvedValue([]);
   return db as Record<keyof typeof MODELS, Mocks>;
 }
 

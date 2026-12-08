@@ -1,6 +1,6 @@
 # Protección de datos personales (Ley 21.719)
 
-Estado al 2026-10-03. La ley entra en vigencia el **1 de diciembre de 2026**. Este documento dice qué hace hoy el sistema, qué falta y qué debe decidir o validar una persona (no es asesoría legal: los textos y plazos deben revisarse con un abogado).
+Estado al 2026-10-03 (fecha corregida el 2026-12-08). La ley entra en vigencia el **15 de octubre de 2027** (Ley 21.855, Diario Oficial del 23-nov-2026; antes era el 1 de diciembre de 2026). El análisis completo y el plan están en `docs/cumplimiento-ley-21719.md`. Este documento dice qué hace hoy el sistema, qué falta y qué debe decidir o validar una persona (no es asesoría legal: los textos y plazos deben revisarse con un abogado).
 
 ## Roles
 
@@ -34,7 +34,7 @@ Al cambiar el texto de `src/app/politica-privacidad/page.tsx`, **sube `PRIVACY_P
 3. ~~Formularios públicos sin aviso de privacidad~~ **Resuelto (3 oct 2026):** entradas, votos, cuotas, portal del auspiciador, encuesta y contacto de sitios web enlazan `/aviso-privacidad?flujo=…&t=…`, que identifica al responsable a partir del token del enlace (`public-notice.service.ts`).
 4. **Archivos en almacenamiento público:** los documentos de candidatas (certificado médico, contratos) se suben al bucket privado de R2 (`putPrivate`) cuando existe `R2_PRIVATE_BUCKET_NAME`. **Falta** crear ese bucket en producción y migrar los archivos ya subidos. Fotos y logos siguen siendo públicos a propósito (se muestran en sitios).
 5. **Plazos de conservación** del registro de actividades son sugerencias: cada empresa debe definirlos.
-6. **Evaluación de impacto, delegado de protección de datos y modelo de prevención de infracciones**: voluntarios, pero atenúan sanciones. No están implementados.
+6. **Evaluación de impacto (art. 15 ter): OBLIGATORIA** en perfilamiento con efectos significativos, tratamiento a gran escala y datos sensibles bajo excepción al consentimiento; omitirla donde corresponde es infracción gravísima. **Delegado y modelo de prevención de infracciones (arts. 49–50): voluntarios**, pero atenúan sanciones. Ninguno está implementado.
 7. **Avisos de plazo**: el panel marca solicitudes vencidas y por vencer, y la campanita avisa al recibir; no hay recordatorio diario por correo.
 
 ## Qué debe hacer una persona (no se puede desde el código)
