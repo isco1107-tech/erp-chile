@@ -47,3 +47,8 @@ Al cambiar el texto de `src/app/politica-privacidad/page.tsx`, **sube `PRIVACY_P
 - **Datos de contacto**: completar `AETHER_SALES_EMAIL` (contacto de la política de la plataforma).
 
 Políticas internas (seguridad, incidentes, conservación, continuidad) y la lista de lanzamiento: `docs/legal/`.
+
+
+## Actualización 8-dic-2026: lo implementado para la Ley 21.719
+
+Ver el detalle y lo pendiente en `docs/cumplimiento-ley-21719.md` (sección 0). En resumen: mapa de datos personales con prueba contra el modelo de datos, respuesta al titular con constancia, denegación fundada, bloqueo temporal, días hábiles, constancia de consentimientos y cierre fundado de incidentes. Las transferencias internacionales de cada subencargado figuran «por confirmar» hasta verificarlas con cada proveedor y con la asesoría legal.

@@ -62,3 +62,10 @@ Estas obligaciones son del **cliente**, no de Aether (términos, sección 6), pe
 | Mensual | Costos, consultas lentas en Neon, `npm audit`, usuarios y claves sobrantes, exportación de respaldo por empresa. |
 | Trimestral | Prueba de restauración, reglas del WAF, este documento. |
 | Cada cambio legal | Subir `TERMS_VERSION` o `PRIVACY_POLICY_VERSION`. |
+
+## Pendientes de la Ley 21.719 que dependen de una persona (8-dic-2026)
+
+- [ ] Confirmar con cada proveedor y con la asesoría legal la garantía de la transferencia internacional (`transferSafeguard` en `src/lib/privacy/subprocessors.ts`; hoy todas «por confirmar») y si los proveedores de IA entrenan con los datos (`usesDataForTraining`).
+- [ ] Fijar con el abogado los plazos de retención por tipo de dato y qué es «obligación prescrita» (art. 17) antes de construir un motor de supresión automática.
+- [ ] Revisar las causales de denegación y los textos de respuesta (`src/lib/privacy/response.ts`) y el calendario de feriados de cada año (`src/lib/chile/business-days.ts`: solo trae feriados fijos y de Pascua; los móviles se agregan como feriados extra).
+- [ ] Redactar el contrato de encargo (art. 15 bis) y la política de privacidad por empresa (art. 14 ter).

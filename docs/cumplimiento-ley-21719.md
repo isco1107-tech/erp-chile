@@ -6,6 +6,32 @@ Análisis del 8 de diciembre de 2026. Complementa (y en tres puntos corrige) `do
 
 ---
 
+## 0. Estado de implementación (actualizado 8-dic-2026)
+
+Lo que ya está en el código, con su prueba:
+
+| Fase | Qué quedó hecho | Dónde |
+|---|---|---|
+| 0 | Fecha de vigencia corregida (15-oct-2027, Ley 21.855) en política pública y docs legales; `PRIVACY_POLICY_VERSION` subida; EIPD ya no figura como voluntaria. | `src/app/politica-privacidad`, `src/app/aether/privacidad`, `docs/legal/*` |
+| 1 | **Mapa de datos personales** (~28 fuentes) y búsqueda/acceso derivados de él, con permisos por módulo. Una prueba recorre el DMMF de Prisma y **falla** si se agrega un modelo con campos personales sin declararlo. | `src/lib/privacy/data-map.ts`, `tests/privacy-data-map.test.ts` |
+| 2 | **Responder al titular** por correo (solo al correo de la solicitud) guardando fecha, destino y texto íntegro; **denegación fundada** con causal obligatoria y aviso de 30 días hábiles para reclamar ante la Agencia; **bloqueo temporal** (rige desde que se pide, respuesta en 2 días hábiles, sin prórroga; las automatizaciones no envían correo a bloqueados); calendario de **días hábiles**; representante/heredero en el formulario público; aviso de acceso gratuito trimestral. | `src/lib/privacy/response.ts`, `src/lib/chile/business-days.ts`, `blocks.service.ts`, `response.service.ts` |
+| 3 | **Constancia de consentimiento** (`ConsentRecord`) escrita en la misma transacción de la postulación (titular o apoderado, finalidad, versión de la política) y regla de edad `consentRequirement` (<14 apoderado; 14–15 apoderado si hay datos sensibles; ≥16 el titular). | `consent.service.ts`, `src/lib/privacy/consent.ts` |
+| 7 | **Incidentes**: contenido del aviso (categorías, consecuencias, medidas), y un incidente **no se cierra en silencio**: exige el aviso a la Agencia (y a los afectados si hay datos sensibles, de menores o económicos) o una explicación escrita. | `src/lib/privacy/incidents.ts` |
+| 8 | Cada subencargado declara cómo se cubre su transferencia internacional (`transferSafeguard`) y, si es IA, si entrena con los datos. **Todas figuran «por confirmar»**: no se afirma nada que no esté verificado. | `src/lib/privacy/subprocessors.ts` |
+
+Migración (aditiva e idempotente, **sin aplicar a ninguna base**): `prisma/migrations/20261208120000_data_subject_response_and_block`. El build de producción la aplica; revisarla antes con `prisma migrate diff`.
+
+**Pendiente — no se hizo a propósito:**
+
+- **Fase 4 (política por empresa, art. 14 ter) y contrato de encargo (art. 15 bis):** son textos jurídicos que cada empresa y el abogado de Aether deben redactar y aceptar; no se inventaron.
+- **Fase 5 (motor de retención general):** ya existe la purga de postulaciones rechazadas (`/api/candidates/purge-retention/cron`). Un motor para el resto exige que el abogado fije plazos por tipo de dato (y qué es «obligación prescrita», art. 17); borrar con plazos supuestos sería irreversible.
+- **Fase 6 (cifrado por campo de salud/bancarios, índice ciego):** migración con relleno gradual sobre datos reales; riesgo alto sin una rama de pruebas.
+- **Fase 9 (EIPD, delegado, modelo de prevención):** gobierno de la empresa, no de código.
+- Baja de marketing (`List-Unsubscribe`): hoy el sistema no envía campañas de marketing; el bloqueo temporal cubre los correos no transaccionales de las automatizaciones. Si se agregan campañas, debe sumarse.
+- Lo que depende de la Agencia (autenticación del titular, costos, estándares para pymes, lista de países adecuados): siguen sin publicarse; los parámetros quedan configurables.
+
+---
+
 ## 1. Lo primero: la fecha cambió
 
 | Dato | Antes (repo) | Ahora (fuente oficial) |
