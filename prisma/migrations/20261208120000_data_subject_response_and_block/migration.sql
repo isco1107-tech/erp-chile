@@ -61,3 +61,9 @@ DO $$ BEGIN
   ALTER TABLE "ConsentRecord" ADD CONSTRAINT "ConsentRecord_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- Incidentes: contenido del aviso (art. 14 sexies) y razón de no avisar.
+ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "dataCategoriesAffected" TEXT;
+ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "effectsDescription" TEXT;
+ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "preventiveMeasures" TEXT;
+ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "noNotificationReason" TEXT;

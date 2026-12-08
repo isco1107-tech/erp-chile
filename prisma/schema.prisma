@@ -7199,6 +7199,12 @@ model PrivacyIncident {
   containmentActions   String?
   agencyNotifiedAt     DateTime?
   subjectsNotifiedAt   DateTime?
+  /// Contenido del aviso (art. 14 sexies): categorías de datos, efectos probables y medidas para prevenir que se repita.
+  dataCategoriesAffected String?
+  effectsDescription   String?
+  preventiveMeasures   String?
+  /// Si se cierra sin avisar a la Agencia o a los afectados: la razón (no había riesgo, etc.).
+  noNotificationReason String?
   createdById          String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt

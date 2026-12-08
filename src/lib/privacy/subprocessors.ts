@@ -24,7 +24,18 @@ export interface Subprocessor {
   /** `true` si los datos salen de Chile. */
   international: boolean;
   scope: SubprocessorScope;
+  /**
+   * Cómo se cubre la transferencia internacional (arts. 27 a 29, Ley 21.719): país adecuado, cláusulas
+   * contractuales o garantías equivalentes. `TO_CONFIRM` = falta confirmar con el proveedor y con la
+   * asesoría legal; la Agencia aún no publica su lista de países adecuados, así que no se declara nada
+   * que no esté verificado. Nunca se muestra como cumplido si no lo está.
+   */
+  transferSafeguard: TransferSafeguard;
+  /** ¿El proveedor puede usar los datos para entrenar sus modelos? Solo relevante para IA; `TO_CONFIRM` hasta revisar sus condiciones. */
+  usesDataForTraining?: 'NO' | 'TO_CONFIRM';
 }
+
+export type TransferSafeguard = 'NOT_APPLICABLE' | 'ADEQUATE_COUNTRY' | 'CONTRACT_CLAUSES' | 'TO_CONFIRM';
 
 export const SUBPROCESSORS: readonly Subprocessor[] = [
   {
@@ -35,6 +46,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos (AWS us-east-2)',
     international: true,
     scope: 'PLATFORM',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'vercel',
@@ -44,6 +56,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'PLATFORM',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'cloudflare',
@@ -53,6 +66,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Global',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'brevo',
@@ -62,6 +76,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Unión Europea',
     international: true,
     scope: 'COMPANY',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'resend',
@@ -71,6 +86,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'google-gemini',
@@ -80,6 +96,8 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
+    usesDataForTraining: 'TO_CONFIRM',
   },
   {
     id: 'nvidia',
@@ -89,6 +107,8 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
+    usesDataForTraining: 'TO_CONFIRM',
   },
   {
     id: 'khipu',
@@ -98,6 +118,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Chile',
     international: false,
     scope: 'COMPANY',
+    transferSafeguard: 'NOT_APPLICABLE',
   },
   {
     id: 'zapsign',
@@ -107,6 +128,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Brasil',
     international: true,
     scope: 'COMPANY',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'sentry',
@@ -116,6 +138,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Según el proyecto de Sentry configurado',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'google-fonts',
@@ -125,6 +148,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'PLATFORM',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'duckduckgo',
@@ -134,6 +158,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'OPTIONAL',
+    transferSafeguard: 'TO_CONFIRM',
   },
   {
     id: 'supersuite',
@@ -143,6 +168,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
     location: 'Estados Unidos',
     international: true,
     scope: 'PLATFORM',
+    transferSafeguard: 'TO_CONFIRM',
   },
 ];
 
@@ -151,5 +177,8 @@ export const SCOPE_LABELS: Record<SubprocessorScope, string> = {
   COMPANY: 'Cuenta de la empresa',
   OPTIONAL: 'Opcional',
 };
+
+/** Transferencias internacionales cuya garantía aún falta confirmar (para la lista de pendientes del lanzamiento). */
+export const PENDING_TRANSFER_SAFEGUARDS = SUBPROCESSORS.filter((s) => s.international && s.transferSafeguard === 'TO_CONFIRM');
 
 export const INTERNATIONAL_SUBPROCESSORS = SUBPROCESSORS.filter((s) => s.international);

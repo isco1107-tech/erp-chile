@@ -82,11 +82,18 @@ export const privacyIncidentSchema = z.object({
   affectsEconomicData: z.boolean(),
   recordsAffected: z.coerce.number().int().min(0).max(100_000_000).optional(),
   containmentActions: z.string().trim().max(4000, 'Máximo 4000 caracteres').optional(),
+  dataCategoriesAffected: z.string().trim().max(1000, 'Máximo 1000 caracteres').optional(),
+  effectsDescription: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
+  preventiveMeasures: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
 });
 
 export const updatePrivacyIncidentSchema = z.object({
   status: z.enum(['OPEN', 'CONTAINED', 'CLOSED']).optional(),
   containmentActions: z.string().trim().max(4000, 'Máximo 4000 caracteres').optional(),
+  dataCategoriesAffected: z.string().trim().max(1000, 'Máximo 1000 caracteres').optional(),
+  effectsDescription: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
+  preventiveMeasures: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
+  noNotificationReason: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
   agencyNotified: z.boolean().optional(),
   subjectsNotified: z.boolean().optional(),
 });

@@ -12,6 +12,7 @@ import { computeDueDate, deadlineState, extensionProblem, type DeadlineState } f
  * calcula SIEMPRE este servicio (`computeDueDate`), nunca el cliente.
  */
 
+import { closingProblem } from '@/lib/privacy/incidents';
 import { DataProtectionError } from './errors';
 import { startBlock } from './blocks.service';
 
@@ -232,25 +233,65 @@ export async function createPrivacyIncident(
     affectsEconomicData: boolean;
     recordsAffected?: number;
     containmentActions?: string;
+    dataCategoriesAffected?: string;
+    effectsDescription?: string;
+    preventiveMeasures?: string;
   }
 ) {
   return prisma.privacyIncident.create({
-    data: { companyId, createdById: userId, ...input, recordsAffected: input.recordsAffected ?? null, containmentActions: input.containmentActions || null },
+    data: {
+      companyId,
+      createdById: userId,
+      ...input,
+      recordsAffected: input.recordsAffected ?? null,
+      containmentActions: input.containmentActions || null,
+      dataCategoriesAffected: input.dataCategoriesAffected || null,
+      effectsDescription: input.effectsDescription || null,
+      preventiveMeasures: input.preventiveMeasures || null,
+    },
   });
 }
 
 export async function updatePrivacyIncident(
   companyId: string,
   id: string,
-  input: { status?: 'OPEN' | 'CONTAINED' | 'CLOSED'; containmentActions?: string; agencyNotified?: boolean; subjectsNotified?: boolean }
+  input: {
+    status?: 'OPEN' | 'CONTAINED' | 'CLOSED';
+    containmentActions?: string;
+    agencyNotified?: boolean;
+    subjectsNotified?: boolean;
+    dataCategoriesAffected?: string;
+    effectsDescription?: string;
+    preventiveMeasures?: string;
+    noNotificationReason?: string;
+  }
 ) {
   const current = await prisma.privacyIncident.findFirst({ where: { id, companyId } });
   if (!current) throw new DataProtectionError('Incidente no encontrado');
+  if (input.status === 'CLOSED') {
+    // Cerrar con el estado que quedaría tras este cambio: no se cierra en silencio un incidente sin avisos ni explicación.
+    const problem = closingProblem({
+      affectsSensitiveData: current.affectsSensitiveData,
+      affectsMinors: current.affectsMinors,
+      affectsEconomicData: current.affectsEconomicData,
+      agencyNotifiedAt: input.agencyNotified === false ? null : input.agencyNotified === true ? (current.agencyNotifiedAt ?? new Date()) : current.agencyNotifiedAt,
+      subjectsNotifiedAt: input.subjectsNotified === false ? null : input.subjectsNotified === true ? (current.subjectsNotifiedAt ?? new Date()) : current.subjectsNotifiedAt,
+      noNotificationReason: input.noNotificationReason !== undefined ? input.noNotificationReason || null : current.noNotificationReason,
+      dataCategoriesAffected: current.dataCategoriesAffected,
+      effectsDescription: current.effectsDescription,
+      preventiveMeasures: current.preventiveMeasures,
+    });
+    if (problem) throw new DataProtectionError(problem);
+  }
   await prisma.privacyIncident.updateMany({
     where: { id, companyId },
     data: {
       ...(input.status ? { status: input.status } : {}),
       ...(input.containmentActions !== undefined ? { containmentActions: input.containmentActions || null } : {}),
+      ...(input.dataCategoriesAffected !== undefined ? { dataCategoriesAffected: input.dataCategoriesAffected || null } : {}),
+      ...(input.effectsDescription !== undefined ? { effectsDescription: input.effectsDescription || null } : {}),
+      ...(input.preventiveMeasures !== undefined ? { preventiveMeasures: input.preventiveMeasures || null } : {}),
+      ...(input.noNotificationReason !== undefined ? { noNotificationReason: input.noNotificationReason || null } : {}),
       ...(input.agencyNotified === true && !current.agencyNotifiedAt ? { agencyNotifiedAt: new Date() } : {}),
       ...(input.agencyNotified === false ? { agencyNotifiedAt: null } : {}),
       ...(input.subjectsNotified === true && !current.subjectsNotifiedAt ? { subjectsNotifiedAt: new Date() } : {}),

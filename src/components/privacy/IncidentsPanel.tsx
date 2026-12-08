@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { createPrivacyIncidentAction, updatePrivacyIncidentAction } from '@/modules/data-protection/actions/data-protection.actions';
+import { noticeGaps, subjectsMustBeNotified } from '@/lib/privacy/incidents';
 import type { PrivacyIncident } from '@prisma/client';
 
 const STATUS_LABELS = { OPEN: 'Abierto', CONTAINED: 'Contenido', CLOSED: 'Cerrado' } as const;
@@ -29,7 +30,8 @@ export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[]
   const [incidents, setIncidents] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', detectedAt: new Date().toISOString().slice(0, 16), affectsSensitiveData: false, affectsMinors: false, affectsEconomicData: false, recordsAffected: '', containmentActions: '' });
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [form, setForm] = useState({ title: '', description: '', detectedAt: new Date().toISOString().slice(0, 16), affectsSensitiveData: false, affectsMinors: false, affectsEconomicData: false, recordsAffected: '', containmentActions: '', dataCategoriesAffected: '', effectsDescription: '', preventiveMeasures: '' });
 
   async function create() {
     setBusy(true);
@@ -39,6 +41,9 @@ export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[]
         detectedAt: new Date(form.detectedAt).toISOString(),
         recordsAffected: form.recordsAffected.trim() ? Number(form.recordsAffected) : undefined,
         containmentActions: form.containmentActions.trim() || undefined,
+        dataCategoriesAffected: form.dataCategoriesAffected.trim() || undefined,
+        effectsDescription: form.effectsDescription.trim() || undefined,
+        preventiveMeasures: form.preventiveMeasures.trim() || undefined,
       });
       if (!result.success) return void toast.error(result.error);
       setIncidents((current) => [result.data, ...current]);
@@ -82,6 +87,9 @@ export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[]
             <label className="flex items-center gap-2"><input type="checkbox" checked={form.affectsEconomicData} onChange={(e) => setForm({ ...form, affectsEconomicData: e.target.checked })} /> Datos económicos o bancarios</label>
           </div>
           <div className="sm:col-span-2"><Label htmlFor="incActions">Medidas tomadas para contenerlo</Label><Input id="incActions" value={form.containmentActions} onChange={(e) => setForm({ ...form, containmentActions: e.target.value })} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="incCategories">Categorías de datos afectados</Label><Input id="incCategories" value={form.dataCategoriesAffected} onChange={(e) => setForm({ ...form, dataCategoriesAffected: e.target.value })} placeholder="Ej.: nombres, correos, RUT" /></div>
+          <div className="sm:col-span-2"><Label htmlFor="incEffects">Posibles consecuencias para las personas</Label><Input id="incEffects" value={form.effectsDescription} onChange={(e) => setForm({ ...form, effectsDescription: e.target.value })} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="incPrevent">Medidas para que no se repita</Label><Input id="incPrevent" value={form.preventiveMeasures} onChange={(e) => setForm({ ...form, preventiveMeasures: e.target.value })} /></div>
           <div className="sm:col-span-2"><Button type="button" size="sm" disabled={busy || form.title.trim().length < 5 || form.description.trim().length < 20} onClick={create}>Registrar</Button></div>
         </section>
       )}
@@ -99,10 +107,22 @@ export default function IncidentsPanel({ initial }: { initial: PrivacyIncident[]
               <p className="whitespace-pre-wrap text-xs text-muted-foreground">{incident.description}</p>
               <p className="text-xs text-muted-foreground">Detectado {dateTimeLabel(incident.detectedAt)}{incident.recordsAffected !== null && ` · ${incident.recordsAffected} afectados`}</p>
               {incident.status !== 'CLOSED' && <GuidanceBox incident={incident} />}
+              {incident.status !== 'CLOSED' && noticeGaps(incident).length > 0 && (
+                <p className="text-xs text-muted-foreground">Para el aviso a la Agencia aún falta: {noticeGaps(incident).join(', ')}.</p>
+              )}
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={Boolean(incident.agencyNotifiedAt)} onChange={(e) => update(incident, { agencyNotified: e.target.checked })} /> Aviso a la Agencia{incident.agencyNotifiedAt && ` (${dateTimeLabel(incident.agencyNotifiedAt)})`}</label>
                 <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={Boolean(incident.subjectsNotifiedAt)} onChange={(e) => update(incident, { subjectsNotified: e.target.checked })} /> Aviso a los afectados{incident.subjectsNotifiedAt && ` (${dateTimeLabel(incident.subjectsNotifiedAt)})`}</label>
               </div>
+              {incident.status !== 'CLOSED' && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Label htmlFor={`noNotice-${incident.id}`}>{subjectsMustBeNotified(incident) ? 'Si no se avisó a los afectados o a la Agencia, explica por qué' : 'Si no correspondía avisar, explica por qué'}</Label>
+                    <Input id={`noNotice-${incident.id}`} value={reasons[incident.id] ?? incident.noNotificationReason ?? ''} onChange={(e) => setReasons({ ...reasons, [incident.id]: e.target.value })} placeholder="Ej.: los datos estaban cifrados; no hay riesgo para los titulares" />
+                  </div>
+                  <Button type="button" size="sm" variant="outline" disabled={busy || reasons[incident.id] === undefined} onClick={() => update(incident, { noNotificationReason: reasons[incident.id] ?? '' })}>Guardar explicación</Button>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 {incident.status === 'OPEN' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => update(incident, { status: 'CONTAINED' })}>Marcar contenido</Button>}
                 {incident.status !== 'CLOSED' && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => update(incident, { status: 'CLOSED' })}>Cerrar</Button>}
