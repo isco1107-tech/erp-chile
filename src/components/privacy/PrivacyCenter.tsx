@@ -5,7 +5,7 @@ import ActivitiesPanel from './ActivitiesPanel';
 import IncidentsPanel from './IncidentsPanel';
 import PersonSearchPanel from './PersonSearchPanel';
 import RequestsPanel, { type RequestRow, type SearchSeed } from './RequestsPanel';
-import type { PrivacyIncident } from '@prisma/client';
+import type { DataSubjectBlock, PrivacyIncident } from '@prisma/client';
 
 type Tab = 'requests' | 'search' | 'activities' | 'incidents';
 
@@ -20,13 +20,14 @@ interface Props {
   companyName: string;
   contractedModules: string[];
   requests: RequestRow[];
+  blocks: DataSubjectBlock[];
   incidents: PrivacyIncident[];
   portalUrl: string | null;
   openRequests: number;
   overdueRequests: number;
 }
 
-export default function PrivacyCenter({ companyName, contractedModules, requests, incidents, portalUrl, openRequests, overdueRequests }: Props) {
+export default function PrivacyCenter({ companyName, contractedModules, requests, blocks, incidents, portalUrl, openRequests, overdueRequests }: Props) {
   const [tab, setTab] = useState<Tab>('requests');
   const [searchSeed, setSearchSeed] = useState<SearchSeed | null>(null);
 
@@ -56,6 +57,7 @@ export default function PrivacyCenter({ companyName, contractedModules, requests
       {tab === 'requests' && (
         <RequestsPanel
           initialRequests={requests}
+          initialBlocks={blocks}
           initialPortalUrl={portalUrl}
           onSearchPerson={(seed) => {
             setSearchSeed(seed);

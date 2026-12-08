@@ -10,6 +10,7 @@ import {
   listDataSubjectRequests,
   listPrivacyIncidents,
 } from '@/modules/data-protection/services/requests.service';
+import { listBlocks } from '@/modules/data-protection/services/blocks.service';
 
 export const metadata = { title: 'Protección de datos' };
 
@@ -41,6 +42,7 @@ export default async function PrivacyPage() {
         getPrivacyPortalToken(context.companyId),
         getRequestsSummary(context.companyId),
         prisma.company.findUnique({ where: { id: context.companyId }, select: { businessName: true } }),
+        listBlocks(context.companyId, { activeOnly: true }),
       ])
     : null;
 
@@ -65,6 +67,7 @@ export default async function PrivacyPage() {
           companyName={data[4]?.businessName ?? ''}
           contractedModules={contractedModules}
           requests={data[0]}
+          blocks={data[5]}
           incidents={data[1]}
           portalUrl={data[2] ? `${getAppUrl()}/derechos/${data[2]}` : null}
           openRequests={data[3].open}

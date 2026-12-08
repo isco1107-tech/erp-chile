@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email/mailer';
 import { escapeHtml } from '@/lib/email/templates';
 import { isSafeOutboundWebhookUrl, assertResolvesToPublicAddress } from '@/lib/security/outbound-url';
 import { captureException } from '@/lib/observability';
+import { isSubjectBlocked } from '@/modules/data-protection/services/blocks.service';
 import { renderTemplate } from './template';
 import type { WorkflowActionConfig, WorkflowActionResult, WorkflowEventPayload, WorkflowTriggerEvent } from './types';
 
@@ -39,6 +40,17 @@ async function runSendEmail(action: Extract<WorkflowActionConfig, { type: 'SEND_
   const to = renderTemplate(action.to, payload).text.trim();
   if (!EMAIL_REGEX.test(to)) {
     return { type: 'SEND_EMAIL', success: false, detail: `Destinatario inválido tras resolver la plantilla: "${to}"` };
+  }
+
+  // Bloqueo temporal del titular (art. 8 ter, Ley 21.719): no se le envía nada no transaccional. Si no se puede
+  // comprobar, no se envía (es preferible a escribirle a quien pidió que no lo hiciéramos).
+  try {
+    if (await isSubjectBlocked(context.companyId, { email: to })) {
+      return { type: 'SEND_EMAIL', success: false, detail: `No se envió a ${to}: esa persona tiene sus datos bloqueados temporalmente a su pedido.` };
+    }
+  } catch (error) {
+    captureException(error, { module: 'proteccion-datos', companyId: context.companyId });
+    return { type: 'SEND_EMAIL', success: false, detail: `No se envió a ${to}: no se pudo comprobar si la persona pidió el bloqueo de sus datos.` };
   }
 
   const subject = renderTemplate(action.subject, payload).text;

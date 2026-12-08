@@ -12,7 +12,10 @@ import { computeDueDate, deadlineState, extensionProblem, type DeadlineState } f
  * calcula SIEMPRE este servicio (`computeDueDate`), nunca el cliente.
  */
 
-export class DataProtectionError extends Error {}
+import { DataProtectionError } from './errors';
+import { startBlock } from './blocks.service';
+
+export { DataProtectionError };
 
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 
@@ -73,6 +76,9 @@ export interface NewRequestInput {
   requesterRut?: string;
   details?: string;
   receivedAt?: Date;
+  /** Quien pide actúa por el titular. */
+  representativeName?: string;
+  representationBasis?: string;
 }
 
 export async function createDataSubjectRequest(
@@ -83,7 +89,7 @@ export async function createDataSubjectRequest(
   // Una solicitud registrada a mano puede haber llegado antes (por correo): el plazo corre desde ahí, pero no desde el futuro.
   const now = new Date();
   const receivedAt = input.receivedAt && input.receivedAt.getTime() <= now.getTime() ? input.receivedAt : now;
-  return prisma.dataSubjectRequest.create({
+  const request = await prisma.dataSubjectRequest.create({
     data: {
       companyId,
       type: input.type,
@@ -91,11 +97,23 @@ export async function createDataSubjectRequest(
       requesterEmail: input.requesterEmail,
       requesterRutClean: input.requesterRut ?? null,
       details: input.details || null,
+      representativeName: input.representativeName || null,
+      representationBasis: input.representationBasis || null,
       source,
       receivedAt,
-      dueAt: computeDueDate(receivedAt),
+      dueAt: computeDueDate(receivedAt, input.type),
     },
   });
+  // El bloqueo se aplica desde que se pide, no desde que se responde: ese es su sentido (art. 8 ter).
+  if (input.type === 'BLOCKING') {
+    await startBlock(companyId, {
+      email: input.requesterEmail,
+      rutClean: input.requesterRut ?? null,
+      reason: 'Solicitud de bloqueo temporal del titular',
+      requestId: request.id,
+    });
+  }
+  return request;
 }
 
 export interface RequestView extends DataSubjectRequest {
@@ -159,6 +177,7 @@ export async function extendDataSubjectRequest(companyId: string, id: string, in
   const current = await prisma.dataSubjectRequest.findFirst({ where: { id, companyId } });
   if (!current) throw new DataProtectionError('Solicitud no encontrada');
   if (current.status === 'RESOLVED' || current.status === 'REJECTED') throw new DataProtectionError('La solicitud ya está cerrada');
+  if (current.type === 'BLOCKING') throw new DataProtectionError('El bloqueo temporal se responde en 2 días hábiles y no admite prórroga');
   const problem = extensionProblem({ receivedAt: current.receivedAt, dueAt: current.dueAt, requestedUntil: input.extendedUntil, reason: input.reason });
   if (problem) throw new DataProtectionError(problem);
 
@@ -241,4 +260,17 @@ export async function updatePrivacyIncident(
   const updated = await prisma.privacyIncident.findFirst({ where: { id, companyId } });
   if (!updated) throw new DataProtectionError('Incidente no encontrado');
   return updated;
+}
+
+// ---------------------------------------------------------------------------
+// Acceso gratuito (art. 10): una vez por trimestre
+// ---------------------------------------------------------------------------
+
+/** Cuántas solicitudes de acceso resueltas tiene esta persona en los últimos 3 meses (para saber si ya usó su acceso gratuito). */
+export async function countRecentAccessResponses(companyId: string, email: string, now: Date = new Date()): Promise<number> {
+  const since = new Date(now.getTime());
+  since.setUTCMonth(since.getUTCMonth() - 3);
+  return prisma.dataSubjectRequest.count({
+    where: { companyId, type: 'ACCESS', status: 'RESOLVED', requesterEmail: { equals: email.trim(), mode: 'insensitive' }, resolvedAt: { gte: since } },
+  });
 }

@@ -1,4 +1,5 @@
-import type { DataSubjectRequestStatus } from '@prisma/client';
+import type { DataSubjectRequestStatus, DataSubjectRequestType } from '@prisma/client';
+import { addBusinessDays } from '@/lib/chile/business-days';
 import { REQUEST_DUE_SOON_DAYS, REQUEST_EXTENSION_DAYS, REQUEST_RESPONSE_DAYS } from './constants';
 
 /**
@@ -14,8 +15,15 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-/** Fecha límite de respuesta contada desde que la empresa recibió la solicitud. */
-export function computeDueDate(receivedAt: Date): Date {
+/** Plazo de respuesta a un bloqueo temporal (art. 11): 2 días hábiles. */
+export const BLOCKING_RESPONSE_BUSINESS_DAYS = 2;
+
+/**
+ * Fecha límite de respuesta contada desde que la empresa recibió la solicitud:
+ * 30 días corridos, salvo el bloqueo temporal, que se responde en 2 días hábiles.
+ */
+export function computeDueDate(receivedAt: Date, type?: DataSubjectRequestType): Date {
+  if (type === 'BLOCKING') return addBusinessDays(receivedAt, BLOCKING_RESPONSE_BUSINESS_DAYS);
   return addDays(receivedAt, REQUEST_RESPONSE_DAYS);
 }
 

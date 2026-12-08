@@ -10,6 +10,7 @@ import {
   extendDataSubjectRequestSchema,
   manualDataSubjectRequestSchema,
   personQuerySchema,
+  respondDataSubjectRequestSchema,
   privacyIncidentSchema,
   updateDataSubjectRequestSchema,
   updatePrivacyIncidentSchema,
@@ -17,6 +18,8 @@ import {
 import type { SourcePermission } from '@/lib/privacy/data-map';
 import { prisma } from '@/lib/prisma';
 import * as requests from '../services/requests.service';
+import * as blocks from '../services/blocks.service';
+import { respondToDataSubjectRequest } from '../services/response.service';
 import { buildPersonalDataExport, findPersonalData, type PersonalDataResult } from '../services/personal-data.service';
 
 /**
@@ -146,6 +149,54 @@ export async function extendDataSubjectRequestAction(id: string, input: unknown)
     return { success: true as const, data: request, message: 'Plazo prorrogado' };
   } catch (error) {
     return failure(error, 'No se pudo prorrogar el plazo', companyId);
+  }
+}
+
+export async function respondToDataSubjectRequestAction(id: string, input: unknown) {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('settings:company');
+    companyId = session.companyId;
+    const parsed = respondDataSubjectRequestSchema.safeParse(input);
+    if (!parsed.success) return { success: false as const, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const request = await respondToDataSubjectRequest(session.companyId, id, session.id, parsed.data);
+    // Se audita que se respondió y con qué resultado; el texto íntegro queda en la solicitud, no en la bitácora.
+    await createAuditLog({
+      companyId: session.companyId, userId: session.id, userEmail: session.email,
+      action: 'UPDATE', entity: 'DataSubjectRequest', entityId: id, metadata: { change: 'respuesta-enviada', result: parsed.data.kind, cause: parsed.data.cause ?? null },
+    });
+    revalidatePath(PATH);
+    return { success: true as const, data: request, message: 'Respuesta enviada al titular' };
+  } catch (error) {
+    return failure(error, 'No se pudo enviar la respuesta', companyId);
+  }
+}
+
+export async function listDataSubjectBlocksAction() {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('settings:company');
+    companyId = session.companyId;
+    return { success: true as const, data: await blocks.listBlocks(session.companyId, { activeOnly: true }) };
+  } catch (error) {
+    return failure(error, 'No se pudieron cargar los bloqueos', companyId);
+  }
+}
+
+export async function releaseDataSubjectBlockAction(id: string) {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('settings:company');
+    companyId = session.companyId;
+    await blocks.releaseBlock(session.companyId, id, session.id);
+    await createAuditLog({
+      companyId: session.companyId, userId: session.id, userEmail: session.email,
+      action: 'UPDATE', entity: 'DataSubjectBlock', entityId: id, metadata: { change: 'bloqueo-levantado' },
+    });
+    revalidatePath(PATH);
+    return { success: true as const, data: null, message: 'Bloqueo levantado' };
+  } catch (error) {
+    return failure(error, 'No se pudo levantar el bloqueo', companyId);
   }
 }
 

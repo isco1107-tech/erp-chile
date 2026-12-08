@@ -66,6 +66,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     requesterRut: typeof body.requesterRut === 'string' && body.requesterRut.trim() !== '' ? body.requesterRut : undefined,
     details: typeof body.details === 'string' && body.details.trim() !== '' ? body.details : undefined,
     acceptsIdentityCheck: body.acceptsIdentityCheck,
+    representativeName: typeof body.representativeName === 'string' && body.representativeName.trim() !== '' ? body.representativeName : undefined,
+    representationBasis: typeof body.representationBasis === 'string' && body.representationBasis.trim() !== '' ? body.representationBasis : undefined,
   });
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'Datos inválidos', 400);
 
@@ -83,8 +85,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   }
 
   try {
-    const { type, requesterName, requesterEmail, requesterRut, details } = parsed.data;
-    const request = await createDataSubjectRequest(portal.companyId, { type, requesterName, requesterEmail, requesterRut, details }, 'PUBLIC_FORM');
+    const { type, requesterName, requesterEmail, requesterRut, details, representativeName, representationBasis } = parsed.data;
+    const request = await createDataSubjectRequest(portal.companyId, { type, requesterName, requesterEmail, requesterRut, details, representativeName, representationBasis }, 'PUBLIC_FORM');
     const typeLabel = REQUEST_TYPE_LABELS[request.type];
 
     // Fuera de la respuesta: un fallo de correo o de aviso nunca deshace la solicitud ya guardada.

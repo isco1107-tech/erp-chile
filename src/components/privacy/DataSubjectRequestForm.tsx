@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import TurnstileWidget, { isTurnstileConfigured } from '@/components/security/TurnstileWidget';
+import { REPRESENTATION_BASES, REPRESENTATION_BASIS_KEYS } from '@/lib/privacy/response';
 import { REQUEST_TYPES, REQUEST_TYPE_DESCRIPTIONS, REQUEST_TYPE_LABELS } from '@/lib/privacy/constants';
 
 /**
@@ -14,7 +15,7 @@ export default function DataSubjectRequestForm({ token, companyName }: { token: 
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileKey, setTurnstileKey] = useState(0);
-  const [form, setForm] = useState({ type: 'ACCESS', requesterName: '', requesterEmail: '', requesterRut: '', details: '', acceptsIdentityCheck: false, website: '' });
+  const [form, setForm] = useState({ type: 'ACCESS', requesterName: '', requesterEmail: '', requesterRut: '', details: '', acceptsIdentityCheck: false, website: '', onBehalf: false, representativeName: '', representationBasis: '' });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -24,7 +25,7 @@ export default function DataSubjectRequestForm({ token, companyName }: { token: 
       const response = await fetch(`/api/public/privacy/${token}/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}) }),
+        body: JSON.stringify({ ...form, representativeName: form.onBehalf ? form.representativeName : '', representationBasis: form.onBehalf ? form.representationBasis : '', ...(turnstileToken ? { 'cf-turnstile-response': turnstileToken } : {}) }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.success) {
@@ -83,6 +84,28 @@ export default function DataSubjectRequestForm({ token, companyName }: { token: 
       <div>
         <label htmlFor="dsrRut" className="text-sm font-medium">Tu RUT <span className="font-normal text-muted-foreground">(opcional; nos ayuda a ubicar tus datos)</span></label>
         <input id="dsrRut" className={field} maxLength={12} value={form.requesterRut} onChange={(e) => setForm({ ...form, requesterRut: e.target.value })} placeholder="12.345.678-5" />
+      </div>
+      <div className="space-y-2">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={form.onBehalf} onChange={(e) => setForm({ ...form, onBehalf: e.target.checked })} />
+          <span>Hago esta solicitud en nombre de otra persona (soy su representante, mandatario, heredero, o su padre, madre o tutor).</span>
+        </label>
+        {form.onBehalf && (
+          <div className="space-y-2 rounded-lg border border-border p-3">
+            <p className="text-xs text-muted-foreground">Arriba escribe el nombre, correo y RUT <strong>del titular</strong> de los datos. Aquí, los tuyos y en qué calidad actúas; te pediremos un documento que lo acredite.</p>
+            <div>
+              <label htmlFor="dsrRepName" className="text-sm font-medium">Tu nombre completo</label>
+              <input id="dsrRepName" className={field} maxLength={150} value={form.representativeName} onChange={(e) => setForm({ ...form, representativeName: e.target.value })} />
+            </div>
+            <div>
+              <label htmlFor="dsrRepBasis" className="text-sm font-medium">En qué calidad actúas</label>
+              <select id="dsrRepBasis" className={field} value={form.representationBasis} onChange={(e) => setForm({ ...form, representationBasis: e.target.value })}>
+                <option value="">Elige una opción…</option>
+                {REPRESENTATION_BASIS_KEYS.map((key) => <option key={key} value={key}>{REPRESENTATION_BASES[key]}</option>)}
+              </select>
+            </div>
+          </div>
+        )}
       </div>
       <div>
         <label htmlFor="dsrDetails" className="text-sm font-medium">Cuéntanos más <span className="font-normal text-muted-foreground">(opcional)</span></label>

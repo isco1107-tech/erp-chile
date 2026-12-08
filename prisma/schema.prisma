@@ -298,6 +298,7 @@ model Company {
   workflowExecutions        WorkflowExecution[]
   workflowNotifications     WorkflowNotification[]
   dataSubjectRequests       DataSubjectRequest[]
+  dataSubjectBlocks         DataSubjectBlock[]
   privacyIncidents          PrivacyIncident[]
   pushSubscriptions         PushSubscription[]
   opportunities             Opportunity[]
@@ -7104,11 +7105,46 @@ model DataSubjectRequest {
   resolvedAt         DateTime?
   resolutionNote     String?
   handledById        String?
+  /// Quien pide actúa por el titular (representante, mandatario, heredero, padre/madre): nombre y vínculo.
+  representativeName String?
+  representationBasis String?
+  /// Causal de la denegación fundada (lista cerrada en `src/lib/privacy/response.ts`).
+  denialCause        String?
+  /// Constancia de la respuesta al titular (art. 11): cuándo, a qué correo y el texto íntegro enviado.
+  responseSentAt     DateTime?
+  responseTo         String?
+  responseSubject    String?
+  responseBody       String?
+  /// `sent` (entregado al proveedor), `logged` (sin proveedor configurado) o `failed`.
+  responseDelivery   String?
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
   @@index([companyId, status, dueAt])
   @@index([companyId, requesterEmail])
+}
+
+/// Bloqueo temporal de los datos de una persona (art. 8 ter, Ley 21.719): mientras
+/// esté vigente (`releasedAt` nulo) no se le envían correos no transaccionales ni se
+/// usan sus datos en IA, exportaciones masivas o webhooks. Se identifica por correo
+/// (siempre en minúsculas) y, si se conoce, por RUT sin formato.
+model DataSubjectBlock {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requestId    String?
+  email        String
+  rutClean     String?
+  reason       String
+  startedAt    DateTime  @default(now())
+  releasedAt   DateTime?
+  releasedById String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([companyId, email, releasedAt])
+  @@index([companyId, rutClean, releasedAt])
 }
 
 enum PrivacyIncidentStatus {

@@ -10,21 +10,44 @@ import { prisma } from '@/lib/prisma';
 
 jest.mock('@/lib/email/mailer', () => ({ sendEmail: jest.fn() }));
 jest.mock('@/lib/observability', () => ({ captureException: jest.fn() }));
+jest.mock('@/modules/data-protection/services/blocks.service', () => ({ isSubjectBlocked: jest.fn().mockResolvedValue(false) }));
 jest.mock('@/lib/security/outbound-url', () => ({
   isSafeOutboundWebhookUrl: jest.fn(),
   assertResolvesToPublicAddress: jest.fn(),
 }));
 
 import { sendEmail } from '@/lib/email/mailer';
+import { isSubjectBlocked } from '@/modules/data-protection/services/blocks.service';
 import { isSafeOutboundWebhookUrl, assertResolvesToPublicAddress } from '@/lib/security/outbound-url';
 import { runWorkflowAction, type WorkflowActionRunContext } from '@/lib/workflows/action-runner';
 
 const CONTEXT: WorkflowActionRunContext = { companyId: 'cmp_1', ruleId: 'rule_1', ruleName: 'Regla', trigger: 'SALE_ISSUED', signingSecret: 'secreto-de-prueba' };
 
+describe('Acción: enviar correo a una persona con bloqueo temporal', () => {
+  const action = { type: 'SEND_EMAIL' as const, to: 'ana@test.cl', subject: 'Hola', body: 'Texto' };
+  beforeEach(() => jest.clearAllMocks());
+
+  it('no envía si el titular pidió el bloqueo de sus datos', async () => {
+    (isSubjectBlocked as jest.Mock).mockResolvedValue(true);
+    const result = await runWorkflowAction(action, {}, CONTEXT);
+    expect(result.success).toBe(false);
+    expect(result.detail).toMatch(/bloqueados/);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('si no puede comprobar el bloqueo, tampoco envía', async () => {
+    (isSubjectBlocked as jest.Mock).mockRejectedValue(new Error('base caída'));
+    const result = await runWorkflowAction(action, {}, CONTEXT);
+    expect(result.success).toBe(false);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe('Acción: enviar correo', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
+    (isSubjectBlocked as jest.Mock).mockResolvedValue(false);
   });
 
   it('resuelve la plantilla del destinatario, asunto y cuerpo contra el payload', async () => {

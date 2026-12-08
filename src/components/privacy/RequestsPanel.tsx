@@ -14,10 +14,13 @@ import {
   createManualRequestAction,
   extendDataSubjectRequestAction,
   regeneratePrivacyPortalAction,
+  releaseDataSubjectBlockAction,
+  respondToDataSubjectRequestAction,
   sharePrivacyPortalAction,
   updateDataSubjectRequestAction,
 } from '@/modules/data-protection/actions/data-protection.actions';
-import type { DataSubjectRequest, DataSubjectRequestType } from '@prisma/client';
+import { AGENCY_COMPLAINT_BUSINESS_DAYS, DENIAL_CAUSES, DENIAL_CAUSE_KEYS, REPRESENTATION_BASES, type DenialCause, type RepresentationBasis, type ResponseKind } from '@/lib/privacy/response';
+import type { DataSubjectBlock, DataSubjectRequest, DataSubjectRequestType } from '@prisma/client';
 
 export type RequestRow = DataSubjectRequest & { deadline: DeadlineState };
 
@@ -32,12 +35,22 @@ export interface SearchSeed {
 
 interface Props {
   initialRequests: RequestRow[];
+  initialBlocks: DataSubjectBlock[];
   initialPortalUrl: string | null;
   onSearchPerson: (seed: SearchSeed) => void;
 }
 
 const dateLabel = (date: Date | string) => new Date(date).toLocaleDateString('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'short', year: 'numeric' });
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+/** ¿Esta persona ya tuvo una respuesta de acceso en los últimos 3 meses (distinta de esta solicitud)? */
+function usedFreeAccess(all: RequestRow[], current: RequestRow): boolean {
+  const since = new Date();
+  since.setUTCMonth(since.getUTCMonth() - 3);
+  return all.some(
+    (other) => other.id !== current.id && other.type === 'ACCESS' && other.status === 'RESOLVED' && other.requesterEmail.toLowerCase() === current.requesterEmail.toLowerCase() && other.resolvedAt && new Date(other.resolvedAt) >= since
+  );
+}
 
 function DeadlineBadge({ deadline }: { deadline: DeadlineState }) {
   switch (deadline.kind) {
@@ -52,10 +65,11 @@ function DeadlineBadge({ deadline }: { deadline: DeadlineState }) {
   }
 }
 
-export default function RequestsPanel({ initialRequests, initialPortalUrl, onSearchPerson }: Props) {
+export default function RequestsPanel({ initialRequests, initialBlocks, initialPortalUrl, onSearchPerson }: Props) {
   const confirm = useConfirm();
   const [requests, setRequests] = useState(initialRequests);
   const [portalUrl, setPortalUrl] = useState(initialPortalUrl);
+  const [blocks, setBlocks] = useState(initialBlocks);
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(false);
@@ -63,6 +77,7 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
   const [manual, setManual] = useState({ type: 'ACCESS' as DataSubjectRequestType, requesterName: '', requesterEmail: '', requesterRut: '', details: '', receivedAt: '' });
   const [note, setNote] = useState<Record<string, string>>({});
   const [extension, setExtension] = useState<Record<string, { until: string; reason: string }>>({});
+  const [response, setResponse] = useState<Record<string, { kind: ResponseKind; message: string; cause: DenialCause | '' }>>({});
 
   const replace = (updated: RequestRow) => setRequests((current) => current.map((r) => (r.id === updated.id ? updated : r)));
 
@@ -89,6 +104,31 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
       if (!result.success) return void toast.error(result.error);
       setPortalUrl(result.data);
       toast.success(result.message ?? 'Enlace regenerado');
+    });
+  };
+
+  const release = async (block: DataSubjectBlock) => {
+    if (!(await confirm(`Se volverá a poder usar los datos de ${block.email}: correos, automatizaciones y asistente. ¿Levantar el bloqueo?`))) return;
+    await run(async () => {
+      const result = await releaseDataSubjectBlockAction(block.id);
+      if (!result.success) return void toast.error(result.error);
+      setBlocks((current) => current.filter((b) => b.id !== block.id));
+      toast.success(result.message ?? 'Bloqueo levantado');
+    });
+  };
+
+  const respond = async (r: RequestRow) => {
+    const draft = response[r.id] ?? { kind: 'FULFILLED' as ResponseKind, message: '', cause: '' as const };
+    const warning =
+      draft.kind === 'DENIED'
+        ? `Se enviará la denegación a ${r.requesterEmail}, con la causal y el aviso de reclamo ante la Agencia, y la solicitud quedará rechazada. ¿Enviar?`
+        : `Se enviará la respuesta a ${r.requesterEmail} y la solicitud quedará resuelta. ¿Enviar?`;
+    if (!(await confirm(warning))) return;
+    await run(async () => {
+      const result = await respondToDataSubjectRequestAction(r.id, { kind: draft.kind, message: draft.message, cause: draft.kind === 'DENIED' && draft.cause ? draft.cause : undefined });
+      if (!result.success) return void toast.error(result.error);
+      replace(result.data as RequestRow);
+      toast.success(result.message ?? 'Respuesta enviada');
     });
   };
 
@@ -189,6 +229,21 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
         </section>
       )}
 
+      {blocks.length > 0 && (
+        <div className="rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm">
+          <p className="font-medium">Datos bloqueados temporalmente ({blocks.length})</p>
+          <p className="mt-1 text-xs text-muted-foreground">Mientras dure el bloqueo no se envían correos no transaccionales a estas personas desde las automatizaciones. Levántalo cuando termine el reclamo o la persona lo pida.</p>
+          <ul className="mt-2 space-y-1">
+            {blocks.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>{b.email} · desde {dateLabel(b.startedAt)}</span>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => release(b)}>Levantar bloqueo</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {requests.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Aún no hay solicitudes. Cuando una persona use el formulario, aparecerá aquí con su plazo.</p>
       ) : (
@@ -217,6 +272,17 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
                       {r.requesterRutClean && <span>· RUT informado: {r.requesterRutClean}</span>}
                       {r.extendedUntil && <span>· prorrogada hasta {dateLabel(r.extendedUntil)}</span>}
                     </div>
+                    {r.representativeName && (
+                      <p className="rounded-lg bg-muted/40 p-2 text-xs">
+                        Pide en nombre del titular: <strong>{r.representativeName}</strong>
+                        {r.representationBasis && r.representationBasis in REPRESENTATION_BASES ? ` (${REPRESENTATION_BASES[r.representationBasis as RepresentationBasis]})` : ''}. Pide el poder, el certificado o el documento que lo acredite antes de verificar la identidad.
+                      </p>
+                    )}
+                    {r.type === 'ACCESS' && !closed && usedFreeAccess(requests, r) && (
+                      <p className="rounded-lg border border-warning/40 bg-warning-soft p-2 text-xs">
+                        Esta persona ya recibió una respuesta de acceso en los últimos 3 meses. El acceso es gratuito una vez por trimestre: una nueva copia puede cobrarse solo por el costo directo de reproducirla (art. 10).
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => onSearchPerson({ email: r.requesterEmail, rut: r.requesterRutClean ?? '', requestId: r.id, identityVerified: Boolean(r.identityVerifiedAt), canExport: r.type === 'ACCESS' || r.type === 'PORTABILITY' })}>Buscar sus datos</Button>
@@ -239,6 +305,29 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
                           <Button type="button" size="sm" disabled={busy} onClick={() => update(r, { status: 'RESOLVED' })}>Resolver</Button>
                           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => update(r, { status: 'REJECTED' })} className="text-destructive hover:text-destructive">Rechazar</Button>
                         </div>
+                        <div className="space-y-2 rounded-lg border border-border p-2">
+                          <p className="text-xs font-medium">Responder al titular por correo (queda la prueba de lo enviado)</p>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <label className="flex items-center gap-1"><input type="radio" name={`kind-${r.id}`} checked={(response[r.id]?.kind ?? 'FULFILLED') === 'FULFILLED'} onChange={() => setResponse({ ...response, [r.id]: { kind: 'FULFILLED', message: response[r.id]?.message ?? '', cause: '' } })} /> Acoger / informar lo realizado</label>
+                            <label className="flex items-center gap-1"><input type="radio" name={`kind-${r.id}`} checked={response[r.id]?.kind === 'DENIED'} onChange={() => setResponse({ ...response, [r.id]: { kind: 'DENIED', message: response[r.id]?.message ?? '', cause: response[r.id]?.cause ?? '' } })} /> Denegar (total o parcialmente)</label>
+                          </div>
+                          {response[r.id]?.kind === 'DENIED' && (
+                            <div>
+                              <Label htmlFor={`cause-${r.id}`}>Causal de la denegación</Label>
+                              <select id={`cause-${r.id}`} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={response[r.id]?.cause ?? ''} onChange={(e) => setResponse({ ...response, [r.id]: { kind: 'DENIED', message: response[r.id]?.message ?? '', cause: e.target.value as DenialCause | '' } })}>
+                                <option value="">Elige la causal…</option>
+                                {DENIAL_CAUSE_KEYS.map((key) => <option key={key} value={key}>{DENIAL_CAUSES[key]}</option>)}
+                              </select>
+                              <p className="mt-1 text-xs text-muted-foreground">El correo incluirá la causal y avisará que puede reclamar ante la Agencia dentro de {AGENCY_COMPLAINT_BUSINESS_DAYS} días hábiles.</p>
+                            </div>
+                          )}
+                          <div>
+                            <Label htmlFor={`resp-${r.id}`}>Mensaje para el titular</Label>
+                            <textarea id={`resp-${r.id}`} rows={4} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={response[r.id]?.message ?? ''} onChange={(e) => setResponse({ ...response, [r.id]: { kind: response[r.id]?.kind ?? 'FULFILLED', message: e.target.value, cause: response[r.id]?.cause ?? '' } })} placeholder="Qué se hizo, o por qué no se puede acoger. Sin datos de terceros." />
+                          </div>
+                          <Button type="button" size="sm" disabled={busy || (response[r.id]?.message ?? '').trim().length < 20 || (response[r.id]?.kind === 'DENIED' && !response[r.id]?.cause)} onClick={() => respond(r)}>Enviar respuesta</Button>
+                        </div>
+                        {r.type !== 'BLOCKING' && (
                         <div className="grid gap-2 rounded-lg border border-border p-2 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
                           <div>
                             <Label htmlFor={`ext-until-${r.id}`}>Prorrogar hasta</Label>
@@ -250,9 +339,20 @@ export default function RequestsPanel({ initialRequests, initialPortalUrl, onSea
                           </div>
                           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => extend(r)}>Prorrogar</Button>
                         </div>
+                        )}
                       </>
                     ) : (
-                      r.resolutionNote && <p className="rounded-lg bg-muted/40 p-2 text-xs"><strong>Constancia:</strong> {r.resolutionNote}</p>
+                      <>
+                        {r.resolutionNote && <p className="rounded-lg bg-muted/40 p-2 text-xs"><strong>Constancia:</strong> {r.resolutionNote}</p>}
+                        {r.responseSentAt && (
+                          <details className="rounded-lg border border-border p-2 text-xs">
+                            <summary className="cursor-pointer font-medium">Respuesta enviada el {dateLabel(r.responseSentAt)} a {r.responseTo}</summary>
+                            <p className="mt-2 font-medium">{r.responseSubject}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{r.responseBody}</p>
+                            {r.denialCause && r.denialCause in DENIAL_CAUSES && <p className="mt-2">Causal: {DENIAL_CAUSES[r.denialCause as DenialCause]}</p>}
+                          </details>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

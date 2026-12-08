@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { DataSubjectRequestType } from '@prisma/client';
 import { cleanRut, validateRut } from '@/lib/chile/rut';
 import { REQUEST_TYPES } from './constants';
+import { DENIAL_CAUSE_KEYS, REPRESENTATION_BASIS_KEYS, type DenialCause, type RepresentationBasis } from './response';
 
 const requestTypeSchema = z.enum(REQUEST_TYPES as [DataSubjectRequestType, ...DataSubjectRequestType[]], { error: 'Elige qué derecho quieres ejercer' });
 
@@ -25,13 +26,19 @@ const requesterFields = {
       return clean;
     }),
   details: z.string().trim().max(2000, 'Máximo 2000 caracteres').optional(),
+  // Quien pide por otra persona (representante, mandatario, heredero, padre/madre): ambos campos o ninguno.
+  representativeName: z.string().trim().max(150, 'Nombre demasiado largo').optional(),
+  representationBasis: z.enum(REPRESENTATION_BASIS_KEYS as [RepresentationBasis, ...RepresentationBasis[]]).optional(),
 };
+
+const representationRefine = (value: { representativeName?: string; representationBasis?: string }) => !value.representativeName === !value.representationBasis;
+const representationMessage = { message: 'Indica el nombre de quien representa al titular y en qué calidad lo hace' };
 
 /** Formulario público (`/derechos/[token]`). La empresa sale del token, nunca del cuerpo. */
 export const publicDataSubjectRequestSchema = z.object({
   ...requesterFields,
   acceptsIdentityCheck: z.literal(true, { error: 'Debes aceptar que verifiquemos tu identidad antes de responder' }),
-});
+}).refine(representationRefine, representationMessage);
 
 /** Solicitud registrada a mano por el equipo (llegó por correo, en persona, etc.). */
 /** Búsqueda de una persona por correo y/o RUT (al menos uno). */
@@ -42,9 +49,17 @@ export const personQuerySchema = z
   })
   .refine((value) => Boolean(value.email || value.rut), { message: 'Escribe el correo o el RUT de la persona' });
 
-export const manualDataSubjectRequestSchema = z.object({
-  ...requesterFields,
-  receivedAt: z.coerce.date().optional(),
+export const manualDataSubjectRequestSchema = z
+  .object({
+    ...requesterFields,
+    receivedAt: z.coerce.date().optional(),
+  })
+  .refine(representationRefine, representationMessage);
+
+export const respondDataSubjectRequestSchema = z.object({
+  kind: z.enum(['FULFILLED', 'DENIED']),
+  message: z.string().trim().min(1, 'Escribe la respuesta para el titular').max(4000, 'Máximo 4000 caracteres'),
+  cause: z.enum(DENIAL_CAUSE_KEYS as [DenialCause, ...DenialCause[]]).optional(),
 });
 
 export const updateDataSubjectRequestSchema = z.object({
@@ -76,4 +91,5 @@ export const updatePrivacyIncidentSchema = z.object({
   subjectsNotified: z.boolean().optional(),
 });
 
+export type RespondDataSubjectRequestInput = z.infer<typeof respondDataSubjectRequestSchema>;
 export type PublicDataSubjectRequestInput = z.infer<typeof publicDataSubjectRequestSchema>;
