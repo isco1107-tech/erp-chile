@@ -461,6 +461,19 @@ export const PERSONAL_DATA_SOURCES: readonly PersonalDataSource[] = [
     retentionReason: 'La empresa debe poder acreditar que obtuvo el consentimiento (art. 12): se conserva la constancia aunque se retire.',
   },
   {
+    key: 'processingAgreements',
+    model: 'CompanyProcessingAgreement',
+    label: 'Aceptaciones del contrato de encargo (correo de quien aceptó)',
+    activityId: 'security',
+    categories: ['COMMON'],
+    emailFields: ['acceptedByEmail'],
+    rutFields: [],
+    select: ['id', 'acceptedByEmail', 'version', 'acceptedAt'],
+    hrefTemplate: '/dashboard/settings/privacy',
+    treatment: 'LEGAL_RETENTION',
+    retentionReason: 'Es la prueba de que la empresa aceptó el contrato de encargo (art. 15 bis).',
+  },
+  {
     key: 'auditTrail',
     model: 'AuditLog',
     label: 'Bitácora de acciones (correo e IP del usuario)',
@@ -496,6 +509,7 @@ export const NOT_PERSONAL_DATA: Readonly<Record<string, string>> = {
   Project: 'Dirección del recinto y correo de contacto público del certamen, definidos por la organización.',
   WebSiteStore: 'Contacto de la tienda de la empresa (correo de avisos, teléfono de soporte, retiro).',
   AcademySite: 'Contacto público de la academia, definido por la organización.',
+  CompanyPrivacyProfile: 'Datos de contacto de la empresa y de su delegado de protección de datos para su política pública; los define la propia empresa.',
   DteCertificate: 'Certificado digital de la empresa para firmar documentos tributarios; no es un dato de clientes.',
 };
 

@@ -10,6 +10,7 @@ import {
   extendDataSubjectRequestSchema,
   manualDataSubjectRequestSchema,
   personQuerySchema,
+  privacyProfileSchema,
   respondDataSubjectRequestSchema,
   privacyIncidentSchema,
   updateDataSubjectRequestSchema,
@@ -20,6 +21,7 @@ import { prisma } from '@/lib/prisma';
 import * as requests from '../services/requests.service';
 import * as blocks from '../services/blocks.service';
 import { respondToDataSubjectRequest } from '../services/response.service';
+import * as profile from '../services/profile.service';
 import { buildPersonalDataExport, findPersonalData, type PersonalDataResult } from '../services/personal-data.service';
 
 /**
@@ -197,6 +199,42 @@ export async function releaseDataSubjectBlockAction(id: string) {
     return { success: true as const, data: null, message: 'Bloqueo levantado' };
   } catch (error) {
     return failure(error, 'No se pudo levantar el bloqueo', companyId);
+  }
+}
+
+export async function savePrivacyProfileAction(input: unknown) {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('settings:company');
+    companyId = session.companyId;
+    const parsed = privacyProfileSchema.safeParse(input);
+    if (!parsed.success) return { success: false as const, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const saved = await profile.savePrivacyProfile(session.companyId, session.id, parsed.data);
+    await createAuditLog({
+      companyId: session.companyId, userId: session.id, userEmail: session.email,
+      action: 'UPDATE', entity: 'CompanyPrivacyProfile', entityId: saved.id, metadata: { version: saved.version },
+    });
+    revalidatePath(PATH);
+    return { success: true as const, data: { version: saved.version }, message: 'Política de privacidad actualizada' };
+  } catch (error) {
+    return failure(error, 'No se pudo guardar la política de privacidad', companyId);
+  }
+}
+
+export async function acceptProcessingAgreementAction() {
+  let companyId: string | undefined;
+  try {
+    const session = await requireAuthWithPermission('settings:company');
+    companyId = session.companyId;
+    const accepted = await profile.acceptProcessingAgreement(session.companyId, { id: session.id, email: session.email });
+    await createAuditLog({
+      companyId: session.companyId, userId: session.id, userEmail: session.email,
+      action: 'CREATE', entity: 'CompanyProcessingAgreement', entityId: accepted.id, metadata: { version: accepted.version },
+    });
+    revalidatePath(PATH);
+    return { success: true as const, data: { acceptedAt: accepted.acceptedAt, version: accepted.version }, message: 'Contrato de encargo aceptado' };
+  } catch (error) {
+    return failure(error, 'No se pudo registrar la aceptación', companyId);
   }
 }
 

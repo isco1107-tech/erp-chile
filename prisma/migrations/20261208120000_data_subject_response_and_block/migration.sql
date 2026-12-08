@@ -67,3 +67,50 @@ ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "dataCategoriesAffected" 
 ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "effectsDescription" TEXT;
 ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "preventiveMeasures" TEXT;
 ALTER TABLE "PrivacyIncident" ADD COLUMN IF NOT EXISTS "noNotificationReason" TEXT;
+
+-- Política de privacidad por empresa (art. 14 ter) y aceptación del contrato de encargo (art. 15 bis).
+CREATE TABLE IF NOT EXISTS "CompanyPrivacyProfile" (
+    "id" TEXT NOT NULL,
+    "companyId" TEXT NOT NULL,
+    "rightsEmail" TEXT,
+    "rightsAddress" TEXT,
+    "representativeName" TEXT,
+    "dpoName" TEXT,
+    "dpoEmail" TEXT,
+    "usesAi" BOOLEAN NOT NULL DEFAULT false,
+    "aiProviders" TEXT,
+    "usesProfiling" BOOLEAN NOT NULL DEFAULT false,
+    "profilingLogic" TEXT,
+    "retentionNotes" TEXT,
+    "version" INTEGER NOT NULL DEFAULT 1,
+    "updatedById" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "CompanyPrivacyProfile_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "CompanyPrivacyProfile_companyId_key" ON "CompanyPrivacyProfile"("companyId");
+
+DO $$ BEGIN
+  ALTER TABLE "CompanyPrivacyProfile" ADD CONSTRAINT "CompanyPrivacyProfile_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS "CompanyProcessingAgreement" (
+    "id" TEXT NOT NULL,
+    "companyId" TEXT NOT NULL,
+    "version" TEXT NOT NULL,
+    "acceptedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "acceptedById" TEXT,
+    "acceptedByEmail" TEXT,
+
+    CONSTRAINT "CompanyProcessingAgreement_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "CompanyProcessingAgreement_companyId_version_idx" ON "CompanyProcessingAgreement"("companyId", "version");
+
+DO $$ BEGIN
+  ALTER TABLE "CompanyProcessingAgreement" ADD CONSTRAINT "CompanyProcessingAgreement_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

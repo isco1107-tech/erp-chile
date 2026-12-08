@@ -300,6 +300,8 @@ model Company {
   dataSubjectRequests       DataSubjectRequest[]
   dataSubjectBlocks         DataSubjectBlock[]
   consentRecords            ConsentRecord[]
+  privacyProfile            CompanyPrivacyProfile?
+  processingAgreements      CompanyProcessingAgreement[]
   privacyIncidents          PrivacyIncident[]
   pushSubscriptions         PushSubscription[]
   opportunities             Opportunity[]
@@ -7174,6 +7176,43 @@ model ConsentRecord {
 
   @@index([companyId, subjectEmail, purpose])
   @@index([companyId, subjectRutClean])
+}
+
+/// Datos que cada empresa define para su política de privacidad pública (art. 14 ter, Ley 21.719):
+/// contacto para derechos, delegado, uso de IA y perfilamiento. Lo que no se define aparece como
+/// «no definido» en la política y como alerta en el Centro de privacidad: nunca se inventa.
+model CompanyPrivacyProfile {
+  id               String   @id @default(cuid())
+  companyId        String   @unique
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  rightsEmail      String?
+  rightsAddress    String?
+  representativeName String?
+  dpoName          String?
+  dpoEmail         String?
+  usesAi           Boolean  @default(false)
+  aiProviders      String?
+  usesProfiling    Boolean  @default(false)
+  profilingLogic   String?
+  retentionNotes   String?
+  /// Sube cada vez que la empresa guarda cambios: sirve para saber qué texto vio cada persona.
+  version          Int      @default(1)
+  updatedById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// Aceptación del contrato de encargo de tratamiento (art. 15 bis) por una empresa: versión, quién y cuándo.
+model CompanyProcessingAgreement {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  version          String
+  acceptedAt       DateTime @default(now())
+  acceptedById     String?
+  acceptedByEmail  String?
+
+  @@index([companyId, version])
 }
 
 enum PrivacyIncidentStatus {

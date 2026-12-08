@@ -8,6 +8,9 @@ import type { DataSubjectRequestStatus, DataSubjectRequestType } from '@prisma/c
  */
 export const PRIVACY_POLICY_VERSION = '2026-12-08';
 
+/** Versión del contrato de encargo (`/aether/encargado`). Súbela cada vez que cambie su texto: las empresas deben aceptar la nueva. */
+export const PROCESSING_AGREEMENT_VERSION = '2026-12-08';
+
 /**
  * Plazo de respuesta a una solicitud de derechos, en días corridos, y prórroga
  * máxima. Valores de la Ley 21.719 según las guías consultadas; confirmar con

@@ -10,26 +10,12 @@ import {
   listDataSubjectRequests,
   listPrivacyIncidents,
 } from '@/modules/data-protection/services/requests.service';
+import { MODULE_BY_FLAG } from '@/lib/privacy/module-flags';
+import { getAgreementStatus, getPrivacyProfile, loadCompanyPolicyByCompany } from '@/modules/data-protection/services/profile.service';
 import { listBlocks } from '@/modules/data-protection/services/blocks.service';
 
 export const metadata = { title: 'Protección de datos' };
 
-/** Módulos contratados que generan actividades de tratamiento propias (ver `processing-activities.ts`). */
-const MODULE_BY_FLAG = {
-  hasCandidates: 'candidates',
-  hasPayroll: 'hr',
-  hasTicketing: 'ticketing',
-  hasPublicVoting: 'public-voting',
-  hasInstallmentPlans: 'payment-plans',
-  hasSponsorships: 'sponsorships',
-  hasCustomerCare: 'customer-care',
-  hasWebSites: 'web-sites',
-  hasAcademy: 'academy',
-  hasSalesPipeline: 'crm',
-  hasMemberBilling: 'member-billing',
-  hasEcommerce: 'ecommerce',
-  hasProduction: 'production',
-} as const;
 
 export default async function PrivacyPage() {
   const context = await getAuthContext();
@@ -43,9 +29,12 @@ export default async function PrivacyPage() {
         getRequestsSummary(context.companyId),
         prisma.company.findUnique({ where: { id: context.companyId }, select: { businessName: true } }),
         listBlocks(context.companyId, { activeOnly: true }),
+        getPrivacyProfile(context.companyId),
+        getAgreementStatus(context.companyId),
       ])
     : null;
 
+  const policyGaps = allowed ? ((await loadCompanyPolicyByCompany(context.companyId, 'enlace pendiente'))?.gaps ?? []) : [];
   const contractedModules = Object.entries(MODULE_BY_FLAG).filter(([flag]) => context.features[flag as keyof typeof MODULE_BY_FLAG]).map(([, key]) => key as string);
 
   return (
@@ -68,6 +57,12 @@ export default async function PrivacyPage() {
           contractedModules={contractedModules}
           requests={data[0]}
           blocks={data[5]}
+          policy={{
+            profile: data[6],
+            gaps: policyGaps,
+            url: data[2] ? `${getAppUrl()}/privacidad/${data[2]}` : null,
+            agreement: { currentVersion: data[7].currentVersion, acceptedAt: data[7].acceptedAt?.toISOString() ?? null, acceptedByEmail: data[7].acceptedByEmail },
+          }}
           incidents={data[1]}
           portalUrl={data[2] ? `${getAppUrl()}/derechos/${data[2]}` : null}
           openRequests={data[3].open}

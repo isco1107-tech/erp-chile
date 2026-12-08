@@ -125,6 +125,7 @@ const CUSTOM_DOMAIN_PASSTHROUGH = [
   '/politica-privacidad',
   '/aviso-privacidad',
   '/derechos/',
+  '/privacidad/',
   '/icon.png',
   '/favicon.ico',
   '/branding',

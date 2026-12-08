@@ -97,6 +97,8 @@ const PUBLIC_ROUTES = [
   // `CompanySettings.privacyPortalToken`.
   // Con barra final a propósito (como `/web/`): `/derechos-x` no debe quedar público por accidente.
   '/derechos/',
+  // Política de privacidad de cada empresa (`/privacidad/[token]`, mismo token del portal de derechos).
+  '/privacidad/',
   // Metadatos de rastreo de la landing (`src/app/robots.ts` y
   // `src/app/sitemap.ts`): un buscador los pide sin cookies, así que si
   // cayeran en el redirect a /login la landing quedaría sin robots ni sitemap.

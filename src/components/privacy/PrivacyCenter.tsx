@@ -4,15 +4,18 @@ import { useState } from 'react';
 import ActivitiesPanel from './ActivitiesPanel';
 import IncidentsPanel from './IncidentsPanel';
 import PersonSearchPanel from './PersonSearchPanel';
+import PolicyPanel from './PolicyPanel';
 import RequestsPanel, { type RequestRow, type SearchSeed } from './RequestsPanel';
+import type { CompanyPolicyProfile } from '@/lib/privacy/company-policy';
 import type { DataSubjectBlock, PrivacyIncident } from '@prisma/client';
 
-type Tab = 'requests' | 'search' | 'activities' | 'incidents';
+type Tab = 'requests' | 'search' | 'activities' | 'policy' | 'incidents';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'requests', label: 'Solicitudes de titulares' },
   { id: 'search', label: 'Buscar datos de una persona' },
   { id: 'activities', label: 'Registro de actividades' },
+  { id: 'policy', label: 'Política y contrato' },
   { id: 'incidents', label: 'Incidentes de seguridad' },
 ];
 
@@ -23,11 +26,17 @@ interface Props {
   blocks: DataSubjectBlock[];
   incidents: PrivacyIncident[];
   portalUrl: string | null;
+  policy: {
+    profile: CompanyPolicyProfile | null;
+    gaps: string[];
+    url: string | null;
+    agreement: { currentVersion: string; acceptedAt: string | null; acceptedByEmail: string | null };
+  };
   openRequests: number;
   overdueRequests: number;
 }
 
-export default function PrivacyCenter({ companyName, contractedModules, requests, blocks, incidents, portalUrl, openRequests, overdueRequests }: Props) {
+export default function PrivacyCenter({ companyName, contractedModules, requests, blocks, incidents, portalUrl, policy, openRequests, overdueRequests }: Props) {
   const [tab, setTab] = useState<Tab>('requests');
   const [searchSeed, setSearchSeed] = useState<SearchSeed | null>(null);
 
@@ -67,6 +76,7 @@ export default function PrivacyCenter({ companyName, contractedModules, requests
       )}
       {tab === 'search' && <PersonSearchPanel initial={searchSeed} />}
       {tab === 'activities' && <ActivitiesPanel companyName={companyName} contractedModules={contractedModules} />}
+      {tab === 'policy' && <PolicyPanel initialProfile={policy.profile} initialGaps={policy.gaps} policyUrl={policy.url} agreement={policy.agreement} />}
       {tab === 'incidents' && <IncidentsPanel initial={incidents} companyName={companyName} />}
     </div>
   );

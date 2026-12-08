@@ -100,3 +100,18 @@ export const updatePrivacyIncidentSchema = z.object({
 
 export type RespondDataSubjectRequestInput = z.infer<typeof respondDataSubjectRequestSchema>;
 export type PublicDataSubjectRequestInput = z.infer<typeof publicDataSubjectRequestSchema>;
+
+const optionalText = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).optional();
+
+export const privacyProfileSchema = z.object({
+  rightsEmail: z.string().trim().toLowerCase().email('Correo inválido').max(200).optional().or(z.literal('').transform(() => undefined)),
+  rightsAddress: optionalText(300),
+  representativeName: optionalText(150),
+  dpoName: optionalText(150),
+  dpoEmail: z.string().trim().toLowerCase().email('Correo del delegado inválido').max(200).optional().or(z.literal('').transform(() => undefined)),
+  usesAi: z.boolean(),
+  aiProviders: optionalText(300),
+  usesProfiling: z.boolean(),
+  profilingLogic: optionalText(2000),
+  retentionNotes: optionalText(2000),
+});
