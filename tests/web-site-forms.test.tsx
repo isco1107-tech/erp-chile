@@ -318,6 +318,7 @@ const MODEL_METHODS = {
   academyStudent: ['findFirst'],
   academyApplication: ['findFirst', 'create'],
   academyGroup: ['findFirst'],
+  consentRecord: ['create'],
   companySettings: ['findUnique'],
 } as const;
 
@@ -467,6 +468,7 @@ describe('submitPublicForm', () => {
     db.academyStudent.findFirst.mockResolvedValue(null);
     db.academyApplication.findFirst.mockResolvedValue(null);
     db.academyApplication.create.mockResolvedValue({ id: 'insc-1' });
+    db.consentRecord.create.mockResolvedValue({ id: 'consent-1' });
     // Sin aprobación automática (la opción por defecto): queda pendiente.
     db.companySettings.findUnique.mockResolvedValue({ academyAutoApproveEnrollments: false });
     db.academyGroup.findFirst.mockResolvedValueOnce({ id: 'grupo-1' }).mockResolvedValueOnce({ id: 'grupo-1' });
@@ -482,6 +484,7 @@ describe('submitPublicForm', () => {
 
     expect(result).toMatchObject({ ok: true, routed: { kind: 'academy', id: 'insc-1' } });
     expect(argsOf(db.academyGroup.findFirst).where).toMatchObject({ companyId: COMPANY, isActive: true, name: { equals: 'Pasarela Inicial', mode: 'insensitive' } });
+    expect(argsOf(db.consentRecord.create).data).toMatchObject({ companyId: COMPANY, sourceId: 'insc-1' });
     expect(argsOf(db.academyApplication.create).data).toMatchObject({ companyId: COMPANY, fullName: 'Valentina Soto', rut: '12.345.678-5', emergencyContactName: 'Marta Soto', emergencyContactPhone: '+56 9 8765 4321', photoConsent: true, preferredGroupId: 'grupo-1' });
   });
 

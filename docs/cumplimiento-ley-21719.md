@@ -18,17 +18,26 @@ Lo que ya está en el código, con su prueba:
 | 3 | **Constancia de consentimiento** (`ConsentRecord`) escrita en la misma transacción de la postulación (titular o apoderado, finalidad, versión de la política) y regla de edad `consentRequirement` (<14 apoderado; 14–15 apoderado si hay datos sensibles; ≥16 el titular). | `consent.service.ts`, `src/lib/privacy/consent.ts` |
 | 7 | **Incidentes**: contenido del aviso (categorías, consecuencias, medidas), y un incidente **no se cierra en silencio**: exige el aviso a la Agencia (y a los afectados si hay datos sensibles, de menores o económicos) o una explicación escrita. | `src/lib/privacy/incidents.ts` |
 | 8 | Cada subencargado declara cómo se cubre su transferencia internacional (`transferSafeguard`) y, si es IA, si entrena con los datos. **Todas figuran «por confirmar»**: no se afirma nada que no esté verificado. | `src/lib/privacy/subprocessors.ts` |
+| 4 | **Política de privacidad por empresa** (art. 14 ter), generada con datos reales del sistema (lo que no hay figura «No definido») y publicada en `/privacidad/<token>`; **aceptación del contrato de encargo** con constancia (versión, quién, cuándo). Los textos son **borradores** a revisar por un abogado. | `src/lib/privacy/company-policy.ts`, `PolicyPanel.tsx`, `CompanyProcessingAgreement` |
+| 5 | **Motor de retención** (`/api/privacy/retention/cron`, mensual): simula por defecto y solo borra lo que la empresa definió; sin plazos supuestos. | `src/lib/privacy/retention.ts`, `tests/privacy-retention.test.ts` |
+| 7b | **Plantilla de aviso de brecha** a los afectados generada desde el incidente. | `IncidentsPanel.tsx`, `incidents.ts` |
+| 3b | Regla de edad conectada a la postulación y a la academia (constancia de consentimiento en la misma transacción). | `candidates.service.ts`, `academy-enrollment.service.ts` |
+| 8 bis | **Perfilamiento:** las personas con bloqueo vigente quedan fuera del RFM/ABC de clientes de la Radiografía 360 y se informa cuántas. | `activeBlockIdentifiers`, `radiography.service.ts` |
+| 6 | **Cifrado por campo** (AES-256-GCM, llave propia o de respaldo) de `Candidate.condicionesMedicas`: se cifra al escribir y se descifra al leer (ficha, lista, acceso del titular, respaldo). Lectura tolerante de lo antiguo en claro; script de relleno en simulación por defecto. | `src/lib/security/field-crypto.ts`, `scripts/encrypt-personal-fields.ts`, `tests/field-crypto.test.ts` |
 
 Migración (aditiva e idempotente, **sin aplicar a ninguna base**): `prisma/migrations/20261208120000_data_subject_response_and_block`. El build de producción la aplica; revisarla antes con `prisma migrate diff`.
 
-**Pendiente — no se hizo a propósito:**
+**Pendiente — no depende del código:**
 
-- **Fase 4 (política por empresa, art. 14 ter) y contrato de encargo (art. 15 bis):** son textos jurídicos que cada empresa y el abogado de Aether deben redactar y aceptar; no se inventaron.
-- **Fase 5 (motor de retención general):** ya existe la purga de postulaciones rechazadas (`/api/candidates/purge-retention/cron`). Un motor para el resto exige que el abogado fije plazos por tipo de dato (y qué es «obligación prescrita», art. 17); borrar con plazos supuestos sería irreversible.
-- **Fase 6 (cifrado por campo de salud/bancarios, índice ciego):** migración con relleno gradual sobre datos reales; riesgo alto sin una rama de pruebas.
+- **Revisión de un abogado** de la política por empresa, el contrato de encargo, el texto de denegación y el aviso de brecha (todos son borradores).
+- **Confirmar la salvaguarda de transferencia internacional de cada subencargado** (todas figuran «por confirmar») y que la IA gratuita no entrene con datos de clientes.
+- **Plazos de retención** y qué es «obligación prescrita» (art. 17): los define cada empresa con su abogado; el motor no asume ninguno.
+- **Correr `scripts/encrypt-personal-fields.ts --commit`** contra producción solo con la llave configurada, un respaldo y la confirmación del dueño del proyecto (la base local es la de producción). Hasta entonces lo antiguo sigue en claro. Otros campos sensibles (bancarios, de salud de RR. HH.) siguen sin cifrado por campo: se agregan a `PROTECTED_FIELDS` uno a uno.
 - **Fase 9 (EIPD, delegado, modelo de prevención):** gobierno de la empresa, no de código.
-- Baja de marketing (`List-Unsubscribe`): hoy el sistema no envía campañas de marketing; el bloqueo temporal cubre los correos no transaccionales de las automatizaciones. Si se agregan campañas, debe sumarse.
-- Lo que depende de la Agencia (autenticación del titular, costos, estándares para pymes, lista de países adecuados): siguen sin publicarse; los parámetros quedan configurables.
+- **Feriados móviles**: el calendario solo conoce los fijos y Semana Santa (criterio conservador: plazo más corto); los feriados móviles se pasan como parámetro.
+- Baja de marketing (`List-Unsubscribe`): hoy no se envían campañas; si se agregan, debe sumarse.
+- Lo que depende de la Agencia (autenticación del titular, costos, estándares para pymes, países adecuados): sin publicar; los parámetros quedan configurables.
+- Bucket privado para certificados médicos (R2) y revisión del agente guardián.
 
 ---
 

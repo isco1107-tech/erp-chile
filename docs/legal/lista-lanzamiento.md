@@ -66,6 +66,7 @@ Estas obligaciones son del **cliente**, no de Aether (términos, sección 6), pe
 ## Pendientes de la Ley 21.719 que dependen de una persona (8-dic-2026)
 
 - [ ] Confirmar con cada proveedor y con la asesoría legal la garantía de la transferencia internacional (`transferSafeguard` en `src/lib/privacy/subprocessors.ts`; hoy todas «por confirmar») y si los proveedores de IA entrenan con los datos (`usesDataForTraining`).
-- [ ] Fijar con el abogado los plazos de retención por tipo de dato y qué es «obligación prescrita» (art. 17) antes de construir un motor de supresión automática.
+- [ ] Fijar con el abogado los plazos de retención por tipo de dato y qué es «obligación prescrita» (art. 17) (el motor `src/lib/privacy/retention.ts` ya existe, simula por defecto y no asume ningún plazo).
 - [ ] Revisar las causales de denegación y los textos de respuesta (`src/lib/privacy/response.ts`) y el calendario de feriados de cada año (`src/lib/chile/business-days.ts`: solo trae feriados fijos y de Pascua; los móviles se agregan como feriados extra).
-- [ ] Redactar el contrato de encargo (art. 15 bis) y la política de privacidad por empresa (art. 14 ter).
+- [ ] Revisar con el abogado los borradores del contrato de encargo (art. 15 bis, `PROCESSING_AGREEMENT_VERSION`), de la política por empresa (art. 14 ter, `src/lib/privacy/company-policy.ts`) y del aviso de brecha.
+- [ ] Configurar `PERSONAL_DATA_ENCRYPTION_KEY` en producción y, con respaldo y confirmación del dueño del proyecto, correr `npx tsx scripts/encrypt-personal-fields.ts --commit` (simula por defecto). Perder la llave pierde el dato.
