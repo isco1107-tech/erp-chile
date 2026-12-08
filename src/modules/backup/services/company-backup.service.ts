@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/observability';
+import { revealProtectedFields } from '@/lib/security/field-crypto';
 
 /**
  * Exportación completa de los datos de UNA empresa.
@@ -242,7 +243,7 @@ export async function* streamCompanyBackup(companyId: string): AsyncGenerator<st
     let rowCount = 0;
     for await (const page of readModelRows(model, companyId)) {
       for (const row of page) {
-        yield `${rowCount > 0 ? ',' : ''}\n${JSON.stringify(serializeRow(row))}`;
+        yield `${rowCount > 0 ? ',' : ''}\n${JSON.stringify(serializeRow(revealProtectedFields(model.name, row)))}`;
         rowCount += 1;
       }
     }

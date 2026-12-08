@@ -211,6 +211,11 @@ export function CustomerSection({ customers }: { customers: Radiography['custome
         <span>
           Clientes A (80% de la venta): <span className="font-semibold text-foreground">{customers.abc.A.count}</span>
         </span>
+        {customers.excludedFromProfiling > 0 && (
+          <span>
+            Sin perfilar por bloqueo de datos: <span className="font-semibold text-foreground">{customers.excludedFromProfiling}</span>
+          </span>
+        )}
         {customers.consumerSales > 0 && (
           <span>
             Consumidor final (sin RUT): <span className="font-semibold text-foreground">{formatCurrency(customers.consumerSales)}</span>

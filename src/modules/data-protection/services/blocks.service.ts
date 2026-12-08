@@ -71,3 +71,9 @@ export async function listBlocks(companyId: string, filter: { activeOnly?: boole
     take: 200,
   });
 }
+
+/** Identificadores (correo y RUT) de las personas con un bloqueo vigente: para excluirlas de perfiles y puntajes. */
+export async function activeBlockIdentifiers(companyId: string): Promise<{ emails: Set<string>; ruts: Set<string> }> {
+  const rows = await prisma.dataSubjectBlock.findMany({ where: { companyId, releasedAt: null }, select: { email: true, rutClean: true } });
+  return { emails: new Set(rows.map((r) => r.email)), ruts: new Set(rows.flatMap((r) => (r.rutClean ? [r.rutClean] : []))) };
+}

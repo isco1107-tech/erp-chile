@@ -11,6 +11,7 @@ import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { PRIVACY_POLICY_VERSION, isLegalEntityRut } from '@/lib/privacy/constants';
 import { consentRequirement } from '@/lib/privacy/consent';
+import { protectOptional, revealProtectedFields } from '@/lib/security/field-crypto';
 import { recordConsentTx } from '@/modules/data-protection/services/consent.service';
 import type {
   CandidateCreateInput,
@@ -166,7 +167,7 @@ export async function createCandidate(companyId: string, data: CandidateCreateIn
       experiencia: data.experiencia || undefined,
       motivacion: data.motivacion || undefined,
       causaSocial: data.causaSocial || undefined,
-      condicionesMedicas: data.condicionesMedicas || undefined,
+      condicionesMedicas: protectOptional(data.condicionesMedicas || undefined),
       employerName: data.employerName || undefined,
       employerRut: formatOptionalRut(data.employerRut) || undefined,
       employerAddress: data.employerAddress || undefined,
@@ -213,7 +214,7 @@ export async function updateCandidate(
     experiencia: emptyToNull(data.experiencia),
     motivacion: emptyToNull(data.motivacion),
     causaSocial: emptyToNull(data.causaSocial),
-    condicionesMedicas: emptyToNull(data.condicionesMedicas),
+    condicionesMedicas: protectOptional(emptyToNull(data.condicionesMedicas)),
     employerName: emptyToNull(data.employerName),
     employerRut: emptyToNull(formatOptionalRut(data.employerRut)),
     employerAddress: emptyToNull(data.employerAddress),
@@ -355,7 +356,7 @@ export async function listCandidates(
     prisma.candidate.count({ where }),
   ]);
 
-  return { items, total, page, pageSize };
+  return { items: items.map((item) => revealProtectedFields('Candidate', item)), total, page, pageSize };
 }
 
 /** Misma consulta que `listCandidates` pero sin paginar, para exportación
@@ -370,7 +371,7 @@ export async function listCandidatesForExport(companyId: string, filters: Omit<C
 }
 
 export async function getCandidate(companyId: string, id: string): Promise<CandidateWithProject | null> {
-  return prisma.candidate.findFirst({
+  const candidate = await prisma.candidate.findFirst({
     where: { id, companyId },
     include: {
       project: { select: PROJECT_SELECT },
@@ -406,6 +407,8 @@ export async function getCandidate(companyId: string, id: string): Promise<Candi
       },
     },
   });
+  // Los datos sensibles se guardan cifrados; la ficha los muestra descifrados (solo a quien puede leerla).
+  return candidate ? revealProtectedFields('Candidate', candidate) : null;
 }
 
 /**

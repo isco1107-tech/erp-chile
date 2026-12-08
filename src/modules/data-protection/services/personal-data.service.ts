@@ -2,6 +2,7 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 import { cleanRut, formatRut } from '@/lib/chile/rut';
+import { revealProtectedFields } from '@/lib/security/field-crypto';
 import {
   PERSONAL_DATA_SOURCES,
   type ErasureTreatment,
@@ -126,12 +127,14 @@ function isAllowed(source: PersonalDataSource, access: PersonalDataAccess): bool
 }
 
 async function queryCompanySource(source: PersonalDataSource, companyId: string, or: Where[]): Promise<Row[]> {
-  return delegateOf(source.model).findMany({
+  const rows = await delegateOf(source.model).findMany({
     where: { companyId, OR: or },
     select: selectOf(source.select),
     take: source.take ?? DEFAULT_TAKE,
     ...(source.orderBy ? { orderBy: { [source.orderBy]: 'desc' as const } } : {}),
   });
+  // Campos cifrados en reposo (field-crypto): la persona recibe su dato legible.
+  return rows.map((row) => revealProtectedFields(source.model, row));
 }
 
 /**

@@ -8,6 +8,7 @@ import { classifyAbc, summarizeAbc, type AbcClass } from '@/lib/intelligence/abc
 import { cashConversionCycle, type CashCycle } from '@/lib/intelligence/cash-cycle';
 import { computeHealthScore, type HealthScore } from '@/lib/intelligence/health-score';
 import { generateInsights, type Insight } from '@/lib/intelligence/insights';
+import { activeBlockIdentifiers } from '@/modules/data-protection/services/blocks.service';
 import { scoreRfm, summarizeRfm, type RfmSegment } from '@/lib/intelligence/rfm';
 import type { SimulatorBaseline } from '@/lib/intelligence/simulator';
 import { herfindahl, median, percentChange, projectLinear, safeDivide } from '@/lib/intelligence/stats';
@@ -115,6 +116,8 @@ export interface Radiography {
     hhi: number | null;
     abc: Record<AbcClass, { count: number; share: number }>;
     consumerSales: number;
+    /** Personas que pidieron el bloqueo de sus datos: no se perfilan (art. 8 bis). */
+    excludedFromProfiling: number;
   };
   products: {
     rows: ProductRow[];
@@ -338,8 +341,11 @@ export async function getRadiography(companyId: string, options: { hasPayroll: b
   // ── Clientes: concentración, ABC y RFM ────────────────────────────────────
   const contactIds = [...customerAgg.keys()];
   const contacts = contactIds.length
-    ? await prisma.contact.findMany({ where: { companyId, id: { in: contactIds } }, select: { id: true, razonSocial: true, rutClean: true } })
+    ? await prisma.contact.findMany({ where: { companyId, id: { in: contactIds } }, select: { id: true, razonSocial: true, rutClean: true, email: true } })
     : [];
+  // Art. 8 bis, Ley 21.719: una persona con bloqueo temporal vigente no se perfila (ni RFM ni ABC por cliente).
+  const blocked = await activeBlockIdentifiers(companyId);
+  let excludedFromProfiling = 0;
   const contactById = new Map(contacts.map((c) => [c.id, c]));
   let consumerSales = 0;
   const realCustomers: Array<{ id: string; name: string; value: number; frequency: number; lastPurchase: Date }> = [];
@@ -351,6 +357,10 @@ export async function getRadiography(companyId: string, options: { hasPayroll: b
       continue;
     }
     if (agg.netSales <= 0 || agg.frequency === 0) continue;
+    if ((contact.rutClean && blocked.ruts.has(contact.rutClean)) || (contact.email && blocked.emails.has(contact.email.trim().toLowerCase()))) {
+      excludedFromProfiling += 1;
+      continue;
+    }
     realCustomers.push({ id, name: contact.razonSocial, value: agg.netSales, frequency: agg.frequency, lastPurchase: agg.lastPurchase });
   }
   const customerTotal = realCustomers.reduce((sum, c) => sum + c.value, 0);
@@ -510,6 +520,7 @@ export async function getRadiography(companyId: string, options: { hasPayroll: b
       hhi: shares.length > 0 ? herfindahl(shares) : null,
       abc: summarizeAbc(customerAbc),
       consumerSales,
+      excludedFromProfiling,
     },
     products: {
       rows: productRows.slice(0, 50),
