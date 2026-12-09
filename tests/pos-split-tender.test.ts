@@ -139,3 +139,17 @@ describe('ticket con varios medios', () => {
     expect(printed.match(/D.bito/g)).toHaveLength(1);
   });
 });
+
+describe('deuda pagada con varios medios: validación común', () => {
+  const { checkSplit, MAX_SPLIT_PARTS } = jest.requireActual<typeof import('@/lib/payments/split')>('@/lib/payments/split');
+
+  it('exige dos partes o más, enteras y positivas, que no superen el saldo', () => {
+    expect(checkSplit([{ amount: 4000 }, { amount: 6000 }], 10_000)).toEqual({ ok: true, total: 10_000 });
+    expect(checkSplit([{ amount: 4000 }, { amount: 1000 }], 10_000)).toEqual({ ok: true, total: 5000 });
+    expect(checkSplit([{ amount: 10_000 }], 10_000)).toEqual({ ok: false, error: 'Indica al menos dos medios de pago' });
+    expect(checkSplit([{ amount: 6000 }, { amount: 4001 }], 10_000)).toEqual({ ok: false, error: 'La suma de los medios de pago supera el saldo pendiente' });
+    expect(checkSplit([{ amount: 0 }, { amount: 100 }], 10_000).ok).toBe(false);
+    expect(checkSplit([{ amount: 1.5 }, { amount: 100 }], 10_000).ok).toBe(false);
+    expect(checkSplit(Array.from({ length: MAX_SPLIT_PARTS + 1 }, () => ({ amount: 1 })), 10_000).ok).toBe(false);
+  });
+});

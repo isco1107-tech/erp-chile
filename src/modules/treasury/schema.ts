@@ -1,5 +1,6 @@
 import { isCurrencyCode } from '@/lib/currency/codes';
 import { z } from 'zod';
+import { MAX_SPLIT_PARTS } from '@/lib/payments/split';
 import { BANK_ACCOUNT_TYPES, BANK_CODES } from '@/lib/treasury/banks';
 
 export const PAYMENT_METHOD_TYPES = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'CHEQUE', 'OTRO'] as const;
@@ -41,6 +42,29 @@ export const registerPaymentSchema = z.object({
 });
 
 export type RegisterPaymentInput = z.infer<typeof registerPaymentSchema>;
+
+/** Una parte de un pago con varios medios. Siempre en la moneda base. */
+export const splitPaymentPartSchema = z.object({
+  amount: z.number().int('El monto debe ser un número entero').positive('Cada medio de pago debe tener un monto mayor a cero').max(100_000_000_000, 'Monto demasiado alto'),
+  paymentMethod: z.enum(PAYMENT_METHOD_TYPES, 'Selecciona una forma de pago'),
+  referenceNumber: z.string().trim().max(60).optional(),
+  /** Cuenta propia por la que entra o sale esta parte (no aplica al efectivo). */
+  bankAccountId: z.string().optional(),
+});
+
+/**
+ * Cobro o pago de UN documento con varios medios: cada parte se registra como
+ * su propio `Payment` (con su asiento) y todas en una sola transacción.
+ */
+export const registerSplitPaymentSchema = z.object({
+  parts: z.array(splitPaymentPartSchema).min(2, 'Indica al menos dos medios de pago').max(MAX_SPLIT_PARTS, `Máximo ${MAX_SPLIT_PARTS} medios de pago en un mismo pago`),
+  paymentDate: z.string().optional(),
+  bankAccount: z.string().optional(),
+  budgetLineId: z.string().trim().min(1).max(40).optional(),
+  notes: z.string().optional(),
+});
+
+export type RegisterSplitPaymentInput = z.infer<typeof registerSplitPaymentSchema>;
 
 // ─── Ola 3: bancos, cheques, nóminas y cobranza ──────────────────────────────
 

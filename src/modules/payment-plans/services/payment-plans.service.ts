@@ -158,10 +158,15 @@ export async function getPaymentPlan(companyId: string, id: string): Promise<Pay
 export async function registerInstallmentPayment(
   companyId: string,
   installmentId: string,
-  amount: number,
-  method: PaymentMethodType,
-  date?: Date
+  firstAmount: number,
+  firstMethod: PaymentMethodType,
+  date?: Date,
+  /** Pago con varios medios: partes además de la primera. Cada una deja su `Payment`. */
+  extraParts: { amount: number; method: PaymentMethodType }[] = []
 ): Promise<PaymentPlanInstallment> {
+  const parts = [{ amount: firstAmount, method: firstMethod }, ...extraParts];
+  if (parts.some((part) => !Number.isSafeInteger(part.amount) || part.amount <= 0)) throw new Error('Cada medio de pago debe tener un monto mayor a cero');
+  const amount = parts.reduce((sum, part) => sum + part.amount, 0);
   const updated = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "PaymentPlanInstallment" WHERE id = ${installmentId} AND "companyId" = ${companyId} FOR UPDATE`;
 
@@ -191,18 +196,20 @@ export async function registerInstallmentPayment(
     // `registerPurchasePayment`, que sí tienen `treasury-posting.ts`).
     const plan = await tx.paymentPlan.findFirst({ where: { id: installment.paymentPlanId, companyId }, select: { contactId: true } });
     if (!plan) throw new Error('Plan de pago no encontrado');
-    await tx.payment.create({
-      data: {
-        companyId,
-        type: 'INCOME',
-        contactId: plan.contactId,
-        paymentPlanId: installment.paymentPlanId,
-        paymentPlanInstallmentId: installmentId,
-        amount,
-        paymentMethod: method,
-        paymentDate: date ?? new Date(),
-      },
-    });
+    for (const part of parts) {
+      await tx.payment.create({
+        data: {
+          companyId,
+          type: 'INCOME',
+          contactId: plan.contactId,
+          paymentPlanId: installment.paymentPlanId,
+          paymentPlanInstallmentId: installmentId,
+          amount: part.amount,
+          paymentMethod: part.method,
+          paymentDate: date ?? new Date(),
+        },
+      });
+    }
 
     // Si todas las cuotas del plan quedaron pagadas, el plan se marca COMPLETED.
     const allInstallments = await tx.paymentPlanInstallment.findMany({

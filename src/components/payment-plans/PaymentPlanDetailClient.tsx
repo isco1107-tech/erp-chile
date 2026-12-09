@@ -43,6 +43,9 @@ export default function PaymentPlanDetailClient({ plan, canWrite }: Props) {
   const [payingId, setPayingId] = useState<string | null>(null);
   const [amount, setAmount] = useState(0);
   const [method, setMethod] = useState<(typeof PAYMENT_METHOD_TYPES)[number]>('EFECTIVO');
+  // Segundo medio de pago (opcional): p. ej. parte en efectivo y parte por transferencia.
+  const [secondAmount, setSecondAmount] = useState<number | null>(null);
+  const [secondMethod, setSecondMethod] = useState<(typeof PAYMENT_METHOD_TYPES)[number]>('TRANSFERENCIA');
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -59,12 +62,18 @@ export default function PaymentPlanDetailClient({ plan, canWrite }: Props) {
     setPayingId(installmentId);
     setAmount(pendingBalance);
     setMethod('EFECTIVO');
+    setSecondAmount(null);
+    setSecondMethod('TRANSFERENCIA');
   }
 
   async function handleRegisterPayment(installmentId: string) {
     setSaving(true);
     try {
-      const result = await registerInstallmentPaymentAction(installmentId, plan.id, { amount, method });
+      const result = await registerInstallmentPaymentAction(installmentId, plan.id, {
+        amount,
+        method,
+        extraParts: secondAmount !== null ? [{ amount: secondAmount, method: secondMethod }] : undefined,
+      });
       if (!result.success) {
         toast.error(result.error);
         return;
@@ -213,10 +222,32 @@ export default function PaymentPlanDetailClient({ plan, canWrite }: Props) {
                               </option>
                             ))}
                           </select>
+                          {secondAmount === null ? (
+                            <Button type="button" size="xs" variant="ghost" onClick={() => { setSecondAmount(0); setSecondMethod(method === 'EFECTIVO' ? 'TRANSFERENCIA' : 'EFECTIVO'); }}>
+                              + Otro medio
+                            </Button>
+                          ) : (
+                            <>
+                              <CurrencyInput value={secondAmount} onChange={setSecondAmount} className="h-7 w-28 text-xs" aria-label="Monto del segundo medio" />
+                              <select
+                                value={secondMethod}
+                                onChange={(e) => setSecondMethod(e.target.value as (typeof PAYMENT_METHOD_TYPES)[number])}
+                                className={selectClass}
+                                aria-label="Segundo medio de pago"
+                              >
+                                {PAYMENT_METHOD_TYPES.map((m) => (
+                                  <option key={m} value={m}>
+                                    {PAYMENT_METHOD_TYPE_LABELS[m]}
+                                  </option>
+                                ))}
+                              </select>
+                              <Button type="button" size="xs" variant="ghost" aria-label="Quitar el segundo medio" onClick={() => setSecondAmount(null)}>×</Button>
+                            </>
+                          )}
                           <Button
                             type="button"
                             size="xs"
-                            disabled={saving || amount <= 0 || amount > pendingBalance}
+                            disabled={saving || amount <= 0 || (secondAmount !== null && secondAmount <= 0) || amount + (secondAmount ?? 0) > pendingBalance}
                             onClick={() => handleRegisterPayment(installment.id)}
                           >
                             Guardar

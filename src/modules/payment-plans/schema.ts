@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_SPLIT_PARTS } from '@/lib/payments/split';
 import { validateRut } from '@/lib/chile/rut';
 
 export const PAYMENT_PLAN_FREQUENCIES = ['WEEKLY', 'BIWEEKLY', 'MONTHLY'] as const;
@@ -98,6 +99,14 @@ export const installmentPaymentSchema = z.object({
   amount: z.number().int('El monto debe ser un número entero').positive('El monto debe ser mayor a cero'),
   method: z.enum(PAYMENT_METHOD_TYPES, 'Selecciona una forma de pago'),
   date: z.coerce.date().optional(),
+  /** Pago con varios medios: partes además de la primera (`amount` + `method`). */
+  extraParts: z
+    .array(z.object({
+      amount: z.number().int('El monto debe ser un número entero').positive('Cada medio de pago debe tener un monto mayor a cero'),
+      method: z.enum(PAYMENT_METHOD_TYPES, 'Selecciona una forma de pago'),
+    }))
+    .max(MAX_SPLIT_PARTS - 1, `Máximo ${MAX_SPLIT_PARTS} medios de pago en un mismo pago`)
+    .optional(),
 });
 
 export type InstallmentPaymentInput = z.infer<typeof installmentPaymentSchema>;
