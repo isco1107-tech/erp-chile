@@ -161,6 +161,7 @@ export const en: Messages = {
     'intelligence-cash': '13-week cash forecast',
     'intelligence-flows': 'Business flows',
     agents: 'Agents',
+    'agents-board': 'AI board',
     products: 'Product catalog',
     inventory: 'Inventory',
     'inventory-counts': 'Stock count',

@@ -643,6 +643,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Análisis al momento', '"Analizar ahora" pide un análisis fresco de un rol.'),
     ],
   },
+  'agents-board': {
+    title: 'Directorio IA',
+    steps: [
+      header('Tu directorio virtual', 'Gerente general, finanzas, operaciones, logística y comercial discuten un tema con tus datos reales.'),
+      note('Convoca', 'Escribe el tema, elige las rondas y presiona "Convocar al directorio". La sesión avanza sola; puedes pausarla o detenerla.'),
+      note('El acta', 'Al final quedan resumen, acuerdos con responsable, desacuerdos y riesgos. Tú apruebas o descartas cada acuerdo: nada se ejecuta solo.'),
+    ],
+  },
   crm: {
     title: 'Embudo de negocios',
     steps: [

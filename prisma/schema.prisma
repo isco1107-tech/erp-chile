@@ -62,6 +62,14 @@ enum AgentRunStatus {
   FAILED
 }
 
+/// Sesión del Directorio IA: `RUNNING` mientras faltan turnos, `COMPLETED` con
+/// el acta escrita, `STOPPED` si alguien la detuvo antes.
+enum BoardSessionStatus {
+  RUNNING
+  COMPLETED
+  STOPPED
+}
+
 /// Todas las tareas de este módulo son recomendaciones informativas (ningún
 /// rol dispara una acción externa real): `PENDING` -> `DONE` cuando el dueño
 /// la marca como revisada, o `PENDING` -> `REJECTED` si la descarta.
@@ -258,6 +266,8 @@ model Company {
   userSessions              UserSession[]
   agentTasks                AgentTask[]
   agentRuns                 AgentRun[]
+  boardSessions             BoardSession[]
+  boardMessages             BoardMessage[]
   agentActionConfirmations  AgentActionConfirmation[]
   projects                  Project[]
   sponsorshipContracts      SponsorshipContract[]
@@ -434,6 +444,7 @@ model User {
   createdWorkflowRules             WorkflowRule[]
   cashMovements                    CashMovement[]
   approvedAgentTasks               AgentTask[]
+  boardSessions                    BoardSession[]
   ownedOpportunities               Opportunity[]             @relation("OpportunityOwner")
   crmActivities                    CrmActivity[]             @relation("CrmActivityUser")
   closedPayrollPeriods             PayrollPeriod[]           @relation("PayrollPeriodClosedBy")
@@ -778,6 +789,9 @@ model CompanyFeatures {
   /// Socios y Cobros: fichas de personas, mensualidades y cuotas con recordatorios
   /// por correo y estado de cuenta. Ver `BillingPerson`.
   hasMemberBilling      Boolean  @default(false)
+  /// Directorio IA (dentro de Agentes, con interruptor propio): los gerentes
+  /// virtuales discuten un tema en rondas y dejan un acta con acuerdos. Ver `BoardSession`.
+  hasAiBoard            Boolean  @default(false)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }
@@ -4059,6 +4073,62 @@ model AgentRun {
   finishedAt DateTime?
 
   @@index([companyId, role, startedAt])
+}
+
+/// Directorio IA (`hasAiBoard`, `src/modules/agents/board/`): una persona plantea
+/// un tema y los gerentes virtuales (general, finanzas, operaciones, logística,
+/// comercial) lo discuten en rondas a partir de antecedentes REALES de la
+/// empresa, congelados al convocar (`briefings`). Cada turno es una llamada al
+/// modelo y un `BoardMessage`; el gerente general cierra con el acta
+/// (`minutes`) y sus acuerdos quedan como `AgentTask` por aprobar. Nada de esto
+/// ejecuta acciones: solo recomienda. El cupo mensual se cuenta con estas filas.
+model BoardSession {
+  id              String             @id @default(cuid())
+  companyId       String
+  company         Company            @relation(fields: [companyId], references: [id])
+  topic           String
+  /// Integrantes en orden de palabra (claves de `BOARD_MEMBERS`); el primero preside.
+  members         String[]
+  rounds          Int
+  status          BoardSessionStatus @default(RUNNING)
+  /// Turno que sigue (0 = apertura). Avanza solo al guardar el mensaje del turno.
+  nextTurn        Int                @default(0)
+  /// Reserva del turno en curso, para que dos pestañas no pidan el mismo turno.
+  turnClaimedAt   DateTime?
+  /// Antecedentes de cada integrante (texto), tal como los vio el directorio.
+  briefings       Json
+  /// Acta: resumen, acuerdos, desacuerdos y riesgos (validada con Zod).
+  minutes         Json?
+  /// Último error de un turno (se puede reintentar).
+  lastError       String?
+  /// Proveedor y modelo con que se hizo (`gemini-pago:<modelo>` o `compartido`).
+  provider        String?
+  createdByUserId String?
+  createdBy       User?              @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  messages        BoardMessage[]
+  createdAt       DateTime           @default(now())
+  finishedAt      DateTime?
+
+  @@index([companyId, createdAt])
+  @@index([createdByUserId])
+}
+
+/// Una intervención del Directorio IA. `turn` es único por sesión: un turno
+/// repetido (dos pestañas, un reintento) no duplica la intervención.
+model BoardMessage {
+  id        String       @id @default(cuid())
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id])
+  sessionId String
+  session   BoardSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  turn      Int
+  round     Int
+  member    String
+  content   String
+  createdAt DateTime     @default(now())
+
+  @@unique([sessionId, turn])
+  @@index([companyId, sessionId])
 }
 
 /// Marca de "ya confirmado" para el flujo "proponer → confirmar" del

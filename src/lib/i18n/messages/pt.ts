@@ -161,6 +161,7 @@ export const pt: Messages = {
     'intelligence-cash': 'Caixa em 13 semanas',
     'intelligence-flows': 'Fluxos do negócio',
     agents: 'Agentes',
+    'agents-board': 'Diretoria IA',
     products: 'Catálogo de produtos',
     inventory: 'Estoque',
     'inventory-counts': 'Inventário físico',

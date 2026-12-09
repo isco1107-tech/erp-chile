@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
+  Presentation,
   Route,
   ShieldAlert,
   ArrowLeftRight,
@@ -120,6 +121,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   reports: FileSpreadsheet,
   settings: Settings,
   agents: Bot,
+  board: Presentation,
   projects: CalendarRange,
   calendar: Calendar,
   sponsorships: Handshake,

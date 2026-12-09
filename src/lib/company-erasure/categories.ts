@@ -153,7 +153,7 @@ export const ERASURE_CATEGORIES: readonly ErasureCategory[] = [
     impact: 'Se pierde el historial. Las reglas de automatización y los procedimientos se conservan.',
     tables: [
       'TeamTask', 'ProcedureAck', 'QualityInspection', 'WorkflowExecution', 'WorkflowNotification',
-      'AgentTask', 'AgentRun', 'AgentActionConfirmation',
+      'AgentTask', 'AgentRun', 'AgentActionConfirmation', 'BoardSession', 'BoardMessage',
     ],
   },
 ];

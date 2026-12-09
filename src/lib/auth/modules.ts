@@ -62,6 +62,7 @@ export type FeatureKey = keyof Pick<
   | 'hasSellerCenter'
   | 'hasMessaging'
   | 'hasMemberBilling'
+  | 'hasAiBoard'
 >;
 
 export type CompanyFeatureFlags = Record<FeatureKey, boolean>;
@@ -197,6 +198,15 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Equipo ejecutivo virtual (CEO/CFO/COO/Ventas) que analiza tus datos reales de ventas, compras, inventario y tesorería, y propone recomendaciones para que las revises.',
     permissions: ['agents:view', 'agents:approve'],
     routes: ['/dashboard/agents'],
+  },
+  {
+    key: 'hasAiBoard',
+    label: 'Directorio IA',
+    description:
+      'Dentro de Agentes: planteas un tema y el gerente general, finanzas, operaciones, logística y comercial lo discuten en rondas con los datos reales de la empresa, y dejan un acta con acuerdos para que los apruebes. Solo recomienda: no ejecuta nada. Requiere Agentes.',
+    permissions: [],
+    routes: ['/dashboard/agents/directorio'],
+    requires: 'hasCrm',
   },
   {
     key: 'hasEventProjects',
@@ -526,6 +536,7 @@ export const DEFAULT_FEATURES: CompanyFeatureFlags = {
   hasSellerCenter: false,
   hasMessaging: false,
   hasMemberBilling: false,
+  hasAiBoard: false,
 };
 
 /** Índice inverso permiso → módulo, construido una vez al cargar el módulo. */
@@ -607,6 +618,7 @@ export function toFeatureFlags(features: CompanyFeatures | null): CompanyFeature
     hasSellerCenter: features.hasSellerCenter,
     hasMessaging: features.hasMessaging,
     hasMemberBilling: features.hasMemberBilling ?? false,
+    hasAiBoard: features.hasAiBoard ?? false,
   };
 }
 

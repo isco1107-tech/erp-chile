@@ -160,6 +160,44 @@ export const GESTION_SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: 'directorio-ia',
+    key: 'hasAiBoard',
+    // Vive dentro de Agentes: se documenta solo con los dos interruptores encendidos.
+    anyOfFeatures: ['hasCrm'],
+    permission: 'agents:view',
+    // Sin captura todavía: la pantalla necesita una sesión con acta en la base de demostración.
+    screenshot: null,
+    chapter: 'Inteligencia de Negocio',
+    title: 'Directorio IA',
+    summary:
+      'Planteas un tema y un directorio virtual (gerente general, finanzas, operaciones, logística y comercial, según tus módulos) lo discute en rondas con los datos reales de la empresa. Termina con un acta: resumen, acuerdos con responsable, desacuerdos y riesgos. Solo recomienda: no ejecuta nada en el sistema.',
+    route: '/dashboard/agents/directorio',
+    topics: [
+      {
+        id: 'convocar-directorio',
+        title: 'Convocar una sesión',
+        permission: 'agents:approve',
+        steps: [
+          'Ve a Inteligencia de Negocio → Directorio IA. Arriba ves quiénes se sientan (depende de tus módulos) y cuántas sesiones van este mes.',
+          'Escribe el tema en "Tema a discutir" (por ejemplo, cómo bajar las mermas de la verdulería) y elige cuántas "Rondas de discusión" quieres, de 1 a 3.',
+          'Presiona "Convocar al directorio". Cada gerente recibe antecedentes con las cifras de su área a la fecha y la sesión empieza sola: el gerente general abre, los demás opinan ronda a ronda y al final se escribe el acta.',
+          'Con "Pausar" dejas de pedir intervenciones (la sesión queda en curso) y con "Continuar" sigues. "Detener sesión" la cierra sin acta.',
+        ],
+        tip: 'No escribas nombres ni datos personales de clientes o trabajadores en el tema: no hacen falta para la discusión.',
+      },
+      {
+        id: 'acta-directorio',
+        title: 'Leer el acta y aprobar los acuerdos',
+        steps: [
+          'Al terminar la sesión aparece el acta con el resumen, los acuerdos (cada uno con su responsable y plazo sugerido), los puntos sin acuerdo y los riesgos a vigilar.',
+          'Cada acuerdo queda por aprobar: "Aprobar" deja constancia de que la empresa lo hará y "Descartar" lo deja fuera. Aprobar no ejecuta nada en el sistema; también los ves en Agentes.',
+          'Con "Imprimir acta" la guardas en papel o en PDF.',
+        ],
+        tip: 'Hay un cupo de sesiones al mes. Una sesión detenida antes de que alguien hable no cuenta.',
+      },
+    ],
+  },
+  {
     id: 'crm',
     key: 'hasSalesPipeline',
     permission: 'crm:read',

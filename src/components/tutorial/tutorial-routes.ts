@@ -40,6 +40,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/intelligence/cash-forecast', 'intelligence-cash'],
   ['/dashboard/intelligence/flows', 'intelligence-flows'],
   ['/dashboard/agents', 'agents'],
+  ['/dashboard/agents/directorio', 'agents-board'],
   ['/dashboard/retail', 'retail-live'],
   ['/dashboard/retail/stock-muerto', 'retail-dead-stock'],
   ['/dashboard/retail/mapa-de-calor', 'retail-heatmap'],

@@ -35,6 +35,7 @@ export type NavIconKey =
   | 'reports'
   | 'settings'
   | 'agents'
+  | 'board'
   | 'projects'
   | 'calendar'
   | 'sponsorships'
@@ -204,6 +205,9 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
   }
   if ((features.hasCrm || features.hasEventProjects) && allow('agents:view')) {
     inteligencia.push({ id: 'agents', href: '/dashboard/agents', label: 'Agentes', icon: 'agents', keywords: ['ia', 'ceo', 'cfo', 'asistente', 'finanzas de eventos', 'cobranza'] });
+  }
+  if (moduleEnabled(features, 'hasAiBoard') && allow('agents:view')) {
+    inteligencia.push({ id: 'agents-board', href: '/dashboard/agents/directorio', label: 'Directorio IA', icon: 'board', keywords: ['directorio', 'gerentes', 'reunion', 'estrategia', 'acta', 'acuerdos', 'logistica'] });
   }
   push('Inteligencia de Negocio', inteligencia);
 

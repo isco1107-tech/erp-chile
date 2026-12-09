@@ -59,6 +59,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'retail-basket': 'Qué productos se compran juntos en la misma boleta y qué pares valen como combo o promoción conjunta.',
   'retail-reorder': 'Cuándo se agota cada producto y cuánto pedir, según su venta, el día de la semana, los días de pago y el tiempo de entrega del proveedor.',
   agents: 'Recomendaciones de los agentes ejecutivos (CEO, CFO, COO, Ventas) sobre tus datos reales.',
+  'agents-board': 'Directorio virtual con IA: gerente general, finanzas, operaciones, logística y comercial discuten un tema en rondas con los datos reales y dejan un acta con acuerdos para aprobar.',
   products: 'Crear y editar productos, precios, códigos de barras, PLU de balanza, categorías, empaques y si son exentos de IVA.',
   inventory: 'Existencias por bodega, Kardex de cada producto, ajustes de stock y transferencias.',
   'inventory-counts': 'Toma de inventario: contar la bodega (a mano o con lector) y ajustar el stock a lo contado.',

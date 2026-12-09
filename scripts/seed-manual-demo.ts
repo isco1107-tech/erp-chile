@@ -71,6 +71,7 @@ const ALL_FEATURES_ON: CompanyFeatureFlags = {
   hasShrinkageLiability: true,
   hasMessaging: true,
   hasMemberBilling: true,
+  hasAiBoard: true,
   hasSellerCenter: true,
 };
 
