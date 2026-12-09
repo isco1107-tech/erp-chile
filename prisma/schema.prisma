@@ -2227,6 +2227,11 @@ model CashShift {
   status         CashShiftStatus @default(OPEN)
   openingNotes   String?
   closingNotes   String?
+  /// Lo que el cajero declaró al cerrar por cada medio que no entra al cajón
+  /// (`{ "TARJETA_DEBITO": 120000, ... }`, del cierre del terminal de pagos o
+  /// la cartola). Solo informativo: se compara con lo registrado en el
+  /// comprobante; el descuadre contable sigue siendo solo el del efectivo.
+  declaredTenders Json?
   movements      CashMovement[]
   salesDocuments SalesDocument[]
 

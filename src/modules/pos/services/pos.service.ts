@@ -9,6 +9,7 @@ import { resolveSaleConsignment } from '@/modules/inventory/services/consignment
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { postSalesDocumentIssued } from '@/modules/accounting/posting-rules/sales-posting';
+import { postSalesPaymentEntry } from '@/modules/accounting/posting-rules/treasury-posting';
 import { computeDocument } from '@/modules/sales/calc';
 import { DTE_TYPE_LABELS } from '@/modules/sales/schema';
 import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
@@ -17,7 +18,8 @@ import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import type { WorkflowEventPayload } from '@/lib/workflows/types';
 import { getAvailability, lockStockRows } from '@/modules/ecommerce/services/store-stock.service';
-import { CASH_PAYMENT_METHODS, type PosSaleInput } from '../schema';
+import { type PosPaymentMethod, type PosSaleInput } from '../schema';
+import { cashPortionOf, documentMethodOf, resolveTenders, type Tender } from '../calc';
 
 /**
  * RUT del receptor genérico de boletas. Es la convención del SII para ventas a
@@ -99,20 +101,40 @@ export async function findCustomerNameByRut(companyId: string, rawRut: string): 
 export type PosSaleResult = SalesDocument & {
   items: SalesDocumentItem[];
   changeDue: number;
+  /** Partes del cobro, en el orden en que se registraron (una sola si se pagó con un medio). */
+  tenders: Tender[];
 };
 
-function replaySale(existing: SalesDocument & { items: SalesDocumentItem[]; contact: { rutClean: string | null } }, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
+/** Lo que se relee de una venta ya registrada para responder un reintento con la misma clave. */
+const REPLAY_INCLUDE = {
+  items: true,
+  contact: { select: { rutClean: true } },
+  payments: {
+    where: { type: 'INCOME' as const },
+    select: { paymentMethod: true, amount: true, referenceNumber: true },
+    orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+  },
+} satisfies Prisma.SalesDocumentInclude;
+
+type ReplayableSale = Prisma.SalesDocumentGetPayload<{ include: typeof REPLAY_INCLUDE }>;
+
+function replaySale(existing: ReplayableSale, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
   if (existing.status === 'CANCELLED') throw new Error('Esta venta ya fue anulada. Revisa las ventas del turno antes de volver a cobrar');
   const quantities = (items: { productId: string | null; quantity: number }[]) => {
     const totals = new Map<string, number>();
     for (const item of items) if (item.productId) totals.set(item.productId, (totals.get(item.productId) ?? 0) + item.quantity);
     return [...totals].sort(([a], [b]) => a.localeCompare(b));
   };
-  if (existing.cashShiftId !== shiftId || existing.sellerId !== userId || existing.paymentMethod !== input.paymentMethod || existing.contact.rutClean !== cleanRut(input.customerRut?.trim() || GENERIC_CUSTOMER_RUT) || JSON.stringify(quantities(existing.items)) !== JSON.stringify(quantities(input.items))) {
+  if (existing.cashShiftId !== shiftId || existing.sellerId !== userId || existing.paymentMethod !== documentMethodOf(input) || existing.contact.rutClean !== cleanRut(input.customerRut?.trim() || GENERIC_CUSTOMER_RUT) || JSON.stringify(quantities(existing.items)) !== JSON.stringify(quantities(input.items))) {
     throw new Error('La clave de venta ya se usó para otra operación. Revisa las ventas del turno antes de continuar');
   }
-  const { contact: _contact, ...document } = existing;
-  return { ...document, changeDue: input.paymentMethod === 'EFECTIVO' ? Math.max(0, (input.cashReceived ?? 0) - existing.totalAmount) : 0 };
+  const { contact: _contact, payments, ...document } = existing;
+  const cashPortion = cashPortionOf(input, existing.totalAmount);
+  return {
+    ...document,
+    changeDue: cashPortion > 0 ? Math.max(0, (input.cashReceived ?? 0) - cashPortion) : 0,
+    tenders: payments.map((payment) => ({ method: payment.paymentMethod as PosPaymentMethod, amount: payment.amount, authCode: payment.referenceNumber ?? undefined })),
+  };
 }
 
 /**
@@ -143,7 +165,7 @@ export async function createPosSale(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pos-sale:${companyId}:${input.idempotencyKey}`}, 0))`;
       const existing = await tx.salesDocument.findUnique({
         where: { companyId_idempotencyKey: { companyId, idempotencyKey: input.idempotencyKey } },
-        include: { items: true, contact: { select: { rutClean: true } } },
+        include: REPLAY_INCLUDE,
       });
       if (existing) {
         return replaySale(existing, userId, shiftId, input);
@@ -214,11 +236,13 @@ export async function createPosSale(
 
     const { items: computedItems, totals } = computeDocument(lines, await getCompanyTaxRateBps(companyId, tx));
 
-    // El esquema ya exige `cashReceived` en efectivo; el `?? 0` deja la guarda
-    // cerrada aunque alguien invoque el servicio sin pasar por el esquema.
-    if (input.paymentMethod === 'EFECTIVO' && (input.cashReceived ?? 0) < totals.totalAmount) {
-      throw new Error('El efectivo recibido es menor al total de la venta');
-    }
+    // Partes del cobro contra el total que calculó el servidor: con varios
+    // medios deben sumar exacto, y el efectivo recibido debe cubrir la parte en
+    // efectivo. El esquema ya exige `cashReceived` cuando hay efectivo; la
+    // guarda queda cerrada aunque alguien invoque el servicio sin el esquema.
+    const tendering = resolveTenders(input, totals.totalAmount);
+    if (!tendering.ok) throw new Error(tendering.error);
+    const { tenders, documentMethod } = tendering;
 
     // Mismo camino que Ventas (`assignSalesFolio`): si la empresa tiene un CAF
     // vigente para Boleta, el folio sale del rango autorizado por el SII y el
@@ -309,7 +333,8 @@ export async function createPosSale(
           folio,
           issueDate: issuedAt,
           dueDate: null,
-          paymentMethod: input.paymentMethod,
+          // Siempre contado: con uno o varios medios, la boleta se paga en el acto.
+          paymentMethod: documentMethod,
           issuer: { ...issuer, rut: issuer.rut },
           receiver: dteReceiverOf(contact, folioAssignment.stamping.siiCode),
           lines: computedItems.map((item) => ({
@@ -359,7 +384,7 @@ export async function createPosSale(
         // Ventas: `null` cuando el documento no tiene timbre (numeración
         // interna), 'PENDING' cuando sí.
         siiStatus: stamped ? 'PENDING' : undefined,
-        paymentMethod: input.paymentMethod,
+        paymentMethod: documentMethod,
         netAmount: totals.netAmount,
         exemptAmount: totals.exemptAmount,
         ivaAmount: totals.ivaAmount,
@@ -391,29 +416,37 @@ export async function createPosSale(
     });
 
     // El asiento nace junto con la boleta, dentro de la misma transacción —
-    // una venta de mostrador siempre nace pagada al contado.
+    // una venta de mostrador siempre nace pagada al contado. Con un solo medio
+    // el ingreso va directo a Caja o Banco, como siempre. Con varios, la venta
+    // se carga a Clientes y cada parte la salda con su propio asiento de cobro
+    // (Caja para el efectivo, Banco para el resto): así cada medio queda en su
+    // cuenta y la anulación reversa cada cobro por separado, igual que un
+    // documento cobrado en Tesorería.
+    const split = tenders.length > 1;
     await postSalesDocumentIssued(tx, companyId, document, costedItemsForAccounting, {
-      isImmediatePayment: true,
+      isImmediatePayment: !split,
       affectsStock: costedItemsForAccounting.length > 0,
       createdByUserId: userId,
     });
 
-    await tx.payment.create({
-      data: {
-        companyId,
-        type: 'INCOME',
-        contactId,
-        salesDocumentId: document.id,
-        amount: totals.totalAmount,
-        paymentMethod: input.paymentMethod,
-        notes: reference,
-      },
-    });
+    for (const tender of tenders) {
+      const payment = await tx.payment.create({
+        data: {
+          companyId,
+          type: 'INCOME',
+          contactId,
+          salesDocumentId: document.id,
+          amount: tender.amount,
+          paymentMethod: tender.method,
+          paymentDate: issuedAt,
+          referenceNumber: tender.authCode,
+          notes: reference,
+        },
+      });
+      if (split) await postSalesPaymentEntry(tx, companyId, payment, { createdByUserId: userId });
+    }
 
-    const changeDue =
-      CASH_PAYMENT_METHODS.includes(input.paymentMethod) && input.cashReceived !== undefined
-        ? input.cashReceived - totals.totalAmount
-        : 0;
+    const changeDue = tendering.change;
 
     emittedSalePayload = {
       documentId: document.id,
@@ -422,18 +455,18 @@ export async function createPosSale(
       contactId: contact.id,
       contactName: contact.razonSocial,
       totalAmount: totals.totalAmount,
-      paymentMethod: input.paymentMethod,
+      paymentMethod: documentMethod,
       isDte: stamped !== null,
     };
 
-    return { ...document, changeDue };
+    return { ...document, changeDue, tenders };
   }, LOCKING_TX_OPTIONS).catch(async (error: unknown) => {
     // Mismo caso que en `createSalesDocument`: el reintento simultáneo que
     // pierde la carrera devuelve la venta ya cobrada en vez de un error.
     if (input.idempotencyKey && constraintInvolves(error, 'idempotencyKey')) {
       const existing = await prisma.salesDocument.findUnique({
         where: { companyId_idempotencyKey: { companyId, idempotencyKey: input.idempotencyKey } },
-        include: { items: true, contact: { select: { rutClean: true } } },
+        include: REPLAY_INCLUDE,
       });
       if (existing) {
         emittedSalePayload = null;

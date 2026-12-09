@@ -19,6 +19,22 @@ export const POS_PAYMENT_METHOD_LABELS: Record<PosPaymentMethod, string> = {
 /** Solo el efectivo entra físicamente al cajón y por tanto afecta el arqueo. */
 export const CASH_PAYMENT_METHODS: PosPaymentMethod[] = ['EFECTIVO'];
 
+/**
+ * `SalesDocument.paymentMethod` de una boleta pagada con dos o más medios
+ * distintos. El detalle de cada parte vive en sus filas `Payment` (una por
+ * medio); el documento solo dice que fue «varios medios».
+ */
+export const MIXED_PAYMENT_METHOD = 'MIXTO';
+
+/** Etiqueta para mostrar el medio guardado en una boleta, incluido el pago con varios medios. */
+export function posPaymentMethodLabel(method: string): string {
+  if (method === MIXED_PAYMENT_METHOD) return 'Varios medios';
+  return (POS_PAYMENT_METHOD_LABELS as Record<string, string>)[method] ?? method;
+}
+
+/** Máximo de partes en un mismo cobro: suficiente para «efectivo + dos tarjetas + transferencia». */
+export const MAX_TENDERS = 5;
+
 export const openShiftSchema = z.object({
   cashRegisterId: z.string().min(1, 'Seleccione una caja'),
   initialAmount: z
@@ -38,6 +54,19 @@ export const closeShiftSchema = z.object({
     .int('El monto contado debe ser un número entero')
     .min(0, 'El monto contado no puede ser negativo').max(2_147_483_647, 'El monto supera el máximo permitido'),
   closingNotes: z.string().trim().max(500).optional().or(z.literal('')),
+  /**
+   * Lo que dice el cierre del terminal de pagos o la cartola, por medio que no
+   * entra al cajón. Opcional y solo informativo: se compara con lo registrado
+   * en el turno y queda en el comprobante, pero no genera asiento (el banco se
+   * concilia aparte).
+   */
+  declaredTenders: z
+    .object({
+      TARJETA_DEBITO: z.number().int().min(0).max(2_147_483_647).optional(),
+      TARJETA_CREDITO: z.number().int().min(0).max(2_147_483_647).optional(),
+      TRANSFERENCIA: z.number().int().min(0).max(2_147_483_647).optional(),
+    })
+    .optional(),
 });
 
 export type CloseShiftInput = z.infer<typeof closeShiftSchema>;
@@ -66,23 +95,49 @@ export const posSaleItemSchema = z.object({
   serials: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
 });
 
+/** Una parte del cobro: cuánto se pagó con un medio. */
+export const posTenderSchema = z.object({
+  method: z.enum(POS_PAYMENT_METHODS, 'Medio de pago inválido'),
+  amount: z.number().int('El monto debe ser un número entero').positive('Cada parte del pago debe ser mayor a cero').max(2_147_483_647, 'El monto supera el máximo permitido'),
+  /** N° de operación o código de autorización del voucher (opcional), para cuadrar con el terminal. */
+  authCode: z.string().trim().max(40, 'El código de autorización es muy largo').optional().or(z.literal('')),
+});
+
+export type PosTender = z.infer<typeof posTenderSchema>;
+
 export const posSaleSchema = z
   .object({
     items: z.array(posSaleItemSchema).min(1, 'Agregue al menos un producto'),
-    paymentMethod: z.enum(POS_PAYMENT_METHODS, 'Selecciona una forma de pago'),
+    /** Un solo medio por el total. Se omite cuando el cobro viene en `payments`. */
+    paymentMethod: z.enum(POS_PAYMENT_METHODS, 'Selecciona una forma de pago').optional(),
+    /**
+     * Cobro con varios medios (p. ej. parte en efectivo y el resto con débito).
+     * Las partes deben sumar exactamente el total que calcula el servidor; si
+     * el precio cambió entretanto, la venta se rechaza para no registrar un
+     * cobro distinto al que pasó por el terminal.
+     */
+    payments: z.array(posTenderSchema).min(1).max(MAX_TENDERS, `Máximo ${MAX_TENDERS} medios de pago por venta`).optional(),
     /** Efectivo entregado por el cliente; sirve para calcular el vuelto. */
     cashReceived: z.number().int().min(0).optional(),
     /** RUT opcional del cliente. Sin él la boleta va al receptor genérico del SII. */
     customerRut: z.string().optional().or(z.literal('')),
     idempotencyKey: z.string().min(1).max(100).optional(),
   })
+  .refine((data) => data.paymentMethod !== undefined || (data.payments?.length ?? 0) > 0, {
+    message: 'Selecciona una forma de pago',
+    path: ['paymentMethod'],
+  })
+  .refine((data) => data.paymentMethod === undefined || data.payments === undefined, {
+    message: 'Indica un medio de pago o el detalle del pago, no ambos',
+    path: ['payments'],
+  })
   // Sin este refinamiento, omitir `cashReceived` saltaba por completo la
   // comprobación de "efectivo suficiente" del servicio y la venta se registraba
   // como pagada en efectivo sin que nadie hubiera entregado dinero.
-  .refine((data) => data.paymentMethod !== 'EFECTIVO' || data.cashReceived !== undefined, {
-    message: 'Indique el efectivo recibido para una venta en efectivo',
-    path: ['cashReceived'],
-  });
+  .refine(
+    (data) => data.cashReceived !== undefined || !(data.paymentMethod === 'EFECTIVO' || data.payments?.some((tender) => tender.method === 'EFECTIVO')),
+    { message: 'Indique el efectivo recibido para una venta en efectivo', path: ['cashReceived'] },
+  );
 
 export type PosSaleInput = z.infer<typeof posSaleSchema>;
 

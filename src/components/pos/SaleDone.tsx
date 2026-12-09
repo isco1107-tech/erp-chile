@@ -8,6 +8,8 @@ export interface CompletedSale {
   folio: number | null;
   total: number;
   methodLabel: string;
+  /** Detalle cuando se pagó con varios medios (vacío con un solo medio). */
+  parts?: { label: string; amount: number }[];
   isCash: boolean;
   received: number;
   change: number;
@@ -38,6 +40,11 @@ export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenD
         </div>
         <span className="text-sm">{sale.methodLabel} · {formatCurrency(sale.total)}</span>
       </div>
+      {sale.parts && sale.parts.length > 1 && (
+        <p className="mt-2 text-sm">
+          {sale.parts.map((part) => `${part.label} ${formatCurrency(part.amount)}`).join(' · ')}
+        </p>
+      )}
       {sale.isCash ? (
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 rounded-xl bg-card/70 px-4 py-3">
           <span className="text-sm">Recibido {formatCurrency(sale.received)}</span>

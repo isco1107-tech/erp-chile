@@ -2,6 +2,7 @@ import { formatMoney, roundToCurrency } from '@/lib/currency/codes';
 import { fromMinor } from '@/lib/currency/minor';
 import type { SalesDocumentWithRelations } from '@/modules/sales/services/sales.service';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
+import { MIXED_PAYMENT_METHOD } from '@/modules/pos/schema';
 import { formatCurrency as defaultFormatCurrency } from '@/lib/chile/tax';
 import { formatRut } from '@/lib/chile/rut';
 import { isBoleta, isDte } from '@/lib/chile/dte/codes';
@@ -126,7 +127,7 @@ export default function SalesDocumentPaper({
             </>
           )}
           <dt className="font-semibold">Forma de pago:</dt>
-          <dd>{PAYMENT_METHOD_LABELS[doc.paymentMethod as keyof typeof PAYMENT_METHOD_LABELS] ?? doc.paymentMethod}</dd>
+          <dd>{doc.paymentMethod === MIXED_PAYMENT_METHOD ? 'Varios medios' : PAYMENT_METHOD_LABELS[doc.paymentMethod as keyof typeof PAYMENT_METHOD_LABELS] ?? doc.paymentMethod}</dd>
         </dl>
       </section>
 

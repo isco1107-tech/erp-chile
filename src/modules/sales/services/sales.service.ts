@@ -34,7 +34,7 @@ import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { computeDocument, exceedsCreditLimit } from '../calc';
 import { applyOrderProgress, assertSellerInCompany } from './sales-orders.service';
 import { isSiiSubmissionInProgress, isSubmittedToSii, SII_SUBMISSION_IN_PROGRESS_CANCEL_ERROR, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
-import { CASH_ELIGIBLE_DTE_TYPES, DTE_TYPE_LABELS, NON_FOLIO_DTE_TYPES, STOCK_AFFECTING_DTE_TYPES } from '../schema';
+import { CASH_ELIGIBLE_DTE_TYPES, DTE_TYPE_LABELS, NON_FOLIO_DTE_TYPES, PAYMENT_METHODS, STOCK_AFFECTING_DTE_TYPES } from '../schema';
 import type { SalesDocumentCreateInput } from '../schema';
 
 export type SalesDocumentWithItems = SalesDocument & { items: SalesDocumentItem[] };
@@ -933,7 +933,8 @@ export async function duplicateSalesDocument(companyId: string, id: string): Pro
         warehouseId: original.warehouseId,
         dteType: original.dteType,
         status: 'DRAFT',
-        paymentMethod: original.paymentMethod,
+        // Una boleta de caja con varios medios («MIXTO») no es un medio del formulario de Ventas.
+        paymentMethod: (PAYMENT_METHODS as readonly string[]).includes(original.paymentMethod) ? original.paymentMethod : 'EFECTIVO',
         currency: original.currency ?? undefined,
         exchangeRate: original.exchangeRate ?? undefined,
         netAmount: original.netAmount,

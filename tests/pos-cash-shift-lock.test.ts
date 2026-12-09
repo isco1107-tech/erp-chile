@@ -40,7 +40,10 @@ function fakeTx(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     salesDocument: {
       findUnique: jest.fn().mockResolvedValue(null),
       groupBy: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
     },
+    // Partes de las boletas pagadas con varios medios (`totalsByMethod`).
+    payment: { groupBy: jest.fn().mockResolvedValue([]) },
     cashShift: {
       findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -122,6 +125,7 @@ describe('closeShift calcula el resumen dentro de la misma transacción bloquead
           .fn()
           .mockResolvedValueOnce([{ paymentMethod: 'EFECTIVO', _sum: { totalAmount: 500 }, _count: { _all: 1 } }])
           .mockResolvedValueOnce([]),
+        count: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0),
       },
     });
 
@@ -141,6 +145,7 @@ describe('closeShift calcula el resumen dentro de la misma transacción bloquead
 
     expect(globalCashShiftFindFirst).not.toHaveBeenCalled();
     expect(globalSalesDocumentGroupBy).not.toHaveBeenCalled();
+    expect(tx.payment.groupBy).toHaveBeenCalled();
 
     expect(result.summary.expectedAmount).toBe(1500);
     expect(tx.cashShift.updateMany).toHaveBeenCalledWith(

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PosTicket, { type TicketData } from './PosTicket';
-import PaymentDialog from './PaymentDialog';
+import PaymentDialog, { type PaymentPart } from './PaymentDialog';
 import RutStep from './RutStep';
 import SaleDone, { type CompletedSale } from './SaleDone';
 import HeldSalesDialog from './HeldSalesDialog';
@@ -23,7 +23,7 @@ import {
   registerDrawerOpenAction,
 } from '@/modules/pos/actions/pos.actions';
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
-import { POS_PAYMENT_METHOD_LABELS, type PosPaymentMethod } from '@/modules/pos/schema';
+import { POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel, type PosPaymentMethod } from '@/modules/pos/schema';
 import { computeDocument } from '@/modules/sales/calc';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatRut } from '@/lib/chile/rut';
@@ -113,6 +113,9 @@ export default function PosTerminal(props: Props) {
   const [serialsOpen, setSerialsOpen] = useState<{ focus?: string } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('EFECTIVO');
   const [cashReceived, setCashReceived] = useState('');
+  /** Pago dividido: partes ya cobradas con otros medios; `paymentMethod` paga lo que falta. */
+  const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
+  const [authCode, setAuthCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [ticket, setTicket] = useState<TicketData | null>(null);
   const [completed, setCompleted] = useState<CompletedSale | null>(null);
@@ -243,8 +246,12 @@ export default function PosTerminal(props: Props) {
   const units = countUnits(cart);
   const received = parseCashDigits(cashReceived);
   const isCash = paymentMethod === 'EFECTIVO';
+  const paidByParts = paymentParts.reduce((sum, part) => sum + part.amount, 0);
+  /** Lo que paga el medio elegido: el total, o lo que falta tras las partes ya cobradas. */
+  const remaining = total - paidByParts;
+  const partsExceedTotal = paymentParts.length > 0 && remaining <= 0;
   const rutStepOpen = cart.length > 0 && (!customer.resolved || editingCustomer);
-  const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && (!isCash || received >= total);
+  const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && !partsExceedTotal && (!isCash || received >= remaining);
   const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen;
   const blockedReason = !online
     ? 'Sin conexión: vuelve a conectarte para cobrar.'
@@ -254,11 +261,15 @@ export default function PosTerminal(props: Props) {
         ? 'No se pudo actualizar el catálogo. Vuelve y presiona «Actualizar catálogo».'
         : loadingProducts
           ? 'Actualizando el catálogo…'
-          : null;
+          : partsExceedTotal
+            ? 'Las partes ya cobradas cubren o superan el total (cambió el carrito). Quita una parte para continuar.'
+            : null;
 
   function resetSale() {
     setCart([]);
     setCashReceived('');
+    setPaymentParts([]);
+    setAuthCode('');
     setCustomer(NO_CUSTOMER);
     setEditingCustomer(false);
     setPaymentMethod('EFECTIVO');
@@ -408,7 +419,7 @@ export default function PosTerminal(props: Props) {
     focusSearch();
   }
 
-  function ticketFor(sale: PosSaleResult): TicketData {
+  function ticketFor(sale: PosSaleResult, cashGiven: number | undefined): TicketData {
     const rut = customer.rut;
     return {
       companyName: props.companyName,
@@ -432,9 +443,10 @@ export default function PosTerminal(props: Props) {
       exemptAmount: sale.exemptAmount,
       ivaAmount: sale.ivaAmount,
       totalAmount: sale.totalAmount,
-      paymentMethodLabel: POS_PAYMENT_METHOD_LABELS[paymentMethod],
-      cashReceived: isCash ? received : undefined,
-      changeDue: isCash ? sale.changeDue : undefined,
+      paymentMethodLabel: posPaymentMethodLabel(sale.paymentMethod),
+      tenders: sale.tenders.map((tender) => ({ label: POS_PAYMENT_METHOD_LABELS[tender.method], amount: tender.amount })),
+      cashReceived: cashGiven,
+      changeDue: cashGiven !== undefined ? sale.changeDue : undefined,
     };
   }
 
@@ -479,12 +491,27 @@ export default function PosTerminal(props: Props) {
 
     setSaving(true);
     try {
-      const payload = {
-        items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined })),
-        paymentMethod,
-        cashReceived: isCash ? received : undefined,
-        customerRut: customer.rut ?? undefined,
-      };
+      const items = cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined }));
+      const code = isCash ? '' : authCode.trim();
+      // Efectivo entregado en total: las partes en efectivo van justas y, si lo
+      // que falta también se paga en efectivo, se suma lo recibido por eso.
+      const cashInParts = paymentParts.filter((part) => part.method === 'EFECTIVO').reduce((sum, part) => sum + part.amount, 0);
+      const cashGiven = cashInParts > 0 || isCash ? cashInParts + (isCash ? received : 0) : undefined;
+      // Un solo medio sin código viaja como siempre; con partes o con código
+      // viaja el detalle, que el servidor exige que sume exactamente el total.
+      const payload = paymentParts.length > 0 || code
+        ? {
+          items,
+          payments: [...paymentParts, { method: paymentMethod, amount: remaining, authCode: code || undefined }],
+          cashReceived: cashGiven,
+          customerRut: customer.rut ?? undefined,
+        }
+        : {
+          items,
+          paymentMethod,
+          cashReceived: isCash ? received : undefined,
+          customerRut: customer.rut ?? undefined,
+        };
       const result = await createPosSaleAction(props.shiftId, {
         ...payload,
         idempotencyKey: idempotency.current.keyFor({ shiftId: props.shiftId, ...payload }),
@@ -502,20 +529,21 @@ export default function PosTerminal(props: Props) {
       setUncertainCharge(false);
       const sale = result.data;
       idempotency.current.reset();
-      const data = ticketFor(sale);
+      const data = ticketFor(sale, cashGiven);
       setTicket(data);
       setCompleted({
         folio: sale.folio,
         total: sale.totalAmount,
-        methodLabel: POS_PAYMENT_METHOD_LABELS[paymentMethod],
-        isCash,
-        received,
-        change: isCash ? sale.changeDue : 0,
+        methodLabel: posPaymentMethodLabel(sale.paymentMethod),
+        parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: POS_PAYMENT_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
+        isCash: cashGiven !== undefined,
+        received: cashGiven ?? 0,
+        change: cashGiven !== undefined ? sale.changeDue : 0,
       });
       setHardwareProblem(null);
       playPosSound('done', sounds);
       resetSale();
-      void afterSaleHardware(data, isCash);
+      void afterSaleHardware(data, cashGiven !== undefined);
       // El stock cambió: se recarga para que la próxima venta valide contra el
       // saldo real y no contra el que se cargó al abrir la caja.
       void refreshProducts(false);
@@ -543,6 +571,11 @@ export default function PosTerminal(props: Props) {
   function handleHold() {
     if (cart.length === 0) {
       if (held.length > 0) setHeldOpen(true);
+      return;
+    }
+    // Una parte ya pasó por el terminal: dejar la venta en espera la perdería de vista.
+    if (paymentParts.length > 0) {
+      toast.error('Esta venta ya tiene partes cobradas. Termina el cobro o quita las partes antes de dejarla en espera.');
       return;
     }
     const result = holdSale(held, currentAsHeld());
@@ -922,6 +955,11 @@ export default function PosTerminal(props: Props) {
         onMethodChange={setPaymentMethod}
         cashReceived={cashReceived}
         onCashChange={setCashReceived}
+        parts={paymentParts}
+        onAddPart={(part) => setPaymentParts((previous) => [...previous, part])}
+        onRemovePart={(index) => setPaymentParts((previous) => previous.filter((_, i) => i !== index))}
+        authCode={authCode}
+        onAuthCodeChange={setAuthCode}
         saving={saving}
         canCharge={canCharge}
         blockedReason={blockedReason}

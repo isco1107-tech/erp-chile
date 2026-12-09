@@ -220,6 +220,9 @@ export function buildTicketEscPos(data: TicketData, options: TicketPrintOptions)
   out.size(1, 1).bold(false).line(rule);
 
   for (const part of twoColumns('Pago', data.paymentMethodLabel, width)) out.line(part);
+  if (data.tenders && data.tenders.length > 1) {
+    for (const tender of data.tenders) for (const part of twoColumns(`  ${tender.label}`, formatCurrency(tender.amount), width)) out.line(part);
+  }
   if (data.cashReceived !== undefined) for (const part of twoColumns('Efectivo', formatCurrency(data.cashReceived), width)) out.line(part);
   if (data.changeDue !== undefined && data.changeDue > 0) {
     out.bold(true);

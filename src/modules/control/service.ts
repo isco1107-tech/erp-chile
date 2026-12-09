@@ -7,6 +7,7 @@ import {
   startOfTomorrowSantiago,
 } from '@/lib/chile/timezone';
 import type { DteType } from '@prisma/client';
+import { MIXED_PAYMENT_METHOD } from '@/modules/pos/schema';
 const MOVEMENT_LABELS = {
   PURCHASE_IN: 'Llegada de mercadería',
   SALE_OUT: 'Salida por venta',
@@ -105,6 +106,30 @@ export async function controlSnapshot(context: AuthContext) {
             _sum: { totalAmount: true },
           })
         : []);
+      // Boletas pagadas con varios medios: solo su parte en efectivo entra al cajón.
+      const mixedDocuments = await (pos
+        ? tx.salesDocument.findMany({
+            where: {
+              companyId,
+              status: 'ISSUED',
+              paymentMethod: MIXED_PAYMENT_METHOD,
+              cashShift: { status: 'OPEN', companyId },
+            },
+            select: { id: true, cashShiftId: true },
+          })
+        : []);
+      const mixedCashGroups = await (mixedDocuments.length > 0
+        ? tx.payment.groupBy({
+            by: ['salesDocumentId'],
+            where: {
+              companyId,
+              type: 'INCOME',
+              paymentMethod: 'EFECTIVO',
+              salesDocumentId: { in: mixedDocuments.map((document) => document.id) },
+            },
+            _sum: { amount: true },
+          })
+        : []);
       const manualGroups = await (pos
         ? tx.cashMovement.groupBy({
             by: ['cashShiftId', 'type'],
@@ -158,6 +183,8 @@ export async function controlSnapshot(context: AuthContext) {
         movements,
         registers,
         cashGroups,
+        mixedDocuments,
+        mixedCashGroups,
         manualGroups,
         income,
         expense,
@@ -174,6 +201,8 @@ export async function controlSnapshot(context: AuthContext) {
     movements,
     registers,
     cashGroups,
+    mixedDocuments,
+    mixedCashGroups,
     manualGroups,
     income,
     expense,
@@ -274,6 +303,9 @@ export async function controlSnapshot(context: AuthContext) {
         shift.initialAmount +
         (cashGroups.find((group) => group.cashShiftId === shift.id)?._sum
           .totalAmount ?? 0) +
+        mixedCashGroups
+          .filter((group) => mixedDocuments.some((document) => document.id === group.salesDocumentId && document.cashShiftId === shift.id))
+          .reduce((sum, group) => sum + (group._sum.amount ?? 0), 0) +
         manualGroups
           .filter((group) => group.cashShiftId === shift.id)
           .reduce(

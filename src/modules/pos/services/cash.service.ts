@@ -3,8 +3,8 @@ import type { CashMovement, CashRegister, CashShift, Prisma } from '@prisma/clie
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { postCashShiftDifference } from '@/modules/accounting/posting-rules/inventory-posting';
-import { computeDifference, computeExpectedAmount, sumCashPayments } from '../calc';
-import type { CashMovementInput, OpenShiftInput } from '../schema';
+import { cleanDeclaredTenders, computeDifference, computeExpectedAmount, sumCashPayments, type DeclaredTenders } from '../calc';
+import { MIXED_PAYMENT_METHOD, type CashMovementInput, type OpenShiftInput } from '../schema';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import { latidoCajaSupersuite } from '@/lib/supersuite';
 
@@ -211,6 +211,46 @@ const METHOD_LABELS: Record<string, string> = {
   CREDITO_30: 'Crédito 30 días',
 };
 
+interface MethodTotals {
+  rows: { method: string; total: number; count: number }[];
+  documentCount: number;
+}
+
+/**
+ * Totales por medio de las boletas del turno en un estado. Una boleta de un
+ * solo medio suma su total a ese medio (así se leen también las ventas
+ * anteriores al pago con varios medios); una boleta «MIXTO» se reparte según
+ * sus cobros (`Payment` de ingreso), una parte por medio. `count` es la
+ * cantidad de cobros de ese medio; `documentCount`, la de boletas.
+ */
+async function totalsByMethod(client: DbClient, companyId: string, shiftId: string, status: 'ISSUED' | 'CANCELLED'): Promise<MethodTotals> {
+  const [single, mixedParts, documentCount] = await Promise.all([
+    client.salesDocument.groupBy({
+      by: ['paymentMethod'],
+      where: { companyId, cashShiftId: shiftId, status, paymentMethod: { not: MIXED_PAYMENT_METHOD } },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    }),
+    client.payment.groupBy({
+      by: ['paymentMethod'],
+      where: { companyId, type: 'INCOME', salesDocument: { companyId, cashShiftId: shiftId, status, paymentMethod: MIXED_PAYMENT_METHOD } },
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    client.salesDocument.count({ where: { companyId, cashShiftId: shiftId, status } }),
+  ]);
+  const merged = new Map<string, { method: string; total: number; count: number }>();
+  const add = (method: string, total: number, count: number) => {
+    const row = merged.get(method) ?? { method, total: 0, count: 0 };
+    row.total += total;
+    row.count += count;
+    merged.set(method, row);
+  };
+  for (const group of single) add(group.paymentMethod, group._sum.totalAmount ?? 0, group._count._all);
+  for (const group of mixedParts) add(group.paymentMethod, group._sum.amount ?? 0, group._count._all);
+  return { rows: [...merged.values()], documentCount };
+}
+
 /**
  * Resumen del turno calculado en vivo desde las ventas y los movimientos.
  *
@@ -226,47 +266,34 @@ export async function getShiftSummary(
   const shift = await client.cashShift.findFirst({ where: { id: shiftId, companyId } });
   if (!shift) throw new Error('Turno no encontrado');
 
-  const [salesGroups, movements, cancelledGroups] = await Promise.all([
-    client.salesDocument.groupBy({
-      by: ['paymentMethod'],
-      // Las anuladas no cuentan: el dinero se devolvió del cajón.
-      where: { companyId, cashShiftId: shiftId, status: 'ISSUED' },
-      _sum: { totalAmount: true },
-      _count: { _all: true },
-    }),
+  const [issued, movements, cancelled] = await Promise.all([
+    // Las anuladas no cuentan: el dinero se devolvió del cajón.
+    totalsByMethod(client, companyId, shiftId, 'ISSUED'),
     client.cashMovement.groupBy({
       by: ['type'],
       where: { companyId, cashShiftId: shiftId },
       _sum: { amount: true },
     }),
-    client.salesDocument.groupBy({
-      by: ['paymentMethod'],
-      where: { companyId, cashShiftId: shiftId, status: 'CANCELLED' },
-      _sum: { totalAmount: true },
-      _count: { _all: true },
-    }),
+    totalsByMethod(client, companyId, shiftId, 'CANCELLED'),
   ]);
 
-  const byPaymentMethod: PaymentMethodBreakdown[] = salesGroups
-    .map((group) => ({
-      method: group.paymentMethod,
-      label: METHOD_LABELS[group.paymentMethod] ?? group.paymentMethod,
-      documentCount: group._count._all,
-      total: group._sum.totalAmount ?? 0,
+  const byPaymentMethod: PaymentMethodBreakdown[] = issued.rows
+    .map((row) => ({
+      method: row.method,
+      label: METHOD_LABELS[row.method] ?? row.method,
+      documentCount: row.count,
+      total: row.total,
     }))
     .sort((a, b) => b.total - a.total);
 
   const salesTotal = byPaymentMethod.reduce((sum, row) => sum + row.total, 0);
-  const documentCount = byPaymentMethod.reduce((sum, row) => sum + row.documentCount, 0);
+  const documentCount = issued.documentCount;
   const cashSales = sumCashPayments(byPaymentMethod);
 
   const inflows = movements.find((m) => m.type === 'INFLOW')?._sum.amount ?? 0;
   const outflows = movements.find((m) => m.type === 'OUTFLOW')?._sum.amount ?? 0;
 
-  const cancelledTotals = cancelledGroups.map((group) => ({
-    method: group.paymentMethod,
-    total: group._sum.totalAmount ?? 0,
-  }));
+  const cancelledTotals = cancelled.rows;
 
   return {
     shiftId,
@@ -278,7 +305,7 @@ export async function getShiftSummary(
     cashSales,
     inflows,
     outflows,
-    cancelledCount: cancelledGroups.reduce((sum, group) => sum + group._count._all, 0),
+    cancelledCount: cancelled.documentCount,
     cancelledTotal: cancelledTotals.reduce((sum, row) => sum + row.total, 0),
     cancelledCashTotal: sumCashPayments(cancelledTotals),
     expectedAmount: computeExpectedAmount({ initialAmount: shift.initialAmount, cashSales, inflows, outflows }),
@@ -353,7 +380,7 @@ export interface ClosedShiftResult {
 export async function closeShift(
   companyId: string,
   shiftId: string,
-  input: { actualAmount: number; closingNotes?: string },
+  input: { actualAmount: number; closingNotes?: string; declaredTenders?: DeclaredTenders },
   actorUserId?: string
 ): Promise<ClosedShiftResult> {
   const { shift, summary, replayed } = await prisma.$transaction(async (tx) => {
@@ -382,6 +409,7 @@ export async function closeShift(
         actualAmount: input.actualAmount,
         difference: computeDifference(input.actualAmount, summary.expectedAmount),
         closingNotes: input.closingNotes?.trim() || undefined,
+        declaredTenders: cleanDeclaredTenders(input.declaredTenders) ?? undefined,
       },
     });
     const result = await tx.cashShift.findFirst({ where: { id: shiftId, companyId } });

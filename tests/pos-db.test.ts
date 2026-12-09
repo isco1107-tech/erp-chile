@@ -489,6 +489,94 @@ describeDb('POS multicaja contra PostgreSQL', () => {
     expect(await prisma.payment.count({ where: { companyId: f.companyId } })).toBe(sold);
   });
 
+  it('cobra una boleta con efectivo y débito: un cobro por medio, asientos por cuenta y arqueo solo con el efectivo', async () => {
+    const f = await fixture({ accounting: true });
+    const shift = await cash.openShift(f.companyId, f.user1, { cashRegisterId: f.register1, initialAmount: 10_000 });
+    // 2 × $1.190 = $2.380: $1.000 en efectivo (entrega $2.000) y $1.380 con débito.
+    const input = saleInput(f, {
+      items: [{ productId: f.product1, quantity: 2 }],
+      paymentMethod: undefined,
+      payments: [{ method: 'EFECTIVO', amount: 1000 }, { method: 'TARJETA_DEBITO', amount: 1380, authCode: ' 123456 ' }],
+      cashReceived: 2000,
+      idempotencyKey: `mix-${run}`,
+    });
+    const sale = await pos.createPosSale(f.companyId, f.user1, shift.id, input);
+    expect(sale).toMatchObject({ totalAmount: 2380, paymentMethod: 'MIXTO', paidAmount: 2380, paymentStatus: 'PAID', changeDue: 1000 });
+    expect(sale.tenders).toEqual([{ method: 'EFECTIVO', amount: 1000 }, { method: 'TARJETA_DEBITO', amount: 1380, authCode: '123456' }]);
+    const payments = await prisma.payment.findMany({ where: { companyId: f.companyId, salesDocumentId: sale.id }, orderBy: { amount: 'asc' } });
+    expect(payments.map((p) => [p.type, p.paymentMethod, p.amount, p.referenceNumber])).toEqual([
+      ['INCOME', 'EFECTIVO', 1000, null],
+      ['INCOME', 'TARJETA_DEBITO', 1380, '123456'],
+    ]);
+
+    // Reintento con la misma clave: devuelve la misma venta con sus partes, sin duplicar nada.
+    const replay = await pos.createPosSale(f.companyId, f.user1, shift.id, input);
+    expect(replay.id).toBe(sale.id);
+    expect(replay.tenders).toHaveLength(2);
+    expect(replay.changeDue).toBe(1000);
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, { ...input, payments: [{ method: 'EFECTIVO', amount: 2380 }] })).rejects.toThrow('La clave de venta ya se usó');
+    expect(await prisma.payment.count({ where: { companyId: f.companyId } })).toBe(2);
+
+    // Libro: la venta contra Clientes y cada cobro a su cuenta (Caja el efectivo, Banco el débito); Clientes queda en cero.
+    const mapping = async (key: string) => (await prisma.accountMapping.findFirstOrThrow({ where: { companyId: f.companyId, key } })).accountId;
+    const [caja, banco, clientes] = await Promise.all([mapping('CAJA'), mapping('BANCO'), mapping('CLIENTES')]);
+    const paymentEntries = await prisma.journalEntry.findMany({ where: { companyId: f.companyId, sourceType: 'PAYMENT', sourceId: { in: payments.map((p) => p.id) } }, include: { lines: true } });
+    expect(paymentEntries).toHaveLength(2);
+    const allLines = await prisma.journalLine.findMany({ where: { companyId: f.companyId, entry: { sourceId: { in: [sale.id, ...payments.map((p) => p.id)] } } } });
+    const balance = (accountId: string) => allLines.filter((l) => l.accountId === accountId).reduce((sum, l) => sum + l.debit - l.credit, 0);
+    expect(balance(caja)).toBe(1000);
+    expect(balance(banco)).toBe(1380);
+    expect(balance(clientes)).toBe(0);
+    for (const entry of paymentEntries) {
+      expect(entry.lines.reduce((sum, l) => sum + l.debit, 0)).toBe(entry.lines.reduce((sum, l) => sum + l.credit, 0));
+    }
+
+    // Arqueo: el efectivo esperado suma solo la parte en efectivo; el débito aparece aparte.
+    const single = await pos.createPosSale(f.companyId, f.user1, shift.id, saleInput(f, { paymentMethod: 'TARJETA_DEBITO', cashReceived: undefined }));
+    const summary = await cash.getShiftSummary(f.companyId, shift.id);
+    expect(summary).toMatchObject({ cashSales: 1000, salesTotal: 2380 + 1190, documentCount: 2, expectedAmount: 11_000 });
+    expect(summary.byPaymentMethod).toEqual(expect.arrayContaining([
+      expect.objectContaining({ method: 'EFECTIVO', total: 1000, documentCount: 1 }),
+      expect.objectContaining({ method: 'TARJETA_DEBITO', total: 1380 + 1190, documentCount: 2 }),
+    ]));
+    expect(single.tenders).toEqual([{ method: 'TARJETA_DEBITO', amount: 1190 }]);
+
+    // Anular la boleta mixta revierte cada cobro y la saca del arqueo.
+    const { cancelSalesDocument } = await import('@/modules/sales/services/sales.service');
+    await cancelSalesDocument(f.companyId, sale.id, 'Cliente se arrepintió');
+    const afterCancel = await cash.getShiftSummary(f.companyId, shift.id);
+    expect(afterCancel).toMatchObject({ cashSales: 0, salesTotal: 1190, documentCount: 1, expectedAmount: 10_000, cancelledCount: 1, cancelledTotal: 2380, cancelledCashTotal: 1000 });
+    const linesAfter = await prisma.journalLine.findMany({ where: { companyId: f.companyId, entry: { sourceId: { in: [sale.id, ...payments.map((p) => p.id)] } } } });
+    const balanceAfter = (accountId: string) => linesAfter.filter((l) => l.accountId === accountId).reduce((sum, l) => sum + l.debit - l.credit, 0);
+    expect(balanceAfter(caja)).toBe(0);
+    expect(balanceAfter(banco)).toBe(0);
+
+    // Cierre con lo declarado por medio: queda guardado tal cual y no cambia el descuadre del efectivo.
+    const closed = await cash.closeShift(f.companyId, shift.id, { actualAmount: 10_000, declaredTenders: { TARJETA_DEBITO: 1190 } });
+    expect(closed.shift).toMatchObject({ difference: 0, declaredTenders: { TARJETA_DEBITO: 1190 } });
+  });
+
+  it('rechaza un cobro con varios medios que no suma el total o sin efectivo suficiente, sin dejar rastro', async () => {
+    const f = await fixture();
+    const shift = await cash.openShift(f.companyId, f.user1, { cashRegisterId: f.register1, initialAmount: 10_000 });
+    const split = (payments: NonNullable<PosSaleInput['payments']>, cashReceived?: number) => saleInput(f, { paymentMethod: undefined, payments, cashReceived });
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, split([{ method: 'EFECTIVO', amount: 500 }, { method: 'TARJETA_CREDITO', amount: 500 }], 500))).rejects.toThrow('no suman el total');
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, split([{ method: 'EFECTIVO', amount: 690 }, { method: 'TARJETA_CREDITO', amount: 500 }], 600))).rejects.toThrow('menor a la parte en efectivo');
+    expect(await prisma.salesDocument.count({ where: { companyId: f.companyId } })).toBe(0);
+    expect(await prisma.payment.count({ where: { companyId: f.companyId } })).toBe(0);
+    expect(await quantity(f)).toBe(20);
+    // Dos tarjetas de débito siguen siendo «débito» en la boleta, con un cobro por tarjeta.
+    const twoCards = await pos.createPosSale(f.companyId, f.user1, shift.id, split([{ method: 'TARJETA_DEBITO', amount: 190 }, { method: 'TARJETA_DEBITO', amount: 1000 }]));
+    expect(twoCards.paymentMethod).toBe('TARJETA_DEBITO');
+    expect(await prisma.payment.count({ where: { companyId: f.companyId, salesDocumentId: twoCards.id } })).toBe(2);
+    const { controlSnapshot } = await import('@/modules/control/service');
+    const mixed = await pos.createPosSale(f.companyId, f.user1, shift.id, split([{ method: 'EFECTIVO', amount: 1000 }, { method: 'TRANSFERENCIA', amount: 190 }], 1000));
+    expect(mixed.paymentMethod).toBe('MIXTO');
+    const snapshot = await controlSnapshot({ companyId: f.companyId, companyName: 'Mi empresa', name: 'Dueño', permissions: ['sales:read', 'products:read', 'treasury:read', 'pos:operate'] } as import('@/lib/auth/guards').AuthContext);
+    // Control: el efectivo esperado de la caja abierta suma solo la parte en efectivo de la boleta mixta.
+    expect(snapshot.registers[0]).toMatchObject({ id: shift.id, expected: 11_000 });
+  });
+
   it('una empresa no puede consultar ni operar el turno, la caja o el producto de otra', async () => {
     const f = await fixture();
     const other = await fixture();

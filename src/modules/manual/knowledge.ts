@@ -46,7 +46,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   exports:
     'Exportar datos: ver y descargar a Excel todas las boletas (y demás documentos de venta) y todos los movimientos de inventario de todas las bodegas, por fechas y con los mismos filtros en pantalla y en el archivo. Cada descarga queda en la bitácora.',
   home: 'Resumen del negocio al entrar: ventas, compras, IVA, stock crítico y accesos rápidos.',
-  pos: 'Operar varias cajas con cajeros identificados: apertura con fondo inicial, venta con RUT del cliente y cobro por teclado, etiquetas de balanza con el peso de fiambres, carnes y verduras, vuelto a la vista, cajón de dinero e impresora, ventas en espera, ingresos, retiros, cierre con arqueo y comprobante por turno.',
+  pos: 'Operar varias cajas con cajeros identificados: apertura con fondo inicial, venta con RUT del cliente y cobro por teclado (también con varios medios en una misma boleta), etiquetas de balanza con el peso de fiambres, carnes y verduras, vuelto a la vista, cajón de dinero e impresora, ventas en espera, ingresos, retiros, cierre con arqueo y comprobante por turno.',
   messaging: 'Chat interno cifrado con el equipo de la empresa.',
   'data-analytics': 'Monitorear ventas y compras netas, cobros y pagos, operación y actividad reciente de la empresa activa, con actualización cada 15 segundos y acceso exclusivo para dueños y administradores.',
   'data-science': 'Proyectar ventas netas para los próximos 7 días con historial real, revisar señales atípicas y evaluar el método y su error; exclusivo para dueños y administradores de la empresa activa.',
@@ -526,7 +526,7 @@ export const SUPERMARKET_GUIDE: Workflow[] = [
       'Cada cajero entra con su usuario, abre su caja en Punto de Venta y declara el fondo inicial contado.',
       'Escanea los productos. Al primero se pide el RUT: Enter sin escribir es consumidor final, para que la fila no se detenga. Las etiquetas de la balanza se escanean igual y entran con su peso.',
       'Para varias unidades iguales escribe la cantidad, un asterisco y escanea (por ejemplo 6*). Si un cliente olvidó algo, "Poner en espera" (F6) y atiende al siguiente.',
-      'Cobra con F9: E efectivo, D débito, C crédito, T transferencia. Con tarjeta, cobra primero en el terminal de pagos y confirma en la caja cuando salga aprobado: el sistema no se conecta al terminal.',
+      'Cobra con F9: E efectivo, D débito, C crédito, T transferencia. Con tarjeta, cobra primero en el terminal de pagos y confirma en la caja cuando salga aprobado: el sistema no se conecta al terminal. Si el cliente paga una parte en efectivo y el resto con tarjeta, usa "Dividir el pago entre varios medios" (P).',
       'Durante el día registra los retiros a bóveda en "Caja y arqueo" → "Movimiento de efectivo": así el arqueo del cierre cuadra.',
       'Al cerrar, cuenta el efectivo y cierra el turno con su diferencia explicada. El supervisor revisa todas las cajas en "Turnos y multicaja".',
     ],

@@ -41,6 +41,8 @@ export interface TicketData {
   ivaAmount: number;
   totalAmount: number;
   paymentMethodLabel: string;
+  /** Detalle del pago con varios medios (vacío o una sola parte = un medio, no se repite). */
+  tenders?: { label: string; amount: number }[];
   cashReceived?: number;
   changeDue?: number;
 }
