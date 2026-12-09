@@ -6,7 +6,7 @@ import type { DataSubjectRequestStatus, DataSubjectRequestType } from '@prisma/c
  * sabe QUÉ texto vio cada persona. Súbela (YYYY-MM-DD) cada vez que cambie el
  * contenido de `src/app/politica-privacidad/page.tsx`.
  */
-export const PRIVACY_POLICY_VERSION = '2026-10-02';
+export const PRIVACY_POLICY_VERSION = '2026-12-09';
 
 /**
  * Plazo de respuesta a una solicitud de derechos, en días corridos, y prórroga

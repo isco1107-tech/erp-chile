@@ -1,6 +1,6 @@
 # Protección de datos personales (Ley 21.719)
 
-Estado al 2026-10-03. La ley entra en vigencia el **1 de diciembre de 2026**. Este documento dice qué hace hoy el sistema, qué falta y qué debe decidir o validar una persona (no es asesoría legal: los textos y plazos deben revisarse con un abogado).
+Estado al 2026-10-03. La ley entra en vigencia el **15 de octubre de 2027**: la Ley 21.855 (Diario Oficial del 23-nov-2026) postergó la fecha original del 1 de diciembre de 2026. Este documento dice qué hace hoy el sistema, qué falta y qué debe decidir o validar una persona (no es asesoría legal: los textos y plazos deben revisarse con un abogado).
 
 ## Roles
 
