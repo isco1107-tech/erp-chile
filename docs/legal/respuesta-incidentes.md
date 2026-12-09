@@ -18,7 +18,7 @@
 | 2 | **Registrar** en una bitácora: hora de detección, qué se vio, qué se hizo. | Administrador | Durante el incidente |
 | 3 | **Evaluar alcance:** qué empresas, qué datos, cuántas personas, si hay datos sensibles o de menores. Usar la auditoría y los registros de Vercel/Neon. | Administrador | Primeras 24 h |
 | 4 | **Avisar al cliente afectado** (responsable de los datos) con lo que se sabe, aunque sea preliminar. El contrato de encargo obliga a Aether a avisarle sin dilación indebida. | Representante legal | Sin dilación, idealmente dentro de 24 h |
-| 5 | **Apoyar al cliente** en su aviso a la Agencia de Protección de Datos Personales y a los titulares, cuando la ley lo exija. Desde el 1 de diciembre de 2026 rige la Ley 21.719; **confirmar con el abogado el plazo y el contenido exactos de esos avisos.** | Representante legal + cliente | Según la ley |
+| 5 | **Apoyar al cliente** en su aviso a la Agencia de Protección de Datos Personales y a los titulares, cuando la ley lo exija. Desde el 15 de octubre de 2027 rige la Ley 21.719 (fecha fijada por la Ley 21.855); **confirmar con el abogado el plazo y el contenido exactos de esos avisos.** | Representante legal + cliente | Según la ley |
 | 6 | **Corregir la causa** y verificar que no se repita (test, regla, cambio de configuración). | Desarrollo | Lo antes posible |
 | 7 | **Cerrar:** informe breve al cliente y registro en Configuración → Protección de datos → Incidentes de seguridad. | Administrador | Al cerrar |
 

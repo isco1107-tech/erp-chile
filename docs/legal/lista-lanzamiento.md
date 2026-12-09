@@ -15,7 +15,7 @@ Leyenda: **[Tú]** lo hace el dueño en un panel u oficina · **[Abogado]** requ
 - [x] **[Código]** Términos con tope de responsabilidad, exclusión de daños indirectos, indemnidad, suspensión por no pago, plazo de borrado al terminar, IA, eventos y tribunales.
 - [x] **[Código]** Aceptación registrada de términos y privacidad al activar cada cuenta (versión y fecha).
 
-### Datos personales (Ley 19.628 y Ley 21.719, vigente desde el 1 de diciembre de 2026)
+### Datos personales (Ley 19.628 y Ley 21.719, vigente desde el 15 de octubre de 2027)
 - [x] **[Código]** Aviso de privacidad en entradas, votos, cuotas, portal del auspiciador y encuesta (`/aviso-privacidad`).
 - [x] **[Código]** Certificados médicos y documentos de candidatas en un bucket privado (requiere el paso siguiente).
 - [ ] **[Tú]** Crear el bucket **privado** en Cloudflare R2 y las variables `R2_*` y `R2_PRIVATE_BUCKET_NAME` en Vercel. **Hoy producción no tiene R2 configurado**: todo sigue en Vercel Blob público.
