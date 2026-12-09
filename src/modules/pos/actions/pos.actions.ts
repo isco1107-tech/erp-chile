@@ -14,6 +14,7 @@ import {
   drawerOpenSchema,
   openShiftSchema,
   posSaleSchema,
+  posDebtCollectionSchema,
 } from '../schema';
 import * as cashService from '../services/cash.service';
 import * as posService from '../services/pos.service';
@@ -25,7 +26,7 @@ import type {
   ShiftSummary,
   CashRegisterStatus,
 } from '../services/cash.service';
-import type { PosProduct, PosSaleListItem, PosSaleResult } from '../services/pos.service';
+import type { PosCustomerDebt, PosDebtCollectionResult, PosProduct, PosSaleListItem, PosSaleResult } from '../services/pos.service';
 
 function redactPosCosts<T extends { items: Array<{ unitCostPMP: number }> }>(sale: T): T {
   return { ...sale, items: sale.items.map((item) => ({
@@ -304,11 +305,55 @@ export async function listShiftsAction(cursor?: string): Promise<ActionResult<Sh
  * Nombre del cliente de un RUT (si existe en la empresa). Es solo una ayuda para
  * que el cajero confirme el RUT: la venta no depende de que exista.
  */
-export async function lookupPosCustomerAction(rut: unknown): Promise<ActionResult<{ name: string | null }>> {
+export async function lookupPosCustomerAction(rut: unknown): Promise<ActionResult<{ name: string | null; fiadoAvailable: number | null }>> {
   try {
     const session = await requireAuthWithPermission('pos:operate');
     if (typeof rut !== 'string' || rut.length > 20) return { success: false, error: 'RUT inválido' };
-    return { success: true, data: { name: await posService.findCustomerNameByRut(session.companyId, rut) } };
+    const [name, fiadoAvailable] = await Promise.all([
+      posService.findCustomerNameByRut(session.companyId, rut),
+      posService.findCustomerFiadoAvailable(session.companyId, rut),
+    ]);
+    return { success: true, data: { name, fiadoAvailable } };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/** Lo que debe un cliente (documentos con saldo), para cobrarlo en caja. */
+export async function getPosCustomerDebtAction(rut: unknown): Promise<ActionResult<PosCustomerDebt | null>> {
+  try {
+    const session = await requireAuthWithPermission('pos:operate');
+    if (typeof rut !== 'string' || rut.length > 20) return { success: false, error: 'RUT inválido' };
+    return { success: true, data: await posService.getPosCustomerDebt(session.companyId, rut) };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Cobra en la caja lo que debe un cliente, con uno o varios medios. Solo en
+ * el turno propio y abierto (lo exige el servicio bajo el lock del turno).
+ */
+export async function collectPosDebtAction(shiftId: unknown, input: unknown): Promise<ActionResult<PosDebtCollectionResult>> {
+  try {
+    const session = await requireAuthWithPermission('pos:operate');
+    if (typeof shiftId !== 'string' || !shiftId || shiftId.length > 100) return { success: false, error: 'Turno inválido' };
+    const parsed = posDebtCollectionSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const result = await posService.collectPosDebt(session.companyId, session.id, shiftId, parsed.data);
+    await createAuditLog({
+      companyId: session.companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'CREATE',
+      entity: 'Payment',
+      entityId: shiftId,
+      metadata: { origen: 'POS', cobroDeDeuda: true, total: result.total, medios: result.tenders, documentos: result.applied.length },
+    });
+    refreshPos();
+    revalidatePath('/dashboard/treasury/cxc');
+    revalidatePath('/dashboard/treasury/cashflow');
+    return { success: true, data: result, message: 'Cobro registrado' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

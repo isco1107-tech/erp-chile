@@ -1,11 +1,15 @@
 import {
+  allocateDebtPayment,
   cashPortionOf,
   cleanDeclaredTenders,
   compareDeclaredTenders,
+  computeExpectedAmount,
   documentMethodOf,
+  hasCreditTender,
+  mergeMethodTotals,
   resolveTenders,
 } from '@/modules/pos/calc';
-import { closeShiftSchema, posPaymentMethodLabel, posSaleSchema } from '@/modules/pos/schema';
+import { closeShiftSchema, posDebtCollectionSchema, posPaymentMethodLabel, posSaleSchema } from '@/modules/pos/schema';
 import { buildTicketEscPos } from '@/lib/pos/hardware/escpos';
 import type { TicketData } from '@/lib/pos/ticket';
 
@@ -46,7 +50,7 @@ describe('cobro con varios medios: esquema', () => {
 describe('cobro con varios medios: reparto contra el total del servidor', () => {
   it('un solo medio paga el total, como siempre', () => {
     expect(resolveTenders({ paymentMethod: 'TARJETA_CREDITO' }, 2380)).toEqual({
-      ok: true, tenders: [{ method: 'TARJETA_CREDITO', amount: 2380 }], cashPortion: 0, change: 0, documentMethod: 'TARJETA_CREDITO',
+      ok: true, tenders: [{ method: 'TARJETA_CREDITO', amount: 2380 }], cashPortion: 0, change: 0, creditPortion: 0, documentMethod: 'TARJETA_CREDITO',
     });
     expect(resolveTenders({ paymentMethod: 'EFECTIVO', cashReceived: 3000 }, 2380)).toMatchObject({ ok: true, cashPortion: 2380, change: 620 });
     expect(resolveTenders({ paymentMethod: 'EFECTIVO', cashReceived: 2000 }, 2380)).toEqual({ ok: false, error: 'El efectivo recibido es menor al total de la venta' });
@@ -61,6 +65,7 @@ describe('cobro con varios medios: reparto contra el total del servidor', () => 
       tenders: [{ method: 'EFECTIVO', amount: 1000, authCode: undefined }, { method: 'TARJETA_DEBITO', amount: 1380, authCode: '98' }],
       cashPortion: 1000,
       change: 1000,
+      creditPortion: 0,
       documentMethod: 'MIXTO',
     });
     expect(resolveTenders({ payments: [{ method: 'EFECTIVO', amount: 1000 }, { method: 'TARJETA_DEBITO', amount: 1380 }], cashReceived: 999 }, 2380))
@@ -151,5 +156,50 @@ describe('deuda pagada con varios medios: validación común', () => {
     expect(checkSplit([{ amount: 0 }, { amount: 100 }], 10_000).ok).toBe(false);
     expect(checkSplit([{ amount: 1.5 }, { amount: 100 }], 10_000).ok).toBe(false);
     expect(checkSplit(Array.from({ length: MAX_SPLIT_PARTS + 1 }, () => ({ amount: 1 })), 10_000).ok).toBe(false);
+  });
+});
+
+describe('fiado en caja', () => {
+  it('se detecta antes de calcular el total, en un solo medio o en una parte', () => {
+    expect(hasCreditTender({ paymentMethod: 'FIADO' })).toBe(true);
+    expect(hasCreditTender({ payments: [{ method: 'EFECTIVO', amount: 500 }, { method: 'FIADO', amount: 690 }] })).toBe(true);
+    expect(hasCreditTender({ payments: [{ method: 'EFECTIVO', amount: 500 }, { method: 'TARJETA_DEBITO', amount: 690 }] })).toBe(false);
+    expect(hasCreditTender({ paymentMethod: 'EFECTIVO' })).toBe(false);
+  });
+
+  it('la parte fiada no pide efectivo y queda separada de lo cobrado', () => {
+    expect(resolveTenders({ paymentMethod: 'FIADO' }, 2380)).toMatchObject({ ok: true, cashPortion: 0, change: 0, creditPortion: 2380, documentMethod: 'FIADO' });
+    expect(resolveTenders({ payments: [{ method: 'EFECTIVO', amount: 600 }, { method: 'FIADO', amount: 590 }], cashReceived: 1000 }, 1190))
+      .toMatchObject({ ok: true, cashPortion: 600, change: 400, creditPortion: 590, documentMethod: 'MIXTO' });
+    expect(resolveTenders({ paymentMethod: 'TARJETA_DEBITO' }, 1190)).toMatchObject({ creditPortion: 0 });
+    expect(posPaymentMethodLabel('FIADO')).toBe('Fiado');
+    expect(posSaleSchema.safeParse({ items, paymentMethod: 'FIADO' }).success).toBe(true);
+  });
+
+  it('el cobro de una deuda no acepta «fiado» como medio y exige el efectivo recibido', () => {
+    expect(posDebtCollectionSchema.safeParse({ customerRut: '12.345.678-5', payments: [{ method: 'TARJETA_DEBITO', amount: 1000 }] }).success).toBe(true);
+    expect(posDebtCollectionSchema.safeParse({ customerRut: '12.345.678-5', payments: [{ method: 'FIADO', amount: 1000 }] }).success).toBe(false);
+    expect(posDebtCollectionSchema.safeParse({ customerRut: '12.345.678-5', payments: [{ method: 'EFECTIVO', amount: 1000 }] }).success).toBe(false);
+    expect(posDebtCollectionSchema.safeParse({ customerRut: '12.345.678-5', payments: [] }).success).toBe(false);
+  });
+
+  it('reparte el pago desde el documento más antiguo; una parte puede cubrir varios', () => {
+    const documents = [{ id: 'a', pending: 2380 }, { id: 'b', pending: 590 }];
+    expect(allocateDebtPayment(documents, [{ amount: 2000 }, { amount: 500 }])).toEqual([
+      [{ documentId: 'a', amount: 2000 }],
+      [{ documentId: 'a', amount: 380 }, { documentId: 'b', amount: 120 }],
+    ]);
+    expect(allocateDebtPayment(documents, [{ amount: 2970 }])).toEqual([[{ documentId: 'a', amount: 2380 }, { documentId: 'b', amount: 590 }]]);
+    expect(() => allocateDebtPayment(documents, [{ amount: 2971 }])).toThrow('El pago supera lo que el cliente debe');
+    // Los documentos que ya no deben nada se saltan.
+    expect(allocateDebtPayment([{ id: 'x', pending: 0 }, ...documents], [{ amount: 100 }])).toEqual([[{ documentId: 'a', amount: 100 }]]);
+  });
+
+  it('el efectivo de los cobros de deuda entra al esperado; el terminal suma ventas y cobros', () => {
+    expect(computeExpectedAmount({ initialAmount: 10_000, cashSales: 600, inflows: 0, outflows: 0, cashCollections: 2000 })).toBe(12_600);
+    expect(mergeMethodTotals(
+      [{ method: 'TARJETA_DEBITO', total: 1190 }, { method: 'FIADO', total: 2970 }],
+      [{ method: 'TARJETA_DEBITO', total: 500 }, { method: 'EFECTIVO', total: 2000 }],
+    )).toEqual([{ method: 'TARJETA_DEBITO', total: 1690 }, { method: 'FIADO', total: 2970 }, { method: 'EFECTIVO', total: 2000 }]);
   });
 });

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Clock3, Package, Printer, RefreshCw, ScanBarcode, Settings2, Trash2, Unlock, UserRound } from 'lucide-react';
+import { Clock3, HandCoins, Package, Printer, RefreshCw, ScanBarcode, Settings2, Trash2, Unlock, UserRound } from 'lucide-react';
 import { createIdempotencyTracker } from '@/lib/idempotency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import RutStep from './RutStep';
 import SaleDone, { type CompletedSale } from './SaleDone';
 import HeldSalesDialog from './HeldSalesDialog';
 import DrawerOpenDialog from './DrawerOpenDialog';
+import DebtCollectionDialog from './DebtCollectionDialog';
 import HardwareDialog from './hardware/HardwareDialog';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import {
@@ -23,7 +24,7 @@ import {
   registerDrawerOpenAction,
 } from '@/modules/pos/actions/pos.actions';
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
-import { POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel, type PosPaymentMethod } from '@/modules/pos/schema';
+import { POS_TENDER_METHOD_LABELS, posPaymentMethodLabel, type PosTenderMethod } from '@/modules/pos/schema';
 import { computeDocument } from '@/modules/sales/calc';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatRut } from '@/lib/chile/rut';
@@ -73,9 +74,11 @@ interface Customer {
   name: string | null;
   /** El paso del RUT ya se resolvió (con RUT o como consumidor final). */
   resolved: boolean;
+  /** Cuánto puede quedar fiado (límite − deuda); `null` = sin fiado. Lo revisa de nuevo el servidor. */
+  fiadoAvailable: number | null;
 }
 
-const NO_CUSTOMER: Customer = { rut: null, name: null, resolved: false };
+const NO_CUSTOMER: Customer = { rut: null, name: null, resolved: false, fiadoAvailable: null };
 const GENERIC_RUT = '66.666.666-6';
 
 type Resolved = Extract<ScanResolution<PosProduct>, { kind: 'product' }>;
@@ -111,7 +114,7 @@ export default function PosTerminal(props: Props) {
   const [paymentOpen, setPaymentOpen] = useState(false);
   /** Diálogo de series: `true` = abierto; `focus` = línea con la que abre. */
   const [serialsOpen, setSerialsOpen] = useState<{ focus?: string } | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('EFECTIVO');
+  const [paymentMethod, setPaymentMethod] = useState<PosTenderMethod>('EFECTIVO');
   const [cashReceived, setCashReceived] = useState('');
   /** Pago dividido: partes ya cobradas con otros medios; `paymentMethod` paga lo que falta. */
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
@@ -125,6 +128,7 @@ export default function PosTerminal(props: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerBusy, setDrawerBusy] = useState(false);
   const [hardwareOpen, setHardwareOpen] = useState(false);
+  const [debtOpen, setDebtOpen] = useState(false);
   const [slip, setSlip] = useState<{ reason: string; at: Date } | null>(null);
   const [printTick, setPrintTick] = useState(0);
   const [online, setOnline] = useState(true);
@@ -246,13 +250,17 @@ export default function PosTerminal(props: Props) {
   const units = countUnits(cart);
   const received = parseCashDigits(cashReceived);
   const isCash = paymentMethod === 'EFECTIVO';
+  const isFiado = paymentMethod === 'FIADO';
   const paidByParts = paymentParts.reduce((sum, part) => sum + part.amount, 0);
   /** Lo que paga el medio elegido: el total, o lo que falta tras las partes ya cobradas. */
   const remaining = total - paidByParts;
   const partsExceedTotal = paymentParts.length > 0 && remaining <= 0;
+  /** Lo que quedaría fiado; no puede pasar de lo disponible del cliente. */
+  const fiadoAmount = paymentParts.filter((part) => part.method === 'FIADO').reduce((sum, part) => sum + part.amount, 0) + (isFiado ? remaining : 0);
+  const fiadoExceeds = fiadoAmount > 0 && (customer.fiadoAvailable === null || fiadoAmount > customer.fiadoAvailable);
   const rutStepOpen = cart.length > 0 && (!customer.resolved || editingCustomer);
-  const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && !partsExceedTotal && (!isCash || received >= remaining);
-  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen;
+  const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && !partsExceedTotal && !fiadoExceeds && (!isCash || received >= remaining);
+  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen;
   const blockedReason = !online
     ? 'Sin conexión: vuelve a conectarte para cobrar.'
     : props.shiftClosed
@@ -263,7 +271,11 @@ export default function PosTerminal(props: Props) {
           ? 'Actualizando el catálogo…'
           : partsExceedTotal
             ? 'Las partes ya cobradas cubren o superan el total (cambió el carrito). Quita una parte para continuar.'
-            : null;
+            : fiadoExceeds
+              ? customer.fiadoAvailable === null
+                ? 'Este cliente no tiene fiado autorizado. Elige otro medio.'
+                : `Supera el fiado disponible del cliente (${formatCurrency(customer.fiadoAvailable)}). Cobra una parte con otro medio.`
+              : null;
 
   function resetSale() {
     setCart([]);
@@ -344,20 +356,32 @@ export default function PosTerminal(props: Props) {
     addResolved(resolution);
   }
 
-  function confirmRut(rut: string) {
-    setCustomer({ rut, name: null, resolved: true });
-    setEditingCustomer(false);
-    focusSearch();
+  /** Trae el nombre y el fiado disponible del cliente (solo ayuda: el servidor decide). */
+  function lookupCustomer(rut: string) {
     void lookupPosCustomerAction(rut).then((result) => {
-      if (result.success && result.data.name) {
-        const name = result.data.name;
-        setCustomer((current) => (current.rut === rut ? { ...current, name } : current));
-      }
+      if (!result.success) return;
+      const { name, fiadoAvailable } = result.data;
+      setCustomer((current) => (current.rut === rut ? { ...current, name: name ?? current.name, fiadoAvailable } : current));
     }).catch(() => undefined);
   }
 
+  /** Al cambiar de cliente, lo que iba fiado al anterior se descarta. */
+  function dropFiado() {
+    setPaymentParts((parts) => parts.filter((part) => part.method !== 'FIADO'));
+    setPaymentMethod((method) => (method === 'FIADO' ? 'EFECTIVO' : method));
+  }
+
+  function confirmRut(rut: string) {
+    if (rut !== customer.rut) dropFiado();
+    setCustomer({ rut, name: null, resolved: true, fiadoAvailable: null });
+    setEditingCustomer(false);
+    focusSearch();
+    lookupCustomer(rut);
+  }
+
   function chooseConsumerFinal() {
-    setCustomer({ rut: null, name: null, resolved: true });
+    dropFiado();
+    setCustomer({ rut: null, name: null, resolved: true, fiadoAvailable: null });
     setEditingCustomer(false);
     focusSearch();
   }
@@ -444,7 +468,7 @@ export default function PosTerminal(props: Props) {
       ivaAmount: sale.ivaAmount,
       totalAmount: sale.totalAmount,
       paymentMethodLabel: posPaymentMethodLabel(sale.paymentMethod),
-      tenders: sale.tenders.map((tender) => ({ label: POS_PAYMENT_METHOD_LABELS[tender.method], amount: tender.amount })),
+      tenders: sale.tenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })),
       cashReceived: cashGiven,
       changeDue: cashGiven !== undefined ? sale.changeDue : undefined,
     };
@@ -492,7 +516,7 @@ export default function PosTerminal(props: Props) {
     setSaving(true);
     try {
       const items = cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined }));
-      const code = isCash ? '' : authCode.trim();
+      const code = isCash || isFiado ? '' : authCode.trim();
       // Efectivo entregado en total: las partes en efectivo van justas y, si lo
       // que falta también se paga en efectivo, se suma lo recibido por eso.
       const cashInParts = paymentParts.filter((part) => part.method === 'EFECTIVO').reduce((sum, part) => sum + part.amount, 0);
@@ -535,7 +559,7 @@ export default function PosTerminal(props: Props) {
         folio: sale.folio,
         total: sale.totalAmount,
         methodLabel: posPaymentMethodLabel(sale.paymentMethod),
-        parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: POS_PAYMENT_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
+        parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
         isCash: cashGiven !== undefined,
         received: cashGiven ?? 0,
         change: cashGiven !== undefined ? sale.changeDue : 0,
@@ -603,8 +627,9 @@ export default function PosTerminal(props: Props) {
     }
     heldStore.set(next);
     setCart(sale.lines);
-    setCustomer({ rut: sale.customerRut, name: sale.customerName, resolved: sale.rutResolved });
+    setCustomer({ rut: sale.customerRut, name: sale.customerName, resolved: sale.rutResolved, fiadoAvailable: null });
     setEditingCustomer(false);
+    if (sale.customerRut) lookupCustomer(sale.customerRut);
     setCompleted(null);
     setHeldOpen(false);
     // Los precios y el stock pueden haber cambiado mientras esperaba.
@@ -774,6 +799,9 @@ export default function PosTerminal(props: Props) {
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={handleDrawerButton}>
             <Unlock className="mr-1.5 size-4" aria-hidden="true" /> Abrir cajón <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F8</kbd>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setDebtOpen(true)} disabled={saving}>
+            <HandCoins className="mr-1.5 size-4" aria-hidden="true" /> Cobrar fiado
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setHardwareOpen(true)}>
             <Settings2 className="mr-1.5 size-4" aria-hidden="true" /> Cajón e impresora · {hardwareLabel}
@@ -953,6 +981,7 @@ export default function PosTerminal(props: Props) {
         itemCount={formatQuantity(units)}
         method={paymentMethod}
         onMethodChange={setPaymentMethod}
+        fiadoAvailable={customer.fiadoAvailable}
         cashReceived={cashReceived}
         onCashChange={setCashReceived}
         parts={paymentParts}
@@ -990,6 +1019,20 @@ export default function PosTerminal(props: Props) {
         onClose={() => { setHeldOpen(false); focusSearch(); }}
       />
       <DrawerOpenDialog open={drawerOpen} busy={drawerBusy} onConfirm={(reason) => void confirmDrawerOpen(reason)} onClose={() => { setDrawerOpen(false); focusSearch(); }} />
+      <DebtCollectionDialog
+        open={debtOpen}
+        shiftId={props.shiftId}
+        disabledReason={!online ? 'Sin conexión: vuelve a conectarte para cobrar.' : props.shiftClosed ? 'Este turno está cerrado: no se puede cobrar.' : null}
+        onClose={() => { setDebtOpen(false); focusSearch(); }}
+        onCollected={(_result, cashCollected) => {
+          router.refresh();
+          playPosSound('done', sounds);
+          // El cobro ya quedó registrado: el cajón solo se informa si falla.
+          if (cashCollected && hardware.direct && hardware.config.openOnCashSale) {
+            void hardware.openDrawer().then((result) => { if (!result.ok) toast.error(`El cobro quedó registrado, pero no se pudo abrir el cajón: ${result.error}`); });
+          }
+        }}
+      />
       <HardwareDialog open={hardwareOpen} onClose={() => { setHardwareOpen(false); focusSearch(); }} />
       {slip ? (
         <div className="pos-ticket hidden print:block">

@@ -7,15 +7,15 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { changeFor, parseCashDigits, suggestTenders } from '@/lib/pos/cash';
-import { MAX_TENDERS, POS_PAYMENT_METHODS, POS_PAYMENT_METHOD_LABELS, type PosPaymentMethod } from '@/modules/pos/schema';
+import { MAX_TENDERS, POS_PAYMENT_METHODS, POS_TENDER_METHOD_LABELS, type PosTenderMethod } from '@/modules/pos/schema';
 
 /** Tecla que elige cada medio de pago con el diálogo abierto. */
-const METHOD_KEYS: Record<PosPaymentMethod, string> = { EFECTIVO: 'E', TARJETA_DEBITO: 'D', TARJETA_CREDITO: 'C', TRANSFERENCIA: 'T' };
+const METHOD_KEYS: Record<PosTenderMethod, string> = { EFECTIVO: 'E', TARJETA_DEBITO: 'D', TARJETA_CREDITO: 'C', TRANSFERENCIA: 'T', FIADO: 'F' };
 const KEYPAD = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '00', '000'];
 
 /** Una parte ya cobrada con un medio; el resto lo paga el medio elegido abajo. */
 export interface PaymentPart {
-  method: PosPaymentMethod;
+  method: PosTenderMethod;
   amount: number;
   authCode?: string;
 }
@@ -24,8 +24,13 @@ interface Props {
   open: boolean;
   total: number;
   itemCount: string;
-  method: PosPaymentMethod;
-  onMethodChange: (method: PosPaymentMethod) => void;
+  method: PosTenderMethod;
+  onMethodChange: (method: PosTenderMethod) => void;
+  /**
+   * Cuánto puede quedar fiado este cliente (límite menos lo que ya debe);
+   * `null` = sin fiado (consumidor final o cliente sin límite): no se ofrece.
+   */
+  fiadoAvailable: number | null;
   /** Solo dígitos, tal como se guarda para enviar al servidor. */
   cashReceived: string;
   onCashChange: (digits: string) => void;
@@ -53,6 +58,10 @@ interface Props {
  * Pago dividido: el cajero cobra una parte con un medio («Agregar parte») y el
  * medio elegido al final paga lo que falta. El servidor exige que las partes
  * sumen exactamente el total.
+ *
+ * Fiado (F): solo aparece si el cliente identificado tiene límite de crédito.
+ * Lo fiado queda como deuda del cliente; el servidor vuelve a revisar el
+ * límite bajo el lock del cliente.
  */
 export default function PaymentDialog(props: Props) {
   const { formatBase: formatCurrency } = useMoney();
@@ -63,6 +72,8 @@ export default function PaymentDialog(props: Props) {
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitDigits, setSplitDigits] = useState('');
   const isCash = method === 'EFECTIVO';
+  const isFiado = method === 'FIADO';
+  const methods: PosTenderMethod[] = props.fiadoAvailable !== null ? [...POS_PAYMENT_METHODS, 'FIADO'] : [...POS_PAYMENT_METHODS];
   const paidByParts = parts.reduce((sum, part) => sum + part.amount, 0);
   const remaining = total - paidByParts;
   const received = parseCashDigits(props.cashReceived);
@@ -83,7 +94,7 @@ export default function PaymentDialog(props: Props) {
 
   function addPart() {
     if (!canAddPart) return;
-    props.onAddPart({ method, amount: splitAmount, authCode: isCash ? undefined : props.authCode.trim() || undefined });
+    props.onAddPart({ method, amount: splitAmount, authCode: isCash || isFiado ? undefined : props.authCode.trim() || undefined });
     setSplitDigits('');
     setSplitOpen(false);
     props.onAuthCodeChange('');
@@ -98,7 +109,7 @@ export default function PaymentDialog(props: Props) {
     // En el campo del código de autorización las letras se escriben, no eligen medio.
     const typingText = target.dataset.freeText === 'true';
     const key = event.key.toUpperCase();
-    const chosen = typingText ? undefined : POS_PAYMENT_METHODS.find((item) => METHOD_KEYS[item] === key);
+    const chosen = typingText ? undefined : methods.find((item) => METHOD_KEYS[item] === key);
     if (chosen && !props.saving) {
       event.preventDefault();
       onMethodChange(chosen);
@@ -125,7 +136,7 @@ export default function PaymentDialog(props: Props) {
     <Dialog open={props.open} onOpenChange={(next) => { if (!next && !props.saving) onClose(); }}>
       <DialogContent className="theme-saas-light max-w-xl" showClose={false} onKeyDown={handleKeyDown} initialFocus={() => window.matchMedia('(pointer: coarse)').matches ? true : (isCash ? cashInput : confirmButton).current}>
         <DialogTitle className="sr-only">Cobrar la venta</DialogTitle>
-        <DialogDescription className="sr-only">Elige el medio de pago, ingresa el efectivo recibido y confirma el cobro. Puedes dividir el pago entre varios medios.</DialogDescription>
+        <DialogDescription className="sr-only">Elige el medio de pago, ingresa el efectivo recibido y confirma el cobro. Puedes dividir el pago entre varios medios{props.fiadoAvailable !== null ? ' o dejar una parte fiada' : ''}.</DialogDescription>
 
         <div className="rounded-2xl bg-primary p-5 text-primary-foreground">
           <p className="text-[11px] font-medium tracking-wide uppercase opacity-70">Total a pagar · {props.itemCount} {props.itemCount === '1' ? 'unidad' : 'unidades'}</p>
@@ -140,12 +151,12 @@ export default function PaymentDialog(props: Props) {
             {parts.map((part, index) => (
               <li key={`${part.method}-${index}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>
-                  {POS_PAYMENT_METHOD_LABELS[part.method]}
+                  {POS_TENDER_METHOD_LABELS[part.method]}
                   {part.authCode && <span className="ml-2 text-xs text-muted-foreground">N° {part.authCode}</span>}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="font-medium tabular-nums">{formatCurrency(part.amount)}</span>
-                  <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Quitar la parte en ${POS_PAYMENT_METHOD_LABELS[part.method]}`} disabled={props.saving} onClick={() => props.onRemovePart(index)}>
+                  <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Quitar la parte en ${POS_TENDER_METHOD_LABELS[part.method]}`} disabled={props.saving} onClick={() => props.onRemovePart(index)}>
                     <X className="size-4" aria-hidden="true" />
                   </Button>
                 </span>
@@ -154,8 +165,8 @@ export default function PaymentDialog(props: Props) {
           </ul>
         )}
 
-        <div role="radiogroup" aria-label={parts.length > 0 ? 'Medio para lo que falta' : 'Medio de pago'} className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {POS_PAYMENT_METHODS.map((item) => (
+        <div role="radiogroup" aria-label={parts.length > 0 ? 'Medio para lo que falta' : 'Medio de pago'} className={`mt-4 grid grid-cols-2 gap-2 ${methods.length > 4 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
+          {methods.map((item) => (
             <Button
               key={item}
               type="button"
@@ -166,7 +177,7 @@ export default function PaymentDialog(props: Props) {
               disabled={props.saving}
               onClick={() => onMethodChange(item)}
             >
-              {POS_PAYMENT_METHOD_LABELS[item]}
+              {POS_TENDER_METHOD_LABELS[item]}
               <kbd className="text-[10px] font-normal opacity-70 pointer-coarse:hidden">{METHOD_KEYS[item]}</kbd>
             </Button>
           ))}
@@ -175,7 +186,7 @@ export default function PaymentDialog(props: Props) {
         {splitOpen ? (
           <div className="mt-4 space-y-2 rounded-xl border border-dashed p-3">
             <label htmlFor="pos-split-amount" className="text-sm font-medium">
-              Monto que paga con {POS_PAYMENT_METHOD_LABELS[method].toLowerCase()}
+              {isFiado ? 'Monto que queda fiado' : `Monto que paga con ${POS_TENDER_METHOD_LABELS[method].toLowerCase()}`}
             </label>
             <div className="flex gap-2">
               <Input
@@ -194,7 +205,9 @@ export default function PaymentDialog(props: Props) {
             <p className="text-xs text-muted-foreground">
               {isCash
                 ? 'Recibe ese monto en efectivo (sin vuelto) y paga lo que falta con otro medio.'
-                : 'Cobra ese monto en el terminal y luego elige el medio para lo que falta.'}{' '}
+                : isFiado
+                  ? 'Ese monto queda como deuda del cliente; lo que falta se paga ahora.'
+                  : 'Cobra ese monto en el terminal y luego elige el medio para lo que falta.'}{' '}
               Debe ser menor a {formatCurrency(remaining)}.
             </p>
           </div>
@@ -256,6 +269,13 @@ export default function PaymentDialog(props: Props) {
               <span className="text-3xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-5xl" aria-live="polite">{formatCurrency(Math.abs(change))}</span>
             </div>
           </div>
+        ) : isFiado ? (
+          <div className="mt-4 space-y-2 rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
+            <p>
+              {parts.length > 0 ? formatCurrency(remaining) : 'El total'} queda como deuda del cliente. Se cobra después en esta caja («Cobrar fiado») o en Tesorería.
+            </p>
+            <p className="font-medium">Fiado disponible: {formatCurrency(props.fiadoAvailable ?? 0)}</p>
+          </div>
         ) : (
           <div className="mt-4 space-y-3">
             <p className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
@@ -284,7 +304,11 @@ export default function PaymentDialog(props: Props) {
             Volver <kbd className="ml-2 text-[10px] opacity-70 pointer-coarse:hidden">Esc</kbd>
           </Button>
           <Button ref={confirmButton} type="button" className="min-h-14 whitespace-normal text-base sm:text-lg" disabled={!props.canCharge} onClick={onCharge}>
-            {props.saving ? 'Emitiendo boleta…' : parts.length > 0 ? `Cobrar ${formatCurrency(remaining)} y emitir` : `Cobrar ${formatCurrency(total)}`}
+            {props.saving
+              ? 'Emitiendo boleta…'
+              : isFiado
+                ? `Dejar ${formatCurrency(remaining)} fiado y emitir`
+                : parts.length > 0 ? `Cobrar ${formatCurrency(remaining)} y emitir` : `Cobrar ${formatCurrency(total)}`}
             {!props.saving && <kbd className="ml-3 rounded border border-primary-foreground/40 px-1 text-[10px] pointer-coarse:hidden">Enter</kbd>}
           </Button>
         </div>

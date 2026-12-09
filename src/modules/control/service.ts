@@ -106,26 +106,31 @@ export async function controlSnapshot(context: AuthContext) {
             _sum: { totalAmount: true },
           })
         : []);
-      // Boletas pagadas con varios medios: solo su parte en efectivo entra al cajón.
-      const mixedDocuments = await (pos
-        ? tx.salesDocument.findMany({
-            where: {
-              companyId,
-              status: 'ISSUED',
-              paymentMethod: MIXED_PAYMENT_METHOD,
-              cashShift: { status: 'OPEN', companyId },
-            },
-            select: { id: true, cashShiftId: true },
-          })
-        : []);
-      const mixedCashGroups = await (mixedDocuments.length > 0
+      // Efectivo que no se lee por la boleta: la parte en efectivo de las
+      // boletas con varios medios y las deudas (fiado) cobradas en la caja.
+      const mixedCashGroups = await (pos
         ? tx.payment.groupBy({
-            by: ['salesDocumentId'],
+            by: ['cashShiftId'],
             where: {
               companyId,
               type: 'INCOME',
               paymentMethod: 'EFECTIVO',
-              salesDocumentId: { in: mixedDocuments.map((document) => document.id) },
+              cashShift: { status: 'OPEN', companyId },
+              salesDocument: { companyId, status: 'ISSUED', paymentMethod: MIXED_PAYMENT_METHOD },
+            },
+            _sum: { amount: true },
+          })
+        : []);
+      const collectionCashGroups = await (pos
+        ? tx.payment.groupBy({
+            by: ['collectedAtShiftId'],
+            where: {
+              companyId,
+              type: 'INCOME',
+              paymentMethod: 'EFECTIVO',
+              collectedAtShift: { status: 'OPEN', companyId },
+              reversals: { none: {} },
+              salesDocument: { companyId, status: 'ISSUED' },
             },
             _sum: { amount: true },
           })
@@ -183,8 +188,8 @@ export async function controlSnapshot(context: AuthContext) {
         movements,
         registers,
         cashGroups,
-        mixedDocuments,
         mixedCashGroups,
+        collectionCashGroups,
         manualGroups,
         income,
         expense,
@@ -201,8 +206,8 @@ export async function controlSnapshot(context: AuthContext) {
     movements,
     registers,
     cashGroups,
-    mixedDocuments,
     mixedCashGroups,
+    collectionCashGroups,
     manualGroups,
     income,
     expense,
@@ -303,9 +308,8 @@ export async function controlSnapshot(context: AuthContext) {
         shift.initialAmount +
         (cashGroups.find((group) => group.cashShiftId === shift.id)?._sum
           .totalAmount ?? 0) +
-        mixedCashGroups
-          .filter((group) => mixedDocuments.some((document) => document.id === group.salesDocumentId && document.cashShiftId === shift.id))
-          .reduce((sum, group) => sum + (group._sum.amount ?? 0), 0) +
+        (mixedCashGroups.find((group) => group.cashShiftId === shift.id)?._sum.amount ?? 0) +
+        (collectionCashGroups.find((group) => group.collectedAtShiftId === shift.id)?._sum.amount ?? 0) +
         manualGroups
           .filter((group) => group.cashShiftId === shift.id)
           .reduce(

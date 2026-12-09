@@ -6,7 +6,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import type { ShiftSummary } from '@/modules/pos/services/cash.service';
-import { cleanDeclaredTenders, compareDeclaredTenders } from '@/modules/pos/calc';
+import { cleanDeclaredTenders, compareDeclaredTenders, mergeMethodTotals } from '@/modules/pos/calc';
 import { POS_PAYMENT_METHOD_LABELS } from '@/modules/pos/schema';
 
 interface Props {
@@ -42,6 +42,7 @@ export default function CashShiftReceipt(props: Props) {
   const rows = [
     ['Fondo inicial', props.summary.initialAmount],
     ['Ventas en efectivo', props.summary.cashSales],
+    ['Cobros de deuda en efectivo', props.summary.cashCollections],
     ['Ingresos manuales', props.summary.inflows],
     ['Retiros', -props.summary.outflows],
     ['Efectivo esperado', props.closedShift.expectedAmount ?? props.summary.expectedAmount],
@@ -73,7 +74,9 @@ export default function CashShiftReceipt(props: Props) {
       <dl>{rows.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{formatCurrency(amount)}</dd></div>)}</dl>
       <p>Ventas del turno: {props.summary.documentCount} · {formatCurrency(props.summary.salesTotal)}</p>
       {props.summary.byPaymentMethod.map((payment) => <p key={payment.method}>{payment.label}: {formatCurrency(payment.total)}</p>)}
-      {compareDeclaredTenders(props.summary.byPaymentMethod, cleanDeclaredTenders(props.closedShift.declaredTenders)).map((row) => (
+      {props.summary.collections.length > 0 && <p>Cobros de deudas: {formatCurrency(props.summary.collectionsTotal)}</p>}
+      {props.summary.collections.map((payment) => <p key={`cobro-${payment.method}`}>Cobro {payment.label}: {formatCurrency(payment.total)}</p>)}
+      {compareDeclaredTenders(mergeMethodTotals(props.summary.byPaymentMethod, props.summary.collections), cleanDeclaredTenders(props.closedShift.declaredTenders)).map((row) => (
         <p key={row.method}>Cuadre {POS_PAYMENT_METHOD_LABELS[row.method]}: sistema {formatCurrency(row.recorded)} · terminal {formatCurrency(row.declared)}{row.difference !== 0 ? ` · dif. ${formatCurrency(row.difference)}` : ' · cuadra'}</p>
       ))}
       {props.closedShift.closingNotes && <p>Observaciones: {props.closedShift.closingNotes}</p>}

@@ -104,7 +104,8 @@ export interface StampDocumentInput {
  * El ERP guarda un texto libre; acá se traduce al código del esquema.
  */
 export function siiPaymentMode(paymentMethod: string): 1 | 2 | 3 {
-  return paymentMethod === 'CREDITO_30' ? 2 : 1;
+  // «FIADO» es la boleta de caja que el cliente queda debiendo: crédito, igual que CREDITO_30.
+  return paymentMethod === 'CREDITO_30' || paymentMethod === 'FIADO' ? 2 : 1;
 }
 
 export interface StampedDocument {

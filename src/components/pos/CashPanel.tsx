@@ -22,7 +22,7 @@ import { createIdempotencyTracker } from '@/lib/idempotency';
 import CashShiftReceipt from './CashShiftReceipt';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import { POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel } from '@/modules/pos/schema';
-import { DECLARABLE_METHODS, cleanDeclaredTenders as cleanDeclared, compareDeclaredTenders, type DeclarableMethod, type DeclaredTenders } from '@/modules/pos/calc';
+import { DECLARABLE_METHODS, cleanDeclaredTenders as cleanDeclared, compareDeclaredTenders, mergeMethodTotals, type DeclarableMethod, type DeclaredTenders } from '@/modules/pos/calc';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
 interface Props {
@@ -214,6 +214,8 @@ export default function CashPanel(props: Props) {
   }
 
   const counted = Number(actualAmount);
+  /** Lo que debería decir el terminal de pagos por medio: ventas del turno + cobros de deuda. */
+  const tenderTotals = summary ? mergeMethodTotals(summary.byPaymentMethod, summary.collections) : [];
   const liveDifference = summary && actualAmount.trim() !== '' && Number.isSafeInteger(counted) ? counted - summary.expectedAmount : null;
 
   if (!summary) {
@@ -269,6 +271,24 @@ export default function CashPanel(props: Props) {
               </tr>
             </tbody>
           </table>
+          {summary.collections.length > 0 && (
+            <table className="mt-4 w-full text-sm">
+              <caption className="pb-1 text-left text-xs font-medium text-muted-foreground">Cobros de fiado y deudas (no son ventas del turno)</caption>
+              <tbody>
+                {summary.collections.map((row) => (
+                  <tr key={row.method} className="border-t border-border">
+                    <td className="py-1.5">{row.label}</td>
+                    <td className="py-1.5">{row.documentCount}</td>
+                    <td className="py-1.5 text-right">{formatCurrency(row.total)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-border font-semibold">
+                  <td className="py-1.5" colSpan={2}>Total cobrado de deudas</td>
+                  <td className="py-1.5 text-right">{formatCurrency(summary.collectionsTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
         </div>
 
         <div className="rounded-xl border border-border p-4">
@@ -282,6 +302,12 @@ export default function CashPanel(props: Props) {
               <dt className="text-muted-foreground">+ Ventas en efectivo</dt>
               <dd>{formatCurrency(summary.cashSales)}</dd>
             </div>
+            {summary.cashCollections > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">+ Cobros de deuda en efectivo</dt>
+                <dd>{formatCurrency(summary.cashCollections)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">+ Ingresos manuales</dt>
               <dd>{formatCurrency(summary.inflows)}</dd>
@@ -400,7 +426,7 @@ export default function CashPanel(props: Props) {
               </dl>
               {props.closedShift.closedAt && <p className="text-xs text-muted-foreground">Cerrado {new Date(props.closedShift.closedAt).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
               {props.closedShift.closingNotes && <p className="break-words rounded-lg bg-muted p-3 text-sm">{props.closedShift.closingNotes}</p>}
-              {compareDeclaredTenders(summary.byPaymentMethod, cleanDeclared(props.closedShift.declaredTenders)).map((row) => (
+              {compareDeclaredTenders(tenderTotals, cleanDeclared(props.closedShift.declaredTenders)).map((row) => (
                 <p key={row.method} className={`text-sm ${row.difference === 0 ? 'text-success' : 'text-warning'}`}>
                   {POS_PAYMENT_METHOD_LABELS[row.method]}: registrado {formatCurrency(row.recorded)}, terminal {formatCurrency(row.declared)}
                   {row.difference !== 0 && ` (diferencia ${formatCurrency(row.difference)})`}
@@ -446,12 +472,12 @@ export default function CashPanel(props: Props) {
                 </div>
               )}
 
-              {summary.byPaymentMethod.some((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)) && (
+              {tenderTotals.some((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)) && (
                 <details className="rounded-lg border border-border p-3">
                   <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Cuadrar tarjetas y transferencias (opcional)</summary>
                   <p className="mb-2 text-xs text-muted-foreground">Escribe lo que informa el cierre del terminal de pagos o la cartola. Queda en el comprobante; no cambia el arqueo del efectivo.</p>
                   <div className="space-y-2">
-                    {summary.byPaymentMethod.filter((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)).map((row) => {
+                    {tenderTotals.filter((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)).map((row) => {
                       const method = row.method as DeclarableMethod;
                       const raw = declared[method]?.trim() ?? '';
                       const value = Number(raw);

@@ -45,6 +45,17 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         tip: 'Con tarjeta o transferencia, cobra primero en el terminal de pagos y confirma aquí cuando salga aprobado: el sistema no se conecta al terminal. El catálogo se actualiza al volver a la pantalla y periódicamente; "Actualizar catálogo" permite consultarlo a mano y el servidor vuelve a validar precios y stock al cobrar. Si se corta la conexión al cobrar, conserva el carrito y reintenta la misma venta sin editarlo: no se duplica. No cierres la app hasta confirmar el resultado.',
       },
       {
+        id: 'fiado-pos',
+        title: 'Fiar en caja y cobrar el fiado',
+        steps: [
+          'Para que un cliente pueda llevar fiado, en Contactos edítalo y escribe su "Límite de crédito" (sin marcar "Sin límite"); "Días de crédito" fija el vencimiento de lo fiado (30 días si queda en cero). Un cliente sin límite escrito no puede llevar fiado.',
+          'En la caja escribe su RUT al escanear el primer producto. Si tiene fiado autorizado, al cobrar aparece el medio "Fiado" (tecla F) con su "Fiado disponible": elígelo para dejar toda la venta fiada, o divide el pago (tecla P) para cobrar una parte ahora y dejar el resto fiado. El botón dice "Dejar … fiado y emitir".',
+          'Si lo fiado supera lo disponible, el cobro no sale: el sistema muestra cuánto debe el cliente y su límite. Cobra una parte con otro medio o pide que paguen lo atrasado.',
+          'Para cobrar lo que debe un cliente, presiona "Cobrar fiado" en el mostrador, escribe su RUT y presiona "Buscar": verás lo que debe y sus boletas. Escribe cuánto paga (con "Agregar otro medio de pago" puedes cobrar con varios medios) y, si es efectivo, lo que entrega. Presiona "Cobrar …": el pago se abona desde la deuda más antigua y ves el vuelto y lo que sigue debiendo.',
+        ],
+        tip: 'El efectivo de los cobros de fiado entra al arqueo del turno donde se cobró ("+ Cobros de deuda en efectivo"). La deuda también se ve y se cobra en Finanzas → Cuentas por Cobrar.',
+      },
+      {
         id: 'series-pos',
         title: 'Vender productos con número de serie',
         steps: [
@@ -121,7 +132,7 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         id: 'cerrar-caja',
         title: 'Cerrar la caja (arqueo)',
         steps: [
-          'En "Caja y arqueo" presiona "Actualizar arqueo" y revisa el resumen del turno y el efectivo esperado en el cajón. Cada cajero puede cerrar su propio turno.',
+          'En "Caja y arqueo" presiona "Actualizar arqueo" y revisa el resumen del turno y el efectivo esperado en el cajón. Cada cajero puede cerrar su propio turno. Lo vendido fiado aparece como "Fiado" pero no entra al cajón; lo cobrado de deudas aparece aparte, en "Cobros de fiado y deudas", y su efectivo sí suma al esperado.',
           'Cuenta el dinero real y escríbelo en "Efectivo contado en el cajón". Si hay diferencia, explícala en las observaciones.',
           'Opcional: abre "Cuadrar tarjetas y transferencias" y escribe lo que informa el cierre del terminal de pagos o la cartola por cada medio. El sistema muestra al lado lo registrado y la diferencia; queda en el comprobante de cierre, pero no cambia el arqueo del efectivo.',
           'Presiona "Cerrar caja" y confirma. Si hay un sobrante o faltante, explica la diferencia en las observaciones antes de confirmar. Débito, crédito y transferencias se concilian con el banco.',

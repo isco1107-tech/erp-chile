@@ -26,9 +26,23 @@ export const CASH_PAYMENT_METHODS: PosPaymentMethod[] = ['EFECTIVO'];
  */
 export const MIXED_PAYMENT_METHOD = 'MIXTO';
 
+/**
+ * Fiado: la parte que el cliente queda debiendo. No es un medio de pago (no
+ * genera `Payment`): deja la boleta con saldo en Cuentas por Cobrar. Solo para
+ * clientes con «límite de crédito» configurado en su ficha.
+ */
+export const POS_CREDIT_METHOD = 'FIADO';
+
+/** Lo que puede pagar una parte de una venta de caja: los medios de pago y el fiado. */
+export const POS_TENDER_METHODS = [...POS_PAYMENT_METHODS, POS_CREDIT_METHOD] as const;
+export type PosTenderMethod = (typeof POS_TENDER_METHODS)[number];
+
+export const POS_TENDER_METHOD_LABELS: Record<PosTenderMethod, string> = { ...POS_PAYMENT_METHOD_LABELS, FIADO: 'Fiado' };
+
 /** Etiqueta para mostrar el medio guardado en una boleta, incluido el pago con varios medios. */
 export function posPaymentMethodLabel(method: string): string {
   if (method === MIXED_PAYMENT_METHOD) return 'Varios medios';
+  if (method === POS_CREDIT_METHOD) return 'Fiado';
   return (POS_PAYMENT_METHOD_LABELS as Record<string, string>)[method] ?? method;
 }
 
@@ -97,7 +111,7 @@ export const posSaleItemSchema = z.object({
 
 /** Una parte del cobro: cuánto se pagó con un medio. */
 export const posTenderSchema = z.object({
-  method: z.enum(POS_PAYMENT_METHODS, 'Medio de pago inválido'),
+  method: z.enum(POS_TENDER_METHODS, 'Medio de pago inválido'),
   amount: z.number().int('El monto debe ser un número entero').positive('Cada parte del pago debe ser mayor a cero').max(2_147_483_647, 'El monto supera el máximo permitido'),
   /** N° de operación o código de autorización del voucher (opcional), para cuadrar con el terminal. */
   authCode: z.string().trim().max(40, 'El código de autorización es muy largo').optional().or(z.literal('')),
@@ -109,7 +123,7 @@ export const posSaleSchema = z
   .object({
     items: z.array(posSaleItemSchema).min(1, 'Agregue al menos un producto'),
     /** Un solo medio por el total. Se omite cuando el cobro viene en `payments`. */
-    paymentMethod: z.enum(POS_PAYMENT_METHODS, 'Selecciona una forma de pago').optional(),
+    paymentMethod: z.enum(POS_TENDER_METHODS, 'Selecciona una forma de pago').optional(),
     /**
      * Cobro con varios medios (p. ej. parte en efectivo y el resto con débito).
      * Las partes deben sumar exactamente el total que calcula el servidor; si
@@ -140,6 +154,28 @@ export const posSaleSchema = z
   );
 
 export type PosSaleInput = z.infer<typeof posSaleSchema>;
+
+/**
+ * Cobro en caja de lo que un cliente debe (fiado y otras ventas a crédito). Se
+ * aplica a sus documentos pendientes del más antiguo al más nuevo; el efectivo
+ * entra al arqueo del turno donde se cobra.
+ */
+export const posDebtCollectionSchema = z
+  .object({
+    customerRut: z.string().trim().min(3, 'Indica el RUT del cliente').max(20, 'RUT inválido'),
+    payments: z
+      .array(posTenderSchema.extend({ method: z.enum(POS_PAYMENT_METHODS, 'Medio de pago inválido') }))
+      .min(1, 'Indica cuánto paga')
+      .max(MAX_TENDERS, `Máximo ${MAX_TENDERS} medios de pago por cobro`),
+    cashReceived: z.number().int().min(0).max(2_147_483_647).optional(),
+    idempotencyKey: z.string().min(1).max(100).optional(),
+  })
+  .refine((data) => data.cashReceived !== undefined || !data.payments.some((tender) => tender.method === 'EFECTIVO'), {
+    message: 'Indique el efectivo recibido',
+    path: ['cashReceived'],
+  });
+
+export type PosDebtCollectionInput = z.infer<typeof posDebtCollectionSchema>;
 
 export const cashRegisterCreateSchema = z.object({
   name: z.string().trim().min(2, 'El nombre de la caja es obligatorio').max(60),

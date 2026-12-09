@@ -41,6 +41,8 @@ function fakeTx(overrides: Record<string, Record<string, jest.Mock>> = {}) {
       findUnique: jest.fn().mockResolvedValue(null),
       groupBy: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
+      // Lo que quedó fiado de las boletas «MIXTO» (`totalsByMethod`).
+      aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: null, paidAmount: null } }),
     },
     // Partes de las boletas pagadas con varios medios (`totalsByMethod`).
     payment: { groupBy: jest.fn().mockResolvedValue([]) },
@@ -126,6 +128,7 @@ describe('closeShift calcula el resumen dentro de la misma transacción bloquead
           .mockResolvedValueOnce([{ paymentMethod: 'EFECTIVO', _sum: { totalAmount: 500 }, _count: { _all: 1 } }])
           .mockResolvedValueOnce([]),
         count: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: null, paidAmount: null } }),
       },
     });
 

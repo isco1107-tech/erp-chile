@@ -4,7 +4,7 @@ import { constraintInvolves } from '@/lib/prisma-errors';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { postCashShiftDifference } from '@/modules/accounting/posting-rules/inventory-posting';
 import { cleanDeclaredTenders, computeDifference, computeExpectedAmount, sumCashPayments, type DeclaredTenders } from '../calc';
-import { MIXED_PAYMENT_METHOD, type CashMovementInput, type OpenShiftInput } from '../schema';
+import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type CashMovementInput, type OpenShiftInput } from '../schema';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import { latidoCajaSupersuite } from '@/lib/supersuite';
 
@@ -199,6 +199,14 @@ export interface ShiftSummary {
   cancelledCount: number;
   cancelledTotal: number;
   cancelledCashTotal: number;
+  /**
+   * Deudas cobradas en esta caja (fiado y otras ventas a crédito), por medio.
+   * No son ventas del turno (la venta ya se contó cuando se emitió), pero su
+   * efectivo sí entró al cajón.
+   */
+  collections: PaymentMethodBreakdown[];
+  collectionsTotal: number;
+  cashCollections: number;
   /** Lo que debería haber físicamente en el cajón. */
   expectedAmount: number;
 }
@@ -209,6 +217,9 @@ const METHOD_LABELS: Record<string, string> = {
   TARJETA_CREDITO: 'Crédito',
   TRANSFERENCIA: 'Transferencia',
   CREDITO_30: 'Crédito 30 días',
+  FIADO: 'Fiado',
+  CHEQUE: 'Cheque',
+  OTRO: 'Otro',
 };
 
 interface MethodTotals {
@@ -219,12 +230,14 @@ interface MethodTotals {
 /**
  * Totales por medio de las boletas del turno en un estado. Una boleta de un
  * solo medio suma su total a ese medio (así se leen también las ventas
- * anteriores al pago con varios medios); una boleta «MIXTO» se reparte según
- * sus cobros (`Payment` de ingreso), una parte por medio. `count` es la
- * cantidad de cobros de ese medio; `documentCount`, la de boletas.
+ * anteriores al pago con varios medios; una boleta fiada entera suma a
+ * «FIADO»); una boleta «MIXTO» se reparte según las partes de su cobro
+ * (`Payment` con `cashShiftId` de este turno) y lo que no se cobró es fiado.
+ * Los cobros posteriores de su deuda NO cuentan aquí (son `collectedAtShiftId`).
+ * `count` es la cantidad de cobros de ese medio; `documentCount`, la de boletas.
  */
 async function totalsByMethod(client: DbClient, companyId: string, shiftId: string, status: 'ISSUED' | 'CANCELLED'): Promise<MethodTotals> {
-  const [single, mixedParts, documentCount] = await Promise.all([
+  const [single, mixedParts, mixedDocuments, documentCount] = await Promise.all([
     client.salesDocument.groupBy({
       by: ['paymentMethod'],
       where: { companyId, cashShiftId: shiftId, status, paymentMethod: { not: MIXED_PAYMENT_METHOD } },
@@ -233,9 +246,13 @@ async function totalsByMethod(client: DbClient, companyId: string, shiftId: stri
     }),
     client.payment.groupBy({
       by: ['paymentMethod'],
-      where: { companyId, type: 'INCOME', salesDocument: { companyId, cashShiftId: shiftId, status, paymentMethod: MIXED_PAYMENT_METHOD } },
+      where: { companyId, type: 'INCOME', cashShiftId: shiftId, salesDocument: { companyId, cashShiftId: shiftId, status, paymentMethod: MIXED_PAYMENT_METHOD } },
       _sum: { amount: true },
       _count: { _all: true },
+    }),
+    client.salesDocument.aggregate({
+      where: { companyId, cashShiftId: shiftId, status, paymentMethod: MIXED_PAYMENT_METHOD },
+      _sum: { totalAmount: true },
     }),
     client.salesDocument.count({ where: { companyId, cashShiftId: shiftId, status } }),
   ]);
@@ -248,7 +265,24 @@ async function totalsByMethod(client: DbClient, companyId: string, shiftId: stri
   };
   for (const group of single) add(group.paymentMethod, group._sum.totalAmount ?? 0, group._count._all);
   for (const group of mixedParts) add(group.paymentMethod, group._sum.amount ?? 0, group._count._all);
+  const mixedPaid = mixedParts.reduce((sum, group) => sum + (group._sum.amount ?? 0), 0);
+  const mixedCredit = (mixedDocuments._sum.totalAmount ?? 0) - mixedPaid;
+  if (mixedCredit > 0) add(POS_CREDIT_METHOD, mixedCredit, 0);
   return { rows: [...merged.values()], documentCount };
+}
+
+/**
+ * Deudas cobradas en esta caja, por medio. Un cobro que después se dejó sin
+ * efecto (`reversePayment`) o cuyo documento se anuló no cuenta.
+ */
+async function collectionsByMethod(client: DbClient, companyId: string, shiftId: string): Promise<{ method: string; total: number; count: number }[]> {
+  const groups = await client.payment.groupBy({
+    by: ['paymentMethod'],
+    where: { companyId, type: 'INCOME', collectedAtShiftId: shiftId, reversals: { none: {} }, salesDocument: { companyId, status: 'ISSUED' } },
+    _sum: { amount: true },
+    _count: { _all: true },
+  });
+  return groups.map((group) => ({ method: group.paymentMethod, total: group._sum.amount ?? 0, count: group._count._all }));
 }
 
 /**
@@ -266,7 +300,7 @@ export async function getShiftSummary(
   const shift = await client.cashShift.findFirst({ where: { id: shiftId, companyId } });
   if (!shift) throw new Error('Turno no encontrado');
 
-  const [issued, movements, cancelled] = await Promise.all([
+  const [issued, movements, cancelled, collected] = await Promise.all([
     // Las anuladas no cuentan: el dinero se devolvió del cajón.
     totalsByMethod(client, companyId, shiftId, 'ISSUED'),
     client.cashMovement.groupBy({
@@ -275,6 +309,7 @@ export async function getShiftSummary(
       _sum: { amount: true },
     }),
     totalsByMethod(client, companyId, shiftId, 'CANCELLED'),
+    collectionsByMethod(client, companyId, shiftId),
   ]);
 
   const byPaymentMethod: PaymentMethodBreakdown[] = issued.rows
@@ -294,6 +329,10 @@ export async function getShiftSummary(
   const outflows = movements.find((m) => m.type === 'OUTFLOW')?._sum.amount ?? 0;
 
   const cancelledTotals = cancelled.rows;
+  const collections: PaymentMethodBreakdown[] = collected
+    .map((row) => ({ method: row.method, label: METHOD_LABELS[row.method] ?? row.method, documentCount: row.count, total: row.total }))
+    .sort((a, b) => b.total - a.total);
+  const cashCollections = sumCashPayments(collections);
 
   return {
     shiftId,
@@ -308,7 +347,10 @@ export async function getShiftSummary(
     cancelledCount: cancelled.documentCount,
     cancelledTotal: cancelledTotals.reduce((sum, row) => sum + row.total, 0),
     cancelledCashTotal: sumCashPayments(cancelledTotals),
-    expectedAmount: computeExpectedAmount({ initialAmount: shift.initialAmount, cashSales, inflows, outflows }),
+    collections,
+    collectionsTotal: collections.reduce((sum, row) => sum + row.total, 0),
+    cashCollections,
+    expectedAmount: computeExpectedAmount({ initialAmount: shift.initialAmount, cashSales, cashCollections, inflows, outflows }),
   };
 }
 

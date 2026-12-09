@@ -2159,9 +2159,24 @@ model Payment {
   cheque                   Cheque?
   paymentBatchItem         PaymentBatchItem?
   notes                    String?
+  /// Parte del cobro de una venta de caja (una fila por medio): el turno en
+  /// que entró. Solo las ventas de caja desde el cobro con varios medios lo
+  /// llevan; el arqueo lee las ventas anteriores por su boleta.
+  cashShiftId              String?
+  cashShift                CashShift?              @relation("PaymentSaleShift", fields: [cashShiftId], references: [id], onDelete: SetNull)
+  /// Cobro de una deuda (fiado) recibido en la caja de ese turno: su
+  /// efectivo entra al arqueo de ESE turno, no al de la venta original.
+  collectedAtShiftId       String?
+  collectedAtShift         CashShift?              @relation("PaymentCollectedAtShift", fields: [collectedAtShiftId], references: [id], onDelete: SetNull)
+  /// Clave del reintento de un cobro de deuda en caja (`<clave>#<n>`, una
+  /// por fila): el mismo cobro reintentado no se registra dos veces.
+  idempotencyKey           String?
   createdAt                DateTime                @default(now())
   updatedAt                DateTime                @updatedAt
 
+  @@unique([companyId, idempotencyKey])
+  @@index([cashShiftId])
+  @@index([collectedAtShiftId])
   @@index([companyId, type])
   @@index([companyId, bankAccountId])
   @@index([bankStatementLineId])
@@ -2234,6 +2249,8 @@ model CashShift {
   declaredTenders Json?
   movements      CashMovement[]
   salesDocuments SalesDocument[]
+  salePayments      Payment[] @relation("PaymentSaleShift")
+  collectedPayments Payment[] @relation("PaymentCollectedAtShift")
 
   @@index([companyId, status])
   @@index([companyId, cashRegisterId, openedAt])

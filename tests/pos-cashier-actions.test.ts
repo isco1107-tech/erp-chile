@@ -19,7 +19,7 @@ jest.mock('@/lib/auth/guards', () => ({
 }));
 jest.mock('@/lib/supersuite', () => ({ latidoCajaSupersuite: jest.fn(), supersuiteHabilitada: () => false }));
 jest.mock('@/modules/pos/services/cash.service', () => ({ getOpenShiftForUser: jest.fn() }));
-jest.mock('@/modules/pos/services/pos.service', () => ({ findCustomerNameByRut: jest.fn() }));
+jest.mock('@/modules/pos/services/pos.service', () => ({ findCustomerNameByRut: jest.fn(), findCustomerFiadoAvailable: jest.fn() }));
 
 const openShift = { id: 'shift-1', userId: session.id, status: 'OPEN', cashRegister: { id: 'r1', name: 'Caja 1' } } as unknown as Awaited<ReturnType<typeof cash.getOpenShiftForUser>>;
 
@@ -29,13 +29,17 @@ beforeEach(() => {
   permissions.add('pos:operate');
   jest.mocked(cash.getOpenShiftForUser).mockResolvedValue(openShift);
   jest.mocked(pos.findCustomerNameByRut).mockResolvedValue('Ana Soto');
+  jest.mocked(pos.findCustomerFiadoAvailable).mockResolvedValue(null);
 });
 
 describe('buscar cliente por RUT en el mostrador', () => {
-  it('busca dentro de la empresa autenticada y devuelve solo el nombre', async () => {
+  it('busca dentro de la empresa autenticada y devuelve solo el nombre y el fiado disponible', async () => {
     const result = await lookupPosCustomerAction('12.345.678-5');
-    expect(result).toEqual({ success: true, data: { name: 'Ana Soto' } });
+    expect(result).toEqual({ success: true, data: { name: 'Ana Soto', fiadoAvailable: null } });
     expect(pos.findCustomerNameByRut).toHaveBeenCalledWith('company-1', '12.345.678-5');
+    expect(pos.findCustomerFiadoAvailable).toHaveBeenCalledWith('company-1', '12.345.678-5');
+    jest.mocked(pos.findCustomerFiadoAvailable).mockResolvedValue(30);
+    expect(await lookupPosCustomerAction('12.345.678-5')).toEqual({ success: true, data: { name: 'Ana Soto', fiadoAvailable: 30 } });
   });
 
   it('sin permiso de caja no consulta nada', async () => {
