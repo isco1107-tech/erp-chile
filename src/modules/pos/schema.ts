@@ -136,6 +136,21 @@ export const posSaleSchema = z
     /** RUT opcional del cliente. Sin él la boleta va al receptor genérico del SII. */
     customerRut: z.string().optional().or(z.literal('')),
     idempotencyKey: z.string().min(1).max(100).optional(),
+    /**
+     * Venta cobrada SIN CONEXIÓN que la caja sube después (ADR 0022): cuándo
+     * se cobró y el total que vio el cajero. Si el total del catálogo ya no
+     * coincide, se rechaza en vez de registrar un monto distinto al cobrado.
+     */
+    offline: z
+      .object({
+        capturedAt: z.string().datetime({ message: 'Hora de la venta sin conexión inválida' }),
+        expectedTotal: z.number().int().min(0).max(2_147_483_647),
+      })
+      .optional(),
+  })
+  .refine((data) => !data.offline || data.idempotencyKey !== undefined, {
+    message: 'Una venta sin conexión necesita su clave para no duplicarse',
+    path: ['idempotencyKey'],
   })
   .refine((data) => data.paymentMethod !== undefined || (data.payments?.length ?? 0) > 0, {
     message: 'Selecciona una forma de pago',
@@ -196,3 +211,18 @@ export const drawerOpenSchema = z.object({
 });
 
 export type DrawerOpenInput = z.infer<typeof drawerOpenSchema>;
+
+/**
+ * Descartar una venta cobrada sin conexión (ADR 0022): el dinero ya entró al
+ * cajón, así que borrarla del equipo queda en la bitácora con lo que se cobró.
+ */
+export const offlineDiscardSchema = z.object({
+  saleKey: z.string().trim().min(1).max(100),
+  originalShiftId: z.string().trim().min(1).max(100),
+  capturedAt: z.string().datetime({ message: 'Hora de la venta sin conexión inválida' }),
+  total: z.number().int().min(0).max(2_147_483_647),
+  methodLabel: z.string().max(200),
+  problem: z.string().max(500).optional(),
+});
+
+export type OfflineDiscardInput = z.infer<typeof offlineDiscardSchema>;

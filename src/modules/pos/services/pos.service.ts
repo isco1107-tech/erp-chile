@@ -23,6 +23,8 @@ import { allocateDebtPayment, cashPortionOf, documentMethodOf, hasCreditTender, 
 import { getContactOutstandingBalance, registerSalesPayment } from '@/modules/treasury/services/treasury.service';
 import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
 import { awardSalePointsTx, type SalePoints } from '@/modules/loyalty/services/club.service';
+import { offlineCaptureProblem } from '@/lib/pos/offline-sales';
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/timezones';
 
 /**
  * RUT del receptor genérico de boletas. Es la convención del SII para ventas a
@@ -316,11 +318,18 @@ function replaySale(existing: ReplayableSale, userId: string, shiftId: string, i
  * "cobrar", quedaría una boleta emitida e impaga y un cajón descuadrado, y en
  * un mostrador nadie se entera hasta el arqueo.
  */
+/** Nota visible en la boleta de una venta cobrada sin conexión y registrada después. */
+function offlineNote(capturedAt: string, timeZone: string): string {
+  const when = new Date(capturedAt).toLocaleString('es-CL', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `Cobrada sin conexión el ${when} y registrada al volver la conexión`;
+}
+
 export async function createPosSale(
   companyId: string,
   userId: string,
   shiftId: string,
-  input: PosSaleInput
+  input: PosSaleInput,
+  options: { timeZone?: string } = {},
 ): Promise<PosSaleResult> {
   // Mismo motivo que `sales.service.ts`: capturado dentro de la transacción,
   // emitido recién después de que confirme — el motor de automatizaciones es
@@ -339,6 +348,14 @@ export async function createPosSale(
       if (existing) {
         return replaySale(existing, userId, shiftId, input);
       }
+    }
+
+    // Venta cobrada sin conexión (ADR 0022): la hora la declara la caja y se
+    // acota; el fiado nunca se acepta así porque su límite se revisa aquí.
+    if (input.offline) {
+      const problem = offlineCaptureProblem(new Date(input.offline.capturedAt), new Date());
+      if (problem) throw new Error(problem);
+      if (hasCreditTender(input)) throw new Error('El fiado necesita conexión: esta venta no se puede registrar como se cobró');
     }
 
     // Lock del turno ANTES de leer su estado y ANTES de cualquier lock de
@@ -429,6 +446,13 @@ export async function createPosSale(
     // medios deben sumar exacto, y el efectivo recibido debe cubrir la parte en
     // efectivo. El esquema ya exige `cashReceived` cuando hay efectivo; la
     // guarda queda cerrada aunque alguien invoque el servicio sin el esquema.
+    // Sin conexión el cajero cobró con el catálogo que tenía la caja: si el
+    // total de hoy es otro, registrar la venta dejaría la boleta distinta a lo
+    // que entró al cajón. Se rechaza y queda para que alguien la revise.
+    if (input.offline && input.offline.expectedTotal !== totals.totalAmount) {
+      const format = await getCompanyMoneyFormatter(companyId);
+      throw new Error(`El precio cambió desde que se cobró sin conexión: se cobró ${format(input.offline.expectedTotal)} y hoy el total es ${format(totals.totalAmount)}`);
+    }
     const tendering = resolveTenders(input, totals.totalAmount);
     if (!tendering.ok) throw new Error(tendering.error);
     const { tenders, documentMethod, creditPortion } = tendering;
@@ -595,6 +619,7 @@ export async function createPosSale(
         paymentStatus: paidNow >= totals.totalAmount ? 'PAID' : paidNow > 0 ? 'PARTIAL' : 'UNPAID',
         dueDate: dueDate ?? undefined,
         idempotencyKey: input.idempotencyKey,
+        notes: input.offline ? offlineNote(input.offline.capturedAt, options.timeZone ?? DEFAULT_TIME_ZONE) : undefined,
         items: {
           create: computedItems.map((item) => ({
             companyId,

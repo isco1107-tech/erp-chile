@@ -181,7 +181,7 @@ describe('reserva de costos en la respuesta de venta', () => {
     expect(result.success).toBe(true);
     if (!result.success) throw new Error(result.error);
     expect(result.data).toMatchObject({ totalAmount: 1190, changeDue: 810, items: [{ unitPrice: 1000, total: 1190, unitCostPMP: canReadCosts ? 550 : 0, consignorCommissionBps: canReadCosts ? 2000 : null, consignorBaseNet: canReadCosts ? 1000 : null }] });
-    expect(pos.createPosSale).toHaveBeenCalledWith(session.companyId, session.id, 'shift-1', input);
+    expect(pos.createPosSale).toHaveBeenCalledWith(session.companyId, session.id, 'shift-1', input, { timeZone: undefined });
     expect(sale.items[0]!.unitCostPMP).toBe(550);
   });
 });

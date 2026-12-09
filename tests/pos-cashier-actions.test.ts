@@ -2,7 +2,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import * as cash from '@/modules/pos/services/cash.service';
 import * as pos from '@/modules/pos/services/pos.service';
 import * as club from '@/modules/loyalty/services/club.service';
-import { enrollPosCustomerAction, lookupPosCustomerAction, registerDrawerOpenAction } from '@/modules/pos/actions/pos.actions';
+import { createPosSaleAction, enrollPosCustomerAction, lookupPosCustomerAction, registerDrawerOpenAction, registerOfflineDiscardAction } from '@/modules/pos/actions/pos.actions';
 import { drawerOpenSchema } from '@/modules/pos/schema';
 
 const permissions = new Set<string>();
@@ -27,7 +27,8 @@ jest.mock('@/modules/loyalty/services/club.service', () => {
 });
 jest.mock('@/lib/supersuite', () => ({ latidoCajaSupersuite: jest.fn(), supersuiteHabilitada: () => false }));
 jest.mock('@/modules/pos/services/cash.service', () => ({ getOpenShiftForUser: jest.fn() }));
-jest.mock('@/modules/pos/services/pos.service', () => ({ findCustomerNameByRut: jest.fn(), findCustomerFiadoAvailable: jest.fn() }));
+jest.mock('@/modules/pos/services/pos.service', () => ({ findCustomerNameByRut: jest.fn(), findCustomerFiadoAvailable: jest.fn(), createPosSale: jest.fn() }));
+jest.mock('@/modules/dte/services/sii-submission.service', () => ({ scheduleSiiAutoSubmit: jest.fn() }));
 
 const openShift = { id: 'shift-1', userId: session.id, status: 'OPEN', cashRegister: { id: 'r1', name: 'Caja 1' } } as unknown as Awaited<ReturnType<typeof cash.getOpenShiftForUser>>;
 
@@ -162,6 +163,47 @@ describe('abrir el cajón sin una venta', () => {
   it.each([null, undefined, 42, ''])('rechaza un id de turno inválido (%p)', async (shiftId) => {
     const result = await registerDrawerOpenAction(shiftId, { reason: 'Dar cambio' });
     expect(result.success).toBe(false);
+    expect(createAuditLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('ventas cobradas sin conexión', () => {
+  const discard = { saleKey: 'k-1', originalShiftId: 'shift-0', capturedAt: '2026-12-09T12:00:00.000Z', total: 1190, methodLabel: 'Efectivo', problem: 'El precio cambió' };
+
+  it('al registrarla, la bitácora guarda cuándo pasó de verdad por la caja', async () => {
+    const sale = { id: 'doc-1', folio: 7, totalAmount: 1190, paymentMethod: 'EFECTIVO', items: [] } as unknown as Awaited<ReturnType<typeof pos.createPosSale>>;
+    jest.mocked(pos.createPosSale).mockResolvedValue(sale);
+    const input = { items: [{ productId: 'p1', quantity: 1 }], paymentMethod: 'EFECTIVO', cashReceived: 2000, idempotencyKey: 'k-1', offline: { capturedAt: '2026-12-09T12:00:00.000Z', expectedTotal: 1190 } };
+    const result = await createPosSaleAction('shift-1', input);
+    expect(result.success).toBe(true);
+    expect(pos.createPosSale).toHaveBeenCalledWith('company-1', 'cashier-1', 'shift-1', expect.objectContaining({ offline: input.offline, idempotencyKey: 'k-1' }), expect.anything());
+    expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+      entity: 'SalesDocument', entityId: 'doc-1', metadata: expect.objectContaining({ cobradaSinConexion: '2026-12-09T12:00:00.000Z', origen: 'POS' }),
+    }));
+  });
+
+  it('sin clave idempotente no se acepta una venta sin conexión', async () => {
+    const result = await createPosSaleAction('shift-1', { items: [{ productId: 'p1', quantity: 1 }], paymentMethod: 'EFECTIVO', cashReceived: 2000, offline: { capturedAt: '2026-12-09T12:00:00.000Z', expectedTotal: 1190 } });
+    expect(result.success).toBe(false);
+    expect(pos.createPosSale).not.toHaveBeenCalled();
+  });
+
+  it('descartar una deja constancia de lo cobrado en la bitácora del turno propio', async () => {
+    const result = await registerOfflineDiscardAction('shift-1', discard);
+    expect(result.success).toBe(true);
+    expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+      companyId: 'company-1', userId: 'cashier-1', entity: 'CashShift', entityId: 'shift-1', action: 'UPDATE',
+      metadata: expect.objectContaining({ evento: 'VENTA_SIN_CONEXION_DESCARTADA', clave: 'k-1', turnoOriginal: 'shift-0', total: 1190, problema: 'El precio cambió', caja: 'Caja 1' }),
+    }));
+  });
+
+  it('solo se descarta desde el propio turno abierto y con permiso de caja', async () => {
+    expect((await registerOfflineDiscardAction('shift-OTRO', discard)).success).toBe(false);
+    jest.mocked(cash.getOpenShiftForUser).mockResolvedValue(null);
+    expect((await registerOfflineDiscardAction('shift-1', discard)).success).toBe(false);
+    permissions.clear();
+    expect((await registerOfflineDiscardAction('shift-1', discard)).success).toBe(false);
+    expect((await registerOfflineDiscardAction('shift-1', { ...discard, total: -1 })).success).toBe(false);
     expect(createAuditLog).not.toHaveBeenCalled();
   });
 });

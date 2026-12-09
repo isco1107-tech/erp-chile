@@ -15,6 +15,8 @@ export interface CompletedSale {
   change: number;
   /** Puntos del club que sumó esta venta (`null` = el cliente no es socio). */
   loyalty?: { points: number; balance: number } | null;
+  /** Cobrada sin conexión: guardada en el equipo, se registra (y recibe folio) al volver la conexión. */
+  offline?: boolean;
 }
 
 interface Props {
@@ -38,7 +40,7 @@ export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenD
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="size-6" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">Venta completada · Boleta #{sale.folio ?? '—'}</h2>
+          <h2 className="text-lg font-semibold">{sale.offline ? 'Venta guardada sin conexión' : `Venta completada · Boleta #${sale.folio ?? '—'}`}</h2>
         </div>
         <span className="text-sm">{sale.methodLabel} · {formatCurrency(sale.total)}</span>
       </div>
@@ -58,6 +60,9 @@ export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenD
       ) : (
         <p className="mt-3 text-sm">Pago registrado. No hay vuelto que entregar.</p>
       )}
+      {sale.offline && (
+        <p className="mt-2 text-sm">Se registra sola, con su boleta, cuando vuelva la conexión. No cierres ni recargues esta pantalla mientras tanto.</p>
+      )}
       {sale.loyalty && (
         <p className="mt-3 text-sm font-medium" data-testid="pos-club-earned">
           Club: sumó {sale.loyalty.points.toLocaleString('es-CL')} {sale.loyalty.points === 1 ? 'punto' : 'puntos'} · saldo {sale.loyalty.balance.toLocaleString('es-CL')}
@@ -75,7 +80,7 @@ export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenD
           </Button>
         )}
         <Button type="button" variant="outline" onClick={onPrint}>
-          <Printer className="mr-2 size-4" aria-hidden="true" /> Imprimir boleta #{sale.folio ?? '—'}
+          <Printer className="mr-2 size-4" aria-hidden="true" /> {sale.offline ? 'Imprimir comprobante provisorio' : `Imprimir boleta #${sale.folio ?? '—'}`}
         </Button>
         <Button type="button" onClick={onNewSale}>Nueva venta</Button>
       </div>

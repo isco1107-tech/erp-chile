@@ -18,7 +18,7 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         steps: [
           'Abre /pos en el navegador o Punto de Venta dentro del ERP y presiona "Descargar app POS".',
           'Descarga el instalador para Windows, Mac o Linux, instálalo y fija Aether POS en el escritorio, Inicio o Dock.',
-          'Abre Aether POS e ingresa con tu cuenta personal. Entrarás directamente al mostrador. La aplicación necesita internet para confirmar ventas, stock y movimientos de caja.',
+          'Abre Aether POS e ingresa con tu cuenta personal. Entrarás directamente al mostrador. Para entrar y para abrir o cerrar la caja necesitas internet; si se corta durante el turno, la caja sigue vendiendo y guarda las ventas en el equipo (ver "Vender sin conexión").',
         ],
         tip: 'Si una operación queda pendiente por un corte de conexión, mantén abierta la app y reintenta la misma operación. No cambies de cajero hasta recuperar el resultado.',
       },
@@ -43,6 +43,19 @@ export const VENTAS_SECTIONS: ManualSection[] = [
           'Presiona el "Cobrar" del diálogo (o Enter): se emite la boleta, se abre el cajón si lo configuraste y el "Vuelto" queda a la vista, en grande, hasta la próxima venta. "Imprimir boleta" la imprime en formato de ticket y "Nueva venta" despeja el aviso (también desaparece al escanear el siguiente producto). Más tarde "Reimprimir boleta" la vuelve a imprimir.',
         ],
         tip: 'Con tarjeta o transferencia, cobra primero en el terminal de pagos y confirma aquí cuando salga aprobado: el sistema no se conecta al terminal. El catálogo se actualiza al volver a la pantalla y periódicamente; "Actualizar catálogo" permite consultarlo a mano y el servidor vuelve a validar precios y stock al cobrar. Si se corta la conexión al cobrar, conserva el carrito y reintenta la misma venta sin editarlo: no se duplica. No cierres la app hasta confirmar el resultado.',
+      },
+      {
+        id: 'vender-sin-conexion',
+        title: 'Vender sin conexión',
+        steps: [
+          'Si se corta internet (o el sistema no responde) con la pantalla "Vender" abierta, arriba aparece "Sin conexión: puedes seguir vendiendo con el catálogo cargado". Escanea y cobra como siempre: al cobrar, la venta se guarda en este equipo y ves "Venta guardada sin conexión" con el vuelto.',
+          'El cliente recibe un "COMPROBANTE PROVISORIO" (no es boleta): "Imprimir comprobante provisorio" lo imprime y el cajón se abre igual si está conectado directo. La boleta se emite sola, con folio, cuando vuelva la conexión.',
+          'Sin conexión no se puede fiar, usar "Cobrar fiado" ni "Inscribir en el club". No cierres ni recargues la pantalla mientras dure el corte: lo guardado no se pierde, pero sin internet la pantalla no vuelve a abrir.',
+          'Si un cobro queda sin respuesta, el aviso ofrece "Confirmar el mismo cobro" y "Guardar como venta sin conexión": cualquiera de los dos se registra una sola vez.',
+          'Al volver la conexión, las ventas se registran solas y ves "Se registraron N ventas sin conexión, con sus boletas". Mientras tanto el aviso muestra cuántas faltan y cuánto suman; "Registrar ahora" lo intenta de inmediato.',
+          'Si el sistema no acepta una (por ejemplo, "El precio cambió desde que se cobró sin conexión" o falta stock), queda en "Ventas sin conexión por revisar" con el motivo. Corrige lo que indica y usa "Reintentar" (o "Reintentar todas"). Una venta de un turno anterior de este equipo se registra con "Registrar en este turno". "Descartar" la quita del equipo sin boleta y queda anotado en la bitácora con tu nombre.',
+        ],
+        tip: 'No se puede cerrar la caja mientras este equipo tenga ventas sin conexión del turno sin registrar: su efectivo ya está en el cajón pero todavía no suma al esperado. El comprobante provisorio no es una boleta: consulta con tu contador cómo respaldar ante el SII las ventas de un corte largo.',
       },
       {
         id: 'fiado-pos',

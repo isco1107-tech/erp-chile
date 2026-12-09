@@ -311,6 +311,43 @@ describeDb('POS multicaja contra PostgreSQL', () => {
     expect((await cash.getShiftSummary(f.companyId, s1.id)).salesTotal).toBe(0);
   });
 
+  it('una venta cobrada sin conexión se registra una vez con su nota, y se rechaza si cambió el precio, es muy antigua o fía', async () => {
+    const f = await fixture();
+    const shift = await cash.openShift(f.companyId, f.user1, { cashRegisterId: f.register1, initialAmount: 0 });
+    const capturedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const offline = (key: string, expectedTotal: number, at = capturedAt) => saleInput(f, { idempotencyKey: `${key}-${run}`, offline: { capturedAt: at, expectedTotal } });
+
+    // Al subirla dos veces (dos pestañas, una respuesta perdida) queda una sola boleta.
+    const input = offline('offline-ok', 1190);
+    const [first, second] = await Promise.all([
+      pos.createPosSale(f.companyId, f.user1, shift.id, input, { timeZone: 'America/Santiago' }),
+      pos.createPosSale(f.companyId, f.user1, shift.id, input, { timeZone: 'America/Santiago' }),
+    ]);
+    expect(first.id).toBe(second.id);
+    expect(first.totalAmount).toBe(1190);
+    const stored = await prisma.salesDocument.findFirstOrThrow({ where: { companyId: f.companyId, id: first.id } });
+    expect(stored.notes).toMatch(/^Cobrada sin conexión el \d{2}-\d{2}-\d{4}/);
+    expect(stored.cashShiftId).toBe(shift.id);
+    expect(await quantity(f)).toBe(19);
+    expect((await cash.getShiftSummary(f.companyId, shift.id)).salesTotal).toBe(1190);
+
+    // El total cobrado en la caja ya no coincide con el catálogo: no se registra nada.
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, offline('offline-price', 1000))).rejects.toThrow('El precio cambió');
+    // Más de 7 días, o del futuro: hay que revisarla a mano.
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, offline('offline-old', 1190, new Date(Date.now() - 8 * 86_400_000).toISOString()))).rejects.toThrow('más de 7 días');
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, offline('offline-future', 1190, new Date(Date.now() + 3_600_000).toISOString()))).rejects.toThrow('futuro');
+    // El fiado revisa el límite del cliente en el servidor: nunca se acepta como venta sin conexión.
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, saleInput(f, {
+      paymentMethod: 'FIADO', cashReceived: undefined, customerRut: '12.345.678-5', idempotencyKey: `offline-fiado-${run}`, offline: { capturedAt, expectedTotal: 1190 },
+    }))).rejects.toThrow('El fiado necesita conexión');
+    expect(await prisma.salesDocument.count({ where: { companyId: f.companyId } })).toBe(1);
+    expect(await quantity(f)).toBe(19);
+
+    // Una venta ya registrada se reconoce aunque ya tenga más de 7 días: reintentar nunca duplica.
+    const replay = await pos.createPosSale(f.companyId, f.user1, shift.id, { ...input, offline: { capturedAt: new Date(Date.now() - 8 * 86_400_000).toISOString(), expectedTotal: 1190 } });
+    expect(replay.id).toBe(first.id);
+  });
+
   it('el cliente no puede rebajar precios ni descuentos, ni vender un producto desactivado', async () => {
     const f = await fixture();
     const shift = await cash.openShift(f.companyId, f.user1, { cashRegisterId: f.register1, initialAmount: 0 });

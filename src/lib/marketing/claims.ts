@@ -54,7 +54,7 @@ export const CLAIM_GUARDRAILS: readonly ClaimGuardrail[] = [
     tema: 'Punto de venta',
     nivel: 'bloquea',
     regla: 'No decir que el punto de venta o el ERP funcionan sin conexión.',
-    porQue: 'El POS necesita conexión para confirmar cada operación; no hay sincronización contable sin conexión.',
+    porQue: 'La caja ya guarda las ventas sin conexión en el equipo y las registra al volver (ADR 0022, propuesta), pero no se ha probado con cortes reales en un local, no cubre recargar la pantalla ni el resto del ERP, y el comprobante provisorio no es boleta: hasta probarlo con un cliente no se promociona.',
     patrones: [/\bsin\s+(?:conexion|internet|senal)\b/, /\boffline\b/, /\bfuera\s+de\s+linea\b/],
   },
   {

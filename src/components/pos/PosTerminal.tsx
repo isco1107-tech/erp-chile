@@ -16,6 +16,7 @@ import HeldSalesDialog from './HeldSalesDialog';
 import DrawerOpenDialog from './DrawerOpenDialog';
 import DebtCollectionDialog from './DebtCollectionDialog';
 import ClubEnrollDialog from './ClubEnrollDialog';
+import OfflineSalesPanel from './OfflineSalesPanel';
 import HardwareDialog from './hardware/HardwareDialog';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import {
@@ -23,6 +24,7 @@ import {
   listPosProductsAction,
   lookupPosCustomerAction,
   registerDrawerOpenAction,
+  registerOfflineDiscardAction,
 } from '@/modules/pos/actions/pos.actions';
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
 import type { PosClubInfo } from '@/modules/loyalty/services/club.service';
@@ -52,6 +54,20 @@ import { parseQuantityPrefix, resolveScan, searchProducts, type ScanResolution }
 import type { ScaleLabelFormat } from '@/lib/pos/scale-label';
 import { playPosSound } from '@/lib/pos/sounds';
 import { useConfirm } from '@/components/ui/confirm-provider';
+import {
+  MAX_OFFLINE_SALES,
+  markOfflineConflict,
+  needsReview,
+  offlineTenderProblem,
+  offlineTotals,
+  pendingForShift,
+  queueOfflineSale,
+  removeOfflineSale,
+  retryOfflineSale,
+  type OfflineSale,
+  type OfflineSalePayload,
+} from '@/lib/pos/offline-sales';
+import { offlineSalesStore, offlineStorageWorks } from '@/lib/pos/offline-sales-store';
 
 interface Props {
   shiftId: string;
@@ -86,6 +102,21 @@ const NO_CUSTOMER: Customer = { rut: null, name: null, resolved: false, fiadoAva
 const GENERIC_RUT = '66.666.666-6';
 
 type Resolved = Extract<ScanResolution<PosProduct>, { kind: 'product' }>;
+
+/** Un cobro armado desde la pantalla: lo que viaja al servidor (o a la cola sin conexión) y su clave. */
+interface Charge {
+  payload: OfflineSalePayload;
+  key: string;
+  total: number;
+  /** Efectivo entregado en total (`undefined` = no hubo efectivo). */
+  cashGiven: number | undefined;
+  /** Parte del total que se paga en efectivo. */
+  cashPortion: number;
+  tenders: PaymentPart[];
+}
+
+/** Cada cuánto se prueba si el servidor volvió a responder, en modo sin conexión. */
+const PROBE_INTERVAL_MS = 20_000;
 
 /** Manda el ticket a la impresora del navegador aislándolo del resto de la interfaz. */
 function printBrowserTicket() {
@@ -137,17 +168,31 @@ export default function PosTerminal(props: Props) {
   const [slip, setSlip] = useState<{ reason: string; at: Date } | null>(null);
   const [printTick, setPrintTick] = useState(0);
   const [online, setOnline] = useState(true);
+  /** El navegador dice que hay red, pero el servidor no respondió (caída de internet del local, del ERP o de la ruta). */
+  const [unreachable, setUnreachable] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const uncertain = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const charging = useRef(false);
+  const syncingRef = useRef(false);
+  /** El último cobro enviado: si su respuesta se pierde, se puede guardar tal cual como venta sin conexión. */
+  const lastCharge = useRef<Charge | null>(null);
+  /** La última versión de `syncOffline` (los escuchas no se vuelven a montar en cada render). */
+  const latestSync = useRef<() => void>(() => undefined);
   // Una clave por venta: un reintento de la MISMA venta (respuesta perdida,
   // doble clic) no emite una segunda boleta. Ver `src/lib/idempotency.ts`.
   const idempotency = useRef(createIdempotencyTracker());
 
   const heldStore = useMemo(() => heldSalesStoreFor(props.shiftId), [props.shiftId]);
   const held = useSyncExternalStore(heldStore.subscribe, heldStore.getSnapshot, heldStore.getServerSnapshot);
+  // Ventas cobradas sin conexión de ESTE equipo (ADR 0022): se registran solas al volver la conexión.
+  const offlineStore = offlineSalesStore();
+  const offlineList = useSyncExternalStore(offlineStore.subscribe, offlineStore.getSnapshot, offlineStore.getServerSnapshot);
+  const offlineMode = !online || unreachable;
+  const offlinePending = useMemo(() => offlineTotals(offlineList.filter((sale) => sale.status === 'PENDING'), props.shiftId), [offlineList, props.shiftId]);
+  const offlineReview = useMemo(() => needsReview(offlineList, props.shiftId), [offlineList, props.shiftId]);
 
   const { onBusyChange, onPendingChange } = props;
   useEffect(() => { onPendingChange?.(saving || uncertainCharge); }, [saving, uncertainCharge, onPendingChange]);
@@ -167,15 +212,17 @@ export default function PosTerminal(props: Props) {
     }
   }, []);
 
-  const refreshProducts = useCallback(async (showError = true) => {
-    if (uncertain.current) return;
+  /** Recarga el catálogo; `true` si el servidor respondió (aunque sea con un error). */
+  const refreshProducts = useCallback(async (showError = true): Promise<boolean> => {
+    if (uncertain.current) return false;
     setLoadingProducts(true);
     try {
       const result = await listPosProductsAction(props.warehouseId);
+      setUnreachable(false);
       if (!result.success) {
         setCatalogError(true);
         if (showError) toast.error(result.error);
-        return;
+        return true;
       }
       setProducts(result.data);
       // Otra caja puede haber vendido desde que agregamos una línea. Conserva
@@ -186,9 +233,13 @@ export default function PosTerminal(props: Props) {
       }));
       setCatalogError(false);
       setLastRefresh(new Date());
+      return true;
     } catch {
+      // Sin respuesta: la caja pasa a vender sin conexión con el catálogo que ya tiene.
       setCatalogError(true);
+      setUnreachable(true);
       if (showError) toast.error('No se pudo actualizar el catálogo. Revisa la conexión e intenta nuevamente.');
+      return false;
     } finally { setLoadingProducts(false); }
   }, [props.warehouseId]);
 
@@ -196,7 +247,7 @@ export default function PosTerminal(props: Props) {
     void refreshProducts();
     const onOnline = () => { setOnline(true); if (!charging.current) void refreshProducts(false); };
     const onOffline = () => setOnline(false);
-    const onVisible = () => { if (document.visibilityState === 'visible' && !charging.current && navigator.onLine) void refreshProducts(false); };
+    const onVisible = () => { if (document.visibilityState === 'visible' && !charging.current && navigator.onLine) void refreshProducts(false).then((reached) => { if (reached) latestSync.current(); }); };
     setOnline(navigator.onLine);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -214,13 +265,30 @@ export default function PosTerminal(props: Props) {
     if (terminalActive) focusSearch();
   }, [terminalActive, focusSearch]);
 
-  // Solo la venta en curso se perdería al salir: las ventas en espera se guardan solas en este equipo.
+  // Sin respuesta del servidor con la red del navegador arriba: se prueba cada tanto si volvió.
   useEffect(() => {
-    if (cart.length === 0) return;
+    if (!unreachable || !online) return;
+    const timer = window.setInterval(() => { if (!charging.current) void refreshProducts(false); }, PROBE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [unreachable, online, refreshProducts]);
+
+  // Volvió la conexión (o se reintentó una): se registran las ventas guardadas de este turno.
+  const pendingCount = offlinePending.count;
+  useEffect(() => {
+    latestSync.current = () => { void syncOffline(); };
+  });
+  useEffect(() => {
+    if (!offlineMode && pendingCount > 0 && !uncertainCharge && !props.shiftClosed) latestSync.current();
+  }, [offlineMode, pendingCount, uncertainCharge, props.shiftClosed]);
+
+  // Solo la venta en curso se perdería al salir: las ventas en espera se guardan solas en este equipo.
+  // Sin conexión, además, recargar deja la caja sin pantalla para seguir vendiendo.
+  useEffect(() => {
+    if (cart.length === 0 && !offlineMode) return;
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, [cart.length]);
+  }, [cart.length, offlineMode]);
 
   // Imprime la boleta del navegador DESPUÉS de que React la dibujó (cobro con impresión automática).
   useEffect(() => {
@@ -264,23 +332,39 @@ export default function PosTerminal(props: Props) {
   const fiadoAmount = paymentParts.filter((part) => part.method === 'FIADO').reduce((sum, part) => sum + part.amount, 0) + (isFiado ? remaining : 0);
   const fiadoExceeds = fiadoAmount > 0 && (customer.fiadoAvailable === null || fiadoAmount > customer.fiadoAvailable);
   const rutStepOpen = cart.length > 0 && (!customer.resolved || editingCustomer);
-  const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && !partsExceedTotal && !fiadoExceeds && (!isCash || received >= remaining);
+  // Sin conexión se cobra con el catálogo cargado (ADR 0022): no se espera al
+  // catálogo, pero el fiado y una cola llena siguen bloqueando.
+  const offlineQueueFull = offlineList.length >= MAX_OFFLINE_SALES;
+  const offlineBlock = offlineMode
+    ? fiadoAmount > 0
+      ? offlineTenderProblem({ paymentMethod: 'FIADO' })
+      : offlineQueueFull
+        ? `Este equipo ya guarda ${MAX_OFFLINE_SALES} ventas sin conexión: conéctalo para registrarlas antes de seguir vendiendo.`
+        : null
+    : null;
+  const canCharge = cart.length > 0 && !saving && !syncing && !props.shiftClosed && !partsExceedTotal && (!isCash || received >= remaining) && (offlineMode
+    ? offlineBlock === null
+    : !catalogError && !loadingProducts && !fiadoExceeds);
   const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen || clubOpen;
-  const blockedReason = !online
-    ? 'Sin conexión: vuelve a conectarte para cobrar.'
-    : props.shiftClosed
-      ? 'Este turno está cerrado: no se puede cobrar.'
-      : catalogError
+  const blockedReason = props.shiftClosed
+    ? 'Este turno está cerrado: no se puede cobrar.'
+    : offlineBlock
+      ? offlineBlock
+      : !offlineMode && catalogError
         ? 'No se pudo actualizar el catálogo. Vuelve y presiona «Actualizar catálogo».'
-        : loadingProducts
+        : !offlineMode && loadingProducts
           ? 'Actualizando el catálogo…'
-          : partsExceedTotal
-            ? 'Las partes ya cobradas cubren o superan el total (cambió el carrito). Quita una parte para continuar.'
-            : fiadoExceeds
-              ? customer.fiadoAvailable === null
-                ? 'Este cliente no tiene fiado autorizado. Elige otro medio.'
-                : `Supera el fiado disponible del cliente (${formatCurrency(customer.fiadoAvailable)}). Cobra una parte con otro medio.`
-              : null;
+          : syncing
+            ? 'Registrando las ventas sin conexión… espera un momento.'
+            : partsExceedTotal
+              ? 'Las partes ya cobradas cubren o superan el total (cambió el carrito). Quita una parte para continuar.'
+              : !offlineMode && fiadoExceeds
+                ? customer.fiadoAvailable === null
+                  ? 'Este cliente no tiene fiado autorizado. Elige otro medio.'
+                  : `Supera el fiado disponible del cliente (${formatCurrency(customer.fiadoAvailable)}). Cobra una parte con otro medio.`
+                : offlineMode
+                  ? 'Sin conexión: la venta se guarda en este equipo y se registra con su boleta al volver la conexión.'
+                  : null;
 
   function resetSale() {
     setCart([]);
@@ -484,6 +568,7 @@ export default function PosTerminal(props: Props) {
    * cajón desconectado o sin papel solo se informa, jamás deshace ni frena nada.
    */
   async function afterSaleHardware(data: TicketData, cashSale: boolean) {
+    const saved = data.provisional ? 'La venta quedó guardada en este equipo' : 'La venta ya quedó cobrada y emitida';
     const { config, direct } = hardware;
     const openDrawer = cashSale && config.openOnCashSale;
     if (direct) {
@@ -492,15 +577,43 @@ export default function PosTerminal(props: Props) {
         : openDrawer ? await hardware.openDrawer() : ({ ok: true } as const);
       if (!result.ok) {
         playPosSound('error', sounds);
-        setHardwareProblem(`La venta ya quedó cobrada y emitida, pero no se pudo ${config.printAfterSale ? 'imprimir la boleta' : 'abrir el cajón'}: ${result.error}`);
+        setHardwareProblem(`${saved}, pero no se pudo ${config.printAfterSale ? (data.provisional ? 'imprimir el comprobante' : 'imprimir la boleta') : 'abrir el cajón'}: ${result.error}`);
       }
     } else if (config.mode === 'system' && config.printAfterSale) {
       setPrintTick((tick) => tick + 1);
     }
   }
 
+  /** Arma el cobro con lo que hay en pantalla; la clave se conserva mientras no cambie. */
+  function buildCharge(): Charge {
+    const items = cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined }));
+    const code = isCash || isFiado ? '' : authCode.trim();
+    // Efectivo entregado en total: las partes en efectivo van justas y, si lo
+    // que falta también se paga en efectivo, se suma lo recibido por eso.
+    const cashInParts = paymentParts.filter((part) => part.method === 'EFECTIVO').reduce((sum, part) => sum + part.amount, 0);
+    const cashGiven = cashInParts > 0 || isCash ? cashInParts + (isCash ? received : 0) : undefined;
+    const tenders: PaymentPart[] = [...paymentParts, { method: paymentMethod, amount: remaining, authCode: code || undefined }];
+    // Un solo medio sin código viaja como siempre; con partes o con código
+    // viaja el detalle, que el servidor exige que sume exactamente el total.
+    const payload: OfflineSalePayload = paymentParts.length > 0 || code
+      ? { items, payments: tenders, cashReceived: cashGiven, customerRut: customer.rut ?? undefined }
+      : { items, paymentMethod, cashReceived: isCash ? received : undefined, customerRut: customer.rut ?? undefined };
+    return {
+      payload,
+      key: idempotency.current.keyFor({ shiftId: props.shiftId, ...payload }),
+      total,
+      cashGiven,
+      cashPortion: cashInParts + (isCash ? remaining : 0),
+      tenders,
+    };
+  }
+
   async function handleCharge() {
-    if (cart.length === 0 || charging.current || !online || (props.shiftClosed && !uncertain.current)) return;
+    const retrying = uncertain.current;
+    if (cart.length === 0 || charging.current || syncingRef.current || (props.shiftClosed && !retrying)) return;
+    // Confirmar un cobro dudoso necesita al servidor; una venta nueva sin conexión se guarda en el equipo.
+    if (retrying && !online) return;
+    const saveLocally = offlineMode && !retrying;
     // Red de seguridad: el cobro nunca sale con series incompletas aunque el diálogo se haya saltado.
     if (linesPendingSerials(cart).length > 0) {
       setPaymentOpen(false);
@@ -512,39 +625,30 @@ export default function PosTerminal(props: Props) {
     const lowStock = cart.filter((line) => line.isTrackable && line.quantity > line.stock);
     if (lowStock.length > 0) {
       const detail = lowStock.map((l) => `${l.sku} (disponible ${formatQuantity(l.stock)})`).join(', ');
-      if (!await confirm(`Stock insuficiente en: ${detail}. El sistema rechazará la venta. ¿Intentar de todos modos?`)) {
+      const question = saveLocally
+        ? `Stock insuficiente en: ${detail}. Al volver la conexión el sistema puede rechazarla y quedará por revisar. ¿Cobrar de todos modos?`
+        : `Stock insuficiente en: ${detail}. El sistema rechazará la venta. ¿Intentar de todos modos?`;
+      if (!await confirm(question)) {
         charging.current = false;
         return;
       }
     }
 
+    if (saveLocally) {
+      try {
+        saveOffline(buildCharge());
+      } finally {
+        charging.current = false;
+      }
+      return;
+    }
+
     setSaving(true);
     try {
-      const items = cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined }));
-      const code = isCash || isFiado ? '' : authCode.trim();
-      // Efectivo entregado en total: las partes en efectivo van justas y, si lo
-      // que falta también se paga en efectivo, se suma lo recibido por eso.
-      const cashInParts = paymentParts.filter((part) => part.method === 'EFECTIVO').reduce((sum, part) => sum + part.amount, 0);
-      const cashGiven = cashInParts > 0 || isCash ? cashInParts + (isCash ? received : 0) : undefined;
-      // Un solo medio sin código viaja como siempre; con partes o con código
-      // viaja el detalle, que el servidor exige que sume exactamente el total.
-      const payload = paymentParts.length > 0 || code
-        ? {
-          items,
-          payments: [...paymentParts, { method: paymentMethod, amount: remaining, authCode: code || undefined }],
-          cashReceived: cashGiven,
-          customerRut: customer.rut ?? undefined,
-        }
-        : {
-          items,
-          paymentMethod,
-          cashReceived: isCash ? received : undefined,
-          customerRut: customer.rut ?? undefined,
-        };
-      const result = await createPosSaleAction(props.shiftId, {
-        ...payload,
-        idempotencyKey: idempotency.current.keyFor({ shiftId: props.shiftId, ...payload }),
-      });
+      const charge = buildCharge();
+      lastCharge.current = charge;
+      const result = await createPosSaleAction(props.shiftId, { ...charge.payload, idempotencyKey: charge.key });
+      setUnreachable(false);
 
       if (!result.success) {
         uncertain.current = false;
@@ -556,24 +660,25 @@ export default function PosTerminal(props: Props) {
 
       uncertain.current = false;
       setUncertainCharge(false);
+      lastCharge.current = null;
       const sale = result.data;
       idempotency.current.reset();
-      const data = ticketFor(sale, cashGiven);
+      const data = ticketFor(sale, charge.cashGiven);
       setTicket(data);
       setCompleted({
         folio: sale.folio,
         total: sale.totalAmount,
         methodLabel: posPaymentMethodLabel(sale.paymentMethod),
         parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
-        isCash: cashGiven !== undefined,
-        received: cashGiven ?? 0,
-        change: cashGiven !== undefined ? sale.changeDue : 0,
+        isCash: charge.cashGiven !== undefined,
+        received: charge.cashGiven ?? 0,
+        change: charge.cashGiven !== undefined ? sale.changeDue : 0,
         loyalty: sale.loyalty ?? null,
       });
       setHardwareProblem(null);
       playPosSound('done', sounds);
       resetSale();
-      void afterSaleHardware(data, cashGiven !== undefined);
+      void afterSaleHardware(data, charge.cashGiven !== undefined);
       // El stock cambió: se recarga para que la próxima venta valide contra el
       // saldo real y no contra el que se cargó al abrir la caja.
       void refreshProducts(false);
@@ -581,15 +686,208 @@ export default function PosTerminal(props: Props) {
       focusSearch();
     } catch {
       // Red caída: el carrito se conserva y el reintento usa la misma clave,
-      // así que si la venta alcanzó a registrarse no se duplica.
+      // así que si la venta alcanzó a registrarse no se duplica. También se
+      // puede guardar como venta sin conexión con esa misma clave.
       uncertain.current = true;
       setUncertainCharge(true);
+      setUnreachable(true);
       setPaymentOpen(false);
-      toast.error('No se pudo confirmar el cobro. Reintenta esta misma venta sin modificarla para recuperar el resultado sin duplicarla.');
+      toast.error('No se pudo confirmar el cobro. Reintenta esta misma venta sin modificarla, o guárdala como venta sin conexión: en ambos casos no se duplica.');
     } finally {
       charging.current = false;
       setSaving(false);
     }
+  }
+
+  // --- Ventas sin conexión (ADR 0022) ---------------------------------------
+
+  /**
+   * Guarda el cobro en este equipo con su clave: al subirlo, el servidor emite
+   * la boleta (o devuelve la ya emitida, si el cobro dudoso sí había llegado).
+   * El cliente se lleva un comprobante provisorio, nunca una boleta.
+   */
+  function saveOffline(charge: Charge): boolean {
+    if (!offlineStorageWorks()) {
+      playPosSound('error', sounds);
+      toast.error('Este navegador no deja guardar datos (¿ventana privada?): sin conexión no se puede vender aquí.');
+      return false;
+    }
+    const methodLabel = charge.tenders.length > 1
+      ? posPaymentMethodLabel('MIXTO')
+      : posPaymentMethodLabel(charge.tenders[0]?.method ?? paymentMethod);
+    const capturedAt = Date.now();
+    const sale: OfflineSale = {
+      id: charge.key,
+      shiftId: props.shiftId,
+      capturedAt,
+      total: charge.total,
+      payload: charge.payload,
+      lines: cart.map((line) => ({ name: line.name, quantity: line.quantity, grossPrice: line.grossPrice })),
+      customerLabel: customer.rut ? (customer.name ?? formatRut(customer.rut)) : 'Consumidor final',
+      methodLabel,
+      status: 'PENDING',
+    };
+    const queued = queueOfflineSale(offlineStore.getSnapshot(), sale);
+    if (!queued.ok) {
+      playPosSound('error', sounds);
+      toast.error(queued.error);
+      return false;
+    }
+    offlineStore.set(queued.list);
+
+    const change = charge.cashGiven !== undefined ? Math.max(0, charge.cashGiven - charge.cashPortion) : 0;
+    const visibleTenders = charge.tenders.filter((tender) => tender.amount > 0);
+    const data: TicketData = {
+      companyName: props.companyName,
+      companyRut: props.companyRut,
+      companyAddress: props.companyAddress,
+      folio: null,
+      stamped: false,
+      provisional: true,
+      issuedAt: new Date(capturedAt),
+      cashierName: props.cashierName,
+      customerName: customer.rut ? (customer.name ?? `Cliente ${formatRut(customer.rut)}`) : 'Consumidor Final',
+      customerRut: customer.rut ? formatRut(customer.rut) : GENERIC_RUT,
+      lines: computed.items.map((item) => ({
+        description: item.name,
+        sku: item.sku,
+        quantity: item.quantity,
+        unitPrice: item.netPrice,
+        subtotal: item.subtotal,
+        isExempt: item.isExempt,
+      })),
+      netAmount: computed.totals.netAmount,
+      exemptAmount: computed.totals.exemptAmount,
+      ivaAmount: computed.totals.ivaAmount,
+      totalAmount: computed.totals.totalAmount,
+      paymentMethodLabel: methodLabel,
+      tenders: visibleTenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })),
+      cashReceived: charge.cashGiven,
+      changeDue: charge.cashGiven !== undefined ? change : undefined,
+    };
+    setTicket(data);
+    setCompleted({
+      folio: null,
+      offline: true,
+      total: charge.total,
+      methodLabel,
+      parts: visibleTenders.length > 1 ? visibleTenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
+      isCash: charge.cashGiven !== undefined,
+      received: charge.cashGiven ?? 0,
+      change,
+      loyalty: null,
+    });
+    // El stock a la vista baja con lo vendido, para avisar si se vende más de lo que había.
+    const sold = new Map(cart.map((line) => [line.productId, line.quantity]));
+    setProducts((previous) => previous.map((product) => (sold.has(product.id) ? { ...product, stock: product.stock - (sold.get(product.id) ?? 0) } : product)));
+    uncertain.current = false;
+    setUncertainCharge(false);
+    lastCharge.current = null;
+    idempotency.current.reset();
+    setHardwareProblem(null);
+    playPosSound('done', sounds);
+    resetSale();
+    void afterSaleHardware(data, charge.cashGiven !== undefined);
+    focusSearch();
+    return true;
+  }
+
+  /** El cobro dudoso (sin respuesta) se guarda tal cual, con la misma clave con que se envió. */
+  function saveUncertainOffline() {
+    const charge = lastCharge.current;
+    if (!charge || charging.current) return;
+    saveOffline(charge);
+  }
+
+  /**
+   * Registra, de la más antigua a la más nueva, las ventas guardadas de este
+   * turno. Sin respuesta se detiene (vuelve a intentar al volver la conexión);
+   * un rechazo del servidor deja la venta «por revisar» y sigue con las demás.
+   */
+  async function syncOffline() {
+    if (syncingRef.current || charging.current || offlineMode || props.shiftClosed) return;
+    const queue = pendingForShift(offlineStore.getSnapshot(), props.shiftId);
+    if (queue.length === 0) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    let registered = 0;
+    let rejected = 0;
+    try {
+      for (const sale of queue) {
+        // Otra pestaña de este equipo pudo registrarla mientras tanto.
+        const current = offlineStore.getSnapshot().find((item) => item.id === sale.id);
+        if (!current || current.status !== 'PENDING' || current.shiftId !== props.shiftId) continue;
+        let result: Awaited<ReturnType<typeof createPosSaleAction>>;
+        try {
+          result = await createPosSaleAction(props.shiftId, {
+            ...current.payload,
+            idempotencyKey: current.id,
+            offline: { capturedAt: new Date(current.capturedAt).toISOString(), expectedTotal: current.total },
+          });
+        } catch {
+          setUnreachable(true);
+          break;
+        }
+        if (result.success) {
+          offlineStore.set(removeOfflineSale(offlineStore.getSnapshot(), current.id));
+          registered++;
+        } else {
+          offlineStore.set(markOfflineConflict(offlineStore.getSnapshot(), current.id, result.error));
+          rejected++;
+        }
+      }
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+    if (registered > 0) {
+      toast.success(registered === 1 ? 'Se registró 1 venta sin conexión, con su boleta' : `Se registraron ${registered} ventas sin conexión, con sus boletas`);
+      void refreshProducts(false);
+      router.refresh();
+    }
+    if (rejected > 0) {
+      playPosSound('error', sounds);
+      toast.error(rejected === 1 ? '1 venta sin conexión quedó por revisar' : `${rejected} ventas sin conexión quedaron por revisar`);
+    }
+  }
+
+  function retryOffline(id: string) {
+    offlineStore.set(retryOfflineSale(offlineStore.getSnapshot(), id, props.shiftId));
+  }
+
+  function retryAllOffline() {
+    let list = offlineStore.getSnapshot();
+    for (const sale of list) if (sale.status === 'CONFLICT' && sale.shiftId === props.shiftId) list = retryOfflineSale(list, sale.id, props.shiftId);
+    offlineStore.set(list);
+  }
+
+  async function discardOffline(sale: OfflineSale) {
+    const accepted = await confirm({
+      title: `¿Descartar la venta sin conexión de ${formatCurrency(sale.total)}?`,
+      description: 'No quedará registrada en el ERP: lo que se cobró ya no tendrá boleta ni sumará al arqueo. Queda anotado en la bitácora con tu nombre. Si corresponde, regístrala a mano antes de descartarla.',
+      confirmLabel: 'Descartar',
+      destructive: true,
+    });
+    if (!accepted) return;
+    try {
+      const result = await registerOfflineDiscardAction(props.shiftId, {
+        saleKey: sale.id,
+        originalShiftId: sale.shiftId,
+        capturedAt: new Date(sale.capturedAt).toISOString(),
+        total: sale.total,
+        methodLabel: sale.methodLabel,
+        problem: sale.error,
+      });
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+    } catch {
+      toast.error('Para descartar una venta sin conexión hace falta conexión: queda anotado en la bitácora.');
+      return;
+    }
+    offlineStore.set(removeOfflineSale(offlineStore.getSnapshot(), sale.id));
+    toast.success('Venta sin conexión descartada');
   }
 
   // --- Ventas en espera ----------------------------------------------------
@@ -738,11 +1036,24 @@ export default function PosTerminal(props: Props) {
 
   return (
     <div className="space-y-3">
-      {!online && <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">Sin conexión. Conservamos la venta en esta pantalla; vuelve a conectarte para confirmar el cobro en el ERP.</p>}
-      {catalogError && online && <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">No se pudo actualizar el catálogo. Presiona "Actualizar catálogo" para continuar.</p>}
+      <OfflineSalesPanel
+        shiftId={props.shiftId}
+        offline={offlineMode}
+        syncing={syncing}
+        pending={offlinePending}
+        review={offlineReview}
+        onSync={() => void syncOffline()}
+        onRetry={retryOffline}
+        onRetryAll={retryAllOffline}
+        onDiscard={(sale) => void discardOffline(sale)}
+      />
+      {catalogError && !offlineMode && <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">No se pudo actualizar el catálogo. Presiona "Actualizar catálogo" para continuar.</p>}
       {uncertainCharge && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
-        <p>El cobro está pendiente de confirmación. Conservamos la misma venta y su clave: no cierres la app ni registres otra venta hasta recuperar el resultado.</p>
-        <Button type="button" disabled={saving || !online} onClick={handleCharge}>{saving ? 'Consultando…' : 'Confirmar el mismo cobro'}</Button>
+        <p>El cobro está pendiente de confirmación. Conservamos la misma venta y su clave: no cierres la app ni registres otra venta hasta recuperar el resultado. Si la conexión no vuelve, guárdala como venta sin conexión: se registra sola después, sin duplicarse.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={saveUncertainOffline}>Guardar como venta sin conexión</Button>
+          <Button type="button" disabled={saving || !online} onClick={handleCharge}>{saving ? 'Consultando…' : 'Confirmar el mismo cobro'}</Button>
+        </div>
       </div>}
       <fieldset disabled={saving || props.shiftClosed || uncertainCharge} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-3">
@@ -819,7 +1130,7 @@ export default function PosTerminal(props: Props) {
             sale={completed}
             hardwareProblem={hardwareProblem}
             canOpenDrawer={hardware.direct}
-            onOpenDrawer={() => void openDrawerAudited(`Reintento tras la boleta #${completed.folio ?? ''}`.trim())}
+            onOpenDrawer={() => void openDrawerAudited(completed.offline ? 'Reintento tras una venta sin conexión' : `Reintento tras la boleta #${completed.folio ?? ''}`.trim())}
             onPrint={() => {
               if (!ticket) return;
               if (hardware.direct) {
@@ -957,7 +1268,7 @@ export default function PosTerminal(props: Props) {
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
             {customer.club?.canEnroll && customer.rut && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setClubOpen(true)} disabled={!online || props.shiftClosed}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setClubOpen(true)} disabled={offlineMode || props.shiftClosed}>
                 Inscribir en el club
               </Button>
             )}
@@ -986,7 +1297,7 @@ export default function PosTerminal(props: Props) {
               else printBrowserTicket();
             }}
           >
-            <Printer className="mr-2 size-4" /> Reimprimir boleta #{ticket.folio}
+            <Printer className="mr-2 size-4" /> {ticket.provisional ? 'Reimprimir comprobante provisorio' : `Reimprimir boleta #${ticket.folio ?? '—'}`}
           </Button>
         )}
       </div>
@@ -1058,7 +1369,7 @@ export default function PosTerminal(props: Props) {
       <DebtCollectionDialog
         open={debtOpen}
         shiftId={props.shiftId}
-        disabledReason={!online ? 'Sin conexión: vuelve a conectarte para cobrar.' : props.shiftClosed ? 'Este turno está cerrado: no se puede cobrar.' : null}
+        disabledReason={offlineMode ? 'Sin conexión: cobrar una deuda necesita revisar el saldo en el ERP. Vuelve a intentarlo con conexión.' : props.shiftClosed ? 'Este turno está cerrado: no se puede cobrar.' : null}
         onClose={() => { setDebtOpen(false); focusSearch(); }}
         onCollected={(_result, cashCollected) => {
           router.refresh();

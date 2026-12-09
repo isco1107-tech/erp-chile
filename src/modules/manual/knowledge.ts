@@ -531,7 +531,8 @@ export const SUPERMARKET_GUIDE: Workflow[] = [
       'Cobra con F9: E efectivo, D débito, C crédito, T transferencia. Con tarjeta, cobra primero en el terminal de pagos y confirma en la caja cuando salga aprobado: el sistema no se conecta al terminal. Si el cliente paga una parte en efectivo y el resto con tarjeta, usa "Dividir el pago entre varios medios" (P).',
       'Para fiar, el cliente necesita un "Límite de crédito" en Contactos: en la caja escribe su RUT y cobra con "Fiado" (F). Lo que debe se cobra con "Cobrar fiado", también con varios medios.',
       'Durante el día registra los retiros a bóveda en "Caja y arqueo" → "Movimiento de efectivo": así el arqueo del cierre cuadra.',
-      'Al cerrar, cuenta el efectivo y cierra el turno con su diferencia explicada. El supervisor revisa todas las cajas en "Turnos y multicaja".',
+      'Si se corta internet, la caja sigue vendiendo: entrega un "COMPROBANTE PROVISORIO" y guarda la venta en el equipo; al volver la conexión se registra sola con su boleta. No recargues la pantalla durante el corte y revisa "Ventas sin conexión por revisar" si alguna queda con problema (por ejemplo, un precio que cambió).',
+      'Al cerrar, cuenta el efectivo y cierra el turno con su diferencia explicada (la caja no cierra mientras tenga ventas sin conexión sin registrar). El supervisor revisa todas las cajas en "Turnos y multicaja".',
     ],
   },
   {

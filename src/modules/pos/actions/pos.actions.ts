@@ -15,6 +15,7 @@ import {
   cashRegisterCreateSchema,
   closeShiftSchema,
   drawerOpenSchema,
+  offlineDiscardSchema,
   openShiftSchema,
   posSaleSchema,
   posDebtCollectionSchema,
@@ -261,7 +262,7 @@ export async function createPosSaleAction(shiftId: string, input: unknown): Prom
     const parsed = posSaleSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
 
-    const sale = await posService.createPosSale(session.companyId, session.id, shiftId, parsed.data);
+    const sale = await posService.createPosSale(session.companyId, session.id, shiftId, parsed.data, { timeZone: session.timeZone });
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,
@@ -269,7 +270,14 @@ export async function createPosSaleAction(shiftId: string, input: unknown): Prom
       action: 'ISSUE_DTE',
       entity: 'SalesDocument',
       entityId: sale.id,
-      metadata: { folio: sale.folio, total: sale.totalAmount, medioPago: sale.paymentMethod, origen: 'POS' },
+      metadata: {
+        folio: sale.folio,
+        total: sale.totalAmount,
+        medioPago: sale.paymentMethod,
+        origen: 'POS',
+        // Cobrada sin conexión: cuándo pasó de verdad por la caja (ADR 0022).
+        ...(parsed.data.offline ? { cobradaSinConexion: parsed.data.offline.capturedAt } : {}),
+      },
     });
     refreshPos();
     revalidatePath('/dashboard/inventory');
@@ -399,6 +407,46 @@ export async function collectPosDebtAction(shiftId: unknown, input: unknown): Pr
  * del pulso: si no queda registrado, el cajón no se abre. Solo sobre su propio
  * turno abierto.
  */
+/**
+ * Deja en la bitácora que se descartó una venta cobrada sin conexión que este
+ * equipo no pudo registrar (ADR 0022). Se pide desde el turno propio abierto:
+ * borrar del equipo un cobro sin rastro sería sacar dinero de la caja sin boleta.
+ */
+export async function registerOfflineDiscardAction(shiftId: unknown, input: unknown): Promise<ActionResult<null>> {
+  try {
+    const session = await requireAuthWithPermission('pos:operate');
+    const parsed = offlineDiscardSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    if (typeof shiftId !== 'string' || !shiftId) return { success: false, error: 'Turno inválido' };
+
+    const shift = await cashService.getOpenShiftForUser(session.companyId, session.id);
+    if (!shift || shift.id !== shiftId) {
+      return { success: false, error: 'Solo puedes descartar ventas sin conexión desde tu turno de caja abierto' };
+    }
+    await createAuditLog({
+      companyId: session.companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'UPDATE',
+      entity: 'CashShift',
+      entityId: shift.id,
+      metadata: {
+        evento: 'VENTA_SIN_CONEXION_DESCARTADA',
+        clave: parsed.data.saleKey,
+        turnoOriginal: parsed.data.originalShiftId,
+        cobradaSinConexion: parsed.data.capturedAt,
+        total: parsed.data.total,
+        medioPago: parsed.data.methodLabel,
+        problema: parsed.data.problem ?? null,
+        caja: shift.cashRegister.name,
+      },
+    });
+    return { success: true, data: null, message: 'Venta sin conexión descartada y registrada en la bitácora' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
 export async function registerDrawerOpenAction(shiftId: unknown, input: unknown): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('pos:operate');

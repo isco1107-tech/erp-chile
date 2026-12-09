@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
@@ -25,6 +25,8 @@ import { POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel } from '@/modules/pos/
 import { DECLARABLE_METHODS, cleanDeclaredTenders as cleanDeclared, compareDeclaredTenders, mergeMethodTotals, type DeclarableMethod, type DeclaredTenders } from '@/modules/pos/calc';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
+import { offlineTotals } from '@/lib/pos/offline-sales';
+import { offlineSalesStore } from '@/lib/pos/offline-sales-store';
 interface Props {
   shiftId: string;
   cashierName: string;
@@ -58,6 +60,11 @@ export default function CashPanel(props: Props) {
   const confirm = useConfirm();
   const router = useRouter();
   const hardware = usePosHardware();
+  // Ventas cobradas sin conexión en ESTE equipo y aún sin registrar (ADR 0022):
+  // su efectivo ya está en el cajón pero no en el esperado, así que no se cierra.
+  const offlineStore = offlineSalesStore();
+  const offlineList = useSyncExternalStore(offlineStore.subscribe, offlineStore.getSnapshot, offlineStore.getServerSnapshot);
+  const offlineUnsent = useMemo(() => offlineTotals(offlineList, props.shiftId), [offlineList, props.shiftId]);
 
   const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [movements, setMovements] = useState<CashMovement[]>([]);
@@ -160,6 +167,10 @@ export default function CashPanel(props: Props) {
 
   async function handleClose() {
     if (operationInFlight.current || movementPending.current || isClosed || !props.canClose) return;
+    if (offlineUnsent.count > 0) {
+      toast.error('Antes de cerrar, registra o revisa las ventas sin conexión de este turno (pestaña «Vender»).');
+      return;
+    }
     const counted = Number(actualAmount);
     if (actualAmount.trim() === '' || !Number.isSafeInteger(counted) || counted < 0) {
       toast.error('Ingrese el efectivo contado (entero, mayor o igual a cero)');
@@ -441,6 +452,12 @@ export default function CashPanel(props: Props) {
           ) : (
             <fieldset disabled={closing || moving || loading || loadError || uncertainMovement} className="space-y-3">
               <p className="text-xs text-muted-foreground">Termina las ventas pendientes, cuenta el efectivo y declara lo que realmente hay. El sistema recalcula el esperado al cerrar.</p>
+              {offlineUnsent.count > 0 && (
+                <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
+                  Este equipo tiene {offlineUnsent.count} {offlineUnsent.count === 1 ? 'venta' : 'ventas'} sin conexión de este turno aún sin registrar ({formatCurrency(offlineUnsent.total)}
+                  {offlineUnsent.cash > 0 ? `, ${formatCurrency(offlineUnsent.cash)} en efectivo` : ''}): ese dinero ya está en el cajón pero todavía no suma al esperado. Regístralas o revísalas en «Vender» antes de cerrar.
+                </p>
+              )}
               <div>
                 <Label htmlFor="actual">Efectivo contado en el cajón</Label>
                 <Input
@@ -514,7 +531,7 @@ export default function CashPanel(props: Props) {
                 />
               </div>
 
-              <Button type="button" className="h-11 w-full" disabled={closing} onClick={handleClose}>
+              <Button type="button" className="h-11 w-full" disabled={closing || offlineUnsent.count > 0} onClick={handleClose}>
                 {closing ? 'Cerrando...' : 'Cerrar caja'}
               </Button>
             </fieldset>
