@@ -233,6 +233,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Seguimientos', '"Crear seguimientos de inactivos" arma la lista de clientes que dejaron de comprar, con WhatsApp listo para escribirles.'),
     ],
   },
+  'customer-care-club': {
+    title: 'Club de clientes',
+    steps: [
+      header('Clientes que juntan puntos', 'Se inscriben con su RUT en la caja o aquí, y suman puntos con cada compra en caja.'),
+      note('Reglas del club', 'Define cuántos pesos dan un punto y el texto que acepta el cliente para recibir ofertas.'),
+      note('Campañas', 'Ofertas por correo desde tu cuenta de Brevo, solo a quienes aceptaron, con su enlace de baja y resultados de compra.'),
+    ],
+  },
   'invoice-archive': {
     title: 'Archivo de facturas',
     steps: [

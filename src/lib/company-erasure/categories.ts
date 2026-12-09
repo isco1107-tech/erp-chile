@@ -73,10 +73,13 @@ export const ERASURE_CATEGORIES: readonly ErasureCategory[] = [
   },
   {
     id: 'crm',
-    label: 'Relación con clientes: oportunidades, encuestas y postventa',
-    description: 'Embudo de oportunidades, actividades, encuestas de satisfacción, seguimientos y órdenes de servicio.',
-    impact: 'Se pierde el historial comercial y de atención. Los clientes y sus documentos no se tocan.',
-    tables: ['Opportunity', 'CrmActivity', 'CustomerSurvey', 'CustomerFollowUp', 'ServiceTicket', 'ServiceTicketLine', 'ServiceTicketEvent'],
+    label: 'Relación con clientes: oportunidades, encuestas, club y postventa',
+    description: 'Embudo de oportunidades, actividades, encuestas de satisfacción, seguimientos, club de clientes (socios, puntos, consentimientos y campañas) y órdenes de servicio.',
+    impact: 'Se pierde el historial comercial y de atención, y los puntos y consentimientos del club. Los clientes y sus documentos no se tocan.',
+    tables: [
+      'Opportunity', 'CrmActivity', 'CustomerSurvey', 'CustomerFollowUp', 'ServiceTicket', 'ServiceTicketLine', 'ServiceTicketEvent',
+      'LoyaltySettings', 'LoyaltyMember', 'LoyaltyEntry', 'LoyaltyCampaign', 'LoyaltyCampaignRecipient',
+    ],
   },
   {
     id: 'trabajadores',

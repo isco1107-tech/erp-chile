@@ -461,4 +461,75 @@ export const VENTAS_SECTIONS: ManualSection[] = [
       },
     ],
   },
+  {
+    id: 'club-de-clientes',
+    key: 'hasLoyaltyClub',
+    // Vive dentro de Fidelización: se documenta solo con los dos interruptores encendidos.
+    anyOfFeatures: ['hasCustomerCare'],
+    permission: 'customercare:read',
+    // Sin captura todavía: la pantalla necesita socios y una campaña enviada en la base de demostración.
+    screenshot: null,
+    chapter: 'Ventas',
+    title: 'Club de clientes',
+    summary:
+      'Los clientes se inscriben con su RUT (en la caja o en el panel) y juntan puntos con cada compra en caja. Quienes aceptan recibir ofertas reciben campañas por correo desde la cuenta de Brevo de tu empresa, con su enlace para darse de baja. Canjear puntos todavía no está disponible.',
+    route: '/dashboard/customer-care/club',
+    topics: [
+      {
+        id: 'club-reglas',
+        title: 'Activar el club y definir sus reglas',
+        permission: 'customercare:write',
+        steps: [
+          'Entra a la pestaña "Reglas del club".',
+          'En "Monto de compra por cada punto" escribe cuántos pesos dan un punto (por ejemplo 1000: una compra de $9.990 da 9 puntos, siempre hacia abajo).',
+          'En "Texto que acepta el cliente para recibir ofertas" escribe quién envía, qué envía y cómo darse de baja (al menos 40 caracteres). Revísalo con tu asesor legal.',
+          'Marca "Club activo (las ventas en caja suman puntos)" y haz clic en "Guardar reglas".',
+        ],
+        tip: 'Si cambias el texto, cada cliente conserva el texto que aceptó y la versión queda registrada.',
+      },
+      {
+        id: 'club-inscribir-caja',
+        title: 'Inscribir a un cliente en la caja',
+        steps: [
+          'En la caja, escribe el RUT del cliente cuando lo pida la venta.',
+          'Si no es socio aparece "Inscribir en el club" junto al cliente: haz clic.',
+          'Completa el nombre y, si quiere ofertas, su correo. Léele el texto y marca "El cliente acepta recibir ofertas por correo" solo si dice que sí.',
+          'Haz clic en "Inscribir". Desde esa venta suma puntos; al cobrar, la pantalla muestra cuántos sumó y su saldo.',
+        ],
+        tip: 'Juntar puntos y recibir ofertas son decisiones distintas: un cliente puede ser socio sin aceptar correos.',
+      },
+      {
+        id: 'club-socios',
+        title: 'Ver un socio, ajustar puntos y su permiso para ofertas',
+        steps: [
+          'En la pestaña Socios busca por nombre, RUT o correo y haz clic en Ver.',
+          'Revisa el saldo y los movimientos: cada compra, cada compra anulada (descuenta lo que sumó) y cada ajuste manual.',
+          'Para corregir, escribe los puntos (negativos para restar) y el motivo, y haz clic en Ajustar. El saldo nunca queda bajo cero.',
+          'Con "Dejar de enviarle ofertas" registras que retiró su permiso; "Registrar que aceptó" solo si aceptó el texto vigente. "Retirar del club" lo saca sin borrar su historial.',
+        ],
+      },
+      {
+        id: 'club-campanas',
+        title: 'Enviar una campaña de ofertas por correo',
+        permission: 'customercare:write',
+        steps: [
+          'Conecta la cuenta de Brevo de tu empresa en Configuración → Perfil de Empresa → Integraciones: las campañas no salen por otra vía.',
+          'En la pestaña Campañas haz clic en "Nueva campaña": escribe el nombre, el asunto y el mensaje, agrega hasta 6 productos destacados y, si quieres, la fecha de término de la oferta.',
+          'En "¿A quién le llega?" filtra por días sin comprar, puntos o una categoría comprada, y usa "Calcular destinatarios". Siempre llega solo a socios activos que aceptaron ofertas y tienen correo.',
+          'Haz clic en Guardar, revisa la "Vista previa" y usa "Enviarme una prueba".',
+          'Haz clic en "Enviar campaña" y confirma. Deja la pantalla abierta mientras envía; si se corta, abre la campaña y presiona "Continuar envío" para seguir con los pendientes (los ya enviados no se repiten).',
+        ],
+        tip: 'Antes de cada correo se revisa de nuevo el permiso: quien se dio de baja mientras se enviaba queda omitido.',
+      },
+      {
+        id: 'club-resultados',
+        title: 'Ver los resultados de una campaña',
+        steps: [
+          'En la pestaña Campañas abre una campaña enviada con Ver.',
+          'Revisa enviados, con error, bajas, cuántos destinatarios compraron (con su RUT, en caja o con documento) y cuánto vendieron los productos destacados.',
+          'La medición va del envío a la fecha de término de la oferta (o 7 días). No mide aperturas ni clics, y no prueba que compraron por el correo: compárala con semanas sin campaña.',
+        ],
+      },
+    ],
+  },
 ];

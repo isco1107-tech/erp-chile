@@ -72,6 +72,7 @@ const ALL_FEATURES_ON: CompanyFeatureFlags = {
   hasMessaging: true,
   hasMemberBilling: true,
   hasAiBoard: true,
+  hasLoyaltyClub: true,
   hasSellerCenter: true,
 };
 

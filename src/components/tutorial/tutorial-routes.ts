@@ -69,6 +69,7 @@ const TUTORIAL_ROUTES: readonly (readonly [string, string])[] = [
   ['/dashboard/sales/commissions', 'sales-commissions'],
   ['/dashboard/contacts', 'contacts'],
   ['/dashboard/customer-care', 'customer-care'],
+  ['/dashboard/customer-care/club', 'customer-care-club'],
   ['/dashboard/invoice-archive', 'invoice-archive'],
   ['/dashboard/purchases', 'purchases'],
   ['/dashboard/purchases/orders', 'purchase-orders'],

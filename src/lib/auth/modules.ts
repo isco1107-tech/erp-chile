@@ -63,6 +63,7 @@ export type FeatureKey = keyof Pick<
   | 'hasMessaging'
   | 'hasMemberBilling'
   | 'hasAiBoard'
+  | 'hasLoyaltyClub'
 >;
 
 export type CompanyFeatureFlags = Record<FeatureKey, boolean>;
@@ -377,6 +378,15 @@ export const MODULES: ModuleDefinition[] = [
     routes: ['/dashboard/customer-care'],
   },
   {
+    key: 'hasLoyaltyClub',
+    label: 'Club de clientes',
+    description:
+      'Dentro de Fidelización: el cliente se inscribe por su RUT (en caja o en el panel), suma puntos con cada compra en caja y, si acepta recibir ofertas, le llegan campañas por correo desde la cuenta de Brevo de la empresa, con baja en un clic y medición de las ventas. Requiere Fidelización.',
+    permissions: [],
+    routes: ['/dashboard/customer-care/club'],
+    requires: 'hasCustomerCare',
+  },
+  {
     key: 'hasQuality',
     label: 'Calidad y Procedimientos',
     description:
@@ -537,6 +547,7 @@ export const DEFAULT_FEATURES: CompanyFeatureFlags = {
   hasMessaging: false,
   hasMemberBilling: false,
   hasAiBoard: false,
+  hasLoyaltyClub: false,
 };
 
 /** Índice inverso permiso → módulo, construido una vez al cargar el módulo. */
@@ -619,6 +630,7 @@ export function toFeatureFlags(features: CompanyFeatures | null): CompanyFeature
     hasMessaging: features.hasMessaging,
     hasMemberBilling: features.hasMemberBilling ?? false,
     hasAiBoard: features.hasAiBoard ?? false,
+    hasLoyaltyClub: features.hasLoyaltyClub ?? false,
   };
 }
 

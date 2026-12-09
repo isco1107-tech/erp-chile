@@ -89,7 +89,7 @@ export function isEmailConfigured(): boolean {
   return getEmailProvider() !== 'none';
 }
 
-async function sendViaBrevo(input: SendEmailInput, apiKey: string, senderOverride?: SenderAddress): Promise<EmailResult> {
+async function sendViaBrevo(input: SendEmailInput & { headers?: Record<string, string> }, apiKey: string, senderOverride?: SenderAddress): Promise<EmailResult> {
   const sender = senderOverride ?? parseSender(getFromAddress());
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
@@ -101,6 +101,7 @@ async function sendViaBrevo(input: SendEmailInput, apiKey: string, senderOverrid
       htmlContent: input.html,
       textContent: input.text,
       ...(input.replyTo ? { replyTo: { email: input.replyTo } } : {}),
+      ...(input.headers ? { headers: input.headers } : {}),
       ...(input.attachments && input.attachments.length > 0
         ? { attachment: input.attachments.map((a) => ({ name: a.filename, content: a.content.toString('base64') })) }
         : {}),
@@ -181,6 +182,33 @@ export async function sendEmail(input: SendEmailInput): Promise<EmailResult> {
     const message = error instanceof Error ? error.message : String(error);
     captureException(error, { module: 'email', extra: { provider, to: input.to } });
     return { status: 'failed', provider, error: message };
+  }
+}
+
+export interface MarketingEmailInput {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Cabeceras extra (p. ej. `List-Unsubscribe` y `List-Unsubscribe-Post` para la baja en un clic). */
+  headers?: Record<string, string>;
+}
+
+/**
+ * Correo promocional de una empresa (campañas del club de clientes). Sale SOLO
+ * por la cuenta de Brevo propia de la empresa y con su remitente: nunca por la
+ * de la plataforma, para que una campaña no afecte la entrega de los correos
+ * de las demás empresas. Sin cuenta propia no se envía.
+ */
+export async function sendCompanyMarketingEmail(companyId: string, input: MarketingEmailInput): Promise<EmailResult> {
+  const { getCompanyEmailConfig } = await import('@/lib/integrations/company-integrations');
+  const own = await getCompanyEmailConfig(companyId, true);
+  if (!own) return { status: 'failed', provider: 'none', error: 'La empresa no tiene su propia cuenta de Brevo' };
+  try {
+    return await sendViaBrevo({ ...input, companyId, replyTo: own.sender.email }, own.apiKey, own.sender);
+  } catch (error) {
+    captureException(error, { module: 'email', companyId, extra: { provider: 'brevo', source: 'campaña' } });
+    return { status: 'failed', provider: 'brevo', error: error instanceof Error ? error.message : String(error) };
   }
 }
 

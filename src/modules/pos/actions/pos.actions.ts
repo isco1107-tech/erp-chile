@@ -3,7 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { scheduleSiiAutoSubmit } from '@/modules/dte/services/sii-submission.service';
 import { Prisma, type CashMovement, type CashRegister, type CashShift } from '@prisma/client';
-import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
+import { requireAuthWithPermission, assertModuleEnabled, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
+import { moduleEnabled } from '@/lib/auth/modules';
+import { loyaltyEnrollSchema } from '@/lib/loyalty/club';
+import { enrollMember, findPosClubInfo, LoyaltyError, type PosClubInfo } from '@/modules/loyalty/services/club.service';
 import { createAuditLog } from '@/lib/auth/audit';
 import { latidoCajaSupersuite, supersuiteHabilitada } from '@/lib/supersuite';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
@@ -305,16 +308,48 @@ export async function listShiftsAction(cursor?: string): Promise<ActionResult<Sh
  * Nombre del cliente de un RUT (si existe en la empresa). Es solo una ayuda para
  * que el cajero confirme el RUT: la venta no depende de que exista.
  */
-export async function lookupPosCustomerAction(rut: unknown): Promise<ActionResult<{ name: string | null; fiadoAvailable: number | null }>> {
+export async function lookupPosCustomerAction(
+  rut: unknown,
+): Promise<ActionResult<{ name: string | null; fiadoAvailable: number | null; club: PosClubInfo | null }>> {
   try {
     const session = await requireAuthWithPermission('pos:operate');
     if (typeof rut !== 'string' || rut.length > 20) return { success: false, error: 'RUT inválido' };
-    const [name, fiadoAvailable] = await Promise.all([
+    const [name, fiadoAvailable, club] = await Promise.all([
       posService.findCustomerNameByRut(session.companyId, rut),
       posService.findCustomerFiadoAvailable(session.companyId, rut),
+      // Club de clientes: solo con su interruptor y el de Fidelización encendidos.
+      moduleEnabled(session.features, 'hasLoyaltyClub') ? findPosClubInfo(session.companyId, rut) : Promise.resolve(null),
     ]);
-    return { success: true, data: { name, fiadoAvailable } };
+    return { success: true, data: { name, fiadoAvailable, club } };
   } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Inscribe al cliente en el club desde la caja. El cajero lee el texto del
+ * consentimiento y marca si el cliente acepta recibir ofertas; queda quién lo
+ * inscribió y por qué canal.
+ */
+export async function enrollPosCustomerAction(input: unknown): Promise<ActionResult<{ memberId: string; points: number }>> {
+  try {
+    const session = await requireAuthWithPermission('pos:operate');
+    assertModuleEnabled(session, 'hasLoyaltyClub');
+    const parsed = loyaltyEnrollSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const member = await enrollMember(session.companyId, session.id, parsed.data, 'CAJA');
+    await createAuditLog({
+      companyId: session.companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'CREATE',
+      entity: 'LoyaltyMember',
+      entityId: member.id,
+      metadata: { canal: 'CAJA', aceptaOfertas: parsed.data.marketingConsent },
+    });
+    return { success: true, data: { memberId: member.id, points: member.pointsBalance }, message: 'Cliente inscrito en el club' };
+  } catch (error) {
+    if (error instanceof LoyaltyError) return { success: false, error: error.message };
     return { success: false, error: toErrorMessage(error) };
   }
 }

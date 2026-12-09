@@ -32,6 +32,7 @@ import { isExemptDocument, siiCode } from '@/lib/chile/dte/codes';
 import { assignSalesFolio, stampDocument, type FolioAssignment } from '@/modules/dte/services/stamping.service';
 import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { computeDocument, exceedsCreditLimit } from '../calc';
+import { reverseSalePointsTx } from '@/modules/loyalty/services/club.service';
 import { applyOrderProgress, assertSellerInCompany } from './sales-orders.service';
 import { isSiiSubmissionInProgress, isSubmittedToSii, SII_SUBMISSION_IN_PROGRESS_CANCEL_ERROR, SUBMITTED_TO_SII_CANCEL_ERROR } from '../cancellation';
 import { CASH_ELIGIBLE_DTE_TYPES, DTE_TYPE_LABELS, NON_FOLIO_DTE_TYPES, PAYMENT_METHODS, STOCK_AFFECTING_DTE_TYPES } from '../schema';
@@ -899,6 +900,9 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
       data: { status: 'CANCELLED' },
     });
     if (updated.count !== 1) throw new Error('El documento ya no está emitido: puede que otra persona lo haya anulado recién');
+
+    // Los puntos del club que dio esta compra se restan con la anulación (una sola vez).
+    await reverseSalePointsTx(tx, companyId, document.id);
 
     const result = await tx.salesDocument.findFirst({ where: { id: document.id, companyId } });
     if (!result) throw new Error('Documento no encontrado');

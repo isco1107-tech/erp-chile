@@ -13,6 +13,8 @@ export interface CompletedSale {
   isCash: boolean;
   received: number;
   change: number;
+  /** Puntos del club que sumó esta venta (`null` = el cliente no es socio). */
+  loyalty?: { points: number; balance: number } | null;
 }
 
 interface Props {
@@ -55,6 +57,11 @@ export default function SaleDone({ sale, hardwareProblem, canOpenDrawer, onOpenD
         </div>
       ) : (
         <p className="mt-3 text-sm">Pago registrado. No hay vuelto que entregar.</p>
+      )}
+      {sale.loyalty && (
+        <p className="mt-3 text-sm font-medium" data-testid="pos-club-earned">
+          Club: sumó {sale.loyalty.points.toLocaleString('es-CL')} {sale.loyalty.points === 1 ? 'punto' : 'puntos'} · saldo {sale.loyalty.balance.toLocaleString('es-CL')}
+        </p>
       )}
       {hardwareProblem && (
         <p role="alert" className="mt-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm font-medium text-warning">

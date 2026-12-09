@@ -94,6 +94,7 @@ import {
   Layers,
   Sparkles,
   Smartphone,
+  Award,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -184,6 +185,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   store: Store,
   invoiceArchive: Archive,
   customerCare: HeartHandshake,
+  loyaltyClub: Award,
   quality: ShieldCheck,
   procedures: FileText,
   tasks: ListChecks,

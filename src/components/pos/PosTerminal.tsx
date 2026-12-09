@@ -15,6 +15,7 @@ import SaleDone, { type CompletedSale } from './SaleDone';
 import HeldSalesDialog from './HeldSalesDialog';
 import DrawerOpenDialog from './DrawerOpenDialog';
 import DebtCollectionDialog from './DebtCollectionDialog';
+import ClubEnrollDialog from './ClubEnrollDialog';
 import HardwareDialog from './hardware/HardwareDialog';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import {
@@ -24,6 +25,7 @@ import {
   registerDrawerOpenAction,
 } from '@/modules/pos/actions/pos.actions';
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
+import type { PosClubInfo } from '@/modules/loyalty/services/club.service';
 import { POS_TENDER_METHOD_LABELS, posPaymentMethodLabel, type PosTenderMethod } from '@/modules/pos/schema';
 import { computeDocument } from '@/modules/sales/calc';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
@@ -76,9 +78,11 @@ interface Customer {
   resolved: boolean;
   /** Cuánto puede quedar fiado (límite − deuda); `null` = sin fiado. Lo revisa de nuevo el servidor. */
   fiadoAvailable: number | null;
+  /** Club de clientes: puntos del socio o si se le puede inscribir; `null` = sin club. */
+  club: PosClubInfo | null;
 }
 
-const NO_CUSTOMER: Customer = { rut: null, name: null, resolved: false, fiadoAvailable: null };
+const NO_CUSTOMER: Customer = { rut: null, name: null, resolved: false, fiadoAvailable: null, club: null };
 const GENERIC_RUT = '66.666.666-6';
 
 type Resolved = Extract<ScanResolution<PosProduct>, { kind: 'product' }>;
@@ -129,6 +133,7 @@ export default function PosTerminal(props: Props) {
   const [drawerBusy, setDrawerBusy] = useState(false);
   const [hardwareOpen, setHardwareOpen] = useState(false);
   const [debtOpen, setDebtOpen] = useState(false);
+  const [clubOpen, setClubOpen] = useState(false);
   const [slip, setSlip] = useState<{ reason: string; at: Date } | null>(null);
   const [printTick, setPrintTick] = useState(0);
   const [online, setOnline] = useState(true);
@@ -260,7 +265,7 @@ export default function PosTerminal(props: Props) {
   const fiadoExceeds = fiadoAmount > 0 && (customer.fiadoAvailable === null || fiadoAmount > customer.fiadoAvailable);
   const rutStepOpen = cart.length > 0 && (!customer.resolved || editingCustomer);
   const canCharge = cart.length > 0 && !saving && !props.shiftClosed && online && !catalogError && !loadingProducts && !partsExceedTotal && !fiadoExceeds && (!isCash || received >= remaining);
-  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen;
+  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen || clubOpen;
   const blockedReason = !online
     ? 'Sin conexión: vuelve a conectarte para cobrar.'
     : props.shiftClosed
@@ -356,12 +361,12 @@ export default function PosTerminal(props: Props) {
     addResolved(resolution);
   }
 
-  /** Trae el nombre y el fiado disponible del cliente (solo ayuda: el servidor decide). */
+  /** Trae el nombre, el fiado disponible y el club del cliente (solo ayuda: el servidor decide). */
   function lookupCustomer(rut: string) {
     void lookupPosCustomerAction(rut).then((result) => {
       if (!result.success) return;
-      const { name, fiadoAvailable } = result.data;
-      setCustomer((current) => (current.rut === rut ? { ...current, name: name ?? current.name, fiadoAvailable } : current));
+      const { name, fiadoAvailable, club } = result.data;
+      setCustomer((current) => (current.rut === rut ? { ...current, name: name ?? current.name, fiadoAvailable, club } : current));
     }).catch(() => undefined);
   }
 
@@ -373,7 +378,7 @@ export default function PosTerminal(props: Props) {
 
   function confirmRut(rut: string) {
     if (rut !== customer.rut) dropFiado();
-    setCustomer({ rut, name: null, resolved: true, fiadoAvailable: null });
+    setCustomer({ rut, name: null, resolved: true, fiadoAvailable: null, club: null });
     setEditingCustomer(false);
     focusSearch();
     lookupCustomer(rut);
@@ -381,7 +386,7 @@ export default function PosTerminal(props: Props) {
 
   function chooseConsumerFinal() {
     dropFiado();
-    setCustomer({ rut: null, name: null, resolved: true, fiadoAvailable: null });
+    setCustomer({ rut: null, name: null, resolved: true, fiadoAvailable: null, club: null });
     setEditingCustomer(false);
     focusSearch();
   }
@@ -563,6 +568,7 @@ export default function PosTerminal(props: Props) {
         isCash: cashGiven !== undefined,
         received: cashGiven ?? 0,
         change: cashGiven !== undefined ? sale.changeDue : 0,
+        loyalty: sale.loyalty ?? null,
       });
       setHardwareProblem(null);
       playPosSound('done', sounds);
@@ -627,7 +633,7 @@ export default function PosTerminal(props: Props) {
     }
     heldStore.set(next);
     setCart(sale.lines);
-    setCustomer({ rut: sale.customerRut, name: sale.customerName, resolved: sale.rutResolved, fiadoAvailable: null });
+    setCustomer({ rut: sale.customerRut, name: sale.customerName, resolved: sale.rutResolved, fiadoAvailable: null, club: null });
     setEditingCustomer(false);
     if (sale.customerRut) lookupCustomer(sale.customerRut);
     setCompleted(null);
@@ -942,11 +948,23 @@ export default function PosTerminal(props: Props) {
             <div className="min-w-0">
               <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Cliente</p>
               <p className="truncate text-sm font-medium" data-testid="pos-customer">{customerLabel}</p>
+              {customer.club && !customer.club.canEnroll && (
+                <p className="text-xs text-muted-foreground" data-testid="pos-club-points">
+                  Socio del club · {customer.club.points.toLocaleString('es-CL')} puntos
+                </p>
+              )}
             </div>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={editCustomer} disabled={cart.length === 0}>
-            Cambiar <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F4</kbd>
-          </Button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {customer.club?.canEnroll && customer.rut && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setClubOpen(true)} disabled={!online || props.shiftClosed}>
+                Inscribir en el club
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={editCustomer} disabled={cart.length === 0}>
+              Cambiar <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F4</kbd>
+            </Button>
+          </div>
         </div>
 
         <div className="rounded-2xl border bg-card p-3 shadow-card">
@@ -1019,6 +1037,24 @@ export default function PosTerminal(props: Props) {
         onClose={() => { setHeldOpen(false); focusSearch(); }}
       />
       <DrawerOpenDialog open={drawerOpen} busy={drawerBusy} onConfirm={(reason) => void confirmDrawerOpen(reason)} onClose={() => { setDrawerOpen(false); focusSearch(); }} />
+      {clubOpen && customer.rut && customer.club && (
+        <ClubEnrollDialog
+          open
+          rut={formatRut(customer.rut)}
+          name={customer.name}
+          spendPerPoint={customer.club.spendPerPoint}
+          consentText={customer.club.consentText}
+          onClose={() => { setClubOpen(false); focusSearch(); }}
+          onEnrolled={(result) => {
+            const rut = customer.rut;
+            setCustomer((current) => (current.rut === rut && current.club
+              ? { ...current, club: { ...current.club, memberId: result.memberId, points: result.points, marketingConsent: result.marketingConsent, canEnroll: false } }
+              : current));
+            setClubOpen(false);
+            focusSearch();
+          }}
+        />
+      )}
       <DebtCollectionDialog
         open={debtOpen}
         shiftId={props.shiftId}

@@ -582,6 +582,17 @@ export const SURVEY_VIEW_RATE_LIMIT: RateLimitConfig = {
   windowMs: 15 * 60_000,
 };
 
+/**
+ * Baja de las ofertas del club (`/baja/[token]` y la baja en un clic): por
+ * enlace, no por IP, porque la baja en un clic la piden los servidores del
+ * proveedor de correo (Gmail, Outlook) desde pocas IP compartidas.
+ */
+export const CLUB_UNSUBSCRIBE_RATE_LIMIT: RateLimitConfig = {
+  prefix: 'club-unsubscribe-token',
+  limit: 20,
+  windowMs: 60 * 60_000,
+};
+
 /** Encuesta pública de satisfacción: envíos por IP y enlace. */
 export const SURVEY_SUBMIT_RATE_LIMIT: RateLimitConfig = {
   prefix: 'survey-submit',

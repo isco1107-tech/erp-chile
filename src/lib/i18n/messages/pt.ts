@@ -188,6 +188,7 @@ export const pt: Messages = {
     'sales-commissions': 'Comissões',
     contacts: 'Clientes & Fornecedores',
     'customer-care': 'Fidelização',
+    'customer-care-club': 'Clube de clientes',
     'invoice-archive': 'Arquivo de faturas',
     purchases: 'Compras',
     'purchase-requests': 'Solicitações de compra',

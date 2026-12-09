@@ -71,6 +71,7 @@ const FULL: CompanyFeatureFlags = {
   hasMessaging: true,
   hasMemberBilling: true,
   hasAiBoard: true,
+  hasLoyaltyClub: true,
 };
 
 const STARTER: CompanyFeatureFlags = { ...DEFAULT_FEATURES };

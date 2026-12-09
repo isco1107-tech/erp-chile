@@ -22,6 +22,7 @@ import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type PosDebtCollectionInput, t
 import { allocateDebtPayment, cashPortionOf, documentMethodOf, hasCreditTender, resolveTenders, type Tender } from '../calc';
 import { getContactOutstandingBalance, registerSalesPayment } from '@/modules/treasury/services/treasury.service';
 import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
+import { awardSalePointsTx, type SalePoints } from '@/modules/loyalty/services/club.service';
 
 /**
  * RUT del receptor genérico de boletas. Es la convención del SII para ventas a
@@ -262,6 +263,8 @@ export type PosSaleResult = SalesDocument & {
   changeDue: number;
   /** Partes del cobro, en el orden en que se registraron (una sola si se pagó con un medio). */
   tenders: Tender[];
+  /** Puntos del club que ganó el cliente con esta compra (no viene al repetir una venta ya registrada). */
+  loyalty?: SalePoints | null;
 };
 
 /** Lo que se relee de una venta ya registrada para responder un reintento con la misma clave. */
@@ -648,6 +651,10 @@ export async function createPosSale(
       if (split) await postSalesPaymentEntry(tx, companyId, payment, { createdByUserId: userId });
     }
 
+    // Club de clientes: los puntos nacen con la venta, en la misma transacción
+    // (si la venta no se guarda, los puntos tampoco). Solo socios activos.
+    const loyalty = await awardSalePointsTx(tx, companyId, { contactId: contact.id, documentId: document.id, totalAmount: totals.totalAmount, userId });
+
     const changeDue = tendering.change;
 
     emittedSalePayload = {
@@ -661,7 +668,7 @@ export async function createPosSale(
       isDte: stamped !== null,
     };
 
-    return { ...document, changeDue, tenders };
+    return { ...document, changeDue, tenders, loyalty };
   }, LOCKING_TX_OPTIONS).catch(async (error: unknown) => {
     // Mismo caso que en `createSalesDocument`: el reintento simultáneo que
     // pierde la carrera devuelve la venta ya cobrada en vez de un error.

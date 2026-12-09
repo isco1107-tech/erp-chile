@@ -66,6 +66,8 @@ function mockCancelTransaction(document: DocStub) {
       $queryRaw: async () => [],
       productSerial: { findMany: async () => [] },
       inventoryMovement: { findMany: async () => [] },
+      // Club de clientes: la anulación revisa si la venta sumó puntos (aquí, ninguno).
+      loyaltyEntry: { findMany: async () => [] },
       salesDocument: {
         findFirst: async () => document,
         updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {

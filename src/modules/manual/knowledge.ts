@@ -87,6 +87,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'sales-commissions': 'Comisión de cada vendedor según su venta neta del mes y su tasa.',
   contacts: 'Ficha de clientes, proveedores y sellers: RUT, contacto, crédito, datos bancarios y portales. Al crear un seller se puede invitar por correo o compartir por WhatsApp su activación de Seller Center, con contraseña propia y app instalable.',
   'customer-care': 'Canal de origen de clientes, encuestas de satisfacción (CSAT y NPS) y seguimiento de clientes inactivos.',
+  'customer-care-club': 'Club de clientes: socios inscritos por RUT que juntan puntos con cada compra en caja y campañas de ofertas por correo (desde el Brevo de la empresa) a quienes aceptaron recibirlas.',
   'invoice-archive': 'Archivo de facturas de proveedores con su foto o PDF e histórico por proveedor.',
   purchases: 'Registrar facturas de proveedores, aprobar compras y anularlas.',
   'purchase-requests': 'Solicitudes de compra del equipo, aprobación, comparativo de cotizaciones y generación de órdenes de compra.',
@@ -531,6 +532,19 @@ export const SUPERMARKET_GUIDE: Workflow[] = [
       'Para fiar, el cliente necesita un "Límite de crédito" en Contactos: en la caja escribe su RUT y cobra con "Fiado" (F). Lo que debe se cobra con "Cobrar fiado", también con varios medios.',
       'Durante el día registra los retiros a bóveda en "Caja y arqueo" → "Movimiento de efectivo": así el arqueo del cierre cuadra.',
       'Al cerrar, cuenta el efectivo y cierra el turno con su diferencia explicada. El supervisor revisa todas las cajas en "Turnos y multicaja".',
+    ],
+  },
+  {
+    title: 'Supermercado · Club de clientes con puntos y ofertas por correo',
+    requires: 'hasLoyaltyClub',
+    // El club vive dentro de Fidelización y suma puntos en la caja.
+    alsoRequires: ['hasCustomerCare', 'hasPos'],
+    steps: [
+      'En Club de clientes → "Reglas del club" define cuántos pesos dan un punto y el texto que acepta el cliente para recibir ofertas (revísalo con tu asesor legal), marca "Club activo" y guarda.',
+      'En la caja, cuando el cliente da su RUT aparece "Inscribir en el club": el cajero le lee el texto y marca que acepta ofertas solo si dice que sí. Desde esa venta suma puntos y la pantalla del vuelto muestra cuántos.',
+      'Las compras anuladas descuentan los puntos que dieron. Los ajustes a mano quedan con su motivo. Canjear puntos todavía no está disponible.',
+      'Para avisar las ofertas, conecta la cuenta de Brevo del supermercado en Configuración → Perfil de Empresa → Integraciones y arma una campaña en Club de clientes → Campañas: productos destacados, fecha de término y a quién le llega (por ejemplo, quienes no compran hace 30 días).',
+      'Envíate una prueba, envía y deja la pantalla abierta mientras sale. Cada correo trae su enlace de baja; los resultados muestran cuántos destinatarios compraron después, sin aperturas ni clics.',
     ],
   },
   {
