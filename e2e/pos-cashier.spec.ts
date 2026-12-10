@@ -199,6 +199,8 @@ test.describe('cajero', () => {
     await page.getByLabel('RUT del cliente', { exact: true }).press('Enter');
     await page.keyboard.press('F9');
     const dialog = page.getByRole('dialog', { name: 'Cobrar la venta' });
+    // Las teclas del cobro valen con el diálogo abierto: antes irían al buscador.
+    await expect(dialog).toBeVisible();
     await page.keyboard.press('d');
     await expect(dialog.getByRole('radio', { name: /^Débito/ })).toHaveAttribute('aria-checked', 'true');
     await expect(dialog.getByText(/terminal de pagos/)).toBeVisible();
@@ -249,8 +251,10 @@ test.describe('cajero', () => {
     await page.getByLabel('RUT del cliente', { exact: true }).press('Enter');
     await chargeCash(page, '5000');
     // La boleta viaja por tandas de 256 bytes (sin control de flujo, una larga desbordaría la impresora): se une todo.
-    await expect.poll(async () => (await writes(page)).flat().length).toBeGreaterThan(200);
+    // Se espera la última tanda (termina con el corte), no solo la primera.
+    await expect.poll(async () => (await writes(page)).flat().slice(-3)).toEqual([0x1d, 0x56, 0x01]);
     const job = (await writes(page)).flat();
+    expect(job.length).toBeGreaterThan(200);
     expect(job.slice(0, 5)).toEqual([0x1b, 0x40, 0x1b, 0x74, 19]); // inicializa y elige la tabla PC858
     expect(job.slice(5, 10)).toEqual(PULSE); // el cajón se abre mientras sale la boleta
     const text = Buffer.from(job).toString('latin1');
