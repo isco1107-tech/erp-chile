@@ -32,7 +32,7 @@ export function useLiveMotion(
     // Las tarjetas con brillo ([data-spot]) también se observan: en pantallas
     // táctiles se busca entre ellas la más cercana al centro.
     const selector = ['[data-reveal]', '[data-live]', '[data-pin]', '[data-spot]', ...classes.map(name => `.${CSS.escape(name)}`)].join(', ');
-    const targets = [...node.querySelectorAll<HTMLElement>(selector)].filter(target => !target.closest('[data-cinematic-track]'));
+    const targets = [...node.querySelectorAll<HTMLElement>(selector)].filter(target => !target.closest('[data-landing-hero]'));
     const members = new Set<Element>(targets);
     const order = new Map<HTMLElement, number>();
     const written = new WeakMap<HTMLElement, string>();
