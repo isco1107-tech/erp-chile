@@ -32,6 +32,16 @@ export const COO_KNOWLEDGE_BASE = [
   '- Sobre-stock (stock muy por sobre el mínimo configurado, ej. más de 3 veces el mínimo) inmoviliza capital de trabajo igual que el quiebre de stock perjudica la venta — ambos extremos son ineficiencia operativa.',
 ].join('\n');
 
+/** Gerente de logística del Directorio IA: abastecimiento y traspasos. */
+export const LOGISTICS_KNOWLEDGE_BASE = [
+  'Criterios de referencia (generales, no una norma exacta para toda empresa):',
+  '- Una orden de compra que pasó su fecha esperada sin recibirse completa es riesgo de quiebre: hay que confirmar con el proveedor antes de que falte en sala.',
+  '- El punto de pedido razonable es la venta diaria por el tiempo de entrega del proveedor, más un stock de seguridad para los productos de alta rotación.',
+  '- Muchos traspasos entre bodegas del mismo producto suelen indicar que el stock se repartió mal al recibir: conviene asignar por venta de cada local.',
+  '- En perecibles (frutas, verduras, lácteos, carnes), pedir más seguido y en menor cantidad reduce mermas por vencimiento aunque suba el costo de despacho.',
+  '- Concentrar compras en pocos proveedores mejora precio pero aumenta el riesgo de quiebre si uno falla: los productos críticos deberían tener un proveedor alternativo.',
+].join('\n');
+
 export const SALES_KNOWLEDGE_BASE = [
   'Criterios de referencia (generales, no una norma exacta para toda empresa):',
   '- Un margen de venta bajo 10% en comercio/retail suele no alcanzar a cubrir gastos operativos (arriendo, sueldos, etc.) aunque haya volumen de venta — no es solo "vender poco", puede ser "vender perdiendo".',

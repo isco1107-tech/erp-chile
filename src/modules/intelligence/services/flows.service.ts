@@ -3,6 +3,7 @@ import 'server-only';
 import type { DteType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { leadToDeal, orderToCash, procureToPay, type BusinessFlow } from '@/lib/intelligence/process-flows';
+import { POS_CREDIT_METHOD } from '@/modules/pos/schema';
 
 /**
  * Datos de los flujos de punta a punta (últimos 180 días). Cada flujo se
@@ -88,7 +89,8 @@ export async function getBusinessFlows(companyId: string, options: { hasSalesPip
           // Un documento saldado sin ningún `Payment` (datos anteriores al
           // registro de cobros) se considera cobrado al emitirse: contado.
           fullyPaidAt: inv.paymentStatus === 'PAID' ? (salesPaidAt.get(inv.id) ?? inv.issueDate) : null,
-          onCredit: inv.paymentMethod === 'CREDITO_30',
+          // La boleta fiada en caja también es una venta a crédito.
+          onCredit: inv.paymentMethod === 'CREDITO_30' || inv.paymentMethod === POS_CREDIT_METHOD,
         })),
       })
     );

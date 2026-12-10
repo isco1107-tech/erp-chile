@@ -214,7 +214,9 @@ export default function SalesDocumentForm({ orderId, initialType, draftId, credi
       }
       setSelectedContact(doc.contact);
       setWarehouseId(doc.warehouseId);
-      setPaymentMethod(doc.paymentMethod as PaymentMethod);
+      // Una boleta de caja pagada con varios medios («MIXTO») no es un medio del
+      // formulario: el documento nuevo parte en efectivo y el usuario lo ajusta.
+      setPaymentMethod((PAYMENT_METHODS as readonly string[]).includes(doc.paymentMethod) ? (doc.paymentMethod as PaymentMethod) : 'EFECTIVO');
       // Un borrador emitido en otra moneda se retoma en ella: los precios se
       // recuperan con el tipo de cambio con que se guardó.
       const sourceCurrency = draftId && doc.currency && doc.exchangeRate ? doc.currency : base;

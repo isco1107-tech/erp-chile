@@ -16,7 +16,8 @@ import { startOfMonthSantiago } from '@/lib/chile/timezone';
 import { postPurchasePaymentEntry, postSalesPaymentEntry } from '@/modules/accounting/posting-rules/treasury-posting';
 import { reverseDocumentEntries } from '@/modules/accounting/posting-rules/shared';
 import { resolveOpenBudgetLineId } from '@/modules/budgets/services/budgets.service';
-import type { RegisterPaymentInput } from '../schema';
+import type { RegisterPaymentInput, RegisterSplitPaymentInput } from '../schema';
+import { checkSplit } from '@/lib/payments/split';
 
 interface RegisterPaymentData extends RegisterPaymentInput {
   paymentMethod: PaymentMethodType;
@@ -227,6 +228,50 @@ export async function registerPurchasePayment(
 
   if (externalTx) return run(externalTx);
   return prisma.$transaction(run, LOCKING_TX_OPTIONS);
+}
+
+/**
+ * Cobro de un documento de venta con varios medios: cada parte es un cobro
+ * normal (`registerSalesPayment`, con su lock, su validación de saldo y su
+ * asiento), todas dentro de UNA transacción: si una parte falla (por ejemplo,
+ * la suma supera el saldo), no queda ninguna.
+ */
+export async function registerSalesPaymentSplit(companyId: string, salesDocumentId: string, input: RegisterSplitPaymentInput): Promise<Payment[]> {
+  return prisma.$transaction(async (tx) => {
+    const doc = await tx.salesDocument.findFirst({ where: { id: salesDocumentId, companyId }, select: { totalAmount: true, paidAmount: true } });
+    if (!doc) throw new Error('Documento de venta no encontrado');
+    const check = checkSplit(input.parts, doc.totalAmount - doc.paidAmount);
+    if (!check.ok) throw new Error(check.error);
+    const payments: Payment[] = [];
+    for (const part of input.parts) payments.push(await registerSalesPayment(companyId, salesDocumentId, splitPartData(part, input), tx));
+    return payments;
+  }, LOCKING_TX_OPTIONS);
+}
+
+/** Pago a proveedor con varios medios. Mismas reglas que `registerSalesPaymentSplit`. */
+export async function registerPurchasePaymentSplit(companyId: string, purchaseDocumentId: string, input: RegisterSplitPaymentInput): Promise<Payment[]> {
+  return prisma.$transaction(async (tx) => {
+    const doc = await tx.purchaseDocument.findFirst({ where: { id: purchaseDocumentId, companyId }, select: { totalAmount: true, paidAmount: true } });
+    if (!doc) throw new Error('Documento de compra no encontrado');
+    const check = checkSplit(input.parts, doc.totalAmount - doc.paidAmount);
+    if (!check.ok) throw new Error(check.error);
+    const payments: Payment[] = [];
+    for (const part of input.parts) payments.push(await registerPurchasePayment(companyId, purchaseDocumentId, { ...splitPartData(part, input), budgetLineId: input.budgetLineId }, tx));
+    return payments;
+  }, LOCKING_TX_OPTIONS);
+}
+
+function splitPartData(part: RegisterSplitPaymentInput['parts'][number], input: RegisterSplitPaymentInput): RegisterPaymentData {
+  return {
+    amount: part.amount,
+    paymentMethod: part.paymentMethod,
+    referenceNumber: part.referenceNumber || undefined,
+    // El efectivo no pasa por una cuenta bancaria.
+    bankAccountId: part.paymentMethod === 'EFECTIVO' ? undefined : part.bankAccountId,
+    bankAccount: part.paymentMethod === 'EFECTIVO' ? undefined : input.bankAccount,
+    paymentDate: input.paymentDate,
+    notes: input.notes,
+  };
 }
 
 /**

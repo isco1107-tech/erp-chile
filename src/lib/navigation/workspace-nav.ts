@@ -35,6 +35,7 @@ export type NavIconKey =
   | 'reports'
   | 'settings'
   | 'agents'
+  | 'board'
   | 'projects'
   | 'calendar'
   | 'sponsorships'
@@ -103,6 +104,7 @@ export type NavIconKey =
   | 'store'
   | 'invoiceArchive'
   | 'customerCare'
+  | 'loyaltyClub'
   | 'quality'
   | 'procedures'
   | 'tasks'
@@ -205,6 +207,9 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
   if ((features.hasCrm || features.hasEventProjects) && allow('agents:view')) {
     inteligencia.push({ id: 'agents', href: '/dashboard/agents', label: 'Agentes', icon: 'agents', keywords: ['ia', 'ceo', 'cfo', 'asistente', 'finanzas de eventos', 'cobranza'] });
   }
+  if (moduleEnabled(features, 'hasAiBoard') && allow('agents:view')) {
+    inteligencia.push({ id: 'agents-board', href: '/dashboard/agents/directorio', label: 'Directorio IA', icon: 'board', keywords: ['directorio', 'gerentes', 'reunion', 'estrategia', 'acta', 'acuerdos', 'logistica'] });
+  }
   push('Inteligencia de Negocio', inteligencia);
 
   if (features.hasInventory && allow('products:read')) {
@@ -274,6 +279,9 @@ export function buildAvailableWorkspaceNav({ permissions, features, isChile = tr
   }
   if (features.hasCustomerCare && allow('customercare:read')) {
     ventas.push({ id: 'customer-care', href: '/dashboard/customer-care', label: 'Fidelización', icon: 'customerCare', keywords: ['encuesta', 'satisfaccion', 'nps', 'csat', 'recompra', 'clientes inactivos', 'seguimiento', 'canal de origen', 'como nos encontraste', 'postventa'] });
+  }
+  if (moduleEnabled(features, 'hasLoyaltyClub') && allow('customercare:read')) {
+    ventas.push({ id: 'customer-care-club', href: '/dashboard/customer-care/club', label: 'Club de clientes', icon: 'loyaltyClub', keywords: ['puntos', 'socios', 'club', 'fidelizacion', 'campañas', 'ofertas por correo', 'newsletter', 'mailing', 'brevo'] });
   }
   push('Ventas', ventas);
 

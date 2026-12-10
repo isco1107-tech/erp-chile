@@ -233,6 +233,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       note('Seguimientos', '"Crear seguimientos de inactivos" arma la lista de clientes que dejaron de comprar, con WhatsApp listo para escribirles.'),
     ],
   },
+  'customer-care-club': {
+    title: 'Club de clientes',
+    steps: [
+      header('Clientes que juntan puntos', 'Se inscriben con su RUT en la caja o aquí, y suman puntos con cada compra en caja.'),
+      note('Reglas del club', 'Define cuántos pesos dan un punto y el texto que acepta el cliente para recibir ofertas.'),
+      note('Campañas', 'Ofertas por correo desde tu cuenta de Brevo, solo a quienes aceptaron, con su enlace de baja y resultados de compra.'),
+    ],
+  },
   'invoice-archive': {
     title: 'Archivo de facturas',
     steps: [
@@ -641,6 +649,14 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
       header('Tu equipo ejecutivo virtual', 'CEO, CFO, COO y Ventas analizan tus datos reales y dejan recomendaciones.'),
       note('Tú decides', 'Revisa cada recomendación: "Marcar como revisada" o "Descartar". Ningún agente ejecuta acciones por su cuenta.'),
       note('Análisis al momento', '"Analizar ahora" pide un análisis fresco de un rol.'),
+    ],
+  },
+  'agents-board': {
+    title: 'Directorio IA',
+    steps: [
+      header('Tu directorio virtual', 'Gerente general, finanzas, operaciones, logística y comercial discuten un tema con tus datos reales.'),
+      note('Convoca', 'Escribe el tema, elige las rondas y presiona "Convocar al directorio". La sesión avanza sola; puedes pausarla o detenerla.'),
+      note('El acta', 'Al final quedan resumen, acuerdos con responsable, desacuerdos y riesgos. Tú apruebas o descartas cada acuerdo: nada se ejecuta solo.'),
     ],
   },
   crm: {

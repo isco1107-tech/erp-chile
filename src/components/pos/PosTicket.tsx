@@ -86,6 +86,12 @@ export default function PosTicket({ data }: { data: TicketData }) {
         <span>Pago</span>
         <span>{data.paymentMethodLabel}</span>
       </div>
+      {data.tenders && data.tenders.length > 1 && data.tenders.map((tender, i) => (
+        <div key={`${tender.label}-${i}`} className="ticket-row">
+          <span>&nbsp;&nbsp;{tender.label}</span>
+          <span>{formatCurrency(tender.amount)}</span>
+        </div>
+      ))}
       {data.cashReceived !== undefined && (
         <div className="ticket-row">
           <span>Efectivo</span>

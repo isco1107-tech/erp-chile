@@ -65,6 +65,11 @@ const PUBLIC_ROUTES = [
   // Encuesta de satisfacción (`/encuesta/[token]`): el cliente no tiene cuenta
   // ERP; la ruta valida el token contra `CustomerSurvey.token`.
   '/encuesta',
+  // Baja de las ofertas del club de clientes (`/baja/[token]` y la baja en un
+  // clic que piden Gmail/Outlook por POST, sin cookies): la ruta valida el
+  // token contra `LoyaltyCampaignRecipient.tokenHash`. Con barra final a propósito.
+  '/baja/',
+  '/api/club/baja/',
   // Inscripción pública a la academia (`/academia/inscripcion/[token]`): la
   // interesada no tiene cuenta ERP; la ruta valida el token contra
   // `CompanySettings.academyEnrollmentToken`. Con barra final a propósito.

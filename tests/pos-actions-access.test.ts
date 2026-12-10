@@ -5,7 +5,9 @@ import * as cash from '@/modules/pos/services/cash.service';
 import * as pos from '@/modules/pos/services/pos.service';
 import {
   closeShiftAction,
+  collectPosDebtAction,
   createPosSaleAction,
+  getPosCustomerDebtAction,
   getShiftSummaryAction,
   listCashMovementsAction,
   listShiftSalesAction,
@@ -35,7 +37,7 @@ jest.mock('@/modules/pos/services/cash.service', () => ({
   listCashMovements: jest.fn(),
   listShifts: jest.fn(),
 }));
-jest.mock('@/modules/pos/services/pos.service', () => ({ createPosSale: jest.fn(), listShiftSales: jest.fn() }));
+jest.mock('@/modules/pos/services/pos.service', () => ({ createPosSale: jest.fn(), listShiftSales: jest.fn(), collectPosDebt: jest.fn(), getPosCustomerDebt: jest.fn() }));
 
 function shiftFor(userId: string | null): cash.OpenShiftDetail {
   return {
@@ -48,7 +50,7 @@ function shiftFor(userId: string | null): cash.OpenShiftDetail {
 const summary: cash.ShiftSummary = {
   shiftId: 'shift-1', openedAt: new Date('2026-10-23T12:00:00Z'), initialAmount: 10000,
   byPaymentMethod: [], salesTotal: 0, documentCount: 0, cashSales: 0, inflows: 0, outflows: 0,
-  cancelledCount: 0, cancelledTotal: 0, cancelledCashTotal: 0, expectedAmount: 10000,
+  cancelledCount: 0, cancelledTotal: 0, cancelledCashTotal: 0, collections: [], collectionsTotal: 0, cashCollections: 0, expectedAmount: 10000,
 };
 
 beforeEach(() => {
@@ -179,7 +181,36 @@ describe('reserva de costos en la respuesta de venta', () => {
     expect(result.success).toBe(true);
     if (!result.success) throw new Error(result.error);
     expect(result.data).toMatchObject({ totalAmount: 1190, changeDue: 810, items: [{ unitPrice: 1000, total: 1190, unitCostPMP: canReadCosts ? 550 : 0, consignorCommissionBps: canReadCosts ? 2000 : null, consignorBaseNet: canReadCosts ? 1000 : null }] });
-    expect(pos.createPosSale).toHaveBeenCalledWith(session.companyId, session.id, 'shift-1', input);
+    expect(pos.createPosSale).toHaveBeenCalledWith(session.companyId, session.id, 'shift-1', input, { timeZone: undefined });
     expect(sale.items[0]!.unitCostPMP).toBe(550);
+  });
+});
+
+describe('cobro de fiado en caja', () => {
+  const input = { customerRut: '12.345.678-5', payments: [{ method: 'EFECTIVO', amount: 2000 }], cashReceived: 5000, idempotencyKey: 'deuda-1' };
+  const result = { customerName: 'Vecina', tenders: [{ method: 'EFECTIVO', amount: 2000 }], total: 2000, changeDue: 3000, remainingDebt: 0, applied: [] };
+
+  it('cobra con el operario y la empresa de la sesión, sin aceptar otros del cliente', async () => {
+    permissions.add('pos:operate');
+    jest.mocked(pos.collectPosDebt).mockResolvedValue(result);
+    const response = await collectPosDebtAction('shift-1', { ...input, companyId: 'other-company', userId: 'other-cashier' });
+    expect(response).toMatchObject({ success: true, data: { total: 2000, changeDue: 3000 } });
+    expect(pos.collectPosDebt).toHaveBeenCalledWith(session.companyId, session.id, 'shift-1', input);
+    expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ companyId: session.companyId, userId: session.id, entity: 'Payment' }));
+  });
+
+  it('sin permiso de caja no consulta ni cobra deudas', async () => {
+    permissions.clear();
+    expect((await collectPosDebtAction('shift-1', input)).success).toBe(false);
+    expect((await getPosCustomerDebtAction('12.345.678-5')).success).toBe(false);
+    expect(pos.collectPosDebt).not.toHaveBeenCalled();
+    expect(pos.getPosCustomerDebt).not.toHaveBeenCalled();
+  });
+
+  it('rechaza «fiado» como medio para pagar una deuda y un turno inválido', async () => {
+    permissions.add('pos:operate');
+    expect((await collectPosDebtAction('shift-1', { ...input, payments: [{ method: 'FIADO', amount: 2000 }] })).success).toBe(false);
+    expect((await collectPosDebtAction('', input)).success).toBe(false);
+    expect(pos.collectPosDebt).not.toHaveBeenCalled();
   });
 });

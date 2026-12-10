@@ -7,6 +7,7 @@ import { generateAgentJson } from '../services/gemini-agent';
 import { COO_KNOWLEDGE_BASE } from '../knowledge-base';
 import { agentDataScope, agentModuleGuard } from '../constants';
 import { getCompanyFeatures } from '@/lib/auth/guards';
+import type { CompanyFeatureFlags } from '@/lib/auth/modules';
 
 /**
  * Rol COO: operaciones e inventario. Lee métricas REALES del ERP:
@@ -72,10 +73,19 @@ const SYSTEM_PROMPT = [
   'Usa los criterios de referencia solo para EVALUAR si una cifra real es saludable o preocupante — nunca los presentes como si fueran un dato de esta empresa, y nunca inventes nombres de productos, cifras ni plazos que no estén en el resumen.',
 ].join('\n');
 
-export async function runCooAgent(companyId: string): Promise<string> {
-  const features = await getCompanyFeatures(companyId);
-  if (!agentDataScope(features).inventory) return 'Sin el módulo de Inventario activo: no hay operaciones de bodega que analizar.';
+export interface InventoryBriefing {
+  summary: string;
+  criticalCount: number;
+  overstockCount: number;
+  staleCount: number;
+}
 
+/**
+ * Resumen de inventario en texto (las mismas cifras que lee el COO). Lo usan
+ * el COO y el Gerente de Operaciones del directorio. `null` si no hay
+ * ninguna señal que reportar.
+ */
+export async function buildInventoryBriefing(companyId: string, features: CompanyFeatureFlags): Promise<InventoryBriefing | null> {
   const windowStart = new Date();
   windowStart.setUTCDate(windowStart.getUTCDate() - ROTATION_WINDOW_DAYS);
 
@@ -108,9 +118,7 @@ export async function runCooAgent(companyId: string): Promise<string> {
     .filter((stock) => stock.product.isTrackable && stock.quantity > 0 && !soldProductIds.has(stock.productId))
     .sort((a, b) => b.quantity * b.product.costPricePMP - a.quantity * a.product.costPricePMP);
 
-  if (criticalStocks.length === 0 && staleStocks.length === 0 && overstockStocks.length === 0) {
-    return 'Sin señales de inventario crítico, sobre-stock ni productos sin rotación en la ventana analizada.';
-  }
+  if (criticalStocks.length === 0 && staleStocks.length === 0 && overstockStocks.length === 0) return null;
 
   // Concentración tipo Pareto: cuánto valor de inventario concentra el
   // PARETO_SHARE (20%) de las filas de stock con mayor valor.
@@ -160,7 +168,15 @@ export async function runCooAgent(companyId: string): Promise<string> {
         .join('; ')}`
     );
   }
-  const summary = lines.join('\n');
+  return { summary: lines.join('\n'), criticalCount: criticalStocks.length, overstockCount: overstockStocks.length, staleCount: staleStocks.length };
+}
+
+export async function runCooAgent(companyId: string): Promise<string> {
+  const features = await getCompanyFeatures(companyId);
+  if (!agentDataScope(features).inventory) return 'Sin el módulo de Inventario activo: no hay operaciones de bodega que analizar.';
+  const briefing = await buildInventoryBriefing(companyId, features);
+  if (!briefing) return 'Sin señales de inventario crítico, sobre-stock ni productos sin rotación en la ventana analizada.';
+  const { summary } = briefing;
 
   const { recommendations } = await generateAgentJson(`${SYSTEM_PROMPT}\n${agentModuleGuard(features)}`, summary, RECOMMENDATIONS_JSON_SCHEMA, (raw) =>
     recommendationsSchema.parse(raw)
@@ -177,5 +193,5 @@ export async function runCooAgent(companyId: string): Promise<string> {
     })),
   });
 
-  return `Se generaron ${recommendations.length} recomendación(es) operativa(s) a partir de ${criticalStocks.length} producto(s) en stock crítico, ${overstockStocks.length} en posible sobre-stock y ${staleStocks.length} sin rotación reciente.`;
+  return `Se generaron ${recommendations.length} recomendación(es) operativa(s) a partir de ${briefing.criticalCount} producto(s) en stock crítico, ${briefing.overstockCount} en posible sobre-stock y ${briefing.staleCount} sin rotación reciente.`;
 }

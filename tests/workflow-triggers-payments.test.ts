@@ -71,6 +71,19 @@ describe('INSTALLMENT_PAID (pago presencial)', () => {
     });
   });
 
+  it('con dos medios deja un Payment por medio y el evento con el total', async () => {
+    const tx = fakeTx();
+    await registerInstallmentPayment('c1', 'cuota1', 20000, 'EFECTIVO', undefined, [{ amount: 15000, method: 'TRANSFERENCIA' }]);
+    expect(tx.payment.create).toHaveBeenCalledTimes(2);
+    expect(tx.payment.create.mock.calls.map(([arg]) => [arg.data.amount, arg.data.paymentMethod])).toEqual([[20000, 'EFECTIVO'], [15000, 'TRANSFERENCIA']]);
+    expect(tx.paymentPlanInstallment.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ paidAmount: 35000, paymentStatus: 'PARTIAL' }) }));
+    expect(emitWorkflowEvent).toHaveBeenCalledWith('c1', 'INSTALLMENT_PAID', expect.objectContaining({ amount: 35000 }));
+    // Si entre los dos superan el saldo, no se registra ninguno.
+    const rejected = fakeTx();
+    await expect(registerInstallmentPayment('c1', 'cuota1', 30000, 'EFECTIVO', undefined, [{ amount: 20001, method: 'TRANSFERENCIA' }])).rejects.toThrow('supera el saldo');
+    expect(rejected.payment.create).not.toHaveBeenCalled();
+  });
+
   it('no se emite si el cobro se rechaza', async () => {
     fakeTx();
     await expect(registerInstallmentPayment('c1', 'cuota1', 999999, 'TRANSFERENCIA')).rejects.toThrow('supera el saldo');

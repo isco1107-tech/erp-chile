@@ -7,6 +7,7 @@ import {
   startOfTomorrowSantiago,
 } from '@/lib/chile/timezone';
 import type { DteType } from '@prisma/client';
+import { MIXED_PAYMENT_METHOD } from '@/modules/pos/schema';
 const MOVEMENT_LABELS = {
   PURCHASE_IN: 'Llegada de mercadería',
   SALE_OUT: 'Salida por venta',
@@ -105,6 +106,35 @@ export async function controlSnapshot(context: AuthContext) {
             _sum: { totalAmount: true },
           })
         : []);
+      // Efectivo que no se lee por la boleta: la parte en efectivo de las
+      // boletas con varios medios y las deudas (fiado) cobradas en la caja.
+      const mixedCashGroups = await (pos
+        ? tx.payment.groupBy({
+            by: ['cashShiftId'],
+            where: {
+              companyId,
+              type: 'INCOME',
+              paymentMethod: 'EFECTIVO',
+              cashShift: { status: 'OPEN', companyId },
+              salesDocument: { companyId, status: 'ISSUED', paymentMethod: MIXED_PAYMENT_METHOD },
+            },
+            _sum: { amount: true },
+          })
+        : []);
+      const collectionCashGroups = await (pos
+        ? tx.payment.groupBy({
+            by: ['collectedAtShiftId'],
+            where: {
+              companyId,
+              type: 'INCOME',
+              paymentMethod: 'EFECTIVO',
+              collectedAtShift: { status: 'OPEN', companyId },
+              reversals: { none: {} },
+              salesDocument: { companyId, status: 'ISSUED' },
+            },
+            _sum: { amount: true },
+          })
+        : []);
       const manualGroups = await (pos
         ? tx.cashMovement.groupBy({
             by: ['cashShiftId', 'type'],
@@ -158,6 +188,8 @@ export async function controlSnapshot(context: AuthContext) {
         movements,
         registers,
         cashGroups,
+        mixedCashGroups,
+        collectionCashGroups,
         manualGroups,
         income,
         expense,
@@ -174,6 +206,8 @@ export async function controlSnapshot(context: AuthContext) {
     movements,
     registers,
     cashGroups,
+    mixedCashGroups,
+    collectionCashGroups,
     manualGroups,
     income,
     expense,
@@ -274,6 +308,8 @@ export async function controlSnapshot(context: AuthContext) {
         shift.initialAmount +
         (cashGroups.find((group) => group.cashShiftId === shift.id)?._sum
           .totalAmount ?? 0) +
+        (mixedCashGroups.find((group) => group.cashShiftId === shift.id)?._sum.amount ?? 0) +
+        (collectionCashGroups.find((group) => group.collectedAtShiftId === shift.id)?._sum.amount ?? 0) +
         manualGroups
           .filter((group) => group.cashShiftId === shift.id)
           .reduce(

@@ -103,6 +103,7 @@ export default function ShiftHistoryPanel({ currentUserId, canSupervise }: Props
           actualAmount: selected.actualAmount, expectedAmount: selected.expectedAmount,
           difference: selected.difference, closedAt: selected.closedAt ? new Date(selected.closedAt).toISOString() : null,
           closingNotes: selected.closingNotes,
+          declaredTenders: selected.declaredTenders,
         } : undefined}
       />
     </div>}

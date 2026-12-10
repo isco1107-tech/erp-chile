@@ -10,7 +10,7 @@ import { moduleEnabled } from '@/lib/auth/modules';
 import { listOpenBudgetLineOptions, type BudgetLineOption } from '@/modules/budgets/services/budgets.service';
 import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
-import { registerPaymentSchema } from '../schema';
+import { registerPaymentSchema, registerSplitPaymentSchema } from '../schema';
 import * as treasuryService from '../services/treasury.service';
 import type {
   CashFlowResult,
@@ -92,6 +92,67 @@ export async function registerPurchasePaymentAction(
     revalidatePath('/dashboard/treasury/cxp');
     revalidatePath('/dashboard/treasury/cashflow');
     return { success: true, data, message: 'Pago registrado correctamente' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/**
+ * Cobro de un documento de venta con varios medios (efectivo + transferencia,
+ * dos tarjetas…): una fila de Tesorería y un asiento por medio, todas o ninguna.
+ */
+export async function registerSalesPaymentSplitAction(salesDocumentId: string, input: unknown): Promise<ActionResult<Payment[]>> {
+  try {
+    const session = await requireAuthWithPermission('treasury:write');
+    const parsed = registerSplitPaymentSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const data = await treasuryService.registerSalesPaymentSplit(session.companyId, salesDocumentId, parsed.data);
+    for (const payment of data) {
+      await createAuditLog({
+        companyId: session.companyId,
+        userId: session.id,
+        userEmail: session.email,
+        action: 'CREATE',
+        entity: 'Payment',
+        entityId: payment.id,
+        metadata: { type: 'INCOME', salesDocumentId, amount: payment.amount, paymentMethod: payment.paymentMethod, variosMedios: data.length },
+      });
+    }
+    revalidatePath('/dashboard/sales');
+    revalidatePath(`/dashboard/sales/${salesDocumentId}`);
+    revalidatePath('/dashboard/treasury/cxc');
+    revalidatePath('/dashboard/treasury/cashflow');
+    return { success: true, data, message: `Cobro registrado con ${data.length} medios de pago` };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/** Pago a proveedor con varios medios. Mismas reglas que el cobro. */
+export async function registerPurchasePaymentSplitAction(purchaseDocumentId: string, input: unknown): Promise<ActionResult<Payment[]>> {
+  try {
+    const session = await requireAuthWithPermission('treasury:write');
+    const parsed = registerSplitPaymentSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+    const budgetLineId = moduleEnabled(session.features, 'hasBudgets') ? parsed.data.budgetLineId : undefined;
+    const data = await treasuryService.registerPurchasePaymentSplit(session.companyId, purchaseDocumentId, { ...parsed.data, budgetLineId });
+    for (const payment of data) {
+      await createAuditLog({
+        companyId: session.companyId,
+        userId: session.id,
+        userEmail: session.email,
+        action: 'CREATE',
+        entity: 'Payment',
+        entityId: payment.id,
+        metadata: { type: 'EXPENSE', purchaseDocumentId, amount: payment.amount, paymentMethod: payment.paymentMethod, budgetLineId: payment.budgetLineId, variosMedios: data.length },
+      });
+    }
+    if (budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
+    revalidatePath('/dashboard/purchases');
+    revalidatePath(`/dashboard/purchases/${purchaseDocumentId}`);
+    revalidatePath('/dashboard/treasury/cxp');
+    revalidatePath('/dashboard/treasury/cashflow');
+    return { success: true, data, message: `Pago registrado con ${data.length} medios de pago` };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

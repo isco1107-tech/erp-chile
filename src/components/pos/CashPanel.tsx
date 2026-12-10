@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
@@ -21,9 +21,12 @@ import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { createIdempotencyTracker } from '@/lib/idempotency';
 import CashShiftReceipt from './CashShiftReceipt';
 import { usePosHardware } from './hardware/PosHardwareProvider';
-import { POS_PAYMENT_METHOD_LABELS, type PosPaymentMethod } from '@/modules/pos/schema';
+import { POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel } from '@/modules/pos/schema';
+import { DECLARABLE_METHODS, cleanDeclaredTenders as cleanDeclared, compareDeclaredTenders, mergeMethodTotals, type DeclarableMethod, type DeclaredTenders } from '@/modules/pos/calc';
 
 import { useConfirm } from '@/components/ui/confirm-provider';
+import { offlineTotals } from '@/lib/pos/offline-sales';
+import { offlineSalesStore } from '@/lib/pos/offline-sales-store';
 interface Props {
   shiftId: string;
   cashierName: string;
@@ -40,6 +43,8 @@ interface Props {
     difference: number | null;
     closedAt: string | null;
     closingNotes: string | null;
+    /** Lo declarado por medio al cerrar (JSON guardado en el turno). */
+    declaredTenders?: unknown;
   };
 }
 
@@ -55,6 +60,11 @@ export default function CashPanel(props: Props) {
   const confirm = useConfirm();
   const router = useRouter();
   const hardware = usePosHardware();
+  // Ventas cobradas sin conexión en ESTE equipo y aún sin registrar (ADR 0022):
+  // su efectivo ya está en el cajón pero no en el esperado, así que no se cierra.
+  const offlineStore = offlineSalesStore();
+  const offlineList = useSyncExternalStore(offlineStore.subscribe, offlineStore.getSnapshot, offlineStore.getServerSnapshot);
+  const offlineUnsent = useMemo(() => offlineTotals(offlineList, props.shiftId), [offlineList, props.shiftId]);
 
   const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [movements, setMovements] = useState<CashMovement[]>([]);
@@ -67,6 +77,8 @@ export default function CashPanel(props: Props) {
 
   const [actualAmount, setActualAmount] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
+  /** Lo que informa el cierre del terminal de pagos o la cartola, por medio (opcional). */
+  const [declared, setDeclared] = useState<Partial<Record<DeclarableMethod, string>>>({});
   const [closing, setClosing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [uncertainMovement, setUncertainMovement] = useState(false);
@@ -155,6 +167,10 @@ export default function CashPanel(props: Props) {
 
   async function handleClose() {
     if (operationInFlight.current || movementPending.current || isClosed || !props.canClose) return;
+    if (offlineUnsent.count > 0) {
+      toast.error('Antes de cerrar, registra o revisa las ventas sin conexión de este turno (pestaña «Vender»).');
+      return;
+    }
     const counted = Number(actualAmount);
     if (actualAmount.trim() === '' || !Number.isSafeInteger(counted) || counted < 0) {
       toast.error('Ingrese el efectivo contado (entero, mayor o igual a cero)');
@@ -179,7 +195,7 @@ export default function CashPanel(props: Props) {
 
     setClosing(true);
     try {
-      const result = await closeShiftAction(props.shiftId, { actualAmount: counted, closingNotes });
+      const result = await closeShiftAction(props.shiftId, { actualAmount: counted, closingNotes, declaredTenders: declaredTenders() });
       if (!result.success) {
         toast.error(result.error);
         return;
@@ -196,7 +212,21 @@ export default function CashPanel(props: Props) {
     }
   }
 
+  /** Solo lo que el cajero escribió, como enteros. */
+  function declaredTenders(): DeclaredTenders | undefined {
+    const clean: DeclaredTenders = {};
+    for (const method of DECLARABLE_METHODS) {
+      const raw = declared[method]?.trim();
+      if (!raw) continue;
+      const value = Number(raw);
+      if (Number.isSafeInteger(value) && value >= 0) clean[method] = value;
+    }
+    return Object.keys(clean).length > 0 ? clean : undefined;
+  }
+
   const counted = Number(actualAmount);
+  /** Lo que debería decir el terminal de pagos por medio: ventas del turno + cobros de deuda. */
+  const tenderTotals = summary ? mergeMethodTotals(summary.byPaymentMethod, summary.collections) : [];
   const liveDifference = summary && actualAmount.trim() !== '' && Number.isSafeInteger(counted) ? counted - summary.expectedAmount : null;
 
   if (!summary) {
@@ -226,7 +256,7 @@ export default function CashPanel(props: Props) {
             <thead className="text-left text-muted-foreground">
               <tr>
                 <th className="pb-1 font-medium">Medio de pago</th>
-                <th className="pb-1 font-medium">Boletas</th>
+                <th className="pb-1 font-medium">Cobros</th>
                 <th className="pb-1 text-right font-medium">Total</th>
               </tr>
             </thead>
@@ -247,11 +277,29 @@ export default function CashPanel(props: Props) {
               ))}
               <tr className="border-t border-border font-semibold">
                 <td className="py-1.5">Total vendido</td>
-                <td className="py-1.5">{summary.documentCount}</td>
+                <td className="py-1.5">{summary.documentCount} {summary.documentCount === 1 ? 'boleta' : 'boletas'}</td>
                 <td className="py-1.5 text-right">{formatCurrency(summary.salesTotal)}</td>
               </tr>
             </tbody>
           </table>
+          {summary.collections.length > 0 && (
+            <table className="mt-4 w-full text-sm">
+              <caption className="pb-1 text-left text-xs font-medium text-muted-foreground">Cobros de fiado y deudas (no son ventas del turno)</caption>
+              <tbody>
+                {summary.collections.map((row) => (
+                  <tr key={row.method} className="border-t border-border">
+                    <td className="py-1.5">{row.label}</td>
+                    <td className="py-1.5">{row.documentCount}</td>
+                    <td className="py-1.5 text-right">{formatCurrency(row.total)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-border font-semibold">
+                  <td className="py-1.5" colSpan={2}>Total cobrado de deudas</td>
+                  <td className="py-1.5 text-right">{formatCurrency(summary.collectionsTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
         </div>
 
         <div className="rounded-xl border border-border p-4">
@@ -265,6 +313,12 @@ export default function CashPanel(props: Props) {
               <dt className="text-muted-foreground">+ Ventas en efectivo</dt>
               <dd>{formatCurrency(summary.cashSales)}</dd>
             </div>
+            {summary.cashCollections > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">+ Cobros de deuda en efectivo</dt>
+                <dd>{formatCurrency(summary.cashCollections)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">+ Ingresos manuales</dt>
               <dd>{formatCurrency(summary.inflows)}</dd>
@@ -383,6 +437,12 @@ export default function CashPanel(props: Props) {
               </dl>
               {props.closedShift.closedAt && <p className="text-xs text-muted-foreground">Cerrado {new Date(props.closedShift.closedAt).toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>}
               {props.closedShift.closingNotes && <p className="break-words rounded-lg bg-muted p-3 text-sm">{props.closedShift.closingNotes}</p>}
+              {compareDeclaredTenders(tenderTotals, cleanDeclared(props.closedShift.declaredTenders)).map((row) => (
+                <p key={row.method} className={`text-sm ${row.difference === 0 ? 'text-success' : 'text-warning'}`}>
+                  {POS_PAYMENT_METHOD_LABELS[row.method]}: registrado {formatCurrency(row.recorded)}, terminal {formatCurrency(row.declared)}
+                  {row.difference !== 0 && ` (diferencia ${formatCurrency(row.difference)})`}
+                </p>
+              ))}
               <CashShiftReceipt {...props} summary={summary} closedShift={props.closedShift} />
             </div>
           ) : !props.canClose ? (
@@ -392,6 +452,12 @@ export default function CashPanel(props: Props) {
           ) : (
             <fieldset disabled={closing || moving || loading || loadError || uncertainMovement} className="space-y-3">
               <p className="text-xs text-muted-foreground">Termina las ventas pendientes, cuenta el efectivo y declara lo que realmente hay. El sistema recalcula el esperado al cerrar.</p>
+              {offlineUnsent.count > 0 && (
+                <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
+                  Este equipo tiene {offlineUnsent.count} {offlineUnsent.count === 1 ? 'venta' : 'ventas'} sin conexión de este turno aún sin registrar ({formatCurrency(offlineUnsent.total)}
+                  {offlineUnsent.cash > 0 ? `, ${formatCurrency(offlineUnsent.cash)} en efectivo` : ''}): ese dinero ya está en el cajón pero todavía no suma al esperado. Regístralas o revísalas en «Vender» antes de cerrar.
+                </p>
+              )}
               <div>
                 <Label htmlFor="actual">Efectivo contado en el cajón</Label>
                 <Input
@@ -423,6 +489,37 @@ export default function CashPanel(props: Props) {
                 </div>
               )}
 
+              {tenderTotals.some((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)) && (
+                <details className="rounded-lg border border-border p-3">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Cuadrar tarjetas y transferencias (opcional)</summary>
+                  <p className="mb-2 text-xs text-muted-foreground">Escribe lo que informa el cierre del terminal de pagos o la cartola. Queda en el comprobante; no cambia el arqueo del efectivo.</p>
+                  <div className="space-y-2">
+                    {tenderTotals.filter((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)).map((row) => {
+                      const method = row.method as DeclarableMethod;
+                      const raw = declared[method]?.trim() ?? '';
+                      const value = Number(raw);
+                      const gap = raw !== '' && Number.isSafeInteger(value) ? value - row.total : null;
+                      return (
+                        <div key={method} className="grid grid-cols-[1fr_140px] items-center gap-2">
+                          <Label htmlFor={`declared-${method}`} className="text-sm">
+                            {POS_PAYMENT_METHOD_LABELS[method]} <span className="text-muted-foreground">(registrado {formatCurrency(row.total)})</span>
+                            {gap !== null && <span className={`block text-xs ${gap === 0 ? 'text-success' : 'text-warning'}`}>{gap === 0 ? 'Cuadra' : `Diferencia ${formatCurrency(gap)}`}</span>}
+                          </Label>
+                          <Input
+                            id={`declared-${method}`}
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={declared[method] ?? ''}
+                            onChange={(e) => setDeclared((previous) => ({ ...previous, [method]: e.target.value }))}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
+
               <div>
                 <Label htmlFor="closing-notes">Observaciones del cierre</Label>
                 <Input
@@ -434,7 +531,7 @@ export default function CashPanel(props: Props) {
                 />
               </div>
 
-              <Button type="button" className="h-11 w-full" disabled={closing} onClick={handleClose}>
+              <Button type="button" className="h-11 w-full" disabled={closing || offlineUnsent.count > 0} onClick={handleClose}>
                 {closing ? 'Cerrando...' : 'Cerrar caja'}
               </Button>
             </fieldset>
@@ -465,7 +562,7 @@ export default function CashPanel(props: Props) {
                   <tr key={sale.id} className="border-t border-border">
                     <td className="py-1.5">#{sale.folio}</td>
                     <td className="py-1.5">{new Date(sale.createdAt).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago' })}</td>
-                    <td className="py-1.5">{POS_PAYMENT_METHOD_LABELS[sale.paymentMethod as PosPaymentMethod] ?? sale.paymentMethod}</td>
+                    <td className="py-1.5">{posPaymentMethodLabel(sale.paymentMethod)}</td>
                     <td className="py-1.5 text-right">
                       {sale.status === 'CANCELLED' ? (
                         <span className="text-muted-foreground line-through">{formatCurrency(sale.totalAmount)}</span>

@@ -11,6 +11,7 @@ import { describeRange, type DayRange } from '@/lib/exports/ranges';
 import { SALES_GROUP_LABELS, SALES_GROUP_TYPES, SALES_STATUS_LABELS, type SalesExportFilter } from '@/lib/exports/filters';
 import { dateRange } from '@/modules/inventory/services/movement-log.service';
 import { DTE_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/modules/sales/schema';
+import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD } from '@/modules/pos/schema';
 import { DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader } from './excel';
 
 /**
@@ -23,7 +24,8 @@ import { DATETIME_FORMAT, QTY_FORMAT, safeCell, santiagoWallClock, styleHeader }
 export const MAX_SALES_EXPORT_DOCS = 20_000;
 export const SALES_PAGE_SIZE = 50;
 
-export const paymentLabel = (method: string): string => (method in PAYMENT_METHOD_LABELS ? PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS] : method);
+export const paymentLabel = (method: string): string =>
+  method === MIXED_PAYMENT_METHOD ? 'Varios medios' : method === POS_CREDIT_METHOD ? 'Fiado' : method in PAYMENT_METHOD_LABELS ? PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS] : method;
 
 export function salesWhere(companyId: string, filter: SalesExportFilter): Prisma.SalesDocumentWhereInput {
   const where: Prisma.SalesDocumentWhereInput = {

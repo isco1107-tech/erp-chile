@@ -9,6 +9,7 @@ import { resolveSaleConsignment } from '@/modules/inventory/services/consignment
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import { constraintInvolves } from '@/lib/prisma-errors';
 import { postSalesDocumentIssued } from '@/modules/accounting/posting-rules/sales-posting';
+import { postSalesPaymentEntry } from '@/modules/accounting/posting-rules/treasury-posting';
 import { computeDocument } from '@/modules/sales/calc';
 import { DTE_TYPE_LABELS } from '@/modules/sales/schema';
 import { cleanRut, formatRut, validateRut } from '@/lib/chile/rut';
@@ -17,7 +18,13 @@ import { dteReceiverOf } from '@/modules/contacts/tax-id';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import type { WorkflowEventPayload } from '@/lib/workflows/types';
 import { getAvailability, lockStockRows } from '@/modules/ecommerce/services/store-stock.service';
-import { CASH_PAYMENT_METHODS, type PosSaleInput } from '../schema';
+import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type PosDebtCollectionInput, type PosSaleInput, type PosTenderMethod } from '../schema';
+import { allocateDebtPayment, cashPortionOf, documentMethodOf, hasCreditTender, resolveTenders, type Tender } from '../calc';
+import { getContactOutstandingBalance, registerSalesPayment } from '@/modules/treasury/services/treasury.service';
+import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
+import { awardSalePointsTx, type SalePoints } from '@/modules/loyalty/services/club.service';
+import { offlineCaptureProblem } from '@/lib/pos/offline-sales';
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/timezones';
 
 /**
  * RUT del receptor genérico de boletas. Es la convención del SII para ventas a
@@ -96,23 +103,209 @@ export async function findCustomerNameByRut(companyId: string, rawRut: string): 
   return contact?.razonSocial ?? null;
 }
 
+/**
+ * Fiado disponible del cliente de ese RUT: su límite de crédito menos lo que
+ * ya debe. `null` si no tiene fiado autorizado (sin límite configurado), si es
+ * el consumidor final o si el RUT no es de un cliente de la empresa. Es lo
+ * único de su cuenta que ve el cajero al vender.
+ */
+export async function findCustomerFiadoAvailable(companyId: string, rawRut: string): Promise<number | null> {
+  const trimmed = rawRut.trim();
+  if (!validateRut(trimmed)) return null;
+  const rutClean = cleanRut(trimmed);
+  if (rutClean === cleanRut(GENERIC_CUSTOMER_RUT)) return null;
+  const contact = await prisma.contact.findFirst({ where: { companyId, rutClean, isCustomer: true }, select: { id: true, creditLimit: true } });
+  if (!contact?.creditLimit || contact.creditLimit <= 0) return null;
+  const outstanding = await getContactOutstandingBalance(companyId, contact.id);
+  return Math.max(0, contact.creditLimit - outstanding);
+}
+
+export interface PosCustomerDebt {
+  customerName: string;
+  /** Documentos con saldo, del más antiguo al más nuevo (así se aplica el pago). */
+  documents: { id: string; label: string; folio: number | null; issueDate: Date; total: number; pending: number }[];
+  totalPending: number;
+}
+
+/** Documentos que cuentan como deuda cobrable en caja (lo mismo que suma `getContactOutstandingBalance`, sin notas de crédito). */
+function collectibleWhere(companyId: string, contactId: string): Prisma.SalesDocumentWhereInput {
+  return { companyId, contactId, status: 'ISSUED', paymentStatus: { not: 'PAID' }, dteType: { notIn: ['GUIA_DESPACHO_52', 'NOTA_CREDITO_61'] } };
+}
+
+/**
+ * Lo que debe un cliente, para cobrarlo en caja: sus documentos con saldo.
+ * Solo clientes de la empresa; nunca el consumidor final.
+ */
+export async function getPosCustomerDebt(companyId: string, rawRut: string): Promise<PosCustomerDebt | null> {
+  const trimmed = rawRut.trim();
+  if (!validateRut(trimmed)) return null;
+  const rutClean = cleanRut(trimmed);
+  if (rutClean === cleanRut(GENERIC_CUSTOMER_RUT)) return null;
+  const contact = await prisma.contact.findFirst({ where: { companyId, rutClean, isCustomer: true }, select: { id: true, razonSocial: true } });
+  if (!contact) return null;
+  const documents = await prisma.salesDocument.findMany({
+    where: collectibleWhere(companyId, contact.id),
+    select: { id: true, dteType: true, folio: true, issueDate: true, totalAmount: true, paidAmount: true },
+    orderBy: [{ issueDate: 'asc' }, { id: 'asc' }],
+  });
+  const rows = documents
+    .map((document) => ({ id: document.id, label: DTE_TYPE_LABELS[document.dteType], folio: document.folio, issueDate: document.issueDate, total: document.totalAmount, pending: document.totalAmount - document.paidAmount }))
+    .filter((row) => row.pending > 0);
+  return { customerName: contact.razonSocial, documents: rows, totalPending: rows.reduce((sum, row) => sum + row.pending, 0) };
+}
+
+export interface PosDebtCollectionResult {
+  customerName: string;
+  /** Lo cobrado por medio, en el orden en que se indicó. */
+  tenders: { method: string; amount: number }[];
+  total: number;
+  changeDue: number;
+  /** Lo que el cliente sigue debiendo después de este cobro. */
+  remainingDebt: number;
+  /** Documentos abonados: folio y monto aplicado. */
+  applied: { label: string; folio: number | null; amount: number }[];
+}
+
+/**
+ * Cobra en la caja lo que debe un cliente (fiado u otra venta a crédito), con
+ * uno o varios medios. Cada parte es un cobro normal de Tesorería
+ * (`registerSalesPayment`: lock del documento, saldo y asiento), aplicado a
+ * sus documentos del más antiguo al más nuevo, y queda marcado con el turno
+ * (`collectedAtShiftId`) para que su efectivo entre al arqueo de ESTA caja.
+ * Todo en una transacción: o entra el cobro completo o nada.
+ *
+ * Orden de locks: turno → cliente → documentos (el mismo que la venta fiada).
+ */
+export async function collectPosDebt(companyId: string, userId: string, shiftId: string, input: PosDebtCollectionInput): Promise<PosDebtCollectionResult> {
+  return prisma.$transaction(async (tx) => {
+    if (input.idempotencyKey) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pos-debt:${companyId}:${input.idempotencyKey}`}, 0))`;
+      const existing = await tx.payment.findMany({
+        where: { companyId, idempotencyKey: { startsWith: `${input.idempotencyKey}#` } },
+        select: { amount: true, paymentMethod: true, collectedAtShiftId: true, contactId: true, salesDocument: { select: { dteType: true, folio: true } } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      if (existing.length > 0) {
+        const contact = await tx.contact.findFirst({ where: { id: existing[0]!.contactId, companyId }, select: { id: true, razonSocial: true, rutClean: true } });
+        if (existing.some((row) => row.collectedAtShiftId !== shiftId) || contact?.rutClean !== cleanRut(input.customerRut)) {
+          throw new Error('La clave del cobro ya se usó para otra operación. Revisa los cobros del turno antes de continuar');
+        }
+        const total = existing.reduce((sum, row) => sum + row.amount, 0);
+        const cash = input.payments.filter((tender) => tender.method === 'EFECTIVO').reduce((sum, tender) => sum + tender.amount, 0);
+        return {
+          customerName: contact.razonSocial,
+          tenders: input.payments.map((tender) => ({ method: tender.method, amount: tender.amount })),
+          total,
+          changeDue: cash > 0 ? Math.max(0, (input.cashReceived ?? 0) - cash) : 0,
+          remainingDebt: await getContactOutstandingBalance(companyId, contact.id, tx),
+          applied: existing.map((row) => ({ label: row.salesDocument ? DTE_TYPE_LABELS[row.salesDocument.dteType] : 'Documento', folio: row.salesDocument?.folio ?? null, amount: row.amount })),
+        };
+      }
+    }
+
+    await tx.$queryRaw`SELECT id FROM "CashShift" WHERE id = ${shiftId} AND "companyId" = ${companyId} FOR UPDATE`;
+    const shift = await tx.cashShift.findFirst({ where: { id: shiftId, companyId, userId, status: 'OPEN' }, select: { id: true } });
+    if (!shift) throw new Error('No tienes un turno de caja abierto');
+
+    const rawRut = input.customerRut.trim();
+    if (!validateRut(rawRut) || cleanRut(rawRut) === cleanRut(GENERIC_CUSTOMER_RUT)) throw new Error('Indica un RUT de cliente válido');
+    const candidate = await tx.contact.findFirst({ where: { companyId, rutClean: cleanRut(rawRut), isCustomer: true }, select: { id: true } });
+    if (!candidate) throw new Error('No hay un cliente con ese RUT');
+    await tx.$queryRaw`SELECT id FROM "Contact" WHERE id = ${candidate.id} AND "companyId" = ${companyId} FOR UPDATE`;
+    const contact = await tx.contact.findFirst({ where: { id: candidate.id, companyId }, select: { id: true, razonSocial: true } });
+    if (!contact) throw new Error('No hay un cliente con ese RUT');
+
+    const documents = await tx.salesDocument.findMany({
+      where: collectibleWhere(companyId, contact.id),
+      select: { id: true, dteType: true, folio: true, totalAmount: true, paidAmount: true },
+      orderBy: [{ issueDate: 'asc' }, { id: 'asc' }],
+    });
+    const pending = documents.map((document) => ({ id: document.id, pending: document.totalAmount - document.paidAmount })).filter((row) => row.pending > 0);
+    if (pending.length === 0) throw new Error('Este cliente no tiene deudas pendientes');
+
+    const cash = input.payments.filter((tender) => tender.method === 'EFECTIVO').reduce((sum, tender) => sum + tender.amount, 0);
+    if (cash > 0 && (input.cashReceived ?? 0) < cash) throw new Error('El efectivo recibido es menor a la parte en efectivo');
+    const allocation = allocateDebtPayment(pending, input.payments);
+
+    const byId = new Map(documents.map((document) => [document.id, document]));
+    const applied: PosDebtCollectionResult['applied'] = [];
+    let row = 0;
+    for (const [index, tender] of input.payments.entries()) {
+      for (const part of allocation[index]!) {
+        const payment = await registerSalesPayment(companyId, part.documentId, {
+          amount: part.amount,
+          paymentMethod: tender.method,
+          referenceNumber: tender.authCode?.trim() || undefined,
+          notes: 'Cobro de deuda en caja',
+        }, tx);
+        row += 1;
+        await tx.payment.updateMany({
+          where: { id: payment.id, companyId },
+          data: { collectedAtShiftId: shiftId, idempotencyKey: input.idempotencyKey ? `${input.idempotencyKey}#${row}` : undefined },
+        });
+        const document = byId.get(part.documentId);
+        applied.push({ label: document ? DTE_TYPE_LABELS[document.dteType] : 'Documento', folio: document?.folio ?? null, amount: part.amount });
+      }
+    }
+
+    const total = input.payments.reduce((sum, tender) => sum + tender.amount, 0);
+    return {
+      customerName: contact.razonSocial,
+      tenders: input.payments.map((tender) => ({ method: tender.method, amount: tender.amount })),
+      total,
+      changeDue: cash > 0 ? (input.cashReceived ?? 0) - cash : 0,
+      remainingDebt: await getContactOutstandingBalance(companyId, contact.id, tx),
+      applied,
+    };
+  }, LOCKING_TX_OPTIONS);
+}
+
 export type PosSaleResult = SalesDocument & {
   items: SalesDocumentItem[];
   changeDue: number;
+  /** Partes del cobro, en el orden en que se registraron (una sola si se pagó con un medio). */
+  tenders: Tender[];
+  /** Puntos del club que ganó el cliente con esta compra (no viene al repetir una venta ya registrada). */
+  loyalty?: SalePoints | null;
 };
 
-function replaySale(existing: SalesDocument & { items: SalesDocumentItem[]; contact: { rutClean: string | null } }, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
+/** Lo que se relee de una venta ya registrada para responder un reintento con la misma clave. */
+const REPLAY_INCLUDE = {
+  items: true,
+  contact: { select: { rutClean: true } },
+  // Solo las partes del cobro de la venta (no los cobros posteriores de su deuda).
+  payments: {
+    where: { type: 'INCOME' as const, cashShiftId: { not: null } },
+    select: { paymentMethod: true, amount: true, referenceNumber: true },
+    orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+  },
+} satisfies Prisma.SalesDocumentInclude;
+
+type ReplayableSale = Prisma.SalesDocumentGetPayload<{ include: typeof REPLAY_INCLUDE }>;
+
+function replaySale(existing: ReplayableSale, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
   if (existing.status === 'CANCELLED') throw new Error('Esta venta ya fue anulada. Revisa las ventas del turno antes de volver a cobrar');
   const quantities = (items: { productId: string | null; quantity: number }[]) => {
     const totals = new Map<string, number>();
     for (const item of items) if (item.productId) totals.set(item.productId, (totals.get(item.productId) ?? 0) + item.quantity);
     return [...totals].sort(([a], [b]) => a.localeCompare(b));
   };
-  if (existing.cashShiftId !== shiftId || existing.sellerId !== userId || existing.paymentMethod !== input.paymentMethod || existing.contact.rutClean !== cleanRut(input.customerRut?.trim() || GENERIC_CUSTOMER_RUT) || JSON.stringify(quantities(existing.items)) !== JSON.stringify(quantities(input.items))) {
+  if (existing.cashShiftId !== shiftId || existing.sellerId !== userId || existing.paymentMethod !== documentMethodOf(input) || existing.contact.rutClean !== cleanRut(input.customerRut?.trim() || GENERIC_CUSTOMER_RUT) || JSON.stringify(quantities(existing.items)) !== JSON.stringify(quantities(input.items))) {
     throw new Error('La clave de venta ya se usó para otra operación. Revisa las ventas del turno antes de continuar');
   }
-  const { contact: _contact, ...document } = existing;
-  return { ...document, changeDue: input.paymentMethod === 'EFECTIVO' ? Math.max(0, (input.cashReceived ?? 0) - existing.totalAmount) : 0 };
+  const { contact: _contact, payments, ...document } = existing;
+  const cashPortion = cashPortionOf(input, existing.totalAmount);
+  const tenders: Tender[] = payments.map((payment) => ({ method: payment.paymentMethod as PosTenderMethod, amount: payment.amount, authCode: payment.referenceNumber ?? undefined }));
+  const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
+  if (paid < existing.totalAmount && (existing.paymentMethod === POS_CREDIT_METHOD || existing.paymentMethod === MIXED_PAYMENT_METHOD)) {
+    tenders.push({ method: POS_CREDIT_METHOD, amount: existing.totalAmount - paid });
+  }
+  if (tenders.length === 0) tenders.push({ method: existing.paymentMethod as PosTenderMethod, amount: existing.totalAmount });
+  return {
+    ...document,
+    changeDue: cashPortion > 0 ? Math.max(0, (input.cashReceived ?? 0) - cashPortion) : 0,
+    tenders,
+  };
 }
 
 /**
@@ -125,11 +318,18 @@ function replaySale(existing: SalesDocument & { items: SalesDocumentItem[]; cont
  * "cobrar", quedaría una boleta emitida e impaga y un cajón descuadrado, y en
  * un mostrador nadie se entera hasta el arqueo.
  */
+/** Nota visible en la boleta de una venta cobrada sin conexión y registrada después. */
+function offlineNote(capturedAt: string, timeZone: string): string {
+  const when = new Date(capturedAt).toLocaleString('es-CL', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `Cobrada sin conexión el ${when} y registrada al volver la conexión`;
+}
+
 export async function createPosSale(
   companyId: string,
   userId: string,
   shiftId: string,
-  input: PosSaleInput
+  input: PosSaleInput,
+  options: { timeZone?: string } = {},
 ): Promise<PosSaleResult> {
   // Mismo motivo que `sales.service.ts`: capturado dentro de la transacción,
   // emitido recién después de que confirme — el motor de automatizaciones es
@@ -143,11 +343,19 @@ export async function createPosSale(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pos-sale:${companyId}:${input.idempotencyKey}`}, 0))`;
       const existing = await tx.salesDocument.findUnique({
         where: { companyId_idempotencyKey: { companyId, idempotencyKey: input.idempotencyKey } },
-        include: { items: true, contact: { select: { rutClean: true } } },
+        include: REPLAY_INCLUDE,
       });
       if (existing) {
         return replaySale(existing, userId, shiftId, input);
       }
+    }
+
+    // Venta cobrada sin conexión (ADR 0022): la hora la declara la caja y se
+    // acota; el fiado nunca se acepta así porque su límite se revisa aquí.
+    if (input.offline) {
+      const problem = offlineCaptureProblem(new Date(input.offline.capturedAt), new Date());
+      if (problem) throw new Error(problem);
+      if (hasCreditTender(input)) throw new Error('El fiado necesita conexión: esta venta no se puede registrar como se cobró');
     }
 
     // Lock del turno ANTES de leer su estado y ANTES de cualquier lock de
@@ -162,6 +370,26 @@ export async function createPosSale(
       include: { cashRegister: true },
     });
     if (!shift) throw new Error('No tienes un turno de caja abierto');
+
+    // Fiado: solo a un cliente identificado y autorizado (límite de crédito en
+    // su ficha). Su fila se bloquea ANTES del folio, el mismo orden que usa
+    // Ventas con el crédito, para que dos fiados simultáneos no pasen ambos el
+    // límite y para no cruzar locks entre canales.
+    let creditCustomer: { id: string; creditLimit: number; creditDays: number } | null = null;
+    if (hasCreditTender(input)) {
+      const rawRut = input.customerRut?.trim();
+      if (!rawRut || !validateRut(rawRut) || cleanRut(rawRut) === cleanRut(GENERIC_CUSTOMER_RUT)) {
+        throw new Error('Para fiar, ingresa el RUT del cliente');
+      }
+      const candidate = await tx.contact.findFirst({ where: { companyId, rutClean: cleanRut(rawRut), isCustomer: true }, select: { id: true } });
+      if (!candidate) throw new Error('Este cliente no tiene fiado autorizado. Configura su límite de crédito en Contactos');
+      await tx.$queryRaw`SELECT id FROM "Contact" WHERE id = ${candidate.id} AND "companyId" = ${companyId} FOR UPDATE`;
+      const locked = await tx.contact.findFirst({ where: { id: candidate.id, companyId }, select: { id: true, creditLimit: true, creditDays: true } });
+      if (!locked || !locked.creditLimit || locked.creditLimit <= 0) {
+        throw new Error('Este cliente no tiene fiado autorizado. Configura su límite de crédito en Contactos');
+      }
+      creditCustomer = { id: locked.id, creditLimit: locked.creditLimit, creditDays: locked.creditDays };
+    }
 
     const warehouseId = shift.cashRegister.warehouseId;
     // Ventas y Ecommerce asignan folio antes de bloquear inventario. Mantener
@@ -214,11 +442,31 @@ export async function createPosSale(
 
     const { items: computedItems, totals } = computeDocument(lines, await getCompanyTaxRateBps(companyId, tx));
 
-    // El esquema ya exige `cashReceived` en efectivo; el `?? 0` deja la guarda
-    // cerrada aunque alguien invoque el servicio sin pasar por el esquema.
-    if (input.paymentMethod === 'EFECTIVO' && (input.cashReceived ?? 0) < totals.totalAmount) {
-      throw new Error('El efectivo recibido es menor al total de la venta');
+    // Partes del cobro contra el total que calculó el servidor: con varios
+    // medios deben sumar exacto, y el efectivo recibido debe cubrir la parte en
+    // efectivo. El esquema ya exige `cashReceived` cuando hay efectivo; la
+    // guarda queda cerrada aunque alguien invoque el servicio sin el esquema.
+    // Sin conexión el cajero cobró con el catálogo que tenía la caja: si el
+    // total de hoy es otro, registrar la venta dejaría la boleta distinta a lo
+    // que entró al cajón. Se rechaza y queda para que alguien la revise.
+    if (input.offline && input.offline.expectedTotal !== totals.totalAmount) {
+      const format = await getCompanyMoneyFormatter(companyId);
+      throw new Error(`El precio cambió desde que se cobró sin conexión: se cobró ${format(input.offline.expectedTotal)} y hoy el total es ${format(totals.totalAmount)}`);
     }
+    const tendering = resolveTenders(input, totals.totalAmount);
+    if (!tendering.ok) throw new Error(tendering.error);
+    const { tenders, documentMethod, creditPortion } = tendering;
+    if (creditPortion > 0) {
+      if (!creditCustomer) throw new Error('Para fiar, ingresa el RUT del cliente');
+      const outstanding = await getContactOutstandingBalance(companyId, creditCustomer.id, tx);
+      if (outstanding + creditPortion > creditCustomer.creditLimit) {
+        const format = await getCompanyMoneyFormatter(companyId);
+        throw new Error(`Supera el fiado autorizado: debe ${format(outstanding)} y su límite es ${format(creditCustomer.creditLimit)} (disponible ${format(Math.max(0, creditCustomer.creditLimit - outstanding))})`);
+      }
+    }
+    const paidNow = totals.totalAmount - creditPortion;
+    // Vencimiento de lo fiado: los días de crédito del cliente, o 30 si no tiene.
+    const dueDate = creditPortion > 0 ? new Date(Date.now() + (creditCustomer?.creditDays || 30) * 86_400_000) : null;
 
     // Mismo camino que Ventas (`assignSalesFolio`): si la empresa tiene un CAF
     // vigente para Boleta, el folio sale del rango autorizado por el SII y el
@@ -308,8 +556,9 @@ export async function createPosSale(
           siiCode: folioAssignment.stamping.siiCode,
           folio,
           issueDate: issuedAt,
-          dueDate: null,
-          paymentMethod: input.paymentMethod,
+          dueDate,
+          // Siempre contado: con uno o varios medios, la boleta se paga en el acto.
+          paymentMethod: documentMethod,
           issuer: { ...issuer, rut: issuer.rut },
           receiver: dteReceiverOf(contact, folioAssignment.stamping.siiCode),
           lines: computedItems.map((item) => ({
@@ -359,15 +608,18 @@ export async function createPosSale(
         // Ventas: `null` cuando el documento no tiene timbre (numeración
         // interna), 'PENDING' cuando sí.
         siiStatus: stamped ? 'PENDING' : undefined,
-        paymentMethod: input.paymentMethod,
+        paymentMethod: documentMethod,
         netAmount: totals.netAmount,
         exemptAmount: totals.exemptAmount,
         ivaAmount: totals.ivaAmount,
         totalAmount: totals.totalAmount,
-        // La venta de mostrador se cobra en el acto: nace pagada.
-        paidAmount: totals.totalAmount,
-        paymentStatus: 'PAID',
+        // La venta de mostrador se cobra en el acto; lo fiado queda como saldo
+        // del cliente en Cuentas por Cobrar.
+        paidAmount: paidNow,
+        paymentStatus: paidNow >= totals.totalAmount ? 'PAID' : paidNow > 0 ? 'PARTIAL' : 'UNPAID',
+        dueDate: dueDate ?? undefined,
         idempotencyKey: input.idempotencyKey,
+        notes: input.offline ? offlineNote(input.offline.capturedAt, options.timeZone ?? DEFAULT_TIME_ZONE) : undefined,
         items: {
           create: computedItems.map((item) => ({
             companyId,
@@ -391,29 +643,44 @@ export async function createPosSale(
     });
 
     // El asiento nace junto con la boleta, dentro de la misma transacción —
-    // una venta de mostrador siempre nace pagada al contado.
+    // una venta de mostrador siempre nace pagada al contado. Con un solo medio
+    // el ingreso va directo a Caja o Banco, como siempre. Con varios, la venta
+    // se carga a Clientes y cada parte la salda con su propio asiento de cobro
+    // (Caja para el efectivo, Banco para el resto): así cada medio queda en su
+    // cuenta y la anulación reversa cada cobro por separado, igual que un
+    // documento cobrado en Tesorería.
+    const split = tenders.length > 1 || creditPortion > 0;
     await postSalesDocumentIssued(tx, companyId, document, costedItemsForAccounting, {
-      isImmediatePayment: true,
+      isImmediatePayment: !split,
       affectsStock: costedItemsForAccounting.length > 0,
       createdByUserId: userId,
     });
 
-    await tx.payment.create({
-      data: {
-        companyId,
-        type: 'INCOME',
-        contactId,
-        salesDocumentId: document.id,
-        amount: totals.totalAmount,
-        paymentMethod: input.paymentMethod,
-        notes: reference,
-      },
-    });
+    for (const tender of tenders) {
+      // Lo fiado no es un cobro: queda como saldo del documento.
+      if (tender.method === POS_CREDIT_METHOD) continue;
+      const payment = await tx.payment.create({
+        data: {
+          companyId,
+          type: 'INCOME',
+          contactId,
+          salesDocumentId: document.id,
+          amount: tender.amount,
+          paymentMethod: tender.method,
+          paymentDate: issuedAt,
+          referenceNumber: tender.authCode,
+          notes: reference,
+          cashShiftId: shiftId,
+        },
+      });
+      if (split) await postSalesPaymentEntry(tx, companyId, payment, { createdByUserId: userId });
+    }
 
-    const changeDue =
-      CASH_PAYMENT_METHODS.includes(input.paymentMethod) && input.cashReceived !== undefined
-        ? input.cashReceived - totals.totalAmount
-        : 0;
+    // Club de clientes: los puntos nacen con la venta, en la misma transacción
+    // (si la venta no se guarda, los puntos tampoco). Solo socios activos.
+    const loyalty = await awardSalePointsTx(tx, companyId, { contactId: contact.id, documentId: document.id, totalAmount: totals.totalAmount, userId });
+
+    const changeDue = tendering.change;
 
     emittedSalePayload = {
       documentId: document.id,
@@ -422,18 +689,18 @@ export async function createPosSale(
       contactId: contact.id,
       contactName: contact.razonSocial,
       totalAmount: totals.totalAmount,
-      paymentMethod: input.paymentMethod,
+      paymentMethod: documentMethod,
       isDte: stamped !== null,
     };
 
-    return { ...document, changeDue };
+    return { ...document, changeDue, tenders, loyalty };
   }, LOCKING_TX_OPTIONS).catch(async (error: unknown) => {
     // Mismo caso que en `createSalesDocument`: el reintento simultáneo que
     // pierde la carrera devuelve la venta ya cobrada en vez de un error.
     if (input.idempotencyKey && constraintInvolves(error, 'idempotencyKey')) {
       const existing = await prisma.salesDocument.findUnique({
         where: { companyId_idempotencyKey: { companyId, idempotencyKey: input.idempotencyKey } },
-        include: { items: true, contact: { select: { rutClean: true } } },
+        include: REPLAY_INCLUDE,
       });
       if (existing) {
         emittedSalePayload = null;

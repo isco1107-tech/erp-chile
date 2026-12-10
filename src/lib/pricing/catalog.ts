@@ -139,9 +139,13 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
  *   defina; la Supersuite las enciende por su nombre (`metricas_retail`,
  *   `stock_muerto`, `mermas_responsable`…). Igual el Seller Center
  *   (`hasSellerCenter`, `seller_center`). Igual la Mensajería interna (`hasMessaging`, `mensajeria`):
- *   antes era transversal; quien ya la usaba la conserva.
+ *   antes era transversal; quien ya la usaba la conserva. Igual el Directorio IA
+ *   (`hasAiBoard`, `directorio_ia`, dentro de Agentes): se cobrará cuando se
+ *   defina su tarifa; mientras, su costo de IA lo acota el cupo mensual por empresa.
+ *   Igual el Club de clientes (`hasLoyaltyClub`, `club_clientes`, dentro de
+ *   Fidelización): los correos salen por el Brevo de cada empresa, que lo paga ella.
  * - Data Analytics y Data Science: sin tarifa definida. Sus interruptores
  *   independientes se administran por empresa en Módulos y menú, solo por
  *   dueños y administradores; no se agregan automáticamente a los planes.
  */
-export const UNPRICED_FEATURES: readonly FeatureKey[] = ['hasDteBilling', 'hasFeeDocuments', 'hasAcademy', 'hasEcommerce', 'hasRetailMetrics', 'hasDeadStock', 'hasRetailHeatmap', 'hasBasketAnalysis', 'hasSmartReorder', 'hasShrinkageLiability', 'hasSellerCenter', 'hasMessaging', 'hasMemberBilling', 'hasDataAnalytics', 'hasDataScience', 'hasMultiCurrency'];
+export const UNPRICED_FEATURES: readonly FeatureKey[] = ['hasDteBilling', 'hasFeeDocuments', 'hasAcademy', 'hasEcommerce', 'hasRetailMetrics', 'hasDeadStock', 'hasRetailHeatmap', 'hasBasketAnalysis', 'hasSmartReorder', 'hasShrinkageLiability', 'hasSellerCenter', 'hasMessaging', 'hasMemberBilling', 'hasAiBoard', 'hasLoyaltyClub', 'hasDataAnalytics', 'hasDataScience', 'hasMultiCurrency'];

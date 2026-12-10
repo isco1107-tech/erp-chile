@@ -65,6 +65,8 @@ export const FLAG_A_MODULO: Partial<Record<FeatureKey, string>> = {
   hasShrinkageLiability: 'mermas_responsable',
   hasSellerCenter: 'seller_center',
   hasMessaging: 'mensajeria',
+  hasAiBoard: 'directorio_ia',
+  hasLoyaltyClub: 'club_clientes',
 };
 
 /**
@@ -105,6 +107,8 @@ const ENTIDAD_A_MODULO: Record<string, string> = {
   RetailMetrics: 'metricas_retail', RetailSettings: 'metricas_retail',
   ShrinkageLiability: 'mermas_responsable', ShrinkageSettings: 'mermas_responsable',
   SupplierPortalMembership: 'seller_center',
+  BoardSession: 'directorio_ia',
+  LoyaltySettings: 'club_clientes', LoyaltyMember: 'club_clientes', LoyaltyEntry: 'club_clientes', LoyaltyCampaign: 'club_clientes',
 };
 
 /** Módulo con que viaja lo que no es de un módulo de negocio (usuarios, roles, ajustes…): la Supersuite no lo cuenta como adopción. */

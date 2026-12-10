@@ -11,6 +11,8 @@ import {
   registerPurchasePaymentAction,
   getPaymentCurrencyContextAction,
   registerSalesPaymentAction,
+  registerPurchasePaymentSplitAction,
+  registerSalesPaymentSplitAction,
   type PaymentCurrencyContext,
 } from '@/modules/treasury/actions/treasury.actions';
 import { listBankAccountsAction } from '@/modules/treasury/actions/banks.actions';
@@ -19,6 +21,8 @@ import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { allCurrencyCodes, currencyName, formatMoney } from '@/lib/currency/codes';
 import { fromMinor, toMinor } from '@/lib/currency/minor';
 import { baseMinorToForeignMinor, foreignMinorToBaseMinor, resolveForeignPayment } from '@/lib/currency/amounts';
+import { checkSplit } from '@/lib/payments/split';
+import SplitPaymentRows, { splitRowAmount, type SplitRow } from '@/components/payments/SplitPaymentRows';
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30';
@@ -62,6 +66,8 @@ export default function RegisterPaymentDialog({
   // Línea de presupuesto (solo pagos a proveedor y si la empresa usa Presupuestos).
   const [budgetLines, setBudgetLines] = useState<{ id: string; label: string }[] | null>(null);
   const [budgetLineId, setBudgetLineId] = useState('none');
+  // Pago con varios medios: partes además de la principal (solo en la moneda base).
+  const [extraParts, setExtraParts] = useState<SplitRow<(typeof PAYMENT_METHOD_TYPES)[number]>[]>([]);
 
   useEffect(() => {
     if (!open || ownAccounts !== null) return;
@@ -101,7 +107,9 @@ export default function RegisterPaymentDialog({
   const usesBank = paymentMethod !== 'EFECTIVO';
 
   const pendingBalance = totalAmount - paidAmount;
-  const currency = payCurrency ?? currencyContext?.documentCurrency ?? base;
+  const splitting = extraParts.length > 0;
+  // Con varios medios todo va en la moneda base.
+  const currency = splitting ? base : payCurrency ?? currencyContext?.documentCurrency ?? base;
   const isForeign = currency !== base;
   const isDocumentCurrency = isForeign && currencyContext?.documentCurrency === currency;
   const rate = isForeign ? (isDocumentCurrency ? currencyContext?.documentRate : currencyContext?.rates[currency]) ?? null : null;
@@ -122,9 +130,50 @@ export default function RegisterPaymentDialog({
     setBankAccountId('none');
     setBudgetLineId('none');
     setNotes('');
+    setExtraParts([]);
+  }
+
+  async function handleSplitSubmit() {
+    const parts = [
+      { amount: parsedAmount, paymentMethod, referenceNumber: referenceNumber.trim() || undefined, bankAccountId: usesBank && bankAccountId !== 'none' ? bankAccountId : undefined },
+      ...extraParts.map((row) => ({
+        amount: splitRowAmount(row.amount),
+        paymentMethod: row.method,
+        referenceNumber: row.reference.trim() || undefined,
+        // La cuenta propia elegida arriba vale también para las otras partes que no son efectivo.
+        bankAccountId: row.method !== 'EFECTIVO' && bankAccountId !== 'none' ? bankAccountId : undefined,
+      })),
+    ];
+    const check = checkSplit(parts, pendingBalance);
+    if (!check.ok) {
+      toast.error(check.error);
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        parts,
+        paymentDate: paymentDate || undefined,
+        bankAccount: bankAccount || undefined,
+        budgetLineId: kind === 'purchase' && budgetLineId !== 'none' ? budgetLineId : undefined,
+        notes: notes || undefined,
+      };
+      const result = kind === 'sales' ? await registerSalesPaymentSplitAction(documentId, payload) : await registerPurchasePaymentSplitAction(documentId, payload);
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message ?? 'Movimiento registrado');
+      resetForm();
+      setOpen(false);
+      onRegistered?.();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleSubmit() {
+    if (splitting) return handleSplitSubmit();
     if (parsedAmount <= 0) {
       toast.error('Ingrese un monto válido');
       return;
@@ -203,7 +252,7 @@ export default function RegisterPaymentDialog({
               <span className="font-semibold">{formatCurrency(pendingBalance)}</span>
             </div>
 
-            {currencyChoices.length > 1 && (
+            {currencyChoices.length > 1 && !splitting && (
               <div>
                 <Label htmlFor="payment-currency">Moneda del {kind === 'sales' ? 'cobro' : 'pago'}</Label>
                 <select
@@ -230,7 +279,7 @@ export default function RegisterPaymentDialog({
             )}
 
             <div>
-              <Label htmlFor="payment-amount">Monto a {kind === 'sales' ? 'cobrar' : 'pagar'}{isForeign ? ` (en ${currency})` : ''}</Label>
+              <Label htmlFor="payment-amount">{splitting ? 'Monto medio 1' : `Monto a ${kind === 'sales' ? 'cobrar' : 'pagar'}`}{isForeign ? ` (en ${currency})` : ''}</Label>
               <Input
                 id="payment-amount"
                 type="text"
@@ -238,7 +287,7 @@ export default function RegisterPaymentDialog({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
-              {parsedAmount > 0 && (
+              {parsedAmount > 0 && !splitting && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {isForeign && <>Equivale a {formatCurrency(amountInBase)}. </>}
                   Saldo restante tras el movimiento: {formatCurrency(Math.max(pendingBalance - amountInBase, 0))}
@@ -270,13 +319,35 @@ export default function RegisterPaymentDialog({
               </select>
             </div>
 
+            {(!isForeign || splitting) && (
+              <div className="space-y-2">
+                <SplitPaymentRows
+                  rows={extraParts}
+                  onChange={setExtraParts}
+                  methods={PAYMENT_METHOD_TYPES}
+                  labels={PAYMENT_METHOD_TYPE_LABELS}
+                  defaultMethod={paymentMethod === 'EFECTIVO' ? 'TRANSFERENCIA' : 'EFECTIVO'}
+                  disabled={saving}
+                />
+                {splitting && (() => {
+                  const splitTotal = parsedAmount + extraParts.reduce((sum, row) => sum + splitRowAmount(row.amount), 0);
+                  return (
+                    <p className={`text-xs ${splitTotal > pendingBalance ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      Total con {extraParts.length + 1} medios: {formatCurrency(splitTotal)} · Saldo restante: {formatCurrency(Math.max(pendingBalance - splitTotal, 0))}
+                      {splitTotal > pendingBalance && ' · supera el saldo pendiente'}
+                    </p>
+                  );
+                })()}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="payment-date">Fecha</Label>
                 <Input id="payment-date" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="payment-reference">N° Comprobante</Label>
+                <Label htmlFor="payment-reference">N° Comprobante{splitting ? ' (medio 1)' : ''}</Label>
                 <Input id="payment-reference" value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value)} />
               </div>
             </div>

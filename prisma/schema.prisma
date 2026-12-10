@@ -62,6 +62,14 @@ enum AgentRunStatus {
   FAILED
 }
 
+/// Sesión del Directorio IA: `RUNNING` mientras faltan turnos, `COMPLETED` con
+/// el acta escrita, `STOPPED` si alguien la detuvo antes.
+enum BoardSessionStatus {
+  RUNNING
+  COMPLETED
+  STOPPED
+}
+
 /// Todas las tareas de este módulo son recomendaciones informativas (ningún
 /// rol dispara una acción externa real): `PENDING` -> `DONE` cuando el dueño
 /// la marca como revisada, o `PENDING` -> `REJECTED` si la descarta.
@@ -258,6 +266,13 @@ model Company {
   userSessions              UserSession[]
   agentTasks                AgentTask[]
   agentRuns                 AgentRun[]
+  boardSessions             BoardSession[]
+  boardMessages             BoardMessage[]
+  loyaltySettings           LoyaltySettings?
+  loyaltyMembers            LoyaltyMember[]
+  loyaltyEntries            LoyaltyEntry[]
+  loyaltyCampaigns          LoyaltyCampaign[]
+  loyaltyCampaignRecipients LoyaltyCampaignRecipient[]
   agentActionConfirmations  AgentActionConfirmation[]
   projects                  Project[]
   sponsorshipContracts      SponsorshipContract[]
@@ -434,6 +449,7 @@ model User {
   createdWorkflowRules             WorkflowRule[]
   cashMovements                    CashMovement[]
   approvedAgentTasks               AgentTask[]
+  boardSessions                    BoardSession[]
   ownedOpportunities               Opportunity[]             @relation("OpportunityOwner")
   crmActivities                    CrmActivity[]             @relation("CrmActivityUser")
   closedPayrollPeriods             PayrollPeriod[]           @relation("PayrollPeriodClosedBy")
@@ -778,6 +794,13 @@ model CompanyFeatures {
   /// Socios y Cobros: fichas de personas, mensualidades y cuotas con recordatorios
   /// por correo y estado de cuenta. Ver `BillingPerson`.
   hasMemberBilling      Boolean  @default(false)
+  /// Directorio IA (dentro de Agentes, con interruptor propio): los gerentes
+  /// virtuales discuten un tema en rondas y dejan un acta con acuerdos. Ver `BoardSession`.
+  hasAiBoard            Boolean  @default(false)
+  /// Club de clientes (dentro de Fidelización, con interruptor propio):
+  /// inscripción por RUT con consentimiento, puntos por compra en caja y
+  /// campañas de ofertas por el Brevo de la empresa. Ver `LoyaltyMember`.
+  hasLoyaltyClub        Boolean  @default(false)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }
@@ -1172,6 +1195,8 @@ model Contact {
   portalTokenHash           String?                    @unique
   portalTokenCreatedAt      DateTime?
 
+  /// Ficha del club de clientes (si se inscribió). Ver `LoyaltyMember`.
+  loyaltyMember             LoyaltyMember?
   @@unique([companyId, rutClean])
   @@index([companyId, razonSocial])
 }
@@ -2159,9 +2184,24 @@ model Payment {
   cheque                   Cheque?
   paymentBatchItem         PaymentBatchItem?
   notes                    String?
+  /// Parte del cobro de una venta de caja (una fila por medio): el turno en
+  /// que entró. Solo las ventas de caja desde el cobro con varios medios lo
+  /// llevan; el arqueo lee las ventas anteriores por su boleta.
+  cashShiftId              String?
+  cashShift                CashShift?              @relation("PaymentSaleShift", fields: [cashShiftId], references: [id], onDelete: SetNull)
+  /// Cobro de una deuda (fiado) recibido en la caja de ese turno: su
+  /// efectivo entra al arqueo de ESE turno, no al de la venta original.
+  collectedAtShiftId       String?
+  collectedAtShift         CashShift?              @relation("PaymentCollectedAtShift", fields: [collectedAtShiftId], references: [id], onDelete: SetNull)
+  /// Clave del reintento de un cobro de deuda en caja (`<clave>#<n>`, una
+  /// por fila): el mismo cobro reintentado no se registra dos veces.
+  idempotencyKey           String?
   createdAt                DateTime                @default(now())
   updatedAt                DateTime                @updatedAt
 
+  @@unique([companyId, idempotencyKey])
+  @@index([cashShiftId])
+  @@index([collectedAtShiftId])
   @@index([companyId, type])
   @@index([companyId, bankAccountId])
   @@index([bankStatementLineId])
@@ -2227,8 +2267,15 @@ model CashShift {
   status         CashShiftStatus @default(OPEN)
   openingNotes   String?
   closingNotes   String?
+  /// Lo que el cajero declaró al cerrar por cada medio que no entra al cajón
+  /// (`{ "TARJETA_DEBITO": 120000, ... }`, del cierre del terminal de pagos o
+  /// la cartola). Solo informativo: se compara con lo registrado en el
+  /// comprobante; el descuadre contable sigue siendo solo el del efectivo.
+  declaredTenders Json?
   movements      CashMovement[]
   salesDocuments SalesDocument[]
+  salePayments      Payment[] @relation("PaymentSaleShift")
+  collectedPayments Payment[] @relation("PaymentCollectedAtShift")
 
   @@index([companyId, status])
   @@index([companyId, cashRegisterId, openedAt])
@@ -4037,6 +4084,219 @@ model AgentRun {
   finishedAt DateTime?
 
   @@index([companyId, role, startedAt])
+}
+
+/// Directorio IA (`hasAiBoard`, `src/modules/agents/board/`): una persona plantea
+/// un tema y los gerentes virtuales (general, finanzas, operaciones, logística,
+/// comercial) lo discuten en rondas a partir de antecedentes REALES de la
+/// empresa, congelados al convocar (`briefings`). Cada turno es una llamada al
+/// modelo y un `BoardMessage`; el gerente general cierra con el acta
+/// (`minutes`) y sus acuerdos quedan como `AgentTask` por aprobar. Nada de esto
+/// ejecuta acciones: solo recomienda. El cupo mensual se cuenta con estas filas.
+model BoardSession {
+  id              String             @id @default(cuid())
+  companyId       String
+  company         Company            @relation(fields: [companyId], references: [id])
+  topic           String
+  /// Integrantes en orden de palabra (claves de `BOARD_MEMBERS`); el primero preside.
+  members         String[]
+  rounds          Int
+  status          BoardSessionStatus @default(RUNNING)
+  /// Turno que sigue (0 = apertura). Avanza solo al guardar el mensaje del turno.
+  nextTurn        Int                @default(0)
+  /// Reserva del turno en curso, para que dos pestañas no pidan el mismo turno.
+  turnClaimedAt   DateTime?
+  /// Antecedentes de cada integrante (texto), tal como los vio el directorio.
+  briefings       Json
+  /// Acta: resumen, acuerdos, desacuerdos y riesgos (validada con Zod).
+  minutes         Json?
+  /// Último error de un turno (se puede reintentar).
+  lastError       String?
+  /// Proveedor y modelo con que se hizo (`gemini-pago:<modelo>` o `compartido`).
+  provider        String?
+  createdByUserId String?
+  createdBy       User?              @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  messages        BoardMessage[]
+  createdAt       DateTime           @default(now())
+  finishedAt      DateTime?
+
+  @@index([companyId, createdAt])
+  @@index([createdByUserId])
+}
+
+/// Una intervención del Directorio IA. `turn` es único por sesión: un turno
+/// repetido (dos pestañas, un reintento) no duplica la intervención.
+model BoardMessage {
+  id        String       @id @default(cuid())
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id])
+  sessionId String
+  session   BoardSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  turn      Int
+  round     Int
+  member    String
+  content   String
+  createdAt DateTime     @default(now())
+
+  @@unique([sessionId, turn])
+  @@index([companyId, sessionId])
+}
+
+enum LoyaltyMemberStatus {
+  ACTIVE
+  LEFT
+}
+
+enum LoyaltyEntryKind {
+  /// Puntos ganados por una compra (uno por documento).
+  EARN
+  /// Reverso de los puntos de una compra anulada (uno por documento).
+  REVERSE
+  /// Ajuste manual con motivo (suma o resta).
+  ADJUST
+}
+
+enum LoyaltyCampaignStatus {
+  DRAFT
+  SENDING
+  SENT
+}
+
+enum LoyaltyRecipientStatus {
+  PENDING
+  SENT
+  FAILED
+  /// No se envió: retiró su consentimiento o su correo antes del envío.
+  SKIPPED
+}
+
+/// Reglas del club de clientes de una empresa (`hasLoyaltyClub`). Sin reglas
+/// guardadas el club no acumula: ni la tasa de puntos ni el texto del
+/// consentimiento se inventan en el código.
+model LoyaltySettings {
+  id             String   @id @default(cuid())
+  companyId      String   @unique
+  company        Company  @relation(fields: [companyId], references: [id])
+  /// `true` = la caja suma puntos e inscribe socios.
+  enabled        Boolean  @default(false)
+  /// Monto de compra (unidad menor de la moneda, con impuesto) por cada punto.
+  spendPerPoint  Int?
+  /// Texto que se le lee o muestra al cliente para aceptar recibir ofertas.
+  consentText    String?
+  /// Sube cada vez que cambia `consentText`: cada socio guarda la versión que aceptó.
+  consentVersion Int      @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+/// Socio del club: un cliente identificado por RUT (`Contact`). Inscribirse en
+/// el club (sumar puntos) y aceptar ofertas por correo son consentimientos
+/// distintos: el segundo se guarda con fecha, versión y texto aceptado, y se
+/// retira en un clic desde cualquier correo (`LoyaltyCampaignRecipient`).
+model LoyaltyMember {
+  id                      String              @id @default(cuid())
+  companyId               String
+  company                 Company             @relation(fields: [companyId], references: [id])
+  contactId               String              @unique
+  contact                 Contact             @relation(fields: [contactId], references: [id])
+  status                  LoyaltyMemberStatus @default(ACTIVE)
+  /// Dónde se inscribió: `CAJA` o `PANEL`.
+  joinedChannel           String
+  joinedByUserId          String?
+  joinedAt                DateTime            @default(now())
+  leftAt                  DateTime?
+  /// Saldo de puntos: suma de `LoyaltyEntry`, actualizado en la misma transacción.
+  pointsBalance           Int                 @default(0)
+  marketingConsent        Boolean             @default(false)
+  marketingConsentAt      DateTime?
+  marketingConsentVersion Int?
+  /// Texto exacto que aceptó (constancia).
+  marketingConsentText    String?
+  marketingRevokedAt      DateTime?
+  /// Cómo retiró el consentimiento: `CORREO`, `CAJA`, `PANEL`.
+  marketingRevokedVia     String?
+  entries                 LoyaltyEntry[]
+  campaignRecipients      LoyaltyCampaignRecipient[]
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  @@index([companyId, status])
+}
+
+/// Movimiento de puntos. Una compra suma una vez y su anulación resta una vez:
+/// el índice único (socio, documento, tipo) lo garantiza ante reintentos.
+model LoyaltyEntry {
+  id              String           @id @default(cuid())
+  companyId       String
+  company         Company          @relation(fields: [companyId], references: [id])
+  memberId        String
+  member          LoyaltyMember    @relation(fields: [memberId], references: [id])
+  kind            LoyaltyEntryKind
+  /// Con signo: positivo suma, negativo resta.
+  points          Int
+  salesDocumentId String?
+  /// Monto de la compra sobre el que se calcularon los puntos.
+  basisAmount     Int?
+  /// Tasa vigente al ganar los puntos (foto).
+  spendPerPoint   Int?
+  reason          String?
+  userId          String?
+  createdAt       DateTime         @default(now())
+
+  @@unique([memberId, salesDocumentId, kind])
+  @@index([companyId, memberId, createdAt])
+  @@index([companyId, salesDocumentId])
+}
+
+/// Campaña de ofertas por correo a socios que aceptaron recibirlas. Sale SOLO
+/// por la cuenta de Brevo de la empresa. `segment` guarda el filtro con que se
+/// armó la lista y `productIds` los productos destacados (precio del catálogo
+/// al enviar). La medición cruza a quienes la recibieron con sus compras.
+model LoyaltyCampaign {
+  id              String                     @id @default(cuid())
+  companyId       String
+  company         Company                    @relation(fields: [companyId], references: [id])
+  name            String
+  subject         String
+  intro           String
+  productIds      String[]
+  /// Último día de la oferta (fin del día en Santiago). Sin fecha, se mide 7 días.
+  validUntil      DateTime?
+  segment         Json
+  status          LoyaltyCampaignStatus      @default(DRAFT)
+  createdByUserId String?
+  recipientCount  Int                        @default(0)
+  sentCount       Int                        @default(0)
+  failedCount     Int                        @default(0)
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  recipients      LoyaltyCampaignRecipient[]
+
+  @@index([companyId, createdAt])
+}
+
+/// Destinatario de una campaña. El enlace de baja es propio de cada correo:
+/// en la base solo queda su SHA-256 (`tokenHash`).
+model LoyaltyCampaignRecipient {
+  id             String                 @id @default(cuid())
+  companyId      String
+  company        Company                @relation(fields: [companyId], references: [id])
+  campaignId     String
+  campaign       LoyaltyCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  memberId       String
+  member         LoyaltyMember          @relation(fields: [memberId], references: [id])
+  status         LoyaltyRecipientStatus @default(PENDING)
+  /// Reserva del envío en curso, para que dos pestañas no manden el mismo correo.
+  claimedAt      DateTime?
+  tokenHash      String?                @unique
+  sentAt         DateTime?
+  error          String?
+  unsubscribedAt DateTime?
+
+  @@unique([campaignId, memberId])
+  @@index([companyId, campaignId, status])
+  @@index([memberId])
 }
 
 /// Marca de "ya confirmado" para el flujo "proponer → confirmar" del

@@ -4,6 +4,7 @@ import type { F29Result } from '@/lib/chile/f29';
 import { santiagoDateParts, santiagoMidnightUtc } from '@/lib/chile/timezone';
 import { getAccountBalance } from './ledger.service';
 import { REVENUE_DTE_TYPES } from '../posting-rules/sales-posting';
+import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD } from '@/modules/pos/schema';
 
 /**
  * Cuadraturas automáticas (`PROMPT_ERP_V2.md`, Fase C.3): compara el saldo
@@ -95,7 +96,10 @@ async function proveedoresExpected(companyId: string): Promise<number> {
  *   2. Cobro posterior en efectivo de un documento a crédito
  *      (`postSalesPaymentEntry`, vía `registerSalesPayment`): un `Payment`
  *      INCOME en efectivo carga CAJA — pero solo cuando el documento de
- *      venta al que pertenece es `CREDITO_30`. Un documento al contado ya
+ *      venta al que pertenece no se pagó de una vez al emitirse: `CREDITO_30`,
+ *      y las boletas de caja `MIXTO` (varios medios) y `FIADO`, cuya venta va
+ *      contra CLIENTES y se salda con un asiento de cobro por parte (ver
+ *      `pos.service.ts`). Un documento al contado ya
  *      quedó cargado en (1) por su propio total; su `Payment` automático (el
  *      que crea `createSalesDocument` para dejar registro en Tesorería) NO
  *      tiene asiento propio (ver comentario en `sales.service.ts`), así que
@@ -121,6 +125,9 @@ async function proveedoresExpected(companyId: string): Promise<number> {
  * (ver comentarios en `sponsorships.service.ts`/`promissory-notes.service.ts`),
  * así que no cargan CAJA y no deben sumarse al esperado.
  */
+/** Medios de documento cuyos cobros tienen asiento propio (no se cobraron completos al emitirse). */
+const COLLECTED_LATER_METHODS = ['CREDITO_30', MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD];
+
 async function cajaExpected(companyId: string): Promise<number> {
   const [cashSales, cashCollections, cashSupplierPayments, closedShifts] = await Promise.all([
     prisma.salesDocument.aggregate({
@@ -132,7 +139,7 @@ async function cajaExpected(companyId: string): Promise<number> {
         companyId,
         type: 'INCOME',
         paymentMethod: 'EFECTIVO',
-        salesDocument: { paymentMethod: 'CREDITO_30' },
+        salesDocument: { paymentMethod: { in: COLLECTED_LATER_METHODS } },
       },
       _sum: { amount: true },
     }),

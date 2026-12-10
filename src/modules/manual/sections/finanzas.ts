@@ -20,6 +20,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
           'Ve a Finanzas → Cuentas por Cobrar: arriba ves el total por cobrar, lo vencido y lo cobrado este mes, y la antigüedad de la cartera.',
           'Busca el documento y presiona "Registrar pago".',
           'Ingresa el monto (puede ser un abono parcial), el medio de pago, la fecha y el N° de comprobante. Elige la cuenta bancaria donde entró: así se concilia sola al importar la cartola.',
+          'Si el cliente paga con dos o más medios (por ejemplo una parte en efectivo y otra por transferencia), presiona "Agregar otro medio de pago": por cada medio escribe su monto, elige el medio y, si quieres, su N° de comprobante. Abajo ves el total y el saldo restante; al presionar "Registrar" se guardan todos juntos (si la suma supera el saldo, no se guarda ninguno).',
           'El documento queda "Pagado" o en "Abono parcial" con su saldo restante.',
         ],
       },
@@ -30,7 +31,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         route: '/dashboard/treasury/cxp',
         steps: [
           'Ve a Finanzas → Cuentas por Pagar: verás el total por pagar, lo que vence en los próximos 7 días y lo ya vencido.',
-          'Registra el pago de cada factura con "Registrar pago", igual que en Cuentas por Cobrar.',
+          'Registra el pago de cada factura con "Registrar pago", igual que en Cuentas por Cobrar (también con "Agregar otro medio de pago" si pagas con dos o más medios).',
           'Para pagar muchas facturas de una vez por transferencia, usa Nóminas de pago.',
         ],
       },
@@ -440,7 +441,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         title: 'Registrar el pago de una cuota',
         permission: 'paymentplans:write',
         steps: [
-          'Abre el plan y usa "Registrar pago" en la cuota: ingresa el monto pagado y guarda.',
+          'Abre el plan y usa "Registrar pago" en la cuota: ingresa el monto pagado y guarda. Si paga con dos medios, presiona "+ Otro medio", escribe el monto y el medio de la segunda parte y guarda: quedan dos cobros en Tesorería.',
           'Cuando todas las cuotas están pagadas, el plan queda Completado. Si el acuerdo se cae, "Cancelar plan de pago" conserva el historial de lo pagado.',
         ],
       },

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
+  Presentation,
   Route,
   ShieldAlert,
   ArrowLeftRight,
@@ -93,6 +94,7 @@ import {
   Layers,
   Sparkles,
   Smartphone,
+  Award,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -120,6 +122,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   reports: FileSpreadsheet,
   settings: Settings,
   agents: Bot,
+  board: Presentation,
   projects: CalendarRange,
   calendar: Calendar,
   sponsorships: Handshake,
@@ -182,6 +185,7 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   store: Store,
   invoiceArchive: Archive,
   customerCare: HeartHandshake,
+  loyaltyClub: Award,
   quality: ShieldCheck,
   procedures: FileText,
   tasks: ListChecks,

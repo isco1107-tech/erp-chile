@@ -175,7 +175,8 @@ export async function registerInstallmentPaymentAction(
       installmentId,
       parsed.data.amount,
       parsed.data.method,
-      parsed.data.date
+      parsed.data.date,
+      parsed.data.extraParts
     );
     await createAuditLog({
       companyId: session.companyId,
@@ -184,7 +185,7 @@ export async function registerInstallmentPaymentAction(
       action: 'UPDATE',
       entity: 'PaymentPlanInstallment',
       entityId: data.id,
-      metadata: { amount: parsed.data.amount, method: parsed.data.method, paymentStatus: data.paymentStatus },
+      metadata: { amount: parsed.data.amount, method: parsed.data.method, otrosMedios: parsed.data.extraParts ?? [], paymentStatus: data.paymentStatus },
     });
     revalidatePaymentPlans(planId);
     return { success: true, data, message: 'Pago de cuota registrado correctamente' };

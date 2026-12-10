@@ -33,6 +33,8 @@ function fakeTx(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     $queryRaw: jest.fn().mockResolvedValue([]),
     productSerial: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryMovement: { findMany: jest.fn().mockResolvedValue([]) },
+    // Club de clientes: la anulación revisa si la venta sumó puntos (aquí, ninguno).
+    loyaltyEntry: { findMany: jest.fn().mockResolvedValue([]) },
     contact: { findFirst: jest.fn().mockResolvedValue({ id: 'cli1', creditLimit: null }) },
     warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'w1' }) },
     product: { findFirst: jest.fn().mockResolvedValue({ id: 'p1', costPricePMP: 1000, isExempt: false, isTrackable: true }) },
