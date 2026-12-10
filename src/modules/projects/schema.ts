@@ -44,6 +44,8 @@ export const projectCreateSchema = z.object({
   requireCandidateInstagram: z.boolean().optional(),
   requireCandidatePhoto: z.boolean().optional(),
   candidateFullProfile: z.boolean().optional(),
+  /** Estatura mínima en cm (`null` = sin mínimo); solo rige con la ficha ampliada. */
+  minCandidateHeightCm: z.number().int('La estatura mínima debe ser un número entero, en centímetros').min(100, 'La estatura mínima debe estar entre 100 y 230 cm').max(230, 'La estatura mínima debe estar entre 100 y 230 cm').nullable().optional(),
 });
 
 export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;

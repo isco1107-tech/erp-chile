@@ -64,6 +64,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
       requireCandidateInstagram: settings.requireCandidateInstagram,
       requireCandidatePhoto: settings.requireCandidatePhoto,
       candidateFullProfile: settings.candidateFullProfile,
+      minCandidateHeightCm: settings.minCandidateHeightCm,
       maxCandidates: settings.maxCandidates,
       contactEmail: settings.contactEmail ?? '',
       contactWhatsapp: settings.contactWhatsapp ?? '',
@@ -156,6 +157,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
                   requireCandidateInstagram: settings.requireCandidateInstagram,
                   requireCandidatePhoto: settings.requireCandidatePhoto,
                   candidateFullProfile: settings.candidateFullProfile,
+                  minCandidateHeightCm: settings.minCandidateHeightCm,
                 }}
                 onChange={(next) => setSettings({ ...settings, ...next })}
               />

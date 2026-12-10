@@ -315,6 +315,8 @@ export const registrationSettingsSchema = z
     requireCandidateInstagram: z.boolean().default(true),
     requireCandidatePhoto: z.boolean().default(false),
     candidateFullProfile: z.boolean().default(false),
+    /** Estatura mínima en cm (`null` = sin mínimo); solo rige con la ficha ampliada. */
+    minCandidateHeightCm: z.number().int('La estatura mínima debe ser un número entero, en centímetros').min(100, 'La estatura mínima debe estar entre 100 y 230 cm').max(230, 'La estatura mínima debe estar entre 100 y 230 cm').nullable().default(null),
     maxCandidates: z.number().int().positive().nullable().optional(),
     // Contacto del certamen para las postulantes (mismas columnas que edita el micrositio).
     contactEmail: contactEmailField,

@@ -689,6 +689,8 @@ export interface RegistrationSettings {
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
+  /** Estatura mínima en cm (`null` = sin mínimo). */
+  minCandidateHeightCm: number | null;
   maxCandidates: number | null;
   /** Contacto del certamen que ven las postulantes (vacío = no se muestra). */
   contactEmail: string | null;
@@ -722,6 +724,7 @@ export async function getRegistrationSettings(companyId: string, projectId: stri
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
       candidateFullProfile: true,
+      minCandidateHeightCm: true,
       maxCandidates: true,
       publicContactEmail: true,
       publicWhatsapp: true,
@@ -760,6 +763,7 @@ export async function updateRegistrationSettings(
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
       candidateFullProfile: data.candidateFullProfile,
+      minCandidateHeightCm: data.minCandidateHeightCm,
       maxCandidates: data.maxCandidates ?? null,
       publicContactEmail: data.contactEmail,
       publicWhatsapp: data.contactWhatsapp,
@@ -954,6 +958,7 @@ export async function submitCandidateRegistration(
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
       candidateFullProfile: true,
+      minCandidateHeightCm: true,
       maxCandidates: true,
     },
   });
@@ -982,6 +987,7 @@ export async function submitCandidateRegistration(
   }
   const unmet = checkRegistrationRequirements(requirementsFromProject(project), {
     age: data.age,
+    heightCm: data.heightCm,
     instagram: data.instagram,
     photoUrl: data.photoUrl,
     declaraNacionalidadChilena: data.declaraNacionalidadChilena,

@@ -183,7 +183,13 @@ export function CandidateApplicationForm({
     }
     // Los requisitos del certamen se avisan junto a los demás errores, aunque otro campo falle.
     if (!parsed.success) {
-      const unmet = checkRegistrationRequirements(requirements, { age: ageNumber, instagram: values.instagram, photoUrl, declaraNacionalidadChilena: chilean });
+      const unmet = checkRegistrationRequirements(requirements, {
+        age: ageNumber,
+        heightCm: fullProfile ? numberOrUndefined(values.heightCm) : undefined,
+        instagram: values.instagram,
+        photoUrl,
+        declaraNacionalidadChilena: chilean,
+      });
       for (const [key, message] of Object.entries(unmet)) next[key === 'age' && fullProfile ? 'birthDate' : key] ??= message;
     }
     // La regla del apoderado vive en un `superRefine`, que Zod no corre mientras falten otros datos:

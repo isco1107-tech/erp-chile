@@ -54,6 +54,7 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
     requireCandidateInstagram: editingProject?.requireCandidateInstagram ?? true,
     requireCandidatePhoto: editingProject?.requireCandidatePhoto ?? false,
     candidateFullProfile: editingProject?.candidateFullProfile ?? false,
+    minCandidateHeightCm: editingProject?.minCandidateHeightCm ?? null,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -85,6 +86,7 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
       requireCandidateInstagram: form.requireCandidateInstagram,
       requireCandidatePhoto: form.requireCandidatePhoto,
       candidateFullProfile: form.candidateFullProfile,
+      minCandidateHeightCm: form.minCandidateHeightCm,
     };
 
     const schema = editingProject ? projectUpdateSchema : projectCreateSchema;
@@ -256,9 +258,11 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
               requireCandidateInstagram: form.requireCandidateInstagram,
               requireCandidatePhoto: form.requireCandidatePhoto,
               candidateFullProfile: form.candidateFullProfile,
+              minCandidateHeightCm: form.minCandidateHeightCm,
             }}
             onChange={(next) => setForm((prev) => ({ ...prev, ...next }))}
             error={errors.minCandidateAge}
+            heightError={errors.minCandidateHeightCm}
           />
         </div>
 
