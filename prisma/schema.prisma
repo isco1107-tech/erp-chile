@@ -2695,6 +2695,9 @@ model Project {
   /// medidas (estatura, cintura, caderas), calzado, hobbies y actividad en vez de
   /// edad, comuna y motivación. Por certamen; apagada = el formulario de siempre.
   candidateFullProfile       Boolean                     @default(false)
+  /// Estatura mínima exigida a la postulante, en centímetros; `null` = sin
+  /// mínimo. Solo rige con la ficha ampliada, que es la que pide la estatura.
+  minCandidateHeightCm       Int?
   /// Cupo máximo de postulaciones aceptadas; `null` = sin límite.
   maxCandidates              Int?
   /// Costo pagado a la franquicia matriz por candidata aceptada (CLP), y lo

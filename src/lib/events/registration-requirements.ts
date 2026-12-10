@@ -18,6 +18,11 @@ export interface RegistrationRequirements {
    * calzado, hobbies y actividad en vez de edad, comuna, correo y motivación.
    */
   fullProfile: boolean;
+  /**
+   * Estatura mínima en centímetros (`null` = sin mínimo). Solo rige con la
+   * ficha ampliada, que es el único formulario que pide la estatura.
+   */
+  minHeightCm: number | null;
 }
 
 export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
@@ -26,6 +31,7 @@ export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
   instagram: true,
   photo: false,
   fullProfile: false,
+  minHeightCm: null,
 };
 
 /** Arma los requisitos desde las columnas de `Project`. */
@@ -35,6 +41,7 @@ export function requirementsFromProject(project: {
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
+  minCandidateHeightCm: number | null;
 }): RegistrationRequirements {
   return {
     minAge: project.minCandidateAge,
@@ -42,12 +49,20 @@ export function requirementsFromProject(project: {
     instagram: project.requireCandidateInstagram,
     photo: project.requireCandidatePhoto,
     fullProfile: project.candidateFullProfile,
+    // Sin ficha ampliada no se pide la estatura: el mínimo guardado queda en pausa (vuelve al reactivarla).
+    minHeightCm: project.candidateFullProfile ? project.minCandidateHeightCm : null,
   };
+}
+
+/** 165 → «1,65 m» (como se dice la estatura en Chile). */
+export function formatHeightMeters(cm: number): string {
+  return `${(cm / 100).toFixed(2).replace('.', ',')} m`;
 }
 
 /** Lista legible ("Tener al menos 18 años", "Ser chilena"…) para mostrar en el sitio y en la inscripción. */
 export function describeRequirements(requirements: RegistrationRequirements): string[] {
   const items = [`Tener al menos ${requirements.minAge} años`];
+  if (requirements.minHeightCm) items.push(`Medir al menos ${formatHeightMeters(requirements.minHeightCm)}`);
   if (requirements.chileanNationality) items.push('Ser chilena');
   if (requirements.instagram) items.push('Tener una cuenta de Instagram');
   if (requirements.photo) items.push('Subir una foto tuya al inscribirte');
@@ -56,6 +71,7 @@ export function describeRequirements(requirements: RegistrationRequirements): st
 
 export interface RegistrationAnswers {
   age?: number | null;
+  heightCm?: number | null;
   instagram?: string | null;
   photoUrl?: string | null;
   declaraNacionalidadChilena?: boolean | null;
@@ -70,6 +86,9 @@ export function checkRegistrationRequirements(requirements: RegistrationRequirem
   const problems: Record<string, string> = {};
   if (typeof answers.age === 'number' && answers.age < requirements.minAge) {
     problems.age = `Debes tener al menos ${requirements.minAge} años para postular.`;
+  }
+  if (requirements.minHeightCm && typeof answers.heightCm === 'number' && answers.heightCm < requirements.minHeightCm) {
+    problems.heightCm = `Este certamen pide medir al menos ${formatHeightMeters(requirements.minHeightCm)} (${requirements.minHeightCm} cm).`;
   }
   if (requirements.chileanNationality && answers.declaraNacionalidadChilena !== true) {
     problems.declaraNacionalidadChilena = 'Este certamen es solo para candidatas chilenas: marca la casilla para confirmarlo.';

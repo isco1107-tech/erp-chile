@@ -25,6 +25,7 @@ export async function createProject(companyId: string, data: ProjectCreateInput)
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
       candidateFullProfile: data.candidateFullProfile,
+      minCandidateHeightCm: data.minCandidateHeightCm ?? null,
     },
   });
 }
@@ -54,6 +55,7 @@ export async function updateProject(companyId: string, id: string, data: Project
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
       candidateFullProfile: data.candidateFullProfile,
+      minCandidateHeightCm: data.minCandidateHeightCm,
     },
   });
   if (result.count === 0) throw new Error('Proyecto no encontrado');

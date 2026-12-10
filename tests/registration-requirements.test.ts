@@ -7,23 +7,24 @@ import {
 import { candidateSelfRegistrationSchema } from '@/modules/candidates/schema';
 import { pageantFaq } from '@/lib/events/pageant-site';
 
-const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true, fullProfile: false };
+const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true, fullProfile: false, minHeightCm: null };
+const none = { minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false, minHeightCm: null };
 
 describe('requisitos de inscripción', () => {
   it('arma los requisitos desde las columnas del certamen', () => {
     expect(
-      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true, candidateFullProfile: false })
-    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true, fullProfile: false });
+      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true, candidateFullProfile: false, minCandidateHeightCm: null })
+    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true, fullProfile: false, minHeightCm: null });
   });
 
   it('la ficha ampliada es por certamen y parte apagada', () => {
-    const base = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: true, requireCandidatePhoto: false };
+    const base = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: true, requireCandidatePhoto: false, minCandidateHeightCm: null };
     expect(requirementsFromProject({ ...base, candidateFullProfile: true }).fullProfile).toBe(true);
     expect(requirementsFromProject({ ...base, candidateFullProfile: false }).fullProfile).toBe(false);
   });
 
   it('lista solo lo que el certamen exige', () => {
-    expect(describeRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false })).toEqual(['Tener al menos 18 años']);
+    expect(describeRequirements(none)).toEqual(['Tener al menos 18 años']);
     expect(describeRequirements(all)).toEqual([
       'Tener al menos 21 años',
       'Ser chilena',
@@ -40,7 +41,51 @@ describe('requisitos de inscripción', () => {
   });
 
   it('no exige lo que el certamen no pidió', () => {
-    expect(checkRegistrationRequirements({ minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false }, { age: 18 })).toEqual({});
+    expect(checkRegistrationRequirements(none, { age: 18 })).toEqual({});
+  });
+
+  describe('estatura mínima', () => {
+    const project = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: false, requireCandidatePhoto: false, minCandidateHeightCm: 165 };
+    const tall = { ...none, fullProfile: true, minHeightCm: 165 };
+
+    it('solo rige con la ficha ampliada (la única que pide la estatura)', () => {
+      expect(requirementsFromProject({ ...project, candidateFullProfile: true }).minHeightCm).toBe(165);
+      expect(requirementsFromProject({ ...project, candidateFullProfile: false }).minHeightCm).toBeNull();
+      expect(requirementsFromProject({ ...project, candidateFullProfile: true, minCandidateHeightCm: null }).minHeightCm).toBeNull();
+    });
+
+    it('se publica en metros, como se dice en Chile', () => {
+      expect(describeRequirements(tall)).toEqual(['Tener al menos 18 años', 'Medir al menos 1,65 m']);
+      expect(describeRequirements({ ...tall, minHeightCm: 170 })).toContain('Medir al menos 1,70 m');
+    });
+
+    it('rechaza a quien mide menos y acepta desde el mínimo exacto', () => {
+      expect(checkRegistrationRequirements(tall, { age: 20, heightCm: 164 })).toEqual({
+        heightCm: 'Este certamen pide medir al menos 1,65 m (165 cm).',
+      });
+      expect(checkRegistrationRequirements(tall, { age: 20, heightCm: 165 })).toEqual({});
+      expect(checkRegistrationRequirements(tall, { age: 20, heightCm: 180 })).toEqual({});
+    });
+
+    it('sin mínimo no se fija en la estatura', () => {
+      expect(checkRegistrationRequirements({ ...tall, minHeightCm: null }, { age: 20, heightCm: 120 })).toEqual({});
+    });
+
+    it('aparece en la pregunta frecuente del sitio', () => {
+      const faq = pageantFaq({
+        name: 'Fiesta Test',
+        registration: { closesAt: null, minAge: 18, requirements: tall },
+        voting: null,
+        tickets: null,
+        galaDate: null,
+        venueName: null,
+        venueAddress: null,
+        sponsorChannel: null,
+        contactEmail: null,
+        formatMoney: String,
+      });
+      expect(faq[0]?.a).toContain('Debes tener al menos 18 años y medir al menos 1,65 m.');
+    });
   });
 
   it('la carpeta de fotos es por empresa', () => {

@@ -11,7 +11,7 @@
  * Cada cifra, etapa o pregunta sale de algo configurado en el proyecto.
  */
 
-import type { RegistrationRequirements } from '@/lib/events/registration-requirements';
+import { formatHeightMeters, type RegistrationRequirements } from '@/lib/events/registration-requirements';
 
 const TIME_ZONE = 'America/Santiago';
 
@@ -198,6 +198,7 @@ function requirementsSentence(registration: { minAge: number; requirements?: Reg
   const requirements = registration.requirements;
   if (!requirements) return `Debes tener al menos ${registration.minAge} años.`;
   const parts = [`tener al menos ${requirements.minAge} años`];
+  if (requirements.minHeightCm) parts.push(`medir al menos ${formatHeightMeters(requirements.minHeightCm)}`);
   if (requirements.chileanNationality) parts.push('ser chilena');
   if (requirements.instagram) parts.push('tener Instagram');
   if (requirements.photo) parts.push('subir una foto tuya');

@@ -9,6 +9,8 @@ export interface RequirementsValue {
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
+  /** Estatura mínima en cm; `null` = sin mínimo. */
+  minCandidateHeightCm: number | null;
 }
 
 /**
@@ -21,11 +23,13 @@ export default function RegistrationRequirementsFields({
   value,
   onChange,
   error,
+  heightError,
   idPrefix = 'req',
 }: {
   value: RequirementsValue;
   onChange: (next: RequirementsValue) => void;
   error?: string;
+  heightError?: string;
   idPrefix?: string;
 }) {
   const checkbox = (key: 'requireChileanNationality' | 'requireCandidateInstagram' | 'requireCandidatePhoto' | 'candidateFullProfile', label: string, hint: string) => (
@@ -68,6 +72,36 @@ export default function RegistrationRequirementsFields({
         'candidateFullProfile',
         'Ficha ampliada',
         'En vez de edad, comuna y motivación, el formulario pide dirección, fecha de nacimiento, medidas (estatura, cintura y caderas), calzado, hobbies y actividad, además de correo, teléfono e Instagram.'
+      )}
+      {value.candidateFullProfile ? (
+        <div className="max-w-56 pl-6">
+          <Label htmlFor={`${idPrefix}-minHeight`}>Estatura mínima (cm)</Label>
+          <Input
+            id={`${idPrefix}-minHeight`}
+            type="number"
+            inputMode="numeric"
+            min={100}
+            max={230}
+            placeholder="Sin mínimo"
+            value={value.minCandidateHeightCm ?? ''}
+            onChange={(e) => onChange({ ...value, minCandidateHeightCm: e.target.value === '' ? null : Number(e.target.value) })}
+            aria-invalid={!!heightError}
+            aria-describedby={`${idPrefix}-minHeight-hint`}
+          />
+          {heightError ? (
+            <p className="mt-1 text-sm text-destructive">{heightError}</p>
+          ) : (
+            <p id={`${idPrefix}-minHeight-hint`} className="mt-1 text-xs text-muted-foreground">
+              Por ejemplo 165 para 1,65 m. Vacío = sin mínimo. Se exige al enviar y se muestra como requisito.
+            </p>
+          )}
+        </div>
+      ) : (
+        value.minCandidateHeightCm !== null && (
+          <p className="pl-6 text-xs text-muted-foreground">
+            La estatura mínima ({value.minCandidateHeightCm} cm) no se exige sin la ficha ampliada, porque solo ella pide la estatura.
+          </p>
+        )
       )}
     </fieldset>
   );
