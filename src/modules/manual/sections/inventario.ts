@@ -89,6 +89,15 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
           'Al escanear el código del empaque en una venta, conteo o etiqueta, el sistema suma las unidades que contiene.',
         ],
       },
+      {
+        id: 'historial-precios',
+        title: 'Ver el historial de precios de un producto',
+        steps: [
+          'Edita el producto en el Catálogo y abre "Historial de precios", debajo de la ficha.',
+          'Cada fila muestra el precio con IVA anterior y el nuevo, cuánto subió o bajó, cuándo y quién lo cambió, y si ya se imprimió su etiqueta.',
+        ],
+        tip: 'El historial parte el día en que se activó esta función: los cambios anteriores no quedaron anotados.',
+      },
     ],
   },
   {
@@ -255,6 +264,16 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
           'Presiona "Imprimir" y en el diálogo usa escala 100% sin encabezados ni pies de página.',
         ],
         tip: 'Si un código tiene tildes o Ñ, el lector no lo lee: asígnale un código de barras en la ficha del producto.',
+      },
+      {
+        id: 'etiquetas-precio-cambiado',
+        title: 'Reimprimir las etiquetas de los precios que cambiaron',
+        steps: [
+          'Cada vez que alguien cambia el precio de un producto en su ficha, el cambio queda anotado. Arriba, en Etiquetas, aparece "N productos cambiaron de precio desde su última etiqueta" con el precio de la góndola tachado y el nuevo al lado.',
+          'Presiona "Agregar los que cambiaron de precio" para sumarlos a la impresión (una copia de cada uno) e imprímelas como siempre.',
+          'Cuando las hayas puesto en la góndola, presiona "Ya las imprimí" para sacarlas de la lista. Un precio que cambie mientras tanto sigue en la lista.',
+        ],
+        tip: 'Si un precio volvió al que ya tenía la etiqueta, el producto no aparece: la de la góndola sigue siendo correcta. Marcar como impresas requiere poder editar productos.',
       },
     ],
   },

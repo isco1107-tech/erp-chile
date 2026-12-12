@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { Budget, BudgetLine, Prisma } from '@prisma/client';
-import { actualsByLine, budgetPeriodRange, executionPercent } from '../vs-actual';
+import { actualsByLine, budgetPeriodRange, executionPercent, type LineActual } from '../vs-actual';
 import type {
   BudgetCreateInput,
   BudgetLineCreateInput,
@@ -77,12 +77,17 @@ export async function addBudgetLine(companyId: string, budgetId: string, data: B
 }
 
 export async function updateBudgetLine(companyId: string, id: string, data: BudgetLineUpdateInput): Promise<BudgetLine> {
+  // Cambiar lo planificado vuelve a armar el aviso de sobreejecución: si con el
+  // monto nuevo la línea sigue (o queda) pasada, se avisa de nuevo.
+  const current = data.plannedAmount === undefined ? null : await prisma.budgetLine.findFirst({ where: { id, companyId }, select: { plannedAmount: true } });
+  const plannedChanged = current !== null && current.plannedAmount !== data.plannedAmount;
   const result = await prisma.budgetLine.updateMany({
     where: { id, companyId },
     data: {
       category: data.category,
       plannedAmount: data.plannedAmount,
       notes: data.notes === '' ? null : data.notes,
+      ...(plannedChanged ? { exceededNotifiedAt: null } : {}),
     },
   });
   if (result.count === 0) throw new Error('Línea de presupuesto no encontrada');
@@ -122,6 +127,36 @@ export interface BudgetVsActual {
 }
 
 /**
+ * Gasto real de cada línea: los `Payment` de Tesorería etiquetados a ella y las
+ * rendiciones reembolsadas cargadas a ella (ver `actualsByLine`).
+ */
+export async function lineActuals(companyId: string, lineIds: string[]): Promise<Map<string, LineActual>> {
+  if (lineIds.length === 0) return new Map();
+  const [paymentRows, expenseRows] = await Promise.all([
+    prisma.payment.groupBy({
+      by: ['budgetLineId', 'type'],
+      where: { companyId, budgetLineId: { in: lineIds } },
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.expenseReport.groupBy({
+      by: ['budgetLineId'],
+      where: { companyId, budgetLineId: { in: lineIds }, status: 'REIMBURSED' },
+      _sum: { totalAmount: true },
+      _count: { _all: true },
+    }),
+  ]);
+  return actualsByLine(
+    paymentRows.flatMap((row) =>
+      row.budgetLineId ? [{ budgetLineId: row.budgetLineId, type: row.type, amount: row._sum.amount ?? 0, count: row._count._all }] : []
+    ),
+    expenseRows.flatMap((row) =>
+      row.budgetLineId ? [{ budgetLineId: row.budgetLineId, amount: row._sum.totalAmount ?? 0, count: row._count._all }] : []
+    )
+  );
+}
+
+/**
  * Trae el presupuesto con sus líneas y, para cada línea, su gasto real: los
  * `Payment` de Tesorería etiquetados a ella (`budgetLineId`) y las rendiciones
  * reembolsadas cargadas a ella (ver `actualsByLine`). `deviation` = real -
@@ -134,33 +169,7 @@ export async function getBudgetVsActual(companyId: string, budgetId: string): Pr
   });
   if (!budget) return null;
 
-  const lineIds = budget.lines.map((line) => line.id);
-  const [paymentRows, expenseRows] =
-    lineIds.length === 0
-      ? [[], []]
-      : await Promise.all([
-          prisma.payment.groupBy({
-            by: ['budgetLineId', 'type'],
-            where: { companyId, budgetLineId: { in: lineIds } },
-            _sum: { amount: true },
-            _count: { _all: true },
-          }),
-          prisma.expenseReport.groupBy({
-            by: ['budgetLineId'],
-            where: { companyId, budgetLineId: { in: lineIds }, status: 'REIMBURSED' },
-            _sum: { totalAmount: true },
-            _count: { _all: true },
-          }),
-        ]);
-
-  const actuals = actualsByLine(
-    paymentRows.flatMap((row) =>
-      row.budgetLineId ? [{ budgetLineId: row.budgetLineId, type: row.type, amount: row._sum.amount ?? 0, count: row._count._all }] : []
-    ),
-    expenseRows.flatMap((row) =>
-      row.budgetLineId ? [{ budgetLineId: row.budgetLineId, amount: row._sum.totalAmount ?? 0, count: row._count._all }] : []
-    )
-  );
+  const actuals = await lineActuals(companyId, budget.lines.map((line) => line.id));
 
   const lines: BudgetLineVsActual[] = budget.lines.map((line) => {
     const actual = actuals.get(line.id) ?? { actualAmount: 0, movementCount: 0 };

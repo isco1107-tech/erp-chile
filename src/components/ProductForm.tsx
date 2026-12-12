@@ -22,6 +22,7 @@ import { listConsignorOptionsAction } from '@/modules/inventory/actions/consignm
 import type { ConsignorOption } from '@/modules/inventory/services/consignment.service';
 import type { ProductListItem } from '@/modules/inventory/services/products.service';
 import ProductPackagingsPanel from '@/components/inventory/ProductPackagingsPanel';
+import ProductPriceHistory from '@/components/inventory/ProductPriceHistory';
 import { ImagePlus, X } from 'lucide-react';
 
 const EMPTY_FORM = {
@@ -494,6 +495,7 @@ export default function ProductForm({
       </div>
 
       {editingProduct && <ProductPackagingsPanel productId={editingProduct.id} unit={form.unit} />}
+      {editingProduct && <ProductPriceHistory productId={editingProduct.id} />}
 
       {form.isExempt && (
         <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">

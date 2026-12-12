@@ -437,6 +437,21 @@ export const WORKFLOW_TRIGGER_DEFINITIONS: Record<WorkflowTriggerEvent, Workflow
       { field: 'itemCount', label: 'Unidades', kind: 'number' },
     ],
   },
+  BUDGET_LINE_EXCEEDED: {
+    event: 'BUDGET_LINE_EXCEEDED',
+    label: 'Línea de presupuesto sobreejecutada',
+    description: 'El gasto real cargado a una línea de presupuesto (pagos y rendiciones) pasó lo planificado. Se avisa una vez por línea; vuelve a avisar si baja de lo planificado (o se edita su monto) y lo vuelve a pasar.',
+    fields: [
+      { field: 'budgetId', label: 'ID del presupuesto', kind: 'string' },
+      { field: 'budgetName', label: 'Presupuesto', kind: 'string' },
+      { field: 'budgetLineId', label: 'ID de la línea', kind: 'string' },
+      { field: 'category', label: 'Categoría de la línea', kind: 'string' },
+      { field: 'plannedAmount', label: 'Planificado', kind: 'number' },
+      { field: 'actualAmount', label: 'Gasto real', kind: 'number' },
+      { field: 'overAmount', label: 'Exceso sobre lo planificado', kind: 'number' },
+      { field: 'executionPercent', label: '% ejecutado', kind: 'number' },
+    ],
+  },
 };
 
 export const WORKFLOW_ACTION_TYPE_LABELS: Record<WorkflowActionType, string> = {

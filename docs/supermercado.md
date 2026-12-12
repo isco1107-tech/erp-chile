@@ -45,7 +45,7 @@ En esta entrega se agregó la pieza que faltaba en la caja de un supermercado: *
 ### P1 — Alto impacto comercial
 
 4. **Promociones en caja.** 2x1, segunda unidad a X%, % por categoría o marca, precio por horario o medio de pago, combos (los que ya sugiere Canasta cruzada). Deben calcularse en el servidor como descuento de línea, con el IVA repartido por `src/modules/sales/calc.ts`, nunca enviados por la caja.
-5. **Cambios de precio programados.** Fecha de inicio y fin, cola de etiquetas por imprimir de lo que cambió y el historial de precios de lista (hoy el Mapa de calor usa el precio cobrado).
+5. **Cambios de precio programados.** Fecha de inicio y fin (hoy el Mapa de calor usa el precio cobrado). **Ya existe** (2026-12-12): el historial de precios de lista en la ficha del producto y la cola de etiquetas por reimprimir en Inventario → Etiquetas (`ProductPriceChange`); falta programar el cambio a una fecha.
 6. **Fidelización por RUT.** El club con puntos por compra en caja y campañas por correo ya existe; faltan **canje de puntos, cupones y promociones para socios**, que cambian el total, el IVA y el asiento y esperan la decisión del contador.
 7. **Recepción contra orden de compra desde Bodega móvil**, con diferencias de cantidad y precio contra la orden (hoy la llegada por celular es una entrada sin orden).
 8. **Exportar el maestro de PLU y precios a la balanza** (hoy se carga a mano y debe coincidir con el catálogo; ADR 0016).

@@ -1,5 +1,6 @@
 'use server';
 
+import { checkBudgetLinesExceeded } from '../services/budget-alerts.service';
 import { revalidatePath } from 'next/cache';
 import { Prisma, type Budget, type BudgetLine } from '@prisma/client';
 import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
@@ -163,6 +164,7 @@ export async function updateBudgetLineAction(
       metadata: { budgetId, category: data.category, plannedAmount: data.plannedAmount },
     });
     revalidateBudgets(budgetId);
+    void checkBudgetLinesExceeded(session.companyId, [data.id]);
     return { success: true, data, message: 'Línea de presupuesto actualizada' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
@@ -240,6 +242,7 @@ export async function assignSpendingToLineAction(budgetId: string, input: unknow
       metadata: { budgetId, budgetLineId },
     });
     revalidateBudgets(budgetId);
+    void checkBudgetLinesExceeded(session.companyId, [budgetLineId]);
     return { success: true, data: null, message: 'Gasto cargado a la línea' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };

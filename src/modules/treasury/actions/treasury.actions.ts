@@ -1,5 +1,6 @@
 'use server';
 
+import { checkBudgetLinesExceeded } from '@/modules/budgets/services/budget-alerts.service';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Prisma, type Payment } from '@prisma/client';
@@ -87,6 +88,7 @@ export async function registerPurchasePaymentAction(
       metadata: { type: 'EXPENSE', purchaseDocumentId, amount: data.amount, paymentMethod: data.paymentMethod, budgetLineId: data.budgetLineId, ...(data.currency ? { currency: data.currency, foreignAmount: data.foreignAmount, exchangeRate: data.exchangeRate } : {}) },
     });
     if (data.budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
+    void checkBudgetLinesExceeded(session.companyId, [data.budgetLineId]);
     revalidatePath('/dashboard/purchases');
     revalidatePath(`/dashboard/purchases/${purchaseDocumentId}`);
     revalidatePath('/dashboard/treasury/cxp');
@@ -148,6 +150,7 @@ export async function registerPurchasePaymentSplitAction(purchaseDocumentId: str
       });
     }
     if (budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
+    void checkBudgetLinesExceeded(session.companyId, data.map((payment) => payment.budgetLineId));
     revalidatePath('/dashboard/purchases');
     revalidatePath(`/dashboard/purchases/${purchaseDocumentId}`);
     revalidatePath('/dashboard/treasury/cxp');

@@ -164,6 +164,7 @@ model Company {
   priceListItems            PriceListItem[]
   salesCommissionRates      SalesCommissionRate[]
   productPackagings         ProductPackaging[]
+  productPriceChanges       ProductPriceChange[]
   inventoryLots             InventoryLot[]
   productSerials            ProductSerial[]
   productSerialEvents       ProductSerialEvent[]
@@ -465,6 +466,8 @@ model User {
   aiProviderKeys AiProviderKey[]
   /// Movimientos de inventario que hizo esta persona (operario de bodega).
   inventoryMovements               InventoryMovement[]
+  /// Cambios de precio de lista que hizo esta persona.
+  productPriceChanges              ProductPriceChange[]
 
   /// Aceptación de los Términos de servicio y la política de privacidad de la
   /// plataforma al activar la cuenta (`TERMS_VERSION` en `src/lib/legal/constants.ts`).
@@ -1296,6 +1299,7 @@ model Product {
   /// Comisión propia de este producto (puntos base). `null` = la del seller.
   consignmentCommissionBps Int?
   packagings               ProductPackaging[]
+  priceChanges             ProductPriceChange[]
   lots                     InventoryLot[]
   serials                  ProductSerial[]
   inventoryCountLines      InventoryCountLine[]
@@ -3099,6 +3103,10 @@ model BudgetLine {
   category      String
   plannedAmount Int
   notes          String?
+  /// Cuándo se avisó que el gasto real pasó lo planificado (disparador
+  /// `BUDGET_LINE_EXCEEDED`). Vuelve a null si la línea queda bajo lo
+  /// planificado o se edita su monto, para avisar de nuevo si lo vuelve a pasar.
+  exceededNotifiedAt DateTime?
   payments       Payment[]
   expenseReports ExpenseReport[]
   createdAt      DateTime        @default(now())
@@ -4829,6 +4837,9 @@ enum WorkflowTriggerEvent {
   /// retail → Stock muerto). Lo emite la alerta operativa diaria en los hitos
   /// N, 2N, 3N… días, no a diario.
   DEAD_STOCK_DETECTED
+  /// El gasto real de una línea de presupuesto pasó lo planificado. Una vez por
+  /// línea (`BudgetLine.exceededNotifiedAt`) hasta que vuelva bajo lo planificado.
+  BUDGET_LINE_EXCEEDED
 }
 
 enum WorkflowActionType {
@@ -5633,6 +5644,29 @@ model ProductPackaging {
 
   @@unique([companyId, barcode])
   @@index([companyId, productId])
+}
+
+/// Cambio del precio de lista de un producto (historial y cola de etiquetas de
+/// góndola). Solo se agrega: nunca se edita salvo `labelPrintedAt`, que marca
+/// que la etiqueta con el precio nuevo ya se imprimió. Los montos van en la
+/// unidad menor de la moneda base, como `Product.netPrice`/`grossPrice`.
+model ProductPriceChange {
+  id                 String    @id @default(cuid())
+  companyId          String
+  company            Company   @relation(fields: [companyId], references: [id])
+  productId          String
+  product            Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  previousNetPrice   Int
+  netPrice           Int
+  previousGrossPrice Int
+  grossPrice         Int
+  userId             String?
+  user               User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  labelPrintedAt     DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([companyId, productId, createdAt])
+  @@index([companyId, labelPrintedAt])
 }
 
 /// Saldo de un lote de un producto en una bodega. La suma de los lotes de un
