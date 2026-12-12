@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
-import { Printer, ScanLine, Tags, Trash2 } from 'lucide-react';
+import { CheckCheck, History, Printer, ScanLine, Tags, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +12,8 @@ import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { isEncodable } from '@/lib/barcode/code128';
 import { cn } from '@/lib/utils';
 import { findProductByCodeAction, listProductsAction } from '@/modules/inventory/actions/products.actions';
+import { listPendingLabelsAction, markLabelsPrintedAction } from '@/modules/inventory/actions/price-history.actions';
+import type { PendingLabelProduct } from '@/modules/inventory/services/price-history.service';
 import { BarcodeSvg } from './BarcodeSvg';
 
 type Layout = 'a4-24' | 'a4-40' | 'roll';
@@ -55,7 +57,7 @@ function labelCode(product: LabelProduct): string {
   return product.barcode ?? product.sku;
 }
 
-export default function LabelsClient() {
+export default function LabelsClient({ canMarkPrinted = false }: { canMarkPrinted?: boolean }) {
   const { formatBase: formatCurrency } = useMoney();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LabelProduct[]>([]);
@@ -63,6 +65,46 @@ export default function LabelsClient() {
   const [layout, setLayout] = useState<Layout>('a4-24');
   const [showPrice, setShowPrice] = useState(true);
   const [showSku, setShowSku] = useState(false);
+  const [pending, setPending] = useState<{ products: PendingLabelProduct[]; loadedAt: string } | null>(null);
+  const [queued, setQueued] = useState<{ productIds: string[]; loadedAt: string } | null>(null);
+  const [marking, setMarking] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    listPendingLabelsAction().then((result) => {
+      if (!cancelled && result.success) setPending(result.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function addPending() {
+    if (!pending || pending.products.length === 0) return;
+    setSelected((prev) => {
+      const next = [...prev];
+      for (const product of pending.products) {
+        if (!next.some((item) => item.product.id === product.id)) next.push({ product: toLabelProduct(product), copies: 1 });
+      }
+      return next;
+    });
+    setQueued({ productIds: pending.products.map((product) => product.id), loadedAt: pending.loadedAt });
+  }
+
+  async function markPrinted() {
+    if (!queued) return;
+    setMarking(true);
+    const result = await markLabelsPrintedAction(queued);
+    setMarking(false);
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(result.message ?? 'Etiquetas marcadas como impresas');
+    setQueued(null);
+    const refreshed = await listPendingLabelsAction();
+    if (refreshed.success) setPending(refreshed.data);
+  }
 
   useEffect(() => {
     const term = query.trim();
@@ -127,6 +169,43 @@ export default function LabelsClient() {
   return (
     <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
       <section className="h-fit space-y-4 rounded-lg border border-border bg-card p-4 shadow-card print:hidden" aria-label="Productos a etiquetar">
+        {pending && (pending.products.length > 0 || queued) && (
+          <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3" aria-label="Precios cambiados">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <History className="size-4 text-muted-foreground" aria-hidden="true" />
+              {pending.products.length === 1
+                ? '1 producto cambió de precio desde su última etiqueta'
+                : `${pending.products.length} productos cambiaron de precio desde su última etiqueta`}
+            </p>
+            {pending.products.length > 0 && (
+              <ul className="max-h-32 space-y-0.5 overflow-y-auto text-xs text-muted-foreground" data-testid="pending-labels">
+                {pending.products.slice(0, 50).map((product) => (
+                  <li key={product.id} className="flex justify-between gap-2">
+                    <span className="truncate">{product.name}</span>
+                    <span className="shrink-0 tabular-nums">
+                      <span className="line-through">{formatCurrency(product.shelfGrossPrice)}</span> → <span className="font-medium text-foreground">{formatCurrency(product.grossPrice)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {pending.products.length > 0 && (
+                <Button type="button" size="sm" variant="outline" onClick={addPending}>
+                  Agregar los que cambiaron de precio
+                </Button>
+              )}
+              {queued && canMarkPrinted && (
+                <Button type="button" size="sm" onClick={markPrinted} disabled={marking}>
+                  <CheckCheck className="size-4" aria-hidden="true" /> Ya las imprimí
+                </Button>
+              )}
+            </div>
+            {queued && canMarkPrinted && (
+              <p className="text-xs text-muted-foreground">Después de imprimirlas y ponerlas en la góndola, márcalas para sacarlas de esta lista.</p>
+            )}
+          </div>
+        )}
         <div className="relative">
           <Label htmlFor="label-search">Agregar producto</Label>
           <div className="relative">

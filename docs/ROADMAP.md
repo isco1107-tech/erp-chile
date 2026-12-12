@@ -74,7 +74,7 @@ Una ficha, o un grupo chico de fichas relacionadas, por PR. Cada PR con test de 
 Disparadores disponibles en el motor: 23, 7 de ellos agregados el 2026-09-24 (cuota pagada, pagaré pagado, honorarios pagados, cierre de turno con diferencia, compra revisada, mercadería recibida, vacaciones revisadas).
 
 Próximos candidatos, cuando exista el dato que los produce:
-- **Presupuesto excedido:** `Payment.budgetLineId` existe, pero nadie lo escribe.
+- ~~**Presupuesto excedido:**~~ **Hecho** (2026-12-12): `BUDGET_LINE_EXCEEDED`, una vez por línea al pasar lo planificado (`BudgetLine.exceededNotifiedAt`, `src/modules/budgets/services/budget-alerts.service.ts`).
 - **Aviso de CAF por vencer por fecha:** hoy el aviso solo mira la cantidad de folios.
 - **Resumen de automatizaciones fallidas del día:** depende del outbox de OP-05.
 

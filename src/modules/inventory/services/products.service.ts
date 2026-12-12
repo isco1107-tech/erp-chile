@@ -5,6 +5,7 @@ import { calculateGrossPrice } from '@/lib/chile/tax';
 import { scaleCodeKey } from '@/lib/pos/scale-label';
 import { LOCKING_TX_OPTIONS } from '@/lib/prisma-tx';
 import type { CategoryCreateInput, ProductCreateInput, ProductPackagingInput, ProductUpdateInput } from '../schema';
+import { recordPriceChangeTx } from './price-history.service';
 
 export type ProductWithStock = Product & { category: Category | null; totalStock: number };
 
@@ -228,7 +229,12 @@ export async function createProduct(companyId: string, input: ProductCreateInput
   });
 }
 
-export async function updateProduct(companyId: string, id: string, input: ProductUpdateInput): Promise<Product> {
+export async function updateProduct(
+  companyId: string,
+  id: string,
+  input: ProductUpdateInput,
+  options: { actorUserId?: string } = {}
+): Promise<Product> {
   // `updateMany` es lo que garantiza el filtro por `companyId`, y solo acepta
   // escalares: la categoría se asigna por su FK, no con `connect`.
   const data: Prisma.ProductUncheckedUpdateManyInput = {
@@ -266,25 +272,49 @@ export async function updateProduct(companyId: string, id: string, input: Produc
   }
   // El bruto se recalcula si cambia el neto O la condición de exento. Antes
   // solo miraba el neto, así que marcar un producto como exento sin tocar su
-  // precio lo dejaba con el 19% viejo guardado en `grossPrice`.
-  if (input.netPrice !== undefined || input.isExempt !== undefined) {
-    const current = await prisma.product.findFirst({
-      where: { companyId, id },
-      select: { netPrice: true, isExempt: true },
-    });
-    if (!current) throw new Error('Producto no encontrado');
+  // precio lo dejaba con el 19% viejo guardado en `grossPrice`. Cuando cambia el
+  // precio, la edición va en una transacción con la fila bloqueada para anotar
+  // el cambio en el historial (`ProductPriceChange`) contra el precio real de
+  // antes, no contra uno leído antes que otra edición concurrente lo cambiara.
+  const touchesPrice = input.netPrice !== undefined || input.isExempt !== undefined;
+  const touchesOwnership = input.consignorId !== undefined || input.consignmentCommissionBps !== undefined;
 
-    const netPrice = input.netPrice ?? current.netPrice;
-    const isExempt = input.isExempt ?? current.isExempt;
-    data.netPrice = netPrice;
-    data.grossPrice = calculateGrossPrice(netPrice, isExempt, await getCompanyTaxRateBps(companyId));
-  }
-
-  if (input.consignorId === undefined && input.consignmentCommissionBps === undefined) {
+  if (!touchesPrice && !touchesOwnership) {
     const result = await prisma.product.updateMany({ where: { companyId, id }, data });
     if (result.count === 0) throw new Error('Producto no encontrado');
   } else {
-    await updateWithOwnership(companyId, id, input, data);
+    const taxRateBps = touchesPrice ? await getCompanyTaxRateBps(companyId) : null;
+    await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Product" WHERE id = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+      // Una sola fila: un id mal formado (que no sea texto) no debe resolverse a otro producto ni a todos.
+      if (locked.length !== 1) throw new Error('Producto no encontrado');
+      const productId = locked[0]!.id;
+      let before: { netPrice: number; grossPrice: number } | null = null;
+      if (taxRateBps !== null) {
+        const current = await tx.product.findFirst({
+          where: { companyId, id: productId },
+          select: { netPrice: true, grossPrice: true, isExempt: true },
+        });
+        if (!current) throw new Error('Producto no encontrado');
+        const netPrice = input.netPrice ?? current.netPrice;
+        const isExempt = input.isExempt ?? current.isExempt;
+        data.netPrice = netPrice;
+        data.grossPrice = calculateGrossPrice(netPrice, isExempt, taxRateBps);
+        before = { netPrice: current.netPrice, grossPrice: current.grossPrice };
+      }
+      if (touchesOwnership) await applyOwnershipTx(tx, companyId, productId, input, data);
+      const result = await tx.product.updateMany({ where: { companyId, id: productId }, data });
+      if (result.count === 0) throw new Error('Producto no encontrado');
+      if (before) {
+        await recordPriceChangeTx(tx, {
+          companyId,
+          productId,
+          before,
+          after: { netPrice: data.netPrice as number, grossPrice: data.grossPrice as number },
+          userId: options.actorUserId ?? null,
+        });
+      }
+    }, LOCKING_TX_OPTIONS);
   }
 
   const updated = await prisma.product.findFirst({ where: { companyId, id } });
@@ -295,48 +325,41 @@ export async function updateProduct(companyId: string, id: string, input: Produc
 /**
  * Edición que toca al dueño (propio ↔ seller) o la comisión del producto. Cambiar el dueño solo se
  * permite con el stock en 0: si ya hay mercadería no hay forma de saber de quién es, y mezclar lo
- * tuyo con lo de un seller dejaría el inventario valorizado mal. El producto se bloquea mientras se
- * revisa el stock para que una venta o una llegada concurrente no se cuele entre la lectura y el cambio.
- * Un producto en consignación queda con costo 0 (no se valoriza).
+ * tuyo con lo de un seller dejaría el inventario valorizado mal. Corre con la fila del producto ya
+ * bloqueada (`updateProduct`) para que una venta o una llegada concurrente no se cuele entre la
+ * lectura y el cambio. Un producto en consignación queda con costo 0 (no se valoriza).
  */
-async function updateWithOwnership(
+async function applyOwnershipTx(
+  tx: Prisma.TransactionClient,
   companyId: string,
   id: string,
   input: ProductUpdateInput,
   data: Prisma.ProductUncheckedUpdateManyInput
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Product" WHERE id = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
-    // Una sola fila: un id mal formado (que no sea texto) no debe resolverse a otro producto ni a todos.
-    if (locked.length !== 1) throw new Error('Producto no encontrado');
-    const current = await tx.product.findFirst({
-      where: { companyId, id: locked[0]!.id },
-      select: { id: true, consignorId: true, consignmentCommissionBps: true, stocks: { select: { quantity: true } } },
-    });
-    if (!current) throw new Error('Producto no encontrado');
+  const current = await tx.product.findFirst({
+    where: { companyId, id },
+    select: { id: true, consignorId: true, consignmentCommissionBps: true, stocks: { select: { quantity: true } } },
+  });
+  if (!current) throw new Error('Producto no encontrado');
 
-    const consignorId = input.consignorId === undefined ? current.consignorId : input.consignorId || null;
-    if (consignorId !== current.consignorId) {
-      // En cada bodega, no la suma: +5 en una y −5 en otra suman 0 pero dejarían unidades propias valorizadas en $0.
-      if (current.stocks.some((stock) => Math.abs(stock.quantity) > 1e-9)) {
-        const totalStock = current.stocks.reduce((sum, stock) => sum + stock.quantity, 0);
-        throw new Error(
-          `Para cambiar el dueño de un producto su stock debe estar en 0 en todas las bodegas (hoy tiene ${totalStock}). Si ya hay mercadería, ajústala primero para no mezclar lo tuyo con lo del seller.`
-        );
-      }
-      if (consignorId) await assertConsignorInCompany(tx, companyId, consignorId);
-      data.costPricePMP = 0;
+  const consignorId = input.consignorId === undefined ? current.consignorId : input.consignorId || null;
+  if (consignorId !== current.consignorId) {
+    // En cada bodega, no la suma: +5 en una y −5 en otra suman 0 pero dejarían unidades propias valorizadas en $0.
+    if (current.stocks.some((stock) => Math.abs(stock.quantity) > 1e-9)) {
+      const totalStock = current.stocks.reduce((sum, stock) => sum + stock.quantity, 0);
+      throw new Error(
+        `Para cambiar el dueño de un producto su stock debe estar en 0 en todas las bodegas (hoy tiene ${totalStock}). Si ya hay mercadería, ajústala primero para no mezclar lo tuyo con lo del seller.`
+      );
     }
-    data.consignorId = consignorId;
-    data.consignmentCommissionBps = consignorId
-      ? input.consignmentCommissionBps === undefined
-        ? current.consignmentCommissionBps
-        : input.consignmentCommissionBps
-      : null;
-
-    const result = await tx.product.updateMany({ where: { companyId, id: current.id }, data });
-    if (result.count === 0) throw new Error('Producto no encontrado');
-  }, LOCKING_TX_OPTIONS);
+    if (consignorId) await assertConsignorInCompany(tx, companyId, consignorId);
+    data.costPricePMP = 0;
+  }
+  data.consignorId = consignorId;
+  data.consignmentCommissionBps = consignorId
+    ? input.consignmentCommissionBps === undefined
+      ? current.consignmentCommissionBps
+      : input.consignmentCommissionBps
+    : null;
 }
 
 export async function setProductActive(companyId: string, id: string, isActive: boolean): Promise<void> {

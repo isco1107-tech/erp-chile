@@ -133,7 +133,7 @@ export async function updateProductAction(id: string, input: unknown): Promise<A
       const commissionChanged = parsed.data.consignmentCommissionBps !== undefined && (parsed.data.consignmentCommissionBps ?? null) !== (current.consignmentCommissionBps ?? null);
       if ((ownerChanged || commissionChanged) && !can(session, 'consignment:write')) return { success: false, error: CONSIGNMENT_PERMISSION_ERROR };
     }
-    await productsService.updateProduct(session.companyId, id, parsed.data);
+    await productsService.updateProduct(session.companyId, id, parsed.data, { actorUserId: session.id });
     await createAuditLog({
       companyId: session.companyId,
       userId: session.id,

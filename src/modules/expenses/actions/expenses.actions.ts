@@ -1,5 +1,6 @@
 'use server';
 
+import { checkBudgetLinesExceeded } from '@/modules/budgets/services/budget-alerts.service';
 import { revalidatePath } from 'next/cache';
 import { requireAuthWithPermission, authErrorMessage, can, type AuthContext } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
@@ -179,6 +180,7 @@ export async function reimburseExpenseReportAction(reportId: string, input: unkn
     });
     revalidateExpenses();
     if (budgetLineId) revalidatePath('/dashboard/budgets', 'layout');
+    void checkBudgetLinesExceeded(session.companyId, [budgetLineId]);
     return { success: true, data: null, message: 'Reembolso registrado' };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };

@@ -56,3 +56,18 @@ export function budgetPeriodRange(periodStart: Date, periodEnd: Date): { gte: Da
     lt: santiagoMidnightUtc(dayAfterEnd.getUTCFullYear(), dayAfterEnd.getUTCMonth() + 1, dayAfterEnd.getUTCDate()),
   };
 }
+
+export type BudgetLineAlert = 'NOTIFY' | 'RESET' | 'NONE';
+
+/**
+ * Qué hacer con el aviso de sobreejecución de una línea: avisar la primera vez
+ * que el gasto real pasa lo planificado, volver a armar el aviso cuando baja
+ * (o se igualó), y nada en los demás casos. Una línea sin monto planificado no
+ * avisa nunca: no hay contra qué compararla.
+ */
+export function budgetLineAlert(plannedAmount: number, actualAmount: number, alreadyNotified: boolean): BudgetLineAlert {
+  const over = plannedAmount > 0 && actualAmount > plannedAmount;
+  if (over && !alreadyNotified) return 'NOTIFY';
+  if (!over && alreadyNotified) return 'RESET';
+  return 'NONE';
+}

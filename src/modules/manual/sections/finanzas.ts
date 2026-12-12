@@ -311,6 +311,7 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
           'Para que un gasto cuente, al pagar una factura de proveedor elige su "Línea de presupuesto" en "Registrar Pago a Proveedor", y al marcar una rendición como reembolsada elige su línea en "Línea de presupuesto".',
           'La columna Real suma esos pagos y rendiciones (con cuántos movimientos lleva) y Ejecutado muestra el porcentaje gastado. Un pago reversado (cheque protestado o anulado) se descuenta solo. Una desviación positiva significa que se gastó más de lo planificado.',
           'Abajo, "Gastos del período sin línea" lista los pagos a proveedor (también los de nóminas y cheques), de honorarios y las rendiciones reembolsadas dentro de las fechas del presupuesto que no tienen línea: elige la línea y presiona "Cargar". Un pago se carga junto con sus reversas.',
+          'Para enterarte cuando una línea se pase, crea una automatización con el disparador "Línea de presupuesto sobreejecutada": avisa una vez por línea, la primera vez que el gasto real supera lo planificado, y vuelve a avisar si baja (o cambias su monto) y la vuelve a pasar.',
         ],
       },
     ],

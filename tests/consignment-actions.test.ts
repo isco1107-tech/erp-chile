@@ -110,7 +110,7 @@ describe('dueño y comisión de un producto de seller', () => {
     permissions.add('consignment:write');
     const result = await updateProductAction('p1', { consignorId: 's2', consignmentCommissionBps: 1000 });
     expect(result.success).toBe(true);
-    expect(products.updateProduct).toHaveBeenCalledWith('company-a', 'p1', expect.objectContaining({ consignorId: 's2', consignmentCommissionBps: 1000 }));
+    expect(products.updateProduct).toHaveBeenCalledWith('company-a', 'p1', expect.objectContaining({ consignorId: 's2', consignmentCommissionBps: 1000 }), { actorUserId: 'u1' });
   });
 
   it('crear un producto de seller exige el permiso; uno propio no', async () => {
