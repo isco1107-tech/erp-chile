@@ -42,4 +42,20 @@ export const APP_CATALOG = [
     devices: 'Celular, tablet y computador',
     action: 'Abrir Seller Center',
   },
+  {
+    id: 'aula',
+    name: 'Aether Aula',
+    audience: 'Para el equipo docente de la academia',
+    description: 'Ve las clases de hoy, pasa lista y muestra el QR de asistencia para que cada alumna marque con su RUT.',
+    devices: 'Celular, tablet y computador',
+    action: 'Abrir Aula',
+  },
+  {
+    id: 'puerta',
+    name: 'Aether Puerta',
+    audience: 'Para el equipo de acceso de tus eventos',
+    description: 'Escanea el QR de cada entrada en la puerta: te dice si es válida, si ya entró o si su pago no está confirmado.',
+    devices: 'Celular con cámara · Android y iPhone',
+    action: 'Abrir Puerta',
+  },
 ] as const satisfies readonly CatalogEntry[];

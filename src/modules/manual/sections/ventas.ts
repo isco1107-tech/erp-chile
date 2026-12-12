@@ -114,6 +114,26 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         ],
       },
       {
+        id: 'consulta-precio-rapidos',
+        title: 'Consultar un precio y fijar productos rápidos',
+        steps: [
+          'Presiona "Consultar precio" (F3) y escanea o escribe el producto: ves su precio, el stock de la bodega de esta caja y sus empaques sin tocar la venta en curso. "Agregar a la venta" lo suma al carrito.',
+          'En esa misma ventana, "Fijar como rápido" agrega el producto a "Productos rápidos": botones grandes bajo el buscador para lo que se vende sin código (pan, bolsas, café). Caben 12 y se guardan solo en este equipo; "Quitar de rápidos" lo saca.',
+          'Presiona "Atajos" (F1) para ver todas las teclas del mostrador.',
+        ],
+        tip: 'El precio de un producto rápido sale siempre del catálogo al cobrar: si cambias el precio en Inventario, el botón cobra el nuevo.',
+      },
+      {
+        id: 'pantalla-cliente',
+        title: 'Mostrar la venta al cliente en un segundo monitor',
+        steps: [
+          'Conecta un segundo monitor (o una pantalla) al mismo computador de la caja.',
+          'Presiona "Pantalla del cliente": se abre una ventana nueva. Arrástrala al monitor que mira el cliente y presiona F11 para verla en pantalla completa.',
+          'El cliente ve los productos que vas pasando, el total y, al cobrar en efectivo, su vuelto. Nunca se muestra su RUT, su fiado ni sus puntos.',
+        ],
+        tip: 'Si el navegador bloquea la ventana, permite las ventanas emergentes para este sitio. Funciona en el mismo equipo de la caja (Chrome o Edge).',
+      },
+      {
         id: 'cajon-impresora',
         title: 'Conectar el cajón de dinero y la impresora',
         steps: [
@@ -147,6 +167,7 @@ export const VENTAS_SECTIONS: ManualSection[] = [
         steps: [
           'En "Caja y arqueo" presiona "Actualizar arqueo" y revisa el resumen del turno y el efectivo esperado en el cajón. Cada cajero puede cerrar su propio turno. Lo vendido fiado aparece como "Fiado" pero no entra al cajón; lo cobrado de deudas aparece aparte, en "Cobros de fiado y deudas", y su efectivo sí suma al esperado.',
           'Cuenta el dinero real y escríbelo en "Efectivo contado en el cajón". Si hay diferencia, explícala en las observaciones.',
+          'Si prefieres contar pieza por pieza, abre "Contar por billetes y monedas", escribe cuántos billetes y monedas hay de cada valor y presiona "Usar este total": se copia en "Efectivo contado en el cajón" (solo en empresas en pesos chilenos).',
           'Opcional: abre "Cuadrar tarjetas y transferencias" y escribe lo que informa el cierre del terminal de pagos o la cartola por cada medio. El sistema muestra al lado lo registrado y la diferencia; queda en el comprobante de cierre, pero no cambia el arqueo del efectivo.',
           'Presiona "Cerrar caja" y confirma. Si hay un sobrante o faltante, explica la diferencia en las observaciones antes de confirmar. Débito, crédito y transferencias se concilian con el banco.',
         ],

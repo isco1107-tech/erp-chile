@@ -7,6 +7,7 @@ import { buildTicketConfirmationEmail } from '@/lib/email/templates';
 import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import { captureException } from '@/lib/observability';
 import type { ConfirmTicketPaymentInput, PublicTicketPurchaseInput, TicketTypeCreateInput, TicketTypeUpdateInput } from '../schema';
+import type { DoorCheckInResult } from '@/lib/ticketing/door';
 
 // ---------------------------------------------------------------------------
 // Errores tipados del flujo público — mismo criterio que
@@ -169,6 +170,8 @@ export interface TicketingSummaryRow {
   /** Suma de `quantity` solo de órdenes `PAID`. */
   quantityConfirmed: number;
   checkedIn: number;
+  /** Personas que ya ingresaron: suma de `quantity` de las órdenes con check-in (una orden puede traer varias entradas). */
+  checkedInPeople: number;
   revenueConfirmed: number;
 }
 
@@ -191,7 +194,9 @@ export async function getTicketingSummary(companyId: string, projectId: string):
     const paidSales = tt.sales.filter((s) => s.paymentStatus === 'PAID');
     const quantityConfirmed = paidSales.reduce((sum, s) => sum + s.quantity, 0);
     const revenueConfirmed = paidSales.reduce((sum, s) => sum + s.totalAmount, 0);
-    const checkedIn = tt.sales.filter((s) => s.checkedInAt !== null).length;
+    const checkedInSales = tt.sales.filter((s) => s.checkedInAt !== null);
+    const checkedIn = checkedInSales.length;
+    const checkedInPeople = checkedInSales.reduce((sum, s) => sum + s.quantity, 0);
     return {
       ticketTypeId: tt.id,
       name: tt.name,
@@ -201,6 +206,7 @@ export async function getTicketingSummary(companyId: string, projectId: string):
       quantitySold,
       quantityConfirmed,
       checkedIn,
+      checkedInPeople,
       revenueConfirmed,
     };
   });
@@ -408,10 +414,11 @@ export async function checkInTicket(companyId: string, qrCode: string): Promise<
 
   if (sale.checkedInAt) return { sale, alreadyCheckedIn: true };
 
-  await prisma.ticketSale.updateMany({ where: { id: sale.id, companyId }, data: { checkedInAt: new Date() } });
+  // Condicionado a `checkedInAt: null`: si otro lector la marcó entretanto, esta lectura cuenta como repetida.
+  const claimed = await prisma.ticketSale.updateMany({ where: { id: sale.id, companyId, checkedInAt: null }, data: { checkedInAt: new Date() } });
   const updated = await prisma.ticketSale.findFirst({ where: { id: sale.id, companyId } });
   if (!updated) throw new Error('Código QR no encontrado');
-  return { sale: updated, alreadyCheckedIn: false };
+  return { sale: updated, alreadyCheckedIn: claimed.count === 0 };
 }
 
 export interface ProjectSelectOption {
@@ -422,4 +429,43 @@ export interface ProjectSelectOption {
 
 export async function listProjectsForSelect(companyId: string): Promise<ProjectSelectOption[]> {
   return prisma.project.findMany({ where: { companyId }, select: { id: true, name: true, code: true }, orderBy: { name: 'asc' } });
+}
+
+/**
+ * Control de acceso desde Aether Puerta. Atómico: dos lectores que escanean
+ * la misma entrada a la vez no pueden admitirla dos veces, porque el ingreso
+ * se marca con un `updateMany` condicionado a `checkedInAt: null` y solo quien
+ * cambió la fila la admite. Devuelve únicamente lo que se muestra en la
+ * puerta (ver `DoorCheckInResult`).
+ */
+export async function doorCheckIn(companyId: string, qrCode: string, projectId: string | null): Promise<{ result: DoorCheckInResult; saleId: string | null }> {
+  const sale = await prisma.ticketSale.findFirst({
+    where: { qrCode, companyId },
+    select: {
+      id: true,
+      projectId: true,
+      buyerName: true,
+      quantity: true,
+      paymentStatus: true,
+      checkedInAt: true,
+      ticketType: { select: { name: true } },
+      project: { select: { name: true } },
+    },
+  });
+  const empty = { buyerName: null, ticketTypeName: null, eventName: null, quantity: null, checkedInAt: null };
+  if (!sale) return { result: { outcome: 'NOT_FOUND', ...empty }, saleId: null };
+  const shown = { buyerName: sale.buyerName, ticketTypeName: sale.ticketType.name, eventName: sale.project.name, quantity: sale.quantity };
+  if (projectId && sale.projectId !== projectId) return { result: { outcome: 'WRONG_EVENT', ...shown, checkedInAt: null }, saleId: sale.id };
+  if (sale.paymentStatus !== 'PAID') return { result: { outcome: 'UNPAID', ...shown, checkedInAt: null }, saleId: sale.id };
+
+  const now = new Date();
+  const claimed = await prisma.ticketSale.updateMany({
+    where: { id: sale.id, companyId, checkedInAt: null, paymentStatus: 'PAID' },
+    data: { checkedInAt: now },
+  });
+  if (claimed.count === 1) return { result: { outcome: 'ADMITTED', ...shown, checkedInAt: now.toISOString() }, saleId: sale.id };
+
+  // Otro lector la admitió entre la lectura y el `updateMany` (o ya estaba usada).
+  const current = await prisma.ticketSale.findFirst({ where: { id: sale.id, companyId }, select: { checkedInAt: true } });
+  return { result: { outcome: 'ALREADY_USED', ...shown, checkedInAt: (current?.checkedInAt ?? sale.checkedInAt)?.toISOString() ?? null }, saleId: sale.id };
 }

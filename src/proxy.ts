@@ -123,7 +123,17 @@ const PUBLIC_ROUTES = [
   // service worker sin sesión garantizada. La pantalla (`/pos`) SÍ exige sesión.
   '/pos/manifest.webmanifest',
   '/pos/install-sw.js',
+  // Apps Aether Aula (`/aula`, academia) y Aether Puerta (`/puerta`, control de
+  // acceso de entradas): mismo caso. Sus pantallas y su ingreso se resuelven abajo.
+  '/aula/manifest.webmanifest',
+  '/aula/install-sw.js',
+  '/puerta/manifest.webmanifest',
+  '/puerta/install-sw.js',
 ];
+
+/** Apps instalables con su propio ingreso (`/<app>/ingresar`) y sin preferencia de entrada guardada. */
+const OWN_LOGIN_APPS = ['/aula', '/puerta'] as const;
+const ownLoginApp = (pathname: string) => OWN_LOGIN_APPS.find((scope) => pathname === scope || pathname.startsWith(`${scope}/`));
 
 /**
  * Petición que llegó por el dominio propio de un certamen (ej.
@@ -186,6 +196,15 @@ export async function proxy(req: NextRequest) {
   }
   if (pathname === '/control/manifest.webmanifest' || pathname === '/control/install-sw.js' || pathname === '/apps') return NextResponse.next();
   if (pathname === '/login' && req.nextUrl.searchParams.get('callbackUrl') === '/control') return NextResponse.redirect(new URL('/control/ingresar',req.url));
+  const appScope = ownLoginApp(pathname);
+  if (appScope && pathname === `${appScope}/ingresar`) {
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
+  }
+  const loginCallback = pathname === '/login' ? req.nextUrl.searchParams.get('callbackUrl') : null;
+  const callbackApp = loginCallback ? OWN_LOGIN_APPS.find((scope) => scope === loginCallback) : undefined;
+  if (callbackApp) return NextResponse.redirect(new URL(`${callbackApp}/ingresar`, req.url));
   if (pathname === '/pos/ingresar') {
     const response = NextResponse.next();
     response.cookies.set(ERP_ENTRY_COOKIE, 'pos', ERP_ENTRY_COOKIE_OPTIONS);
@@ -255,7 +274,7 @@ export async function proxy(req: NextRequest) {
   const token = req.cookies.get('session')?.value;
 
   if (!token) {
-    const loginUrl = new URL(pathname === '/bodega' || pathname.startsWith('/bodega/') ? '/bodega/ingresar' : pathname === '/pos' || pathname.startsWith('/pos/') ? '/pos/ingresar' : pathname === '/control' || pathname.startsWith('/control/') ? '/control/ingresar' : '/login', req.url);
+    const loginUrl = new URL(pathname === '/bodega' || pathname.startsWith('/bodega/') ? '/bodega/ingresar' : pathname === '/pos' || pathname.startsWith('/pos/') ? '/pos/ingresar' : pathname === '/control' || pathname.startsWith('/control/') ? '/control/ingresar' : appScope ? `${appScope}/ingresar` : '/login', req.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -275,7 +294,7 @@ export async function proxy(req: NextRequest) {
     if (pathname === '/pos' || pathname.startsWith('/pos/')) response.cookies.set(ERP_ENTRY_COOKIE, 'pos', ERP_ENTRY_COOKIE_OPTIONS);
     return response;
   } catch {
-    const loginUrl = new URL(pathname === '/bodega' || pathname.startsWith('/bodega/') ? '/bodega/ingresar' : pathname === '/pos' || pathname.startsWith('/pos/') ? '/pos/ingresar' : pathname === '/control' || pathname.startsWith('/control/') ? '/control/ingresar' : '/login', req.url);
+    const loginUrl = new URL(pathname === '/bodega' || pathname.startsWith('/bodega/') ? '/bodega/ingresar' : pathname === '/pos' || pathname.startsWith('/pos/') ? '/pos/ingresar' : pathname === '/control' || pathname.startsWith('/control/') ? '/control/ingresar' : appScope ? `${appScope}/ingresar` : '/login', req.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     const response = NextResponse.redirect(loginUrl);
     response.cookies.delete('session');

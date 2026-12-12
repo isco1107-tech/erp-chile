@@ -7,7 +7,7 @@ import erpReleases from '../../../public/downloads/releases.json';
 
 export const metadata = {
   title: 'Centro de aplicaciones · Aether',
-  description: 'Accede al ERP, Control, POS, Bodega y Seller Center. Encuentra la aplicación y el instalador para tu dispositivo.',
+  description: 'Accede al ERP, Control, POS, Bodega, Seller Center, Aula y Puerta. Encuentra la aplicación y el instalador para tu dispositivo.',
 };
 
 const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
