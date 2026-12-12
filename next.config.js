@@ -228,6 +228,15 @@ const nextConfig = {
         ],
       },
       {
+        // Aether Puerta (control de acceso de entradas): lee el QR de cada entrada con la
+        // cámara del celular. Igual que Bodega: repite la política completa y solo abre
+        // `camera` al propio origen.
+        source: '/puerta/:path*',
+        headers: [
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+        ],
+      },
+      {
         // Punto de venta independiente: el cajón y la impresora pueden conectarse por USB directo
         // (WebUSB), así que abre `usb` al propio origen. Va DESPUÉS de la global (la última gana) y
         // repite la política completa. El resto del ERP sigue sin USB; el POS dentro del panel

@@ -10,7 +10,9 @@
  *   pos      → boleta, verde
  *   bodega   → caja, naranja
  *   seller   → local con toldo, violeta
- * Las cuatro llevan la estrella dorada de Aether en una esquina.
+ *   aula     → birrete, frambuesa
+ *   puerta   → entrada con perforación, petróleo
+ * Todas llevan la estrella dorada de Aether en una esquina.
  *
  * Por app se escriben cuatro archivos: `-192` y `-512` (esquinas redondeadas,
  * `purpose: any`), `-maskable-512` (a sangre, símbolo dentro de la zona segura
@@ -33,7 +35,7 @@ const GOLD = '#dbc076';
 async function iconColors() {
   const source = await readFile(path.join(root, 'src/lib/apps/registry.ts'), 'utf8');
   const colors = {};
-  for (const id of ['control', 'pos', 'bodega', 'seller']) {
+  for (const id of ['control', 'pos', 'bodega', 'seller', 'aula', 'puerta']) {
     const block = source.slice(source.indexOf(`  ${id}: {`));
     const match = block.match(/iconColor: '(#[0-9a-fA-F]{6})'/);
     if (!match) throw new Error(`Sin iconColor para ${id}`);
@@ -72,6 +74,16 @@ const glyphs = {
     <rect x="226" y="330" width="60" height="82" rx="8" fill="${bg}"/>
     <rect x="152" y="326" width="52" height="40" rx="8" fill="${bg}"/>
     <rect x="308" y="326" width="52" height="40" rx="8" fill="${bg}"/>`,
+  aula: () => `
+    <path d="M256 128l176 80-176 80-176-80z" fill="#fff"/>
+    <path d="M160 252v76c0 30 43 56 96 56s96-26 96-56v-76l-96 44z" fill="#fff" opacity=".82"/>
+    <rect x="404" y="212" width="16" height="116" rx="8" fill="#fff"/>
+    <circle cx="412" cy="340" r="20" fill="#fff"/>`,
+  puerta: (bg) => `
+    <path d="M104 160h304a16 16 0 0 1 16 16v44a36 36 0 0 0 0 72v44a16 16 0 0 1-16 16H104a16 16 0 0 1-16-16v-44a36 36 0 0 0 0-72v-44a16 16 0 0 1 16-16z" fill="#fff"/>
+    <path d="M320 176v160" stroke="${bg}" stroke-width="10" stroke-dasharray="18 14" stroke-linecap="round"/>
+    <rect x="140" y="218" width="140" height="20" rx="10" fill="${bg}"/>
+    <rect x="140" y="270" width="96" height="20" rx="10" fill="${bg}"/>`,
 };
 
 /** SVG de 512 × 512. `shape`: 'rounded' (esquinas redondeadas) o 'full' (a sangre). `scale`: tamaño del símbolo. */

@@ -28,7 +28,7 @@ function nextPath(json: { data?: { redirectTo?: unknown } }, callbackUrl: string
   // La app del bodeguero (`/bodega`) vuelve a sí misma tras iniciar sesión. Solo esa ruta, y solo si
   // el servidor no mandó a otro lado (selector de empresa, cambio de contraseña).
   // La pantalla de permiso del conector de IA (`/oauth/consent?…`) también vuelve a sí misma.
-  const returns = callbackUrl === '/bodega' || callbackUrl === '/pos' || callbackUrl === '/control' || callbackUrl?.startsWith('/oauth/consent?');
+  const returns = callbackUrl === '/bodega' || callbackUrl === '/pos' || callbackUrl === '/control' || callbackUrl === '/aula' || callbackUrl === '/puerta' || callbackUrl?.startsWith('/oauth/consent?');
   return server === '/dashboard' && callbackUrl && returns ? callbackUrl : server;
 }
 
@@ -38,7 +38,8 @@ function nextPath(json: { data?: { redirectTo?: unknown } }, callbackUrl: string
  * la política del login (sin cámara ni USB). Por eso a `/bodega` y `/pos` se entra con una carga completa.
  */
 function goTo(router: ReturnType<typeof useRouter>, path: string): void {
-  if (path === '/bodega' || path === '/pos') {
+  // `/puerta` usa la cámara para leer el QR de las entradas: mismo motivo que `/bodega`.
+  if (path === '/bodega' || path === '/pos' || path === '/puerta') {
     window.location.assign(path);
     return;
   }
@@ -50,7 +51,14 @@ const LOGIN_REDIRECT_REASONS: Record<string, string> = {
   ip: 'Tu sesión sigue activa, pero tu empresa restringió el acceso a ciertas direcciones IP y la tuya no está autorizada. Contacta al administrador de tu empresa.',
 };
 
-export function LoginForm({ warehouse = false, pos = false, control = false }: { warehouse?: boolean; pos?: boolean; control?: boolean }) {
+/** Apps instalables con su propio ingreso que no necesitan un diseño distinto del formulario. */
+const APP_LOGIN_TEXT = {
+  aula: { path: '/aula', title: 'Ingresa a Aether Aula', description: 'Usa tu cuenta del ERP. Entrarás directamente a las clases de hoy de tu academia.' },
+  puerta: { path: '/puerta', title: 'Ingresa a Aether Puerta', description: 'Usa tu cuenta del ERP. Entrarás directamente al control de acceso de tus eventos.' },
+} as const;
+
+export function LoginForm({ warehouse = false, pos = false, control = false, app }: { warehouse?: boolean; pos?: boolean; control?: boolean; app?: keyof typeof APP_LOGIN_TEXT }) {
+  const appLogin = app ? APP_LOGIN_TEXT[app] : null;
   const router = useRouter();
   const savedLogin = readRememberedLogin(useSyncExternalStore(subscribeRememberedLogin, rememberedLoginSnapshot, () => null));
   const [rememberOverride, setRememberOverride] = useState<boolean | null>(null);
@@ -119,7 +127,7 @@ export function LoginForm({ warehouse = false, pos = false, control = false }: {
       }
       rememberSuccessfulLogin(values.username, values.password);
       toast.success('Inicio de sesión correcto');
-      goTo(router, nextPath(json, warehouse ? '/bodega' : pos ? '/pos' : control ? '/control' : searchParams.get('callbackUrl')));
+      goTo(router, nextPath(json, warehouse ? '/bodega' : pos ? '/pos' : control ? '/control' : appLogin ? appLogin.path : searchParams.get('callbackUrl')));
     } catch (e) {
       setError('No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
@@ -144,7 +152,7 @@ export function LoginForm({ warehouse = false, pos = false, control = false }: {
       }
       rememberSuccessfulLogin(form.values.username, form.values.password);
       toast.success('Inicio de sesión correcto');
-      goTo(router, nextPath(json, warehouse ? '/bodega' : pos ? '/pos' : control ? '/control' : searchParams.get('callbackUrl')));
+      goTo(router, nextPath(json, warehouse ? '/bodega' : pos ? '/pos' : control ? '/control' : appLogin ? appLogin.path : searchParams.get('callbackUrl')));
     } catch (e) {
       setError('No pudimos verificar el código. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
@@ -193,8 +201,8 @@ export function LoginForm({ warehouse = false, pos = false, control = false }: {
   return (
     <AuthCard>
       <AuthCardHeader
-        title={warehouse ? "Ingresa a Bodega móvil" : pos ? "Ingresa al Punto de Venta" : control ? "Ingresa a Aether Control" : "Ingresa a tu empresa"}
-        description={warehouse ? "Usa tu usuario y contraseña del ERP. Entrarás directamente a tu bodega." : pos ? "Usa tu cuenta personal del ERP. Las ventas y los movimientos quedarán identificados con tu cajero." : control ? "Usa la cuenta del dueño. Entrarás directamente al control de tu empresa." : "Usa el correo y la contraseña con que te invitaron."}
+        title={warehouse ? "Ingresa a Bodega móvil" : pos ? "Ingresa al Punto de Venta" : control ? "Ingresa a Aether Control" : appLogin ? appLogin.title : "Ingresa a tu empresa"}
+        description={warehouse ? "Usa tu usuario y contraseña del ERP. Entrarás directamente a tu bodega." : pos ? "Usa tu cuenta personal del ERP. Las ventas y los movimientos quedarán identificados con tu cajero." : control ? "Usa la cuenta del dueño. Entrarás directamente al control de tu empresa." : appLogin ? appLogin.description : "Usa el correo y la contraseña con que te invitaron."}
       />
 
       {error && <AuthError>{error}</AuthError>}

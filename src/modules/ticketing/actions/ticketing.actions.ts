@@ -7,6 +7,7 @@ import { createAuditLog } from '@/lib/auth/audit';
 import { toFriendlyErrorMessage } from '@/lib/prisma-errors';
 import { confirmTicketPaymentSchema, ticketTypeCreateSchema, ticketTypeUpdateSchema } from '../schema';
 import * as ticketingService from '../services/ticketing.service';
+import { doorCounters, normalizeTicketCode, type DoorCheckInResult } from '@/lib/ticketing/door';
 import type {
   ProjectSelectOption,
   TicketingSummaryRow,
@@ -203,6 +204,52 @@ export async function checkInTicketAction(qrCode: string): Promise<ActionResult<
     });
     revalidateTicketing();
     return { success: true, data, message: data.alreadyCheckedIn ? 'Esta entrada ya había hecho check-in' : 'Check-in registrado' };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+// ── Aether Puerta (control de acceso) ───────────────────────────────────────
+
+/**
+ * Lectura de una entrada en la puerta. Del navegador solo llegan el texto
+ * leído y, opcionalmente, el evento que controla esta puerta; la empresa sale
+ * de la sesión. Cada ingreso (y cada lectura repetida) queda en la bitácora.
+ */
+export async function doorCheckInAction(rawCode: unknown, projectId: unknown): Promise<ActionResult<DoorCheckInResult>> {
+  try {
+    const session = await requireAuthWithPermission('ticketing:write');
+    const code = typeof rawCode === 'string' ? normalizeTicketCode(rawCode.slice(0, 500)) : null;
+    if (!code) {
+      return { success: true, data: { outcome: 'NOT_FOUND', buyerName: null, ticketTypeName: null, eventName: null, quantity: null, checkedInAt: null } };
+    }
+    const project = typeof projectId === 'string' && /^[\w-]{1,64}$/.test(projectId) ? projectId : null;
+    const { result, saleId } = await ticketingService.doorCheckIn(session.companyId, code, project);
+    if (saleId && (result.outcome === 'ADMITTED' || result.outcome === 'ALREADY_USED')) {
+      await createAuditLog({
+        companyId: session.companyId,
+        userId: session.id,
+        userEmail: session.email,
+        action: 'UPDATE',
+        entity: 'TicketSale',
+        entityId: saleId,
+        metadata: { checkedIn: true, alreadyCheckedIn: result.outcome === 'ALREADY_USED', via: 'puerta' },
+      });
+    }
+    if (result.outcome === 'ADMITTED') revalidateTicketing();
+    return { success: true, data: result };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
+/** Cuántos ingresaron de las entradas pagadas de un evento (para el contador de la puerta). */
+export async function doorCountersAction(projectId: unknown): Promise<ActionResult<{ checkedIn: number; confirmed: number }>> {
+  try {
+    const session = await requireAuthWithPermission('ticketing:write');
+    if (typeof projectId !== 'string' || !/^[\w-]{1,64}$/.test(projectId)) return { success: false, error: 'Elige un evento' };
+    const rows = await ticketingService.getTicketingSummary(session.companyId, projectId);
+    return { success: true, data: doorCounters(rows) };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };
   }

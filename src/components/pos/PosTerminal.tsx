@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Clock3, HandCoins, Package, Printer, RefreshCw, ScanBarcode, Settings2, Trash2, Unlock, UserRound } from 'lucide-react';
+import { Clock3, HandCoins, Keyboard, MonitorSmartphone, Package, Printer, RefreshCw, ScanBarcode, Search, Settings2, Trash2, Unlock, UserRound } from 'lucide-react';
 import { createIdempotencyTracker } from '@/lib/idempotency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,12 @@ import DebtCollectionDialog from './DebtCollectionDialog';
 import ClubEnrollDialog from './ClubEnrollDialog';
 import OfflineSalesPanel from './OfflineSalesPanel';
 import HardwareDialog from './hardware/HardwareDialog';
+import PriceCheckDialog from './PriceCheckDialog';
+import ShortcutsDialog from './ShortcutsDialog';
+import QuickProducts from './QuickProducts';
+import { CUSTOMER_DISPLAY_CHANNEL, CUSTOMER_DISPLAY_PATH, cartMessage, parseDisplayMessage, type CustomerDisplayMessage } from '@/lib/pos/customer-display';
+import { pickQuickProducts, toggleQuickProduct } from '@/lib/pos/quick-products';
+import { quickProductsStore } from '@/lib/pos/quick-products-store';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import {
   createPosSaleAction,
@@ -165,6 +171,8 @@ export default function PosTerminal(props: Props) {
   const [hardwareOpen, setHardwareOpen] = useState(false);
   const [debtOpen, setDebtOpen] = useState(false);
   const [clubOpen, setClubOpen] = useState(false);
+  const [priceCheckOpen, setPriceCheckOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [slip, setSlip] = useState<{ reason: string; at: Date } | null>(null);
   const [printTick, setPrintTick] = useState(0);
   const [online, setOnline] = useState(true);
@@ -191,6 +199,9 @@ export default function PosTerminal(props: Props) {
   const offlineStore = offlineSalesStore();
   const offlineList = useSyncExternalStore(offlineStore.subscribe, offlineStore.getSnapshot, offlineStore.getServerSnapshot);
   const offlineMode = !online || unreachable;
+  // Productos rápidos de ESTE equipo (solo ids del catálogo; ver `src/lib/pos/quick-products.ts`).
+  const quickStore = quickProductsStore();
+  const quickIds = useSyncExternalStore(quickStore.subscribe, quickStore.getSnapshot, quickStore.getServerSnapshot);
   const offlinePending = useMemo(() => offlineTotals(offlineList.filter((sale) => sale.status === 'PENDING'), props.shiftId), [offlineList, props.shiftId]);
   const offlineReview = useMemo(() => needsReview(offlineList, props.shiftId), [offlineList, props.shiftId]);
 
@@ -345,7 +356,8 @@ export default function PosTerminal(props: Props) {
   const canCharge = cart.length > 0 && !saving && !syncing && !props.shiftClosed && !partsExceedTotal && (!isCash || received >= remaining) && (offlineMode
     ? offlineBlock === null
     : !catalogError && !loadingProducts && !fiadoExceeds);
-  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen || clubOpen;
+  const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen || clubOpen || priceCheckOpen || shortcutsOpen;
+  const quickProducts = useMemo(() => pickQuickProducts(quickIds, products), [quickIds, products]);
   const blockedReason = props.shiftClosed
     ? 'Este turno está cerrado: no se puede cobrar.'
     : offlineBlock
@@ -365,6 +377,58 @@ export default function PosTerminal(props: Props) {
                 : offlineMode
                   ? 'Sin conexión: la venta se guarda en este equipo y se registra con su boleta al volver la conexión.'
                   : null;
+
+  // --- Pantalla para el cliente (segundo monitor del mismo equipo) ----------
+  const displayChannel = useRef<BroadcastChannel | null>(null);
+  const displayState = useRef<CustomerDisplayMessage>({ kind: 'idle', companyName: props.companyName });
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(CUSTOMER_DISPLAY_CHANNEL);
+    // La pantalla recién abierta pide el estado actual.
+    channel.onmessage = (event: MessageEvent) => {
+      if (parseDisplayMessage(event.data)?.kind === 'hello') channel.postMessage(displayState.current);
+    };
+    displayChannel.current = channel;
+    return () => { channel.close(); displayChannel.current = null; };
+  }, []);
+  useEffect(() => {
+    let message: CustomerDisplayMessage;
+    if (computed.items.length > 0) {
+      message = cartMessage({
+        companyName: props.companyName,
+        lines: computed.items.map((line) => ({ name: line.name, quantity: formatQuantity(line.quantity), total: formatCurrency(line.total) })),
+        units: `${formatQuantity(units)} ${units === 1 ? 'unidad' : 'unidades'}`,
+        total: formatCurrency(total),
+      });
+    } else if (completed) {
+      message = {
+        kind: 'done',
+        companyName: props.companyName,
+        total: formatCurrency(completed.total),
+        received: completed.isCash ? formatCurrency(completed.received) : null,
+        change: completed.isCash && completed.change > 0 ? formatCurrency(completed.change) : null,
+        provisional: Boolean(completed.offline),
+      };
+    } else {
+      message = { kind: 'idle', companyName: props.companyName };
+    }
+    displayState.current = message;
+    try { displayChannel.current?.postMessage(message); } catch { /* la pantalla del cliente nunca frena la caja */ }
+  }, [computed, completed, units, total, formatCurrency, props.companyName]);
+
+  function openCustomerDisplay() {
+    const opened = window.open(CUSTOMER_DISPLAY_PATH, 'aether-pos-customer-display', 'popup,width=1280,height=800');
+    if (!opened) toast.error('El navegador bloqueó la ventana. Permite ventanas emergentes para este sitio y vuelve a intentarlo.');
+    else toast.info('Arrastra la ventana al monitor que mira el cliente y ponla en pantalla completa (F11).');
+    focusSearch();
+  }
+
+  function handleToggleQuick(productId: string) {
+    const result = toggleQuickProduct(quickIds, productId);
+    if (result.error) { toast.error(result.error); return; }
+    quickStore.set(result.ids);
+    toast.success(result.added ? 'Fijado en productos rápidos de este equipo' : 'Quitado de productos rápidos');
+  }
 
   function resetSale() {
     setCart([]);
@@ -1002,7 +1066,7 @@ export default function PosTerminal(props: Props) {
   // Las últimas versiones de los manejadores: el escucha del teclado no se vuelve a montar en cada render.
   const latestActions = useRef<Record<string, () => void>>({});
   useEffect(() => {
-    latestActions.current = { F4: editCustomer, F6: handleHold, F7: openHeldList, F8: handleDrawerButton, F9: openPayment };
+    latestActions.current = { F1: () => setShortcutsOpen(true), F3: () => setPriceCheckOpen(true), F4: editCustomer, F6: handleHold, F7: openHeldList, F8: handleDrawerButton, F9: openPayment };
   });
 
   useEffect(() => {
@@ -1120,10 +1184,21 @@ export default function PosTerminal(props: Props) {
           <Button type="button" variant="outline" size="sm" onClick={() => setDebtOpen(true)} disabled={saving}>
             <HandCoins className="mr-1.5 size-4" aria-hidden="true" /> Cobrar fiado
           </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setPriceCheckOpen(true)}>
+            <Search className="mr-1.5 size-4" aria-hidden="true" /> Consultar precio <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F3</kbd>
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={openCustomerDisplay}>
+            <MonitorSmartphone className="mr-1.5 size-4" aria-hidden="true" /> Pantalla del cliente
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="pointer-coarse:hidden" onClick={() => setShortcutsOpen(true)}>
+            <Keyboard className="mr-1.5 size-4" aria-hidden="true" /> Atajos <kbd className="ml-2 text-[10px] opacity-60">F1</kbd>
+          </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setHardwareOpen(true)}>
             <Settings2 className="mr-1.5 size-4" aria-hidden="true" /> Cajón e impresora · {hardwareLabel}
           </Button>
         </div>
+
+        <QuickProducts products={quickProducts} onAdd={(product) => addProduct(product)} />
 
         {completed && (
           <SaleDone
@@ -1381,6 +1456,16 @@ export default function PosTerminal(props: Props) {
         }}
       />
       <HardwareDialog open={hardwareOpen} onClose={() => { setHardwareOpen(false); focusSearch(); }} />
+      <PriceCheckDialog
+        open={priceCheckOpen}
+        products={products}
+        scaleLabelFormat={props.scaleLabelFormat ?? null}
+        quickIds={quickIds}
+        onToggleQuick={handleToggleQuick}
+        onAdd={(product) => addProduct(product)}
+        onClose={() => { setPriceCheckOpen(false); focusSearch(); }}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => { setShortcutsOpen(false); focusSearch(); }} />
       {slip ? (
         <div className="pos-ticket hidden print:block">
           <div className="ticket-center">

@@ -18,6 +18,7 @@ import type { ShiftSummary } from '@/modules/pos/services/cash.service';
 import type { PosSaleListItem } from '@/modules/pos/services/pos.service';
 import type { CashMovement } from '@prisma/client';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import DenominationCounter from './DenominationCounter';
 import { createIdempotencyTracker } from '@/lib/idempotency';
 import CashShiftReceipt from './CashShiftReceipt';
 import { usePosHardware } from './hardware/PosHardwareProvider';
@@ -56,7 +57,7 @@ interface Props {
  * cero y el arqueo no controlaría nada.
  */
 export default function CashPanel(props: Props) {
-  const { formatBase: formatCurrency } = useMoney();
+  const { formatBase: formatCurrency, base: baseCurrency } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const hardware = usePosHardware();
@@ -471,6 +472,7 @@ export default function CashPanel(props: Props) {
                   className="h-12 text-lg"
                 />
               </div>
+              {baseCurrency === 'CLP' && <DenominationCounter onUse={(value) => setActualAmount(String(value))} />}
 
               {liveDifference !== null && (
                 <div

@@ -17,7 +17,7 @@
  * y un símbolo distintos por app) y se guardan en `public/branding/apps/`.
  */
 
-export const APP_IDS = ['erp', 'control', 'pos', 'bodega', 'seller'] as const;
+export const APP_IDS = ['erp', 'control', 'pos', 'bodega', 'seller', 'aula', 'puerta'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 export interface AppShortcut {
@@ -152,6 +152,44 @@ export const APPS: Record<AppId, AppDefinition> = {
     backgroundColor: '#ffffff',
     iconColor: '#5a3d9a',
     categories: ['business', 'shopping'],
+    shortcuts: [],
+  },
+  aula: {
+    id: 'aula',
+    name: 'Aether Aula',
+    shortName: 'Aula',
+    description: 'Las clases de hoy de tu academia: pasa lista, abre el QR de asistencia y revisa quién llegó, desde el celular.',
+    manifestId: '/aula',
+    startUrl: '/aula',
+    // `/academia` NO sirve de alcance: ahí viven las páginas públicas de cada academia
+    // (`/academia/[slug]`, inscripción, asistencia) y quedarían «dentro» de la app.
+    scope: '/aula',
+    manifestPath: '/aula/manifest.webmanifest',
+    worker: { url: '/aula/install-sw.js', productionOnly: false },
+    orientation: 'any',
+    statusBar: 'default',
+    themeColor: INK,
+    backgroundColor: '#ffffff',
+    iconColor: '#a3245a',
+    categories: ['education', 'business'],
+    shortcuts: [],
+  },
+  puerta: {
+    id: 'puerta',
+    name: 'Aether Puerta',
+    shortName: 'Puerta',
+    description: 'Control de acceso a tus eventos: escanea el QR de cada entrada con la cámara y ve al instante si es válida o ya se usó.',
+    manifestId: '/puerta',
+    startUrl: '/puerta',
+    scope: '/puerta',
+    manifestPath: '/puerta/manifest.webmanifest',
+    worker: { url: '/puerta/install-sw.js', productionOnly: false },
+    orientation: 'portrait',
+    statusBar: 'default',
+    themeColor: INK,
+    backgroundColor: '#ffffff',
+    iconColor: '#0b6e7f',
+    categories: ['business', 'entertainment'],
     shortcuts: [],
   },
 };
