@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useConfirm } from '@/components/ui/confirm-provider';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { lineDifference, summarizeCount } from '@/lib/inventory/count';
+import { addCounted, buildCountScanIndex, resolveCountScan } from '@/lib/inventory/count-scan';
 import { cn } from '@/lib/utils';
 import {
   cancelInventoryCountAction,
@@ -83,16 +84,8 @@ export default function InventoryCountClient({ count, canWrite, canSeeCosts }: P
   );
   const summary = useMemo(() => summarizeCount(current), [current]);
 
-  /** Código → línea y unidades (producto, empaque o SKU). */
-  const codeIndex = useMemo(() => {
-    const index = new Map<string, { lineId: string; factor: number; label: string }>();
-    for (const line of lines) {
-      index.set(line.sku.toUpperCase(), { lineId: line.id, factor: 1, label: line.name });
-      for (const packaging of line.packagings) index.set(packaging.barcode.toUpperCase(), { lineId: line.id, factor: packaging.factor, label: `${line.name} (${packaging.name})` });
-      if (line.barcode) index.set(line.barcode.toUpperCase(), { lineId: line.id, factor: 1, label: line.name });
-    }
-    return index;
-  }, [lines]);
+  /** Código → línea y unidades (producto, empaque, SKU o PLU de balanza). */
+  const scanIndex = useMemo(() => buildCountScanIndex(lines), [lines]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -117,16 +110,15 @@ export default function InventoryCountClient({ count, canWrite, canSeeCosts }: P
   function handleScan(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    const code = scan.trim().toUpperCase();
-    if (!code) return;
-    const match = codeIndex.get(code);
+    if (!scan.trim()) return;
+    const match = resolveCountScan(scan, scanIndex, count.scaleLabelFormat);
     setScan('');
-    if (!match) {
-      toast.error(`El código ${code} no está en este conteo`);
+    if (!match.ok) {
+      toast.error(match.error);
       return;
     }
     const line = current.find((candidate) => candidate.id === match.lineId);
-    const next = (line?.countedQuantity ?? 0) + match.factor;
+    const next = addCounted(line?.countedQuantity ?? null, match.quantity);
     setCounted(match.lineId, next);
     setLastScanned(match.lineId);
     toast.success(`${match.label}: ${qty(next)}`, { duration: 1500 });
@@ -267,7 +259,7 @@ export default function InventoryCountClient({ count, canWrite, canSeeCosts }: P
                 value={scan}
                 onChange={(e) => setScan(e.target.value)}
                 onKeyDown={handleScan}
-                placeholder="Escanea un código (o escribe el SKU y Enter): suma 1 unidad, o las del empaque"
+                placeholder={count.scaleLabelFormat ? "Escanea un código o una etiqueta de balanza (o escribe el SKU y Enter)" : "Escanea un código (o escribe el SKU y Enter): suma 1 unidad, o las del empaque"}
                 aria-label="Código escaneado"
                 className="h-10 pl-8"
                 autoFocus
