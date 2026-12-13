@@ -1,0 +1,30 @@
+# Actualizaciones automáticas de dependencias.
+# Las ALERTAS de seguridad no se encienden desde aquí: se activan en GitHub,
+# en la configuración de seguridad del repositorio (Dependabot alerts y
+# Dependabot security updates). Este archivo agrupa las actualizaciones para
+# que lleguen como pocos PR por semana y no uno por paquete.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Santiago
+    open-pull-requests-limit: 5
+    groups:
+      # Parches y menores juntos; los cambios mayores (p. ej. Next, Prisma,
+      # exceljs) llegan aparte porque exigen revisión manual.
+      menores-y-parches:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # xlsx está vetado (ver CLAUDE.md): nunca proponerlo.
+      - dependency-name: xlsx
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
