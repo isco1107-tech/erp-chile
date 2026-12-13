@@ -93,7 +93,7 @@ export const ERASURE_CATEGORIES: readonly ErasureCategory[] = [
     label: 'Catálogo de productos y listas de precios',
     description: 'Productos, categorías, presentaciones, listas de precios, recetas (BOM) y fotos escaneadas.',
     impact: 'Borrar un producto borra con él su stock, sus movimientos y sus recetas. Mira el detalle antes de pedirlo.',
-    tables: ['Product', 'Category', 'ProductPackaging', 'ProductPriceChange', 'PriceList', 'PriceListItem', 'BillOfMaterials', 'BomComponent', 'ProductPhotoScan'],
+    tables: ['Product', 'Category', 'ProductPackaging', 'ProductPriceChange', 'ProductPriceSchedule', 'PriceList', 'PriceListItem', 'BillOfMaterials', 'BomComponent', 'ProductPhotoScan'],
   },
   {
     id: 'inventario',

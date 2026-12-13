@@ -98,6 +98,17 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
         ],
         tip: 'El historial parte el día en que se activó esta función: los cambios anteriores no quedaron anotados.',
       },
+      {
+        id: 'programar-precio',
+        title: 'Programar un cambio de precio para otro día',
+        steps: [
+          'Edita el producto en el Catálogo y abre "Programar cambio de precio", debajo de la ficha.',
+          'Escribe el nuevo precio neto (abajo ves cómo queda con IVA) y elige el día en "Desde el día". Solo se puede desde mañana y hasta un año adelante.',
+          'Pulsa "Programar". El cambio aparece en la lista como "Programado", con quién lo dejó.',
+          'Para desistir, pulsa "Cancelar" en esa fila antes de que llegue el día.',
+        ],
+        tip: 'El precio rige desde la medianoche del día elegido, hora de Chile. Al aplicarse queda en el historial de precios y su etiqueta pasa a la cola de Inventario → Etiquetas. Si dejas varios cambios para días ya pasados, se aplica el de fecha más reciente.',
+      },
     ],
   },
   {
@@ -127,6 +138,7 @@ export const INVENTARIO_SECTIONS: ManualSection[] = [
         steps: [
           'Usa "Hoja de conteo" para imprimir la planilla si cuentas en papel.',
           'Con lector: escanea cada código (o escribe el SKU y Enter) y suma una unidad, o las del empaque.',
+          'Productos de balanza: escanea la etiqueta que imprime la balanza y se suman los kilos que trae (en etiquetas con precio, el precio ÷ el precio con IVA del catálogo). Funciona con el mismo formato de etiqueta que usa la caja.',
           'A mano: escribe la cantidad contada de cada producto. Guarda seguido con el botón "Guardar".',
           'Los filtros "Sin contar" y "Con diferencia" te muestran lo que falta y lo que no calza; arriba ves el sobrante y faltante valorizados.',
         ],

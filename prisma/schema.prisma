@@ -165,6 +165,7 @@ model Company {
   salesCommissionRates      SalesCommissionRate[]
   productPackagings         ProductPackaging[]
   productPriceChanges       ProductPriceChange[]
+  productPriceSchedules     ProductPriceSchedule[]
   inventoryLots             InventoryLot[]
   productSerials            ProductSerial[]
   productSerialEvents       ProductSerialEvent[]
@@ -468,6 +469,8 @@ model User {
   inventoryMovements               InventoryMovement[]
   /// Cambios de precio de lista que hizo esta persona.
   productPriceChanges              ProductPriceChange[]
+  /// Cambios de precio que esta persona dejó programados.
+  productPriceSchedules            ProductPriceSchedule[]
 
   /// Aceptación de los Términos de servicio y la política de privacidad de la
   /// plataforma al activar la cuenta (`TERMS_VERSION` en `src/lib/legal/constants.ts`).
@@ -1300,6 +1303,7 @@ model Product {
   consignmentCommissionBps Int?
   packagings               ProductPackaging[]
   priceChanges             ProductPriceChange[]
+  priceSchedules           ProductPriceSchedule[]
   lots                     InventoryLot[]
   serials                  ProductSerial[]
   inventoryCountLines      InventoryCountLine[]
@@ -5667,6 +5671,37 @@ model ProductPriceChange {
 
   @@index([companyId, productId, createdAt])
   @@index([companyId, labelPrintedAt])
+}
+
+enum PriceScheduleStatus {
+  PENDING
+  APPLIED
+  CANCELLED
+}
+
+/// Cambio de precio de lista programado para un día. El cron diario
+/// `/api/inventory/price-schedules/cron` lo aplica desde la medianoche de
+/// Santiago de `effectiveAt` con el mismo cálculo del bruto que la ficha, y lo
+/// anota en `ProductPriceChange` (con `createdById` como quien lo hizo). Solo
+/// se guarda el neto: el bruto se calcula al aplicarlo, con la tasa y la
+/// condición de exento vigentes ese día.
+model ProductPriceSchedule {
+  id          String              @id @default(cuid())
+  companyId   String
+  company     Company             @relation(fields: [companyId], references: [id])
+  productId   String
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  netPrice    Int
+  effectiveAt DateTime
+  status      PriceScheduleStatus @default(PENDING)
+  createdById String?
+  createdBy   User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  appliedAt   DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime            @default(now())
+
+  @@index([companyId, productId, status])
+  @@index([status, effectiveAt])
 }
 
 /// Saldo de un lote de un producto en una bodega. La suma de los lotes de un
