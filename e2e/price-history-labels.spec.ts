@@ -65,3 +65,28 @@ test('cambiar el precio lo anota y pide reimprimir la etiqueta', async ({ page }
   await expect.poll(async () => db().productPriceChange.count({ where: { companyId, productId, labelPrintedAt: null } })).toBe(0);
   await expect(page.getByText(/cambió de precio desde su última etiqueta/)).toBeHidden();
 });
+
+test('programar un cambio de precio para otro día y cancelarlo', async ({ page }) => {
+  await disableGuidedTour(page.context());
+  await page.goto(`/dashboard/products?q=${encodeURIComponent(productName)}`);
+  await page.getByRole('row', { name: new RegExp(productName) }).getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByText('Programar cambio de precio').click();
+  await page.locator('#schedule-net-price').fill('1500');
+  await expect(page.getByText('Bruto: $1.785')).toBeVisible();
+  const date = await page.locator('#schedule-date').getAttribute('min');
+  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await page.locator('#schedule-date').fill(date!);
+  await page.getByRole('button', { name: 'Programar', exact: true }).click();
+  await expect(page.getByTestId('price-schedules')).toContainText('Programado');
+  await expect(page.getByTestId('price-schedules')).toContainText('$1.500');
+  const schedule = await db().productPriceSchedule.findFirstOrThrow({ where: { companyId, productId } });
+  expect(schedule).toMatchObject({ netPrice: 1500, status: 'PENDING', createdById: userId });
+  // Programar no toca el precio vigente.
+  expect((await db().product.findFirstOrThrow({ where: { companyId, id: productId } })).netPrice).not.toBe(1500);
+  await page.screenshot({ path: path.join(captureDirectory, 'programar.png'), fullPage: true });
+
+  await page.getByTestId('price-schedules').getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar cambio' }).click();
+  await expect(page.getByTestId('price-schedules')).toContainText('Cancelado');
+  await expect.poll(async () => (await db().productPriceSchedule.findFirstOrThrow({ where: { id: schedule.id } })).status).toBe('CANCELLED');
+});

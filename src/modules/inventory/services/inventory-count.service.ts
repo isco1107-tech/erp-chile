@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { parseScaleLabelFormat, type ScaleLabelFormat } from '@/lib/pos/scale-label';
 import type { InventoryCountStatus, Prisma } from '@prisma/client';
 import { BATCH_TX_OPTIONS } from '@/lib/prisma-tx';
 import { adjustmentAtPosting, summarizeCount, type CountSummary } from '@/lib/inventory/count';
@@ -67,6 +68,10 @@ export interface InventoryCountLineView {
   unit: string;
   barcode: string | null;
   packagings: { barcode: string; factor: number; name: string }[];
+  /** PLU de balanza: permite contar escaneando la etiqueta impresa por la balanza. */
+  scaleCode: string | null;
+  /** Precio con IVA del catálogo, para las etiquetas de balanza que traen precio. */
+  grossPrice: number;
   systemQuantity: number;
   countedQuantity: number | null;
   stockAtPosting: number | null;
@@ -87,6 +92,8 @@ export interface InventoryCountDetail {
   postedAt: Date | null;
   lines: InventoryCountLineView[];
   summary: CountSummary;
+  /** Formato de etiqueta de balanza de la empresa (`null` = no usa balanza). */
+  scaleLabelFormat: ScaleLabelFormat | null;
 }
 
 export async function getInventoryCount(companyId: string, id: string): Promise<InventoryCountDetail | null> {
@@ -102,6 +109,8 @@ export async function getInventoryCount(companyId: string, id: string): Promise<
               name: true,
               unit: true,
               barcode: true,
+              scaleCode: true,
+              grossPrice: true,
               costPricePMP: true,
               packagings: { where: { barcode: { not: null } }, select: { barcode: true, factor: true, name: true } },
             },
@@ -111,9 +120,10 @@ export async function getInventoryCount(companyId: string, id: string): Promise<
     },
   });
   if (!count) return null;
-  const category = count.categoryId
-    ? await prisma.category.findFirst({ where: { id: count.categoryId, companyId }, select: { name: true } })
-    : null;
+  const [category, settings] = await Promise.all([
+    count.categoryId ? prisma.category.findFirst({ where: { id: count.categoryId, companyId }, select: { name: true } }) : null,
+    prisma.companySettings.findUnique({ where: { companyId }, select: { scaleLabelFormat: true } }),
+  ]);
 
   const lines: InventoryCountLineView[] = count.lines
     .map((line) => ({
@@ -124,6 +134,8 @@ export async function getInventoryCount(companyId: string, id: string): Promise<
       unit: line.product.unit,
       barcode: line.product.barcode,
       packagings: line.product.packagings.flatMap((packaging) => (packaging.barcode ? [{ barcode: packaging.barcode, factor: packaging.factor, name: packaging.name }] : [])),
+      scaleCode: line.product.scaleCode,
+      grossPrice: line.product.grossPrice,
       systemQuantity: line.systemQuantity,
       countedQuantity: line.countedQuantity,
       stockAtPosting: line.stockAtPosting,
@@ -144,6 +156,7 @@ export async function getInventoryCount(companyId: string, id: string): Promise<
     postedAt: count.postedAt,
     lines,
     summary: summarizeCount(lines),
+    scaleLabelFormat: parseScaleLabelFormat(settings?.scaleLabelFormat),
   };
 }
 
