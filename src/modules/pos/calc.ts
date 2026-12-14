@@ -1,4 +1,4 @@
-import { CASH_PAYMENT_METHODS, MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type PosTenderMethod } from './schema';
+import { CASH_PAYMENT_METHODS, MAX_CHEQUE_DAYS_AHEAD, MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type PosChequeInput, type PosTenderMethod } from './schema';
 
 /**
  * Aritmética del arqueo, sin dependencias de servidor para que sea testeable.
@@ -71,11 +71,15 @@ export interface Tender {
   method: PosTenderMethod;
   amount: number;
   authCode?: string;
+  /** «Otro medio»: el nombre que escribió el cajero (Mercado Pago, gift card…). */
+  detail?: string;
+  /** «Cheque»: sus datos, para dejarlo en la cartera de Tesorería. */
+  cheque?: PosChequeInput;
 }
 
 export interface TenderInput {
   paymentMethod?: PosTenderMethod;
-  payments?: { method: PosTenderMethod; amount: number; authCode?: string }[];
+  payments?: { method: PosTenderMethod; amount: number; authCode?: string; detail?: string; cheque?: PosChequeInput }[];
   cashReceived?: number;
 }
 
@@ -112,6 +116,11 @@ export function hasCreditTender(input: TenderInput): boolean {
   return input.paymentMethod === POS_CREDIT_METHOD || (input.payments ?? []).some((tender) => tender.method === POS_CREDIT_METHOD);
 }
 
+/** ¿El cobro incluye un cheque? Un cheque puede protestarse, así que su cobro necesita asiento propio. */
+export function hasChequeTender(input: TenderInput): boolean {
+  return input.paymentMethod === 'CHEQUE' || (input.payments ?? []).some((tender) => tender.method === 'CHEQUE');
+}
+
 function creditPortionOf(tenders: Tender[]): number {
   return tenders.filter((tender) => tender.method === POS_CREDIT_METHOD).reduce((sum, tender) => sum + tender.amount, 0);
 }
@@ -140,7 +149,13 @@ export function resolveTenders(input: TenderInput, total: number): TenderResolut
 
   const tenders: Tender[] =
     input.payments && input.payments.length > 0
-      ? input.payments.map((tender) => ({ method: tender.method, amount: tender.amount, authCode: tender.authCode?.trim() || undefined }))
+      ? input.payments.map((tender) => ({
+          method: tender.method,
+          amount: tender.amount,
+          authCode: tender.authCode?.trim() || undefined,
+          detail: tender.method === 'OTRO' ? tender.detail?.trim() || undefined : undefined,
+          cheque: tender.method === 'CHEQUE' ? tender.cheque : undefined,
+        }))
       : [{ method: input.paymentMethod!, amount: total }];
 
   // Un solo medio paga el total tal cual (una venta de $0 sigue siendo posible, como antes).
@@ -163,8 +178,34 @@ export function resolveTenders(input: TenderInput, total: number): TenderResolut
   return { ok: true, tenders, cashPortion: 0, change: 0, creditPortion: creditPortionOf(tenders), documentMethod };
 }
 
-/** Medios que no entran al cajón y que el cajero puede cuadrar contra el terminal o la cartola. */
-export const DECLARABLE_METHODS = ['TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA'] as const;
+/** Día calendario (AAAA-MM-DD) de un instante en la zona horaria de la empresa. */
+export function localDateKey(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+/**
+ * Problema con la fecha de cobro de un cheque que se recibe HOY, o `null` si
+ * sirve: una fecha real, no anterior a hoy (un cheque al día lleva la fecha de
+ * hoy) y no más allá de `maxDaysAhead` días (casi siempre un año mal escrito).
+ */
+export function chequeDueDateProblem(dueDate: string, todayKey: string, maxDaysAhead: number = MAX_CHEQUE_DAYS_AHEAD): string | null {
+  const due = new Date(`${dueDate}T12:00:00Z`);
+  // `Date` acepta el 31 de febrero y lo pasa a marzo: se exige que la fecha vuelva igual.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(due.getTime()) || due.toISOString().slice(0, 10) !== dueDate) {
+    return 'La fecha de cobro del cheque no es válida';
+  }
+  if (dueDate < todayKey) return 'La fecha de cobro del cheque no puede ser anterior a hoy: si es al día, deja la fecha de hoy';
+  const today = new Date(`${todayKey}T12:00:00Z`);
+  if (due.getTime() - today.getTime() > maxDaysAhead * 86_400_000) return 'La fecha de cobro del cheque está demasiado lejos: revisa el año';
+  return null;
+}
+
+/**
+ * Medios que no son efectivo y que el cajero puede cuadrar al cerrar: contra
+ * el terminal o la cartola (tarjetas, transferencias), contra los cheques que
+ * hay en el cajón o contra lo que informan las otras plataformas.
+ */
+export const DECLARABLE_METHODS = ['TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'OTRO'] as const;
 export type DeclarableMethod = (typeof DECLARABLE_METHODS)[number];
 export type DeclaredTenders = Partial<Record<DeclarableMethod, number>>;
 

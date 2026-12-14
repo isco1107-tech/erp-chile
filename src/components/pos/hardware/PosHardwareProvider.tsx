@@ -16,6 +16,7 @@ import {
   type HardwareResult,
   type PairResult,
 } from '@/lib/pos/hardware/manager';
+import { browserLinkSupport, type LinkKind, type LinkSupport } from '@/lib/pos/hardware/transports';
 import type { TicketData } from '@/lib/pos/ticket';
 
 const hardwareStore = createPersistedStore<HardwareConfig>({
@@ -28,10 +29,10 @@ const hardwareStore = createPersistedStore<HardwareConfig>({
 export interface PosHardware {
   config: HardwareConfig;
   update(patch: Partial<HardwareConfig>): void;
-  /** Conectado de forma directa (puerto serie o USB): el cajón y la impresora se manejan desde aquí. */
+  /** Conectado de forma directa (puerto serie, USB o Bluetooth): el cajón y la impresora se manejan desde aquí. */
   direct: boolean;
-  /** El navegador ofrece estas conexiones (Chrome/Edge sobre HTTPS). */
-  supports: { serial: boolean; usb: boolean };
+  /** Si el navegador y esta pantalla permiten cada conexión directa (Chrome/Edge sobre HTTPS; USB y Bluetooth solo en la app POS). */
+  supports: Record<LinkKind, LinkSupport>;
   openDrawer(): Promise<HardwareResult>;
   printTicket(data: TicketData, options?: { openDrawer?: boolean }): Promise<HardwareResult>;
   printTest(options?: { openDrawer?: boolean }): Promise<HardwareResult>;
@@ -46,7 +47,7 @@ const inert: PosHardware = {
   config: defaultHardwareConfig(),
   update: () => undefined,
   direct: false,
-  supports: { serial: false, usb: false },
+  supports: { serial: 'browser', usb: 'browser', bluetooth: 'browser' },
   openDrawer: async () => unavailable,
   printTicket: async () => unavailable,
   printTest: async () => unavailable,
@@ -76,12 +77,11 @@ export function PosHardwareProvider({ children }: { children: ReactNode }) {
   }, [manager, update]);
 
   const value = useMemo<PosHardware>(() => {
-    const deps = browserHardwareDeps();
     return {
       config,
       update,
       direct: isDirectMode(config.mode),
-      supports: { serial: deps.serial !== null, usb: deps.usb !== null },
+      supports: { serial: browserLinkSupport('serial'), usb: browserLinkSupport('usb'), bluetooth: browserLinkSupport('bluetooth') },
       openDrawer: manager.openDrawer,
       printTicket: manager.printTicket,
       printTest: manager.printTest,

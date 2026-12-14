@@ -125,8 +125,14 @@ async function proveedoresExpected(companyId: string): Promise<number> {
  * (ver comentarios en `sponsorships.service.ts`/`promissory-notes.service.ts`),
  * así que no cargan CAJA y no deben sumarse al esperado.
  */
-/** Medios de documento cuyos cobros tienen asiento propio (no se cobraron completos al emitirse). */
-const COLLECTED_LATER_METHODS = ['CREDITO_30', MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD];
+/**
+ * Medios de documento cuyos cobros tienen asiento propio (no se cobraron
+ * completos al emitirse). Incluye la boleta de caja pagada con `CHEQUE`: su
+ * venta va contra Clientes y el cobro del cheque tiene su asiento, para que un
+ * protesto lo reverse; si después el cliente paga en efectivo, ese cobro sí
+ * carga Caja.
+ */
+const COLLECTED_LATER_METHODS = ['CREDITO_30', MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, 'CHEQUE'];
 
 async function cajaExpected(companyId: string): Promise<number> {
   const [cashSales, cashCollections, cashSupplierPayments, closedShifts] = await Promise.all([

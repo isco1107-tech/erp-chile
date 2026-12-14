@@ -432,6 +432,34 @@ export async function createWarehouse(companyId: string, input: WarehouseCreateI
   });
 }
 
+/** Producto activo que se lleva en bodega pero nunca tuvo fila de stock (se muestra «Sin stock»). */
+export interface UnstockedProduct {
+  id: string;
+  name: string;
+  sku: string;
+  minStock: number;
+  isTrackable: boolean;
+  unit: string;
+  brand: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
+  category: { name: string } | null;
+  costPricePMP: number;
+}
+
+/** Tope de seguridad: un catálogo importado puede traer miles sin stock todavía. */
+const UNSTOCKED_LIMIT = 2000;
+
+export async function listProductsWithoutStock(companyId: string): Promise<UnstockedProduct[]> {
+  return prisma.product.findMany({
+    where: { companyId, isActive: true, isTrackable: true, stocks: { none: {} } },
+    select: { id: true, name: true, sku: true, minStock: true, isTrackable: true, unit: true, brand: true, barcode: true, imageUrl: true, categoryId: true, category: { select: { name: true } }, costPricePMP: true },
+    orderBy: { name: 'asc' },
+    take: UNSTOCKED_LIMIT,
+  });
+}
+
 export interface StockByWarehouseRow {
   productId: string;
   productName: string;
@@ -441,6 +469,16 @@ export interface StockByWarehouseRow {
   quantity: number;
   pmp: number;
   valued: number;
+  /** Mínimo del producto (de todas las bodegas juntas, como la alerta de la campanita). */
+  minStock: number;
+  isTrackable: boolean;
+  isActive: boolean;
+  unit: string;
+  brand: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
 }
 
 export async function listStockByWarehouse(
@@ -456,7 +494,7 @@ export async function listStockByWarehouse(
 
   const rows = await prisma.stock.findMany({
     where,
-    include: { product: true, warehouse: true },
+    include: { product: { include: { category: { select: { name: true } } } }, warehouse: true },
     orderBy: [{ product: { name: 'asc' } }, { warehouse: { name: 'asc' } }],
   });
 
@@ -469,5 +507,14 @@ export async function listStockByWarehouse(
     quantity: row.quantity,
     pmp: row.product.costPricePMP,
     valued: Math.round(row.quantity * row.product.costPricePMP),
+    minStock: row.product.minStock,
+    isTrackable: row.product.isTrackable,
+    isActive: row.product.isActive,
+    unit: row.product.unit,
+    brand: row.product.brand,
+    barcode: row.product.barcode,
+    imageUrl: row.product.imageUrl,
+    categoryId: row.product.categoryId,
+    categoryName: row.product.category?.name ?? null,
   }));
 }

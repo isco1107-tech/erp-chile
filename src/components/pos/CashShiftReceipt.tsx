@@ -77,7 +77,7 @@ export default function CashShiftReceipt(props: Props) {
       {props.summary.collections.length > 0 && <p>Cobros de deudas: {formatCurrency(props.summary.collectionsTotal)}</p>}
       {props.summary.collections.map((payment) => <p key={`cobro-${payment.method}`}>Cobro {payment.label}: {formatCurrency(payment.total)}</p>)}
       {compareDeclaredTenders(mergeMethodTotals(props.summary.byPaymentMethod, props.summary.collections), cleanDeclaredTenders(props.closedShift.declaredTenders)).map((row) => (
-        <p key={row.method}>Cuadre {POS_PAYMENT_METHOD_LABELS[row.method]}: sistema {formatCurrency(row.recorded)} · terminal {formatCurrency(row.declared)}{row.difference !== 0 ? ` · dif. ${formatCurrency(row.difference)}` : ' · cuadra'}</p>
+        <p key={row.method}>Cuadre {POS_PAYMENT_METHOD_LABELS[row.method]}: sistema {formatCurrency(row.recorded)} · {row.method === 'CHEQUE' || row.method === 'OTRO' ? 'declarado' : 'terminal'} {formatCurrency(row.declared)}{row.difference !== 0 ? ` · dif. ${formatCurrency(row.difference)}` : ' · cuadra'}</p>
       ))}
       {props.closedShift.closingNotes && <p>Observaciones: {props.closedShift.closingNotes}</p>}
       <p style={{ marginTop: '12px' }}>Turno: {props.shiftId}</p>
