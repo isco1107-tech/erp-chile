@@ -133,6 +133,7 @@ Cada punto ya es una regla de este archivo o de `.claude/rules/`; se juntan aqu�
   return { success: false, error: 'No se pudo emitir el documento' };
   ```
 - **Verificación antes de dar algo por terminado:** `npm run ci` corre `prisma validate` + `typecheck` + `lint` + `test`. Los cuatro deben pasar.
+- **Documentos y diagramas (regla del dueño):** todo diagrama y todo documento que se entregue sigue un estándar reconocido. Un diagrama de flujo o de proceso es **BPMN 2.0 al estilo Bizagi Modeler** (pool con carriles por rol, eventos de inicio y fin, actividades «verbo + objeto», compuertas con pregunta y respuestas), entregado como `.bpmn` editable con su diseño + imagen renderizada desde ese mismo archivo; nunca un `flowchart` de Mermaid ni cajas y flechas a mano. Un documento formal lleva control documental (código, versión, fecha, estado, elaboró/revisó/aprobó, control de cambios) y su estructura estándar. Leer `.claude/rules/documentos-y-diagramas.md` ANTES de hacer cualquier documento o diagrama, también fuera de `docs/`; plantillas en `docs/plantillas/`.
 
 ### Interfaz del panel (convenciones)
 
