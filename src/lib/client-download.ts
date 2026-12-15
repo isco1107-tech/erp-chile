@@ -14,18 +14,22 @@ export async function downloadFromApi(url: string, fallbackName: string): Promis
     }
     const blob = await res.blob();
     const disposition = res.headers.get('Content-Disposition') ?? '';
-    const name = disposition.match(/filename="(.+?)"/)?.[1] ?? fallbackName;
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // Algunos navegadores (Safari) necesitan un respiro antes de soltar el blob.
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+    downloadBlob(blob, disposition.match(/filename="(.+?)"/)?.[1] ?? fallbackName);
     return { ok: true };
   } catch {
     return { ok: false, error: 'No se pudo descargar el archivo. Revisa tu conexión e intenta de nuevo' };
   }
+}
+
+/** Entrega al navegador un archivo armado en la misma pantalla (p. ej. un `.bpmn`). */
+export function downloadBlob(blob: Blob, name: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Algunos navegadores (Safari) necesitan un respiro antes de soltar el blob.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
 }

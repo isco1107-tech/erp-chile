@@ -44,7 +44,7 @@ export default async function BusinessFlowsPage() {
           />
         </div>
       ) : (
-        data.flows.map((flow) => <FlowDiagram key={flow.key} flow={flow} />)
+        data.flows.map((flow) => <FlowDiagram key={flow.key} flow={flow} windowDays={data.windowDays} />)
       )}
     </div>
   );

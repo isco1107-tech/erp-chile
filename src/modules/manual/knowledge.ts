@@ -52,7 +52,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   'data-science': 'Proyectar ventas netas para los próximos 7 días con historial real, revisar señales atípicas y evaluar el método y su error; exclusivo para dueños y administradores de la empresa activa.',
   intelligence: 'Salud de la empresa, señales de alerta, clientes RFM, productos ABC y simulador de decisiones.',
   'intelligence-cash': 'Saldo de caja proyectado semana a semana con todos los compromisos con fecha.',
-  'intelligence-flows': 'De cotización a cobro y de compra a pago, con tiempos y cuellos de botella.',
+  'intelligence-flows': 'De cotización a cobro y de compra a pago como diagrama de proceso BPMN, con tiempos y cuellos de botella.',
   'retail-live': 'Sell-through y días de inventario restante de cada producto por bodega, actualizado cada minuto.',
   'retail-dead-stock': 'Productos con stock que llevan muchos días sin venderse, con su valor detenido y una sugerencia para moverlos.',
   'retail-heatmap': 'Venta de cada producto semana a semana en un mapa de calor, y cómo reaccionó la venta a cada cambio de precio.',

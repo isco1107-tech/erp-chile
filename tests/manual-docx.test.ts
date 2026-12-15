@@ -3,7 +3,8 @@ import { MODULE_KEYS, type CompanyFeatureFlags, type FeatureKey } from '@/lib/au
 import { ALL_PERMISSIONS } from '@/lib/auth/permissions';
 import { getManualSections, sectionScreenshot } from '@/modules/manual/content';
 import { getKnowledgeAsManualSections } from '@/modules/manual/knowledge';
-import { buildManualDocx, fitImage, groupByChapter, readImageSize } from '@/modules/manual/docx';
+import { buildManualDocx, fitImage, groupByChapter, readImageSize, shortDate } from '@/modules/manual/docx';
+import { MANUAL_DOCUMENT_CODE, MANUAL_REVISIONS, currentManualRevision } from '@/modules/manual/document-control';
 
 /**
  * El Word se arma con el mismo contenido filtrado que la pantalla: si la
@@ -58,6 +59,53 @@ describe('buildManualDocx', () => {
     expect(xml).not.toContain('Candidatas y staff');
   });
 
+  it('lleva control documental: identificación, títulos numerados y control de cambios', async () => {
+    const sections = getManualSections('company', enabled, ALL_PERMISSIONS);
+    const buffer = await buildManualDocx({
+      companyName: 'Comercial Andes SpA',
+      audience: 'Manual completo de la empresa',
+      generatedAt: new Date('2026-10-02T15:00:00Z'),
+      systemVersion: 'abc1234',
+      sections,
+      reference: [],
+      loadImage: async () => null,
+      screenshotOf: sectionScreenshot,
+    });
+    const xml = await documentXml(buffer);
+    const revision = currentManualRevision();
+    expect(xml).toContain(MANUAL_DOCUMENT_CODE);
+    expect(xml).toContain('Copia no controlada');
+    expect(xml).toContain('02-10-2026');
+    expect(xml).toContain('Versión del sistema: abc1234');
+    expect(xml).toContain('Por definir');
+    expect(xml).toContain('Control de cambios');
+    expect(xml).toContain('Tabla 1. Control de cambios del documento');
+    expect(xml).toContain(revision.description);
+    // Títulos numerados 1, 1.1, 1.1.1 (el primer capítulo es «Primeros pasos»).
+    expect(xml).toContain('1. Primeros pasos');
+    expect(xml).toMatch(/>1\.1 [^<]+</);
+    expect(xml).toMatch(/>1\.1\.1 [^<]+</);
+    expect(xml).not.toContain('Capítulo 1');
+
+    const zip = await JSZip.loadAsync(buffer);
+    const headers = await Promise.all(
+      Object.keys(zip.files)
+        .filter((name) => /^word\/header\d*\.xml$/.test(name))
+        .map((name) => zip.file(name)!.async('string'))
+    );
+    expect(headers.join('')).toContain(`${MANUAL_DOCUMENT_CODE} · Versión ${revision.version}`);
+  });
+
+  it('el control de cambios va de la versión más antigua a la vigente', () => {
+    expect(MANUAL_REVISIONS.length).toBeGreaterThan(0);
+    for (const rev of MANUAL_REVISIONS) {
+      expect(rev.version).toMatch(/^\d+\.\d+$/);
+      expect(rev.date).toMatch(/^\d{2}-\d{2}-\d{4}$/);
+      expect(rev.description.length).toBeGreaterThan(10);
+    }
+    expect(currentManualRevision()).toBe(MANUAL_REVISIONS[MANUAL_REVISIONS.length - 1]);
+  });
+
   it('incluye la captura cuando existe', async () => {
     const sections = getManualSections('company', features(['hasInventory']), ALL_PERMISSIONS).filter((section) => section.id === 'etiquetas');
     const requested: string[] = [];
@@ -76,6 +124,7 @@ describe('buildManualDocx', () => {
     expect(requested).toEqual(['/manual/screenshots/etiquetas.jpg']);
     const zip = await JSZip.loadAsync(buffer);
     expect(Object.keys(zip.files).some((name) => name.startsWith('word/media/'))).toBe(true);
+    expect(await documentXml(buffer)).toContain('Figura 1. Pantalla:');
   });
 });
 
@@ -94,6 +143,12 @@ describe('utilidades del Word', () => {
     expect(tall.height).toBeLessThanOrEqual(430);
     expect(Math.abs(tall.width / tall.height - 0.5)).toBeLessThan(0.01);
     expect(fitImage(300, 200)).toEqual({ width: 300, height: 200 });
+  });
+
+  it('escribe las fechas como dd-mm-aaaa en hora de Santiago', () => {
+    expect(shortDate(new Date('2026-10-02T15:00:00Z'))).toBe('02-10-2026');
+    // 01:00 UTC del 1 de enero es aún 31 de diciembre en Santiago.
+    expect(shortDate(new Date('2027-01-01T01:00:00Z'))).toBe('31-12-2026');
   });
 
   it('agrupa por capítulo en orden de lectura', () => {

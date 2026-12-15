@@ -132,8 +132,10 @@ export const GESTION_SECTIONS: ManualSection[] = [
         route: '/dashboard/intelligence/flows',
         steps: [
           'Ve a Inteligencia de Negocio → Flujos del negocio: reconstruye de cotización a cobro, de compra a pago y (con CRM) de prospecto a negocio, con tus documentos reales.',
-          'Cada etapa muestra volumen, monto y conversión; cada tramo, su tiempo mediano contra una referencia sana.',
+          'Cada flujo se dibuja como diagrama de proceso BPMN 2.0 (la notación de Bizagi): un carril por área, las actividades en orden y las decisiones como preguntas con respuesta Sí o No.',
+          'Bajo cada actividad ves su volumen, monto y conversión; debajo del diagrama, el tiempo mediano de cada tramo contra una referencia sana.',
           'La etapa más lenta queda marcada como cuello de botella. Desde ahí puedes crear una automatización para atacarla.',
+          'Con "Descargar BPMN" bajas el diagrama como archivo .bpmn para abrirlo y editarlo en Bizagi Modeler u otra herramienta BPMN.',
         ],
       },
     ],

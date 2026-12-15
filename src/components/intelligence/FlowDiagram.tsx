@@ -1,19 +1,49 @@
 'use client';
 
-import { ChevronRight, Gauge, Timer } from 'lucide-react';
+import { useMemo } from 'react';
+import { Download, Gauge, Timer } from 'lucide-react';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
+import { Button } from '@/components/ui/button';
+import { downloadBlob } from '@/lib/client-download';
+import { buildFlowBpmn, flowBpmnXml } from '@/lib/intelligence/flow-bpmn';
 import { formatPct } from '@/lib/intelligence/format';
 import type { BusinessFlow } from '@/lib/intelligence/process-flows';
 import { cn } from '@/lib/utils';
+import { BpmnFlowCanvas } from './BpmnFlowCanvas';
+
+/** Nombre de archivo sin tildes ni espacios: «De la compra al pago» → flujo-de-la-compra-al-pago.bpmn */
+function bpmnFileName(title: string): string {
+  const slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `flujo-${slug || 'proceso'}.bpmn`;
+}
 
 /**
- * Un flujo de punta a punta dibujado como cadena de etapas. El ancho de la
- * barra bajo cada etapa es su volumen relativo a la primera: el "embudo" se
- * lee de un vistazo sin necesidad de un gráfico aparte.
+ * Un flujo de punta a punta como diagrama de proceso BPMN 2.0 al estilo
+ * Bizagi (regla `.claude/rules/documentos-y-diagramas.md`), con las cifras
+ * de cada etapa bajo su actividad. «Descargar BPMN» entrega el mismo
+ * diagrama como archivo editable para Bizagi Modeler u otra herramienta BPMN.
  */
-export function FlowDiagram({ flow }: { flow: BusinessFlow }) {
+export function FlowDiagram({ flow, windowDays }: { flow: BusinessFlow; windowDays: number }) {
   const { formatBase: formatCurrency } = useMoney();
-  const first = flow.stages[0]?.count ?? 0;
+  const diagram = useMemo(() => buildFlowBpmn(flow), [flow]);
+  const notes = diagram.nodes.filter((node) => node.note);
+
+  function downloadBpmn() {
+    const xml = flowBpmnXml(diagram, {
+      describe: (node) => {
+        const stage = node.stage;
+        if (!stage) return null;
+        const conversion = stage.conversionPct === null ? '' : ` (${formatPct(stage.conversionPct, 0)} de la etapa anterior)`;
+        return `${stage.label}: ${stage.count.toLocaleString('es-CL')} · ${formatCurrency(stage.amount)}${conversion}. Últimos ${windowDays} días.`;
+      },
+    });
+    downloadBlob(new Blob([xml], { type: 'application/xml' }), bpmnFileName(flow.title));
+  }
 
   return (
     <section className="rounded-lg border border-border bg-card p-5 shadow-card">
@@ -22,41 +52,38 @@ export function FlowDiagram({ flow }: { flow: BusinessFlow }) {
           <h2 className="text-base font-semibold text-foreground">{flow.title}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{flow.description}</p>
         </div>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1">
-          {flow.highlights.map((highlight) => (
-            <div key={highlight.label} className="text-right">
-              <dt className="text-[11px] text-muted-foreground">{highlight.label}</dt>
-              <dd className="text-sm font-semibold tabular-nums text-foreground">{highlight.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1">
+            {flow.highlights.map((highlight) => (
+              <div key={highlight.label} className="text-right">
+                <dt className="text-[11px] text-muted-foreground">{highlight.label}</dt>
+                <dd className="text-sm font-semibold tabular-nums text-foreground">{highlight.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <Button type="button" variant="outline" size="sm" onClick={downloadBpmn}>
+            <Download aria-hidden="true" />
+            Descargar BPMN
+          </Button>
+        </div>
       </div>
 
-      <ol className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
-        {flow.stages.map((stage, index) => {
-          const width = first > 0 ? Math.max(4, (stage.count / first) * 100) : 0;
-          return (
-            <li key={stage.key} className="flex flex-1 items-stretch gap-2 lg:min-w-0">
-              <div className="flex-1 rounded-md border border-border bg-muted/30 p-3">
-                <p className="text-xs text-muted-foreground">{stage.label}</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{stage.count.toLocaleString('es-CL')}</p>
-                <p className="text-xs tabular-nums text-muted-foreground">{formatCurrency(stage.amount)}</p>
-                <div className="mt-3 h-1.5 rounded-full bg-muted">
-                  <div className="h-1.5 rounded-full bg-chart-2" style={{ width: `${width}%` }} />
-                </div>
-                {stage.conversionPct !== null && (
-                  <p className={cn('mt-2 text-xs font-medium tabular-nums', stage.conversionPct < 50 ? 'text-warning' : 'text-success')}>
-                    {formatPct(stage.conversionPct, 0)} de la etapa anterior
-                  </p>
-                )}
-              </div>
-              {index < flow.stages.length - 1 && (
-                <ChevronRight className="hidden size-5 shrink-0 self-center text-muted-foreground/60 lg:block" aria-hidden="true" />
-              )}
+      <div className="overflow-x-auto rounded-md border border-border bg-bpmn-pool p-2">
+        <BpmnFlowCanvas diagram={diagram} formatAmount={formatCurrency} className="mx-auto" />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Diagrama de proceso en notación BPMN 2.0: cada actividad es un documento real de Aether y bajo ella van su volumen y monto de los últimos {windowDays} días.
+      </p>
+      {notes.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+          {notes.map((node) => (
+            <li key={node.id}>
+              <span className="font-medium text-foreground">{node.name}:</span> {node.note}
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ul>
+      )}
+
 
       <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
         {flow.leadTimes.map((lt) => {

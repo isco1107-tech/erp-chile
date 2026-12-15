@@ -600,7 +600,9 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
     title: 'Flujos del negocio',
     steps: [
       header('Tu operación de punta a punta', 'De cotización a cobro y de compra a pago, reconstruido con tus documentos.'),
+      note('Diagrama BPMN', 'Cada flujo es un diagrama de proceso con un carril por área; bajo cada actividad, su volumen y monto.'),
       note('Cuellos de botella', 'Cada tramo con su tiempo mediano; la etapa más lenta queda marcada.'),
+      note('Llévatelo a Bizagi', '"Descargar BPMN" baja el diagrama como archivo editable.'),
     ],
   },
   'retail-live': {

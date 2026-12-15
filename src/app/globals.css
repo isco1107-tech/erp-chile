@@ -92,6 +92,17 @@ select option {
   --color-chart-6: var(--chart-6);
   --color-brand-gold: var(--brand-gold);
   --color-brand-ink: var(--brand-ink);
+  --color-bpmn-start: var(--bpmn-start);
+  --color-bpmn-start-line: var(--bpmn-start-line);
+  --color-bpmn-end: var(--bpmn-end);
+  --color-bpmn-end-line: var(--bpmn-end-line);
+  --color-bpmn-task: var(--bpmn-task);
+  --color-bpmn-task-line: var(--bpmn-task-line);
+  --color-bpmn-gateway: var(--bpmn-gateway);
+  --color-bpmn-gateway-line: var(--bpmn-gateway-line);
+  --color-bpmn-pool: var(--bpmn-pool);
+  --color-bpmn-pool-line: var(--bpmn-pool-line);
+  --color-bpmn-ink: var(--bpmn-ink);
   --shadow-card: 0 1px 2px rgba(18, 22, 31, 0.04), 0 1px 3px rgba(18, 22, 31, 0.05);
   --shadow-hover: 0 6px 16px -4px rgba(18, 22, 31, 0.10);
   --shadow-popover: 0 16px 40px -12px rgba(18, 22, 31, 0.22);
@@ -107,6 +118,21 @@ select option {
 :root {
   --brand-ink: #12161f;
   --brand-gold: #dbc076;
+  /* Diagramas de proceso BPMN 2.0 al estilo Bizagi (regla
+     documentos-y-diagramas): los mismos valores que BPMN_PALETTE de
+     src/lib/intelligence/flow-bpmn.ts, que van en el .bpmn descargado. Un
+     diagrama es un documento: se dibuja sobre blanco en ambos temas. */
+  --bpmn-start: #e6ff97;
+  --bpmn-start-line: #62a716;
+  --bpmn-end: #eeaaaa;
+  --bpmn-end-line: #a50000;
+  --bpmn-task: #ecefff;
+  --bpmn-task-line: #03689a;
+  --bpmn-gateway: #fff7c2;
+  --bpmn-gateway-line: #b38f00;
+  --bpmn-pool: #ffffff;
+  --bpmn-pool-line: #4a4a4a;
+  --bpmn-ink: #1f2328;
   --background: #0c0f15;
   --foreground: #eceef2;
   --card: rgb(22 26 35 / 0.78);

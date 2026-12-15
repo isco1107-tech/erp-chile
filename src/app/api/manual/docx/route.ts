@@ -76,6 +76,7 @@ export async function GET(req: Request) {
       companyName: session.companyName,
       audience,
       generatedAt,
+      systemVersion: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
       sections,
       reference,
       loadImage: loadPublicImage,
