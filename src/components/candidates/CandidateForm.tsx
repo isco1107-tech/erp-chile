@@ -53,6 +53,7 @@ const EMPTY_FORM = {
   status: 'APPLICANT' as (typeof CANDIDATE_STATUSES)[number],
   notes: '',
   comuna: '',
+  participationComuna: '',
   direccion: '',
   ocupacion: '',
   instagram: '',
@@ -169,6 +170,7 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
         status: editingCandidate.status,
         notes: editingCandidate.notes ?? '',
         comuna: editingCandidate.comuna ?? '',
+        participationComuna: editingCandidate.participationComuna ?? '',
         direccion: editingCandidate.direccion ?? '',
         ocupacion: editingCandidate.ocupacion ?? '',
         instagram: editingCandidate.instagram ?? '',
@@ -187,6 +189,11 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
       setErrors({});
     }
   }, [editingCandidate]);
+
+  // Comunas por las que se participa en el certamen elegido; se conserva la ya guardada aunque la lista haya cambiado.
+  const projectComunas = projects.find((p) => p.id === form.projectId)?.participationComunas ?? [];
+  const participationOptions =
+    form.participationComuna && !projectComunas.includes(form.participationComuna) ? [...projectComunas, form.participationComuna] : projectComunas;
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -405,6 +412,22 @@ export default function CandidateForm({ editingCandidate }: CandidateFormProps) 
               ))}
             </datalist>
           </div>
+          {participationOptions.length > 0 && (
+            <div>
+              <Label htmlFor="participationComuna">Comuna en que participa</Label>
+              <select
+                id="participationComuna"
+                className={selectClass}
+                value={form.participationComuna}
+                onChange={(e) => update('participationComuna', e.target.value)}
+              >
+                <option value="">Sin indicar</option>
+                {participationOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <Label htmlFor="direccion">Dirección</Label>
             <Input id="direccion" value={form.direccion} onChange={(e) => update('direccion', e.target.value)} />

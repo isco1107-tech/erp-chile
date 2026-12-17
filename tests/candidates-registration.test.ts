@@ -19,6 +19,7 @@ import {
   RegistrationFullError,
   BelowMinimumAgeError,
   DuplicateApplicationError,
+  RegistrationRequirementError,
 } from '@/modules/candidates/services/candidates.service';
 
 /**
@@ -125,6 +126,17 @@ describe('candidateSelfRegistrationSchema — formulario público de inscripció
     const result = registrationSettingsSchema.safeParse({ registrationStatus: 'OPEN', benefits: [...lines, 'Clase 1', '  '] });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.benefits).toHaveLength(18);
+  });
+
+  it('las comunas de participación se guardan sin vacíos ni repetidas, en el orden escrito', () => {
+    const result = registrationSettingsSchema.safeParse({ registrationStatus: 'OPEN', participationComunas: [' Temuco', 'Pucón', '', 'Temuco', 'Loncoche ', '  '] });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.participationComunas).toEqual(['Temuco', 'Pucón', 'Loncoche']);
+  });
+
+  it('sin comunas de participación queda la lista vacía (no se pregunta)', () => {
+    const result = registrationSettingsSchema.safeParse({ registrationStatus: 'OPEN' });
+    expect(result.success && result.data.participationComunas).toEqual([]);
   });
 });
 
@@ -320,6 +332,7 @@ function buildProjectRecord(overrides: Partial<Record<string, unknown>> = {}) {
     registrationClosesAt: null,
     minCandidateAge: 18,
     maxCandidates: null,
+    participationComunas: [],
     ...overrides,
   };
 }
@@ -587,6 +600,30 @@ describe('submitCandidateRegistration — auto-inscripción pública por token',
       // Un certamen que acepta menores: sin edad mínima de 18.
       const data = await submitAndCapture(buildRegistrationInput({ age: 16, guardianName: 'María Soto', guardianRut: '12.345.678-5' }), { minCandidateAge: 14 });
       expect(data.privacyGuardianProvided).toBe(true);
+    });
+
+    describe('comuna de participación', () => {
+      const sedes = { participationComunas: ['Temuco', 'Pucón', 'Loncoche'] };
+
+      it('guarda la comuna elegida si es de la lista del certamen', async () => {
+        const data = await submitAndCapture(buildRegistrationInput({ participationComuna: 'Pucón' }), sedes);
+        expect(data.participationComuna).toBe('Pucón');
+        // La comuna donde vive sigue siendo otro dato.
+        expect(data.comuna).toBe('Las Condes');
+      });
+
+      it('rechaza el envío sin comuna o con una que no está en la lista', async () => {
+        jest.spyOn(prisma.project, 'findUnique').mockResolvedValue(buildProjectRecord(sedes) as never);
+        await expect(submitCandidateRegistration('token-x', buildRegistrationInput(), {})).rejects.toBeInstanceOf(RegistrationRequirementError);
+        await expect(submitCandidateRegistration('token-x', buildRegistrationInput({ participationComuna: 'Villarrica' }), {})).rejects.toBeInstanceOf(
+          RegistrationRequirementError
+        );
+      });
+
+      it('si el certamen no la pregunta, no guarda lo que venga en el envío', async () => {
+        const data = await submitAndCapture(buildRegistrationInput({ participationComuna: 'Temuco' }));
+        expect(data.participationComuna).toBeUndefined();
+      });
     });
   });
 });

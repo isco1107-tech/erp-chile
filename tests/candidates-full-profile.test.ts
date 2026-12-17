@@ -142,10 +142,29 @@ describe('submitCandidateRegistration — ficha ampliada', () => {
       requireCandidateInstagram: true,
       requireCandidatePhoto: false,
       candidateFullProfile: true,
+      participationComunas: [],
       maxCandidates: null,
       ...overrides,
     };
   }
+
+  it('con comunas de participación, también la pide y la guarda en la ficha ampliada', async () => {
+    jest.spyOn(prisma.project, 'findUnique').mockResolvedValue(project({ participationComunas: ['Temuco', 'Pucón', 'Loncoche'] }) as never);
+    jest.spyOn(prisma.candidate, 'findFirst').mockResolvedValue(null);
+    const create = jest.fn().mockResolvedValue({ id: 'cand-1' });
+    jest.spyOn(prisma, '$transaction').mockImplementation((async (cb: (tx: unknown) => unknown) =>
+      cb({
+        candidate: { create },
+        internalDocumentSequence: { upsert: jest.fn().mockResolvedValue({ currentFolio: 1 }) },
+        auditLog: { create: jest.fn().mockResolvedValue({}) },
+      })) as never);
+
+    await expect(submitCandidateRegistration('token-x', candidateFullProfileRegistrationSchema.parse(validFullProfile()), {})).rejects.toBeInstanceOf(
+      RegistrationRequirementError
+    );
+    await submitCandidateRegistration('token-x', candidateFullProfileRegistrationSchema.parse(validFullProfile({ participationComuna: 'Loncoche' })), {});
+    expect(create.mock.calls[0][0].data.participationComuna).toBe('Loncoche');
+  });
 
   it('guarda la fecha de nacimiento, la dirección, las medidas, el calzado, los hobbies y la actividad', async () => {
     jest.spyOn(prisma.project, 'findUnique').mockResolvedValue(project() as never);

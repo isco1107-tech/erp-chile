@@ -82,6 +82,8 @@ export const candidateCreateSchema = z.object({
   // formulario público, acá van todos opcionales y `comuna` no se restringe
   // a La Araucanía (una ficha de staff interna puede ser de cualquier lugar).
   comuna: z.string().max(80, 'Máximo 80 caracteres').optional(),
+  // Comuna por la que participa (la elige la postulante de la lista del certamen; el equipo puede corregirla).
+  participationComuna: z.string().trim().max(80, 'Máximo 80 caracteres').optional(),
   direccion: z.string().max(200, 'Máximo 200 caracteres').optional(),
   ocupacion: z.string().max(150, 'Máximo 150 caracteres').optional(),
   instagram: z.string().max(80, 'Máximo 80 caracteres').optional(),
@@ -128,6 +130,13 @@ const publicPhoneField = z
   .max(30, 'Máximo 30 caracteres')
   .regex(/^[+\d\s().-]+$/, 'El teléfono solo puede tener números');
 
+/**
+ * Comuna por la que participa. Aquí solo se acota el largo: que sea una de las
+ * comunas del certamen (y que sea obligatoria si el certamen tiene lista) lo
+ * revisa `checkRegistrationRequirements`, igual en el navegador y en el servidor.
+ */
+const publicParticipationComunaField = z.string().trim().max(80, 'Máximo 80 caracteres').optional();
+
 /** Usuario, "@usuario" o el link del perfil → "@usuario"; se rechaza lo que no sea un usuario válido. Vacío = sin dato. */
 const publicInstagramField = z
   .string()
@@ -150,6 +159,7 @@ export const candidateSelfRegistrationSchema = z
     rut: rutField,
     age: z.number('Ingresa tu edad').int('La edad debe ser un número entero').min(1, 'Ingresa tu edad').max(99, 'Revisa tu edad'),
     comuna: z.string().trim().min(2, 'Escribe la comuna donde vives').max(80, 'Máximo 80 caracteres'),
+    participationComuna: publicParticipationComunaField,
     phone: publicPhoneField,
     email: z.string().trim().email('Escribe un correo válido').max(180, 'Máximo 180 caracteres'),
     // Usuario, "@usuario" o el link del perfil → "@usuario"; se rechaza lo que no sea un usuario válido.
@@ -243,6 +253,7 @@ export const candidateFullProfileRegistrationSchema = z
     shoeSize: shoeSizeField,
     hobbies: z.string().trim().min(2, 'Cuéntanos tus hobbies').max(300, 'Máximo 300 caracteres'),
     ocupacion: z.string().trim().min(2, 'Cuéntanos qué actividad realizas (trabajo o estudios)').max(150, 'Máximo 150 caracteres'),
+    participationComuna: publicParticipationComunaField,
     phone: publicPhoneField,
     email: z.string().trim().email('Escribe un correo válido').max(180, 'Máximo 180 caracteres'),
     instagram: publicInstagramField,
@@ -336,6 +347,15 @@ export const registrationSettingsSchema = z
       .max(300, 'Máximo 300 caracteres')
       .optional()
       .transform((value) => value || null),
+    // Comunas por las que se puede participar (ej. Temuco, Pucón, Loncoche): una por ítem,
+    // sin vacíos ni repetidas. Vacío = el formulario no pregunta la comuna de participación.
+    participationComunas: z.preprocess(
+      (value) => (Array.isArray(value) ? [...new Set(value.map((item) => (typeof item === 'string' ? item.trim() : item)).filter((item) => item !== ''))] : value),
+      z
+        .array(z.string().max(80, 'Cada comuna tiene un máximo de 80 caracteres'))
+        .max(30, 'Máximo 30 comunas')
+        .default([])
+    ),
   })
   .refine(
     (data) => !data.registrationOpensAt || !data.registrationClosesAt || data.registrationOpensAt < data.registrationClosesAt,

@@ -59,6 +59,7 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
   const [projectId, setProjectId] = useState('');
   const [status, setStatus] = useState('');
   const [comuna, setComuna] = useState('');
+  const [participationComuna, setParticipationComuna] = useState('');
   const [minAge, setMinAge] = useState('');
   const [maxAge, setMaxAge] = useState('');
   const [search, setSearch] = useState('');
@@ -82,6 +83,7 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
       projectId: projectId || undefined,
       status: (status as CandidateWithProject['status']) || undefined,
       comuna: debouncedComuna || undefined,
+      participationComuna: participationComuna || undefined,
       minAge: minAge ? Number(minAge) : undefined,
       maxAge: maxAge ? Number(maxAge) : undefined,
       search: debouncedSearch || undefined,
@@ -101,7 +103,7 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, status, debouncedComuna, minAge, maxAge, debouncedSearch, page]);
+  }, [projectId, status, debouncedComuna, participationComuna, minAge, maxAge, debouncedSearch, page]);
 
   // Cualquier cambio de filtro vuelve a la página 1 — de lo contrario se
   // podría quedar en una página que ya no existe para el nuevo resultado.
@@ -117,6 +119,7 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
     if (projectId) params.set('projectId', projectId);
     if (status) params.set('status', status);
     if (comuna) params.set('comuna', comuna);
+    if (participationComuna) params.set('participationComuna', participationComuna);
     if (minAge) params.set('minAge', minAge);
     if (maxAge) params.set('maxAge', maxAge);
     if (search) params.set('search', search);
@@ -124,6 +127,8 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // «Participa en» solo tiene sentido dentro de un certamen que pregunta la comuna de participación.
+  const participationOptions = projects.find((p) => p.id === projectId)?.participationComunas ?? [];
 
   return (
     <div className="space-y-4">
@@ -132,7 +137,14 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Convocatoria</label>
-              <select className={selectClass} value={projectId} onChange={(e) => updateFilter(setProjectId)(e.target.value)}>
+              <select
+                className={selectClass}
+                value={projectId}
+                onChange={(e) => {
+                  setParticipationComuna('');
+                  updateFilter(setProjectId)(e.target.value);
+                }}
+              >
                 <option value="">Todas las convocatorias</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
@@ -148,6 +160,17 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
                 ))}
               </select>
             </div>
+            {participationOptions.length > 0 && (
+              <div>
+                <label htmlFor="participation-filter" className="mb-1 block text-xs font-medium text-muted-foreground">Participa en</label>
+                <select id="participation-filter" className={selectClass} value={participationComuna} onChange={(e) => updateFilter(setParticipationComuna)(e.target.value)}>
+                  <option value="">Todas</option>
+                  {participationOptions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Comuna</label>
               <Input list="comuna-filter-options" className="h-8 w-40" placeholder="Todas las comunas" value={comuna} onChange={(e) => updateFilter(setComuna)(e.target.value)} />
@@ -252,7 +275,7 @@ export default function CandidateListClient({ canWrite, canExport }: { canWrite:
                       {candidate.folio && <p className="mt-0.5 text-[11px] font-mono text-muted-foreground">{candidate.folio}</p>}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {[candidate.comuna, candidate.dressSize && `Vestido ${candidate.dressSize}`, candidate.heightCm && `${candidate.heightCm} cm`]
+                      {[candidate.participationComuna && `Participa en ${candidate.participationComuna}`, candidate.comuna, candidate.dressSize && `Vestido ${candidate.dressSize}`, candidate.heightCm && `${candidate.heightCm} cm`]
                         .filter(Boolean)
                         .join(' · ') || 'Sin datos registrados'}
                     </p>

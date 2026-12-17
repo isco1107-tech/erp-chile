@@ -2753,6 +2753,10 @@ model Project {
   /// Estatura mínima exigida a la postulante, en centímetros; `null` = sin
   /// mínimo. Solo rige con la ficha ampliada, que es la que pide la estatura.
   minCandidateHeightCm       Int?
+  /// Comunas por las que se puede participar (ej. Temuco, Pucón, Loncoche), en
+  /// el orden en que se ofrecen. Con al menos una, el formulario público pide
+  /// elegir una y el servidor rechaza cualquier otra; vacío = no se pregunta.
+  participationComunas       String[]                    @default([])
   /// Cupo máximo de postulaciones aceptadas; `null` = sin límite.
   maxCandidates              Int?
   /// Costo pagado a la franquicia matriz por candidata aceptada (CLP), y lo
@@ -3408,7 +3412,12 @@ model Candidate {
   /// desde el panel interno, que no pasan por auto-inscripción.
   folio                   String?
   // ── Campos del formulario público de postulación (Sección 5 del módulo) ──
+  /// Comuna donde vive (texto libre).
   comuna                  String?
+  /// Comuna por la que participa, una de `Project.participationComunas` al
+  /// postular. Distinta de `comuna` (donde vive). `null` si el certamen no lo
+  /// pregunta. Es dato de la ficha: no sale al micrositio (para eso, `representing`).
+  participationComuna     String?
   direccion               String?
   ocupacion               String?
   instagram               String?

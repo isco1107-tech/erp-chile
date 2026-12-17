@@ -14,7 +14,9 @@ import { Arrow, Check } from './icons';
  * qué quiere participar) más lo que el certamen exija (declarar ser chilena,
  * Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
  * pide en cambio dirección, fecha de nacimiento, medidas, calzado, hobbies y
- * actividad (sin edad, comuna ni motivación). Lo usan el micrositio del certamen y la página de
+ * actividad (sin edad, comuna ni motivación). Si el certamen tiene comunas de
+ * participación (`requirements.participationComunas`), en ambos casos pide elegir
+ * una. Lo usan el micrositio del certamen y la página de
  * inscripción (`/register/candidate/[token]`). Valida con el mismo esquema
  * que el servidor (`candidateSelfRegistrationSchema`) y envía a
  * `/api/public/candidates/{token}/apply`.
@@ -25,6 +27,7 @@ const EMPTY = {
   rut: '',
   age: '',
   comuna: '',
+  participationComuna: '',
   phone: '',
   email: '',
   instagram: '',
@@ -105,6 +108,7 @@ export function CandidateApplicationForm({
     });
   };
   const fullProfile = requirements.fullProfile;
+  const askParticipation = requirements.participationComunas.length > 0;
   const ageNumber = fullProfile ? ageFromDateInput(values.birthDate) : values.age.trim() === '' ? null : Number(values.age);
   const isMinor = ageNumber !== null && Number.isFinite(ageNumber) && ageNumber > 0 && ageNumber < MINOR_AGE;
   const described = (key: keyof Values | 'aceptaTratamientoDatos' | 'declaraNacionalidadChilena' | 'photoUrl') => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `insc-${key}-error` } : {});
@@ -154,6 +158,7 @@ export function CandidateApplicationForm({
       guardianRut: isMinor ? values.guardianRut : undefined,
       photoUrl: photoUrl ?? undefined,
       declaraNacionalidadChilena: requirements.chileanNationality ? chilean : undefined,
+      participationComuna: askParticipation ? values.participationComuna : undefined,
       aceptaTratamientoDatos: consent,
     };
     // El payload viaja tal cual al servidor: la edad de la ficha ampliada NO se manda (sale de la fecha de nacimiento).
@@ -189,6 +194,7 @@ export function CandidateApplicationForm({
         instagram: values.instagram,
         photoUrl,
         declaraNacionalidadChilena: chilean,
+        participationComuna: values.participationComuna,
       });
       for (const [key, message] of Object.entries(unmet)) next[key === 'age' && fullProfile ? 'birthDate' : key] ??= message;
     }
@@ -298,6 +304,20 @@ export function CandidateApplicationForm({
       ) : (
         <Field id="insc-comuna" label="Comuna donde vives" error={errors.comuna}>
           <input id="insc-comuna" value={values.comuna} onChange={(e) => set('comuna', e.target.value)} autoComplete="address-level2" required {...described('comuna')} />
+        </Field>
+      )}
+      {askParticipation && (
+        <Field id="insc-participationComuna" label="¿En qué comuna participarás?" error={errors.participationComuna}>
+          <select id="insc-participationComuna" value={values.participationComuna} onChange={(e) => set('participationComuna', e.target.value)} required {...described('participationComuna')}>
+            <option value="" disabled>
+              Elige una comuna
+            </option>
+            {requirements.participationComunas.map((comuna) => (
+              <option key={comuna} value={comuna}>
+                {comuna}
+              </option>
+            ))}
+          </select>
         </Field>
       )}
       <div className="pgs-form-grid">
