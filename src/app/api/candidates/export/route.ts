@@ -22,6 +22,7 @@ export async function GET(req: Request) {
       projectId: url.searchParams.get('projectId') || undefined,
       status: (url.searchParams.get('status') as CandidateStatus | null) || undefined,
       comuna: url.searchParams.get('comuna') || undefined,
+      participationComuna: url.searchParams.get('participationComuna') || undefined,
       minAge: url.searchParams.get('minAge') ? Number(url.searchParams.get('minAge')) : undefined,
       maxAge: url.searchParams.get('maxAge') ? Number(url.searchParams.get('maxAge')) : undefined,
       search: url.searchParams.get('search') || undefined,

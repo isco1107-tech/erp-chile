@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
-import { ClipboardList, CreditCard, FileSignature, HeartPulse, IdCard, MapPin, Ruler, StickyNote } from 'lucide-react';
+import { ClipboardList, CreditCard, FileSignature, Flag, HeartPulse, IdCard, MapPin, Ruler, StickyNote } from 'lucide-react';
 import type { CandidateStatus } from '@prisma/client';
 import { can, getAuthContext } from '@/lib/auth/guards';
 import {
@@ -162,6 +162,7 @@ export default async function CandidateDetailPage({ params }: { params: Promise<
             {(candidate.birthDate || candidate.declaredAge != null) && (
               <InfoPill icon={IdCard}>{candidate.birthDate ? ageFromBirthDate(candidate.birthDate) : candidate.declaredAge} años</InfoPill>
             )}
+            {candidate.participationComuna && <InfoPill icon={Flag}>Participa en {candidate.participationComuna}</InfoPill>}
             {candidate.comuna && <InfoPill icon={MapPin}>{candidate.comuna}</InfoPill>}
             {candidate.heightCm && <InfoPill icon={Ruler}>{candidate.heightCm} cm</InfoPill>}
           </div>
@@ -202,6 +203,7 @@ export default async function CandidateDetailPage({ params }: { params: Promise<
 
         <SectionCard icon={ClipboardList} title="Postulación">
           <div className="grid grid-cols-2 gap-4">
+            {candidate.participationComuna && <Field label="Comuna en que participa" value={candidate.participationComuna} />}
             <Field label="Comuna" value={candidate.comuna} />
             <Field label="Ocupación" value={candidate.ocupacion} />
             <Field label="Instagram" value={candidate.instagram} />

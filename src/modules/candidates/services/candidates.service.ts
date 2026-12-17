@@ -157,6 +157,7 @@ export async function createCandidate(companyId: string, data: CandidateCreateIn
       status: data.status,
       notes: data.notes || undefined,
       comuna: data.comuna || undefined,
+      participationComuna: data.participationComuna || undefined,
       direccion: data.direccion || undefined,
       ocupacion: data.ocupacion || undefined,
       instagram: data.instagram || undefined,
@@ -204,6 +205,7 @@ export async function updateCandidate(
     status: data.status,
     notes: emptyToNull(data.notes),
     comuna: emptyToNull(data.comuna),
+    participationComuna: emptyToNull(data.participationComuna),
     direccion: emptyToNull(data.direccion),
     ocupacion: emptyToNull(data.ocupacion),
     instagram: emptyToNull(data.instagram),
@@ -248,6 +250,8 @@ export interface CandidateListFilters {
   projectId?: string;
   status?: CandidateStatus;
   comuna?: string;
+  /** Comuna por la que participa (coincidencia exacta con una de la lista del certamen). */
+  participationComuna?: string;
   /** Edad calculada desde `birthDate` (o la declarada, si no hay fecha). */
   minAge?: number;
   maxAge?: number;
@@ -310,6 +314,7 @@ export async function listCandidates(
     ...(filters.projectId ? { projectId: filters.projectId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.comuna?.trim() ? { comuna: { contains: filters.comuna.trim(), mode: 'insensitive' } } : {}),
+    ...(filters.participationComuna?.trim() ? { participationComuna: filters.participationComuna.trim() } : {}),
   };
 
   // Edad: por fecha de nacimiento o, en postulaciones públicas sin ella, por la edad declarada.
@@ -496,6 +501,8 @@ export interface CandidateProjectOption {
   id: string;
   name: string;
   code: string;
+  /** Comunas por las que se participa en ese certamen (vacío = no se pregunta). */
+  participationComunas: string[];
 }
 
 /**
@@ -508,7 +515,7 @@ export interface CandidateProjectOption {
 export async function listProjectOptions(companyId: string): Promise<CandidateProjectOption[]> {
   return prisma.project.findMany({
     where: { companyId },
-    select: PROJECT_SELECT,
+    select: { ...PROJECT_SELECT, participationComunas: true },
     orderBy: { startDate: 'desc' },
   });
 }
@@ -699,6 +706,8 @@ export interface RegistrationSettings {
   /** "Qué incluye tu inscripción", un ítem por beneficio. */
   benefits: string[];
   classesNote: string | null;
+  /** Comunas por las que se puede participar (vacío = el formulario no lo pregunta). */
+  participationComunas: string[];
   /** Postulaciones ya recibidas — para mostrar "37/50" en el panel. */
   applicationsReceived: number;
 }
@@ -731,6 +740,7 @@ export async function getRegistrationSettings(companyId: string, projectId: stri
       instagramHandle: true,
       registrationBenefits: true,
       registrationClassesNote: true,
+      participationComunas: true,
     },
   });
   if (!project) throw new Error('Proyecto no encontrado');
@@ -770,6 +780,7 @@ export async function updateRegistrationSettings(
       instagramHandle: data.instagramHandle,
       registrationBenefits: data.benefits,
       registrationClassesNote: data.classesNote,
+      participationComunas: data.participationComunas,
     },
   });
   if (result.count === 0) throw new Error('Proyecto no encontrado');
@@ -959,6 +970,7 @@ export async function submitCandidateRegistration(
       requireCandidatePhoto: true,
       candidateFullProfile: true,
       minCandidateHeightCm: true,
+      participationComunas: true,
       maxCandidates: true,
     },
   });
@@ -985,12 +997,14 @@ export async function submitCandidateRegistration(
   if (data.photoUrl && !blobPathnameStartsWith(data.photoUrl, applicationPhotoPrefix(project.companyId))) {
     throw new RegistrationRequirementError('La foto no es válida. Súbela de nuevo.');
   }
-  const unmet = checkRegistrationRequirements(requirementsFromProject(project), {
+  const requirements = requirementsFromProject(project);
+  const unmet = checkRegistrationRequirements(requirements, {
     age: data.age,
     heightCm: data.heightCm,
     instagram: data.instagram,
     photoUrl: data.photoUrl,
     declaraNacionalidadChilena: data.declaraNacionalidadChilena,
+    participationComuna: data.participationComuna,
   });
   const firstUnmet = Object.values(unmet)[0];
   if (firstUnmet) throw new RegistrationRequirementError(firstUnmet);
@@ -1059,6 +1073,8 @@ export async function submitCandidateRegistration(
           status: 'APPLICANT',
           folio,
           comuna: data.comuna,
+          // Solo se guarda si el certamen la pregunta (ya se comprobó que es una de su lista).
+          participationComuna: requirements.participationComunas.length > 0 ? data.participationComuna : undefined,
           instagram: data.instagram,
           photoUrl: data.photoUrl || undefined,
           motivacion: data.motivacion,

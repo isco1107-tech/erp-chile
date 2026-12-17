@@ -18,6 +18,8 @@ export interface CastingCard {
   status: CandidateStatus;
   photoUrl: string | null;
   comuna: string | null;
+  /** Comuna por la que participa (si el certamen lo pregunta). */
+  participationComuna: string | null;
   folio: string | null;
   candidateNumber: number | null;
   representing: string | null;
@@ -38,6 +40,7 @@ export async function listCastingBoard(companyId: string, projectId: string, can
       status: true,
       photoUrl: true,
       comuna: true,
+      participationComuna: true,
       folio: true,
       candidateNumber: true,
       representing: true,

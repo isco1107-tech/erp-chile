@@ -519,7 +519,8 @@ ${heroCanvasBreakpoints}
 .pgs-field input, .pgs-field select, .pgs-field textarea { width: 100%; padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid var(--line-paper); background: #fff; color: var(--ink); font: 400 1rem/1.4 var(--sans); transition: border-color 0.3s, box-shadow 0.3s; }
 .pgs-field textarea { resize: vertical; min-height: 7rem; }
 .pgs-field input:focus, .pgs-field select:focus, .pgs-field textarea:focus { outline: none; border-color: var(--a-mid); box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 35%, transparent); }
-.pgs-field.has-error input, .pgs-field.has-error textarea { border-color: var(--copihue); }
+.pgs-field select { appearance: none; padding-right: 2.6rem; text-overflow: ellipsis; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b6478' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; }
+.pgs-field.has-error input, .pgs-field.has-error select, .pgs-field.has-error textarea { border-color: var(--copihue); }
 .pgs-field-error, .pgs-form-error { margin: 0; font-size: 0.82rem; color: var(--copihue); }
 .pgs-form .pgs-btn { align-self: flex-start; margin-top: 0.4rem; }
 .pgs-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

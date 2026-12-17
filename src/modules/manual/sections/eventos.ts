@@ -155,6 +155,7 @@ export const EVENTOS_SECTIONS: ManualSection[] = [
         steps: [
           'En Candidatas & Staff usa "Convocatoria": elige el estado, las fechas de apertura y cierre y el cupo máximo.',
           'En "Requisitos de inscripción" ajusta la edad mínima y marca "Ser chilena", "Instagram de la candidata" y "Foto de la candidata" según lo que quieras exigir. Si pides foto, la postulante la sube en el formulario (JPG, PNG o WEBP, hasta 5 MB) y no puede enviarlo sin ella. Con "Ficha ampliada" el formulario pide dirección, fecha de nacimiento, medidas, calzado, hobbies y actividad (la edad se calcula sola desde la fecha de nacimiento); con ella puedes fijar además una "Estatura mínima (cm)", que se exige al enviar y se muestra como requisito.',
+          'Si el certamen se realiza en varias comunas, escríbelas en "Comunas de participación", una por línea (por ejemplo Temuco, Pucón y Loncoche): el formulario le pedirá a cada postulante "¿En qué comuna participarás?" y solo aceptará una de esa lista. La elegida aparece en su ficha, en la lista (filtro "Participa en", al elegir la convocatoria) y en el Excel. Vacío = no se pregunta.',
           'Completa el contacto para postulantes (correo, WhatsApp, Instagram), el lugar y horario de clases y "Qué incluye la inscripción".',
           'Copia el enlace de postulación (también está en el centro de mando como "Postulación de candidatas") y compártelo: mientras esté abierta, las postulantes se registran solas y aparecen como fichas nuevas.',
         ],

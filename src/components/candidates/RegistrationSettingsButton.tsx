@@ -37,6 +37,8 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
   const [settings, setSettings] = useState<RegistrationSettings | null>(null);
   // "Qué incluye" se edita como texto, un ítem por línea.
   const [benefitsText, setBenefitsText] = useState('');
+  // Comunas de participación, también una por línea.
+  const [comunasText, setComunasText] = useState('');
 
   async function handleOpen() {
     setOpen(true);
@@ -48,6 +50,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
     } else {
       setSettings(result.data);
       setBenefitsText(result.data.benefits.join('\n'));
+      setComunasText(result.data.participationComunas.join('\n'));
     }
     setLoading(false);
   }
@@ -71,6 +74,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
       instagramHandle: settings.instagramHandle ?? '',
       benefits: benefitsText.split('\n'),
       classesNote: settings.classesNote ?? '',
+      participationComunas: comunasText.split('\n'),
     });
     setSaving(false);
     if (!result.success) {
@@ -162,6 +166,23 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
                 onChange={(next) => setSettings({ ...settings, ...next })}
               />
             </div>
+
+            <fieldset className="space-y-3 border-t border-border pt-4">
+              <legend className="text-sm font-medium">Comunas de participación</legend>
+              <p className="text-xs text-muted-foreground">
+                Si el certamen se realiza en varias comunas, escribe una por línea: el formulario pedirá a cada postulante elegir en cuál participará y solo aceptará
+                una de esta lista. Vacío = no se pregunta.
+              </p>
+              <textarea
+                id="reg-participation-comunas"
+                className={textareaClass}
+                aria-label="Comunas de participación, una por línea"
+                rows={3}
+                placeholder={'Temuco\nPucón\nLoncoche'}
+                value={comunasText}
+                onChange={(e) => setComunasText(e.target.value)}
+              />
+            </fieldset>
 
             <fieldset className="space-y-3 border-t border-border pt-4">
               <legend className="text-sm font-medium">Contacto para postulantes</legend>

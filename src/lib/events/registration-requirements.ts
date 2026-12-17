@@ -23,6 +23,11 @@ export interface RegistrationRequirements {
    * ficha ampliada, que es el único formulario que pide la estatura.
    */
   minHeightCm: number | null;
+  /**
+   * Comunas por las que se puede participar, en el orden en que se ofrecen.
+   * Con al menos una, la postulante debe elegir una de ellas; vacío = no se pregunta.
+   */
+  participationComunas: string[];
 }
 
 export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
@@ -32,6 +37,7 @@ export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
   photo: false,
   fullProfile: false,
   minHeightCm: null,
+  participationComunas: [],
 };
 
 /** Arma los requisitos desde las columnas de `Project`. */
@@ -42,6 +48,7 @@ export function requirementsFromProject(project: {
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
   minCandidateHeightCm: number | null;
+  participationComunas: string[];
 }): RegistrationRequirements {
   return {
     minAge: project.minCandidateAge,
@@ -51,6 +58,7 @@ export function requirementsFromProject(project: {
     fullProfile: project.candidateFullProfile,
     // Sin ficha ampliada no se pide la estatura: el mínimo guardado queda en pausa (vuelve al reactivarla).
     minHeightCm: project.candidateFullProfile ? project.minCandidateHeightCm : null,
+    participationComunas: project.participationComunas,
   };
 }
 
@@ -75,6 +83,7 @@ export interface RegistrationAnswers {
   instagram?: string | null;
   photoUrl?: string | null;
   declaraNacionalidadChilena?: boolean | null;
+  participationComuna?: string | null;
 }
 
 /**
@@ -98,6 +107,12 @@ export function checkRegistrationRequirements(requirements: RegistrationRequirem
   }
   if (requirements.photo && !answers.photoUrl) {
     problems.photoUrl = 'Sube una foto tuya para inscribirte';
+  }
+  if (requirements.participationComunas.length > 0) {
+    const chosen = answers.participationComuna?.trim();
+    // Una comuna que no está en la lista (formulario viejo o envío armado a mano) no se guarda.
+    if (!chosen) problems.participationComuna = 'Elige en qué comuna participarás';
+    else if (!requirements.participationComunas.includes(chosen)) problems.participationComuna = 'Elige una de las comunas de la lista. Si no aparece, recarga la página.';
   }
   return problems;
 }

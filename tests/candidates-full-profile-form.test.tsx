@@ -20,6 +20,23 @@ describe('CandidateApplicationForm — ficha ampliada', () => {
     }
   });
 
+  it('pregunta la comuna de participación solo si el certamen tiene lista, en ambos formularios', () => {
+    for (const fullProfile of [false, true]) {
+      const html = renderToStaticMarkup(
+        <CandidateApplicationForm
+          token="abc"
+          requirements={{ ...DEFAULT_REGISTRATION_REQUIREMENTS, fullProfile, participationComunas: ['Temuco', 'Pucón', 'Loncoche'] }}
+          privacyHref="/politica-privacidad"
+        />
+      );
+      expect(html).toContain('id="insc-participationComuna"');
+      expect(html).toContain('¿En qué comuna participarás?');
+      for (const comuna of ['Temuco', 'Pucón', 'Loncoche']) expect(html).toContain(`<option value="${comuna}">${comuna}</option>`);
+    }
+    expect(render(false)).not.toContain('id="insc-participationComuna"');
+    expect(render(true)).not.toContain('id="insc-participationComuna"');
+  });
+
   it('sin ella sigue siendo el formulario de siempre', () => {
     const html = render(false);
     for (const id of ['insc-age', 'insc-comuna', 'insc-email', 'insc-motivacion', 'insc-instagram']) {

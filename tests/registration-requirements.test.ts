@@ -7,18 +7,18 @@ import {
 import { candidateSelfRegistrationSchema } from '@/modules/candidates/schema';
 import { pageantFaq } from '@/lib/events/pageant-site';
 
-const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true, fullProfile: false, minHeightCm: null };
-const none = { minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false, minHeightCm: null };
+const all = { minAge: 21, chileanNationality: true, instagram: true, photo: true, fullProfile: false, minHeightCm: null, participationComunas: [] };
+const none = { minAge: 18, chileanNationality: false, instagram: false, photo: false, fullProfile: false, minHeightCm: null, participationComunas: [] };
 
 describe('requisitos de inscripción', () => {
   it('arma los requisitos desde las columnas del certamen', () => {
     expect(
-      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true, candidateFullProfile: false, minCandidateHeightCm: null })
-    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true, fullProfile: false, minHeightCm: null });
+      requirementsFromProject({ minCandidateAge: 21, requireChileanNationality: true, requireCandidateInstagram: false, requireCandidatePhoto: true, candidateFullProfile: false, minCandidateHeightCm: null, participationComunas: ['Temuco', 'Pucón'] })
+    ).toEqual({ minAge: 21, chileanNationality: true, instagram: false, photo: true, fullProfile: false, minHeightCm: null, participationComunas: ['Temuco', 'Pucón'] });
   });
 
   it('la ficha ampliada es por certamen y parte apagada', () => {
-    const base = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: true, requireCandidatePhoto: false, minCandidateHeightCm: null };
+    const base = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: true, requireCandidatePhoto: false, minCandidateHeightCm: null, participationComunas: [] };
     expect(requirementsFromProject({ ...base, candidateFullProfile: true }).fullProfile).toBe(true);
     expect(requirementsFromProject({ ...base, candidateFullProfile: false }).fullProfile).toBe(false);
   });
@@ -45,7 +45,7 @@ describe('requisitos de inscripción', () => {
   });
 
   describe('estatura mínima', () => {
-    const project = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: false, requireCandidatePhoto: false, minCandidateHeightCm: 165 };
+    const project = { minCandidateAge: 18, requireChileanNationality: false, requireCandidateInstagram: false, requireCandidatePhoto: false, minCandidateHeightCm: 165, participationComunas: [] };
     const tall = { ...none, fullProfile: true, minHeightCm: 165 };
 
     it('solo rige con la ficha ampliada (la única que pide la estatura)', () => {
@@ -85,6 +85,28 @@ describe('requisitos de inscripción', () => {
         formatMoney: String,
       });
       expect(faq[0]?.a).toContain('Debes tener al menos 18 años y medir al menos 1,65 m.');
+    });
+  });
+
+  describe('comuna de participación', () => {
+    const sedes = { ...none, participationComunas: ['Temuco', 'Pucón', 'Loncoche'] };
+
+    it('con lista, exige elegir una de sus comunas', () => {
+      expect(checkRegistrationRequirements(sedes, { age: 20 })).toEqual({ participationComuna: 'Elige en qué comuna participarás' });
+      expect(checkRegistrationRequirements(sedes, { age: 20, participationComuna: '  ' })).toHaveProperty('participationComuna');
+      expect(checkRegistrationRequirements(sedes, { age: 20, participationComuna: 'Pucón' })).toEqual({});
+      expect(checkRegistrationRequirements(sedes, { age: 20, participationComuna: 'Loncoche' })).toEqual({});
+    });
+
+    it('rechaza una comuna que no está en la lista del certamen', () => {
+      expect(checkRegistrationRequirements(sedes, { age: 20, participationComuna: 'Villarrica' })).toHaveProperty('participationComuna');
+      expect(checkRegistrationRequirements(sedes, { age: 20, participationComuna: 'pucon' })).toHaveProperty('participationComuna');
+    });
+
+    it('sin lista no se pregunta ni se publica como requisito', () => {
+      expect(checkRegistrationRequirements(none, { age: 20 })).toEqual({});
+      expect(checkRegistrationRequirements(none, { age: 20, participationComuna: 'Temuco' })).toEqual({});
+      expect(describeRequirements(sedes)).toEqual(describeRequirements(none));
     });
   });
 

@@ -69,7 +69,7 @@ export function CastingBoardClient({ canWrite }: { canWrite: boolean }) {
     const q = query.trim().toLowerCase();
     if (!cards) return [];
     if (!q) return cards;
-    return cards.filter((c) => [c.fullName, c.stageName, c.comuna, c.representing, c.folio, c.candidateNumber?.toString()].some((t) => t?.toLowerCase().includes(q)));
+    return cards.filter((c) => [c.fullName, c.stageName, c.comuna, c.participationComuna, c.representing, c.folio, c.candidateNumber?.toString()].some((t) => t?.toLowerCase().includes(q)));
   }, [cards, query]);
 
   async function moveTo(card: CastingCard, status: CandidateStatus) {
@@ -229,7 +229,7 @@ export function CastingBoardClient({ canWrite }: { canWrite: boolean }) {
                               {card.candidateNumber != null && <span className="text-primary">N° {card.candidateNumber} · </span>}
                               {card.stageName ?? card.fullName}
                             </Link>
-                            <p className="truncate text-xs text-muted-foreground">{[card.representing, card.comuna].filter(Boolean).join(' · ') || card.folio || 'Ficha interna'}</p>
+                            <p className="truncate text-xs text-muted-foreground">{[card.representing, card.participationComuna && `Participa en ${card.participationComuna}`, card.comuna].filter(Boolean).join(' · ') || card.folio || 'Ficha interna'}</p>
                             <div className="mt-1 flex flex-wrap gap-1">
                               {card.contractSigned && (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-success-soft px-1 text-[10px] text-success">
