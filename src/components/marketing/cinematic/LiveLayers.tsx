@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { startConstellation } from './constellation';
 import { isLightweightDevice } from './device';
+import { MOBILE_FRAME_QUERY, startHeroSky } from './heroSky';
 import s from './v2.module.css';
 
 /** Corre `task` cuando el navegador está libre (o a más tardar en 2 s). Devuelve cómo cancelarla. */
@@ -28,8 +29,8 @@ export function Sky() {
     // En modo liviano (device.ts) queda solo el fondo estático del cielo.
     if (!canvas || isLightweightDevice()) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const hero = document.querySelector<HTMLElement>('[data-cinematic-track]');
-    // Mientras el hero cubre la pantalla, su video manda y el cielo no se dibuja.
+    const hero = document.querySelector<HTMLElement>('[data-landing-hero]');
+    // Mientras el hero (foto opaca con su propio cielo, HeroSky) cubre la pantalla, este no se dibuja.
     // Su borde inferior se mide al cambiar de tamaño, no en cada cuadro.
     let heroBottom = 0;
     const measure = () => { heroBottom = hero ? hero.offsetTop + hero.offsetHeight : 0; };
@@ -49,6 +50,36 @@ export function Sky() {
   }, []);
 
   return <canvas ref={sky} className={s.sky} aria-hidden="true" />;
+}
+
+/**
+ * Cielo del hero (heroSky.ts): constelaciones y sistemas solares que se
+ * mueven sobre la foto fija, detrás del texto y sin taparlo (esquiva lo
+ * marcado con `data-sky-avoid`). Arranca cuando el navegador queda libre (la
+ * foto ya es el LCP) y aparece con un fundido.
+ */
+export function HeroSky({ className }: { className?: string }) {
+  const sky = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = sky.current;
+    if (!canvas || typeof IntersectionObserver === 'undefined' || typeof ResizeObserver === 'undefined') return;
+    let stop: (() => void) | null = null;
+    const cancel = whenIdle(() => {
+      stop = startHeroSky(canvas, {
+        mobile: window.matchMedia(MOBILE_FRAME_QUERY),
+        reduced: window.matchMedia('(prefers-reduced-motion: reduce)'),
+        lite: isLightweightDevice(),
+        avoid: [...(canvas.closest('[data-landing-hero]')?.querySelectorAll('[data-sky-avoid]') ?? [])],
+      });
+    });
+    return () => {
+      cancel();
+      stop?.();
+    };
+  }, []);
+
+  return <canvas ref={sky} className={className} aria-hidden="true" />;
 }
 
 /**
