@@ -4,9 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { assertModuleEnabled, authErrorMessage, requireAuthWithPermission } from '@/lib/auth/guards';
 import { createAuditLog } from '@/lib/auth/audit';
 import { captureException } from '@/lib/observability';
-import { chargesSchema, groupSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
+import { bulkPaymentSchema, chargesSchema, groupSchema, paymentSchema, personSchema, settingsSchema, subscriptionSchema } from '../schema';
 import * as service from '../services/member-billing.service';
-import { sendReceiptEmail, sendReceiptEmailAfterPayment } from '../services/receipt.service';
+import { sendBulkReceiptEmailAfterPayment, sendReceiptEmail, sendReceiptEmailAfterPayment } from '../services/receipt.service';
 
 export type ActionResult<T> = { success: true; data: T; message?: string } | { success: false; error: string };
 
@@ -156,6 +156,49 @@ export async function registerPaymentAction(personId: string, chargeId: string, 
     return { success: true, data: result, message: base + receiptNote };
   } catch (error) {
     return fail(error, companyId, { action: 'registerPayment' });
+  }
+}
+
+/**
+ * UN pago repartido en varios cobros de la persona (ponerse al día o pagar por
+ * adelantado). Cada cobro tocado queda con su pago y su comprobante; a la
+ * persona le llega UN correo con todos los comprobantes juntos.
+ */
+export async function registerBulkPaymentAction(personId: string, input: unknown): Promise<ActionResult<{ count: number; settled: number; advanced: number }>> {
+  let companyId: string | undefined;
+  try {
+    const session = await guard('memberbilling:write');
+    companyId = session.companyId;
+    const parsed = bulkPaymentSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: firstIssue(parsed.error.issues) };
+    const result = await service.registerBulkPayment(session.companyId, session.id, String(personId), parsed.data);
+    await createAuditLog({
+      companyId,
+      userId: session.id,
+      userEmail: session.email,
+      action: 'CREATE',
+      entity: 'BillingPayment',
+      entityId: String(personId),
+      metadata: {
+        pagoRepartido: true,
+        amount: parsed.data.amount,
+        method: parsed.data.method,
+        cobros: result.payments.map((p) => ({ chargeId: p.chargeId, amount: p.amount, comprobante: p.receiptNo })),
+        adelantadas: result.advanced,
+      },
+    });
+    const receipt = await sendBulkReceiptEmailAfterPayment(session.companyId, result.payments.map((p) => p.paymentId));
+    if (receipt === 'sent') await createAuditLog({ companyId, userId: session.id, userEmail: session.email, action: 'CREATE', entity: 'BillingReceiptEmail', entityId: result.payments[0]!.paymentId, metadata: { automatico: true, comprobantes: result.payments.length } });
+    revalidate(String(personId));
+    const count = result.payments.length;
+    const parts = [`Pago registrado en ${count} ${count === 1 ? 'cobro' : 'cobros'}`];
+    // Del reparto, a lo más el último cobro queda con abono.
+    if (result.settled < count) parts.push(count === 1 ? 'queda con abono' : `${result.settled} ${result.settled === 1 ? 'saldado' : 'saldados'} y 1 con abono`);
+    if (result.advanced > 0) parts.push(`${result.advanced} ${result.advanced === 1 ? 'mensualidad adelantada' : 'mensualidades adelantadas'}`);
+    parts.push(receipt === 'sent' ? 'comprobantes enviados por correo' : receipt === 'no-email' ? 'sin correo anotado: no se enviaron los comprobantes' : 'no se pudieron enviar los comprobantes, usa «Enviar» en cada pago');
+    return { success: true, data: { count, settled: result.settled, advanced: result.advanced }, message: parts.join(' · ') };
+  } catch (error) {
+    return fail(error, companyId, { action: 'registerBulkPayment' });
   }
 }
 

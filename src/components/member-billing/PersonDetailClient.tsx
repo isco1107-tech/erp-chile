@@ -28,6 +28,7 @@ import {
 } from '@/modules/member-billing/actions/member-billing.actions';
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/modules/member-billing/schema';
 import type { PersonDetail } from '@/modules/member-billing/services/member-billing.service';
+import BulkPaymentPanel from './BulkPaymentPanel';
 
 const STATE_LABEL: Record<ChargeState, { label: string; tone: Tone }> = {
   PAID: { label: 'Pagado', tone: 'success' },
@@ -48,6 +49,7 @@ export default function PersonDetailClient({ detail, groups, bankAccounts, today
   const [busy, startTransition] = useTransition();
   const [panel, setPanel] = useState<Panel>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [pay, setPay] = useState({ amount: 0, method: 'TRANSFERENCIA', paidOn: today, note: '', bankAccountId: '', operationRef: '' });
   const [one, setOne] = useState({ concept: '', amount: 0, dueDate: today });
   const [inst, setInst] = useState({ concept: '', totalAmount: 0, count: 6, firstDueDate: today });
@@ -64,6 +66,7 @@ export default function PersonDetailClient({ detail, groups, bankAccounts, today
     });
 
   function startPaying(chargeId: string, pending: number) {
+    setBulkOpen(false);
     setPayingId(chargeId);
     setPay({ amount: pending, method: 'TRANSFERENCIA', paidOn: today, note: '', bankAccountId: '', operationRef: '' });
   }
@@ -187,7 +190,15 @@ export default function PersonDetailClient({ detail, groups, bankAccounts, today
       )}
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Cobros</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Cobros</h2>
+          {canWrite && (detail.totals.pending > 0 || (person.isActive && detail.subscriptions.some((s) => s.isActive))) && (
+            <Button size="sm" variant={bulkOpen ? 'default' : 'outline'} disabled={busy} onClick={() => { setPayingId(null); setBulkOpen(!bulkOpen); }}>
+              Pagar varias cuotas
+            </Button>
+          )}
+        </div>
+        {bulkOpen && canWrite && <BulkPaymentPanel detail={detail} bankAccounts={bankAccounts} today={today} busy={busy} run={run} onClose={() => setBulkOpen(false)} />}
         {detail.charges.length === 0 ? (
           <p className="text-sm text-muted-foreground">Aún no tiene cobros. Crea una mensualidad, un plan de cuotas o un cobro único.</p>
         ) : (

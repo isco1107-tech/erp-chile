@@ -11,7 +11,7 @@ jest.mock('@/lib/email/mailer', () => ({ sendEmail: jest.fn() }));
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { sendEmail } from '@/lib/email/mailer';
-import { BillingError, registerPayment, cancelCharge } from '@/modules/member-billing/services/member-billing.service';
+import { BillingError, registerPayment, registerBulkPayment, cancelCharge } from '@/modules/member-billing/services/member-billing.service';
 import { runBillingRemindersCron } from '@/modules/member-billing/services/reminders-cron.service';
 
 type Mock = jest.Mock;
@@ -61,6 +61,112 @@ describe('registerPayment', () => {
     await expect(registerPayment(COMPANY, 'u1', 'c1', data)).rejects.toThrow(/anulado/);
     setup({ id: 'c1', personId: 'p1', amount: 30_000, paidAmount: 30_000, paymentStatus: 'PAID', cancelledAt: null });
     await expect(registerPayment(COMPANY, 'u1', 'c1', data)).rejects.toThrow(/ya está pagado/);
+  });
+});
+
+describe('registerBulkPayment (un pago repartido en varios cobros)', () => {
+  const NOW = new Date('2026-12-18T15:00:00Z');
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const base = { method: 'TRANSFERENCIA' as const, paidOn: '2026-12-18', note: undefined, bankAccountId: null, operationRef: undefined };
+
+  function setup(opts: { person?: { id: string; isActive: boolean } | null; open?: unknown[]; subs?: unknown[]; generated?: unknown[] } = {}) {
+    let receipt = 7;
+    let created = 0;
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValueOnce(opts.person === null ? [] : [opts.person ?? { id: 'p1', isActive: true }]).mockResolvedValue([]),
+      billingCharge: {
+        findMany: jest.fn().mockResolvedValueOnce(opts.open ?? []).mockResolvedValueOnce(opts.generated ?? []),
+        create: jest.fn().mockImplementation(async () => ({ id: `nuevo${++created}` })),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      billingSubscription: { findMany: jest.fn().mockResolvedValue(opts.subs ?? []) },
+      billingPayment: { create: jest.fn().mockImplementation(async () => ({ id: `pay${receipt}` })) },
+      billingSettings: { upsert: jest.fn().mockImplementation(async () => ({ nextReceiptNo: ++receipt })) },
+    };
+    jest.spyOn(prisma, '$transaction').mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
+    return tx;
+  }
+
+  const open = [
+    { id: 'c1', amount: 30_000, paidAmount: 0, dueDate: day('2026-10-05') },
+    { id: 'c2', amount: 30_000, paidAmount: 20_000, dueDate: day('2026-11-05') },
+    { id: 'c3', amount: 30_000, paidAmount: 0, dueDate: day('2026-12-05') },
+  ];
+
+  it('se pone al día del más antiguo al más nuevo, con bloqueo y filtro por empresa', async () => {
+    const tx = setup({ open });
+    const result = await registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 50_000, allowAdvance: false }, NOW);
+    expect(result.payments.map((p) => [p.chargeId, p.amount, p.paymentStatus, p.receiptNo])).toEqual([
+      ['c1', 30_000, 'PAID', 7],
+      ['c2', 10_000, 'PAID', 8],
+      ['c3', 10_000, 'PARTIAL', 9],
+    ]);
+    expect(result).toMatchObject({ settled: 2, advanced: 0 });
+    // Bloquea a la persona (de esta empresa) y luego sus cobros abiertos.
+    expect(tx.$queryRaw.mock.calls[0]!.slice(1)).toEqual(['p1', COMPANY]);
+    expect(String(tx.$queryRaw.mock.calls[0]![0])).toMatch(/BillingPerson.*FOR UPDATE/);
+    expect(String(tx.$queryRaw.mock.calls[1]![0])).toMatch(/BillingCharge.*FOR UPDATE/);
+    expect(tx.billingCharge.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ companyId: COMPANY, personId: 'p1', cancelledAt: null }) }));
+    expect(tx.billingCharge.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c2', companyId: COMPANY }, data: expect.objectContaining({ paidAmount: 30_000, paymentStatus: 'PAID' }) }));
+    expect(tx.billingPayment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ companyId: COMPANY, personId: 'p1', chargeId: 'c3', amount: 10_000, createdById: 'u1' }) }));
+    // Sin adelanto no se miran ni se crean mensualidades futuras.
+    expect(tx.billingSubscription.findMany).not.toHaveBeenCalled();
+    expect(tx.billingCharge.create).not.toHaveBeenCalled();
+  });
+
+  it('sin adelanto, un monto mayor a la deuda se rechaza y no guarda nada', async () => {
+    const tx = setup({ open });
+    await expect(registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 80_000, allowAdvance: false }, NOW)).rejects.toThrow(/supera lo que debe \(\$70\.000\)/);
+    expect(tx.billingPayment.create).not.toHaveBeenCalled();
+  });
+
+  it('con adelanto, lo que sobra genera y paga mensualidades futuras (solo las que alcanza)', async () => {
+    const tx = setup({
+      open: [{ id: 'c-ene', amount: 30_000, paidAmount: 0, dueDate: day('2027-01-05') }],
+      subs: [{ id: 's1', concept: 'Mensualidad', amount: 30_000, dayOfMonth: 5, startsOn: day('2026-06-05'), endsOn: null }],
+      generated: [{ subscriptionId: 's1', dueDate: day('2027-01-05') }],
+    });
+    const result = await registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 75_000, allowAdvance: true }, NOW);
+    expect(result).toMatchObject({ settled: 2, advanced: 2 });
+    expect(tx.billingSubscription.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: COMPANY, personId: 'p1', isActive: true } }));
+    expect(tx.billingCharge.create.mock.calls.map((c) => [c[0].data.dueDate.toISOString().slice(0, 10), c[0].data.subscriptionId, c[0].data.companyId])).toEqual([
+      ['2027-02-05', 's1', COMPANY],
+      ['2027-03-05', 's1', COMPANY],
+    ]);
+    expect(result.payments.map((p) => [p.chargeId, p.amount, p.paymentStatus])).toEqual([
+      ['c-ene', 30_000, 'PAID'],
+      ['nuevo1', 30_000, 'PAID'],
+      ['nuevo2', 15_000, 'PARTIAL'],
+    ]);
+  });
+
+  it('a una persona de baja no se le adelanta: solo puede ponerse al día', async () => {
+    const tx = setup({ person: { id: 'p1', isActive: false }, open });
+    await expect(registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 100_000, allowAdvance: true }, NOW)).rejects.toThrow(/no tiene mensualidades activas/);
+    expect(tx.billingSubscription.findMany).not.toHaveBeenCalled();
+  });
+
+  it('persona ajena o sin nada que pagar', async () => {
+    setup({ person: null });
+    await expect(registerBulkPayment(COMPANY, 'u1', 'otra', { ...base, amount: 10_000, allowAdvance: false }, NOW)).rejects.toBeInstanceOf(BillingError);
+    setup({ open: [] });
+    await expect(registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 10_000, allowAdvance: false }, NOW)).rejects.toThrow(/No tiene cobros pendientes/);
+  });
+
+  it('rechaza una cuenta bancaria de otra empresa antes de tocar nada', async () => {
+    const find = jest.spyOn(prisma.bankAccount, 'findFirst').mockResolvedValue(null as never);
+    const tx = setup({ open });
+    await expect(registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 10_000, allowAdvance: false, bankAccountId: 'ajena' }, NOW)).rejects.toThrow(/cuenta bancaria/);
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ajena', companyId: COMPANY } }));
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('si el cron generó la misma mensualidad a la vez, pide reintentar en vez de fallar mudo', async () => {
+    const tx = setup({
+      subs: [{ id: 's1', concept: 'Mensualidad', amount: 30_000, dayOfMonth: 5, startsOn: day('2026-06-05'), endsOn: null }],
+    });
+    tx.billingCharge.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'test', meta: { modelName: 'BillingCharge', target: ['subscriptionId', 'dueDate'] } }));
+    await expect(registerBulkPayment(COMPANY, 'u1', 'p1', { ...base, amount: 30_000, allowAdvance: true }, NOW)).rejects.toThrow(/Se acaba de generar una mensualidad/);
   });
 });
 

@@ -3,7 +3,7 @@ import 'server-only';
 import { sendEmail } from '@/lib/email/mailer';
 import { captureException } from '@/lib/observability';
 import { baseMoneyFormatter } from '@/modules/currency/company-money';
-import { buildBillingReceiptPdf, formatReceiptNo, receiptFilename, type ReceiptPdfData } from '@/lib/member-billing/receipt-pdf';
+import { buildBillingReceiptPdf, formatReceiptNo, mergeReceiptPdfs, receiptFilename, receiptsFilename, type ReceiptPdfData } from '@/lib/member-billing/receipt-pdf';
 import { PAYMENT_METHOD_LABELS } from '../schema';
 import { BillingError, getReceiptData, type BillingReceiptData } from './member-billing.service';
 
@@ -60,6 +60,61 @@ export async function sendReceiptEmailAfterPayment(companyId: string, paymentId:
     return 'sent';
   } catch (error) {
     captureException(error, { module: 'socios-cobros', companyId, extra: { action: 'autoSendReceipt', paymentId } });
+    return 'failed';
+  }
+}
+
+/**
+ * Envío automático tras un pago repartido en varios cobros: UN correo con todos
+ * los comprobantes juntos en un PDF (una página por cobro). Nunca lanza, igual
+ * que `sendReceiptEmailAfterPayment`.
+ */
+export async function sendBulkReceiptEmailAfterPayment(companyId: string, paymentIds: readonly string[]): Promise<'sent' | 'no-email' | 'failed'> {
+  if (paymentIds.length === 1) return sendReceiptEmailAfterPayment(companyId, paymentIds[0]!);
+  try {
+    const built: NonNullable<Awaited<ReturnType<typeof buildReceiptForPayment>>>[] = [];
+    for (const id of paymentIds) {
+      const receipt = await buildReceiptForPayment(companyId, id);
+      if (!receipt) return 'failed';
+      built.push(receipt);
+    }
+    const first = built[0]?.data;
+    if (!first) return 'failed';
+    if (!first.personEmail) return 'no-email';
+
+    const money = baseMoneyFormatter(first.baseCurrency);
+    const total = built.reduce((sum, b) => sum + b.data.amount, 0);
+    const numbers = built.map((b) => b.data.receiptNo);
+    const lowest = Math.min(...numbers);
+    const highest = Math.max(...numbers);
+    const lines = built.map(({ data }) => ({
+      label: `${data.concept}${data.installmentLabel ? ` (${data.installmentLabel})` : ''}`,
+      detail: `${money(data.amount)} · comprobante ${formatReceiptNo(data.receiptNo)}${data.chargePendingAfter > 0 ? ` · queda ${money(data.chargePendingAfter)}` : ''}`,
+    }));
+    const subject = `Comprobantes de pago ${formatReceiptNo(lowest)} a ${formatReceiptNo(highest)} — ${first.companyName}`;
+    const text = [
+      `Hola ${first.personName}, recibimos tu pago de ${money(total)}, aplicado a ${built.length} cobros:`,
+      ...lines.map((l) => `- ${l.label}: ${l.detail}`),
+      'Adjuntamos los comprobantes en un solo PDF.',
+    ].join('\n');
+    const html = `<!doctype html><html lang="es"><body style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#12161f;">
+<p>Hola ${escapeHtml(first.personName)},</p>
+<p>Recibimos tu pago de <strong>${escapeHtml(money(total))}</strong>, aplicado a ${built.length} cobros:</p>
+<ul>${lines.map((l) => `<li>${escapeHtml(l.label)}: ${escapeHtml(l.detail)}</li>`).join('')}</ul>
+<p>Adjuntamos los comprobantes en un solo PDF.</p>
+<p style="color:#64748b;font-size:12px;">${escapeHtml(first.companyName)} · RUT ${escapeHtml(first.companyRut)}</p>
+</body></html>`;
+    const delivery = await sendEmail({
+      to: first.personEmail,
+      subject,
+      html,
+      text,
+      companyId,
+      attachments: [{ filename: receiptsFilename(lowest, highest), content: Buffer.from(await mergeReceiptPdfs(built.map((b) => b.pdf))), contentType: 'application/pdf' }],
+    });
+    return delivery.status === 'failed' ? 'failed' : 'sent';
+  } catch (error) {
+    captureException(error, { module: 'socios-cobros', companyId, extra: { action: 'autoSendBulkReceipt', payments: paymentIds.length } });
     return 'failed';
   }
 }
