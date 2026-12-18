@@ -119,6 +119,7 @@ describeDb('POS multicaja contra PostgreSQL', () => {
           await tx.storeStockReservation.deleteMany({ where: { companyId } });
           await tx.storeOrder.deleteMany({ where: { companyId } });
           await tx.webSite.deleteMany({ where: { companyId } });
+          await tx.cheque.deleteMany({ where: { companyId } });
           await tx.payment.deleteMany({ where: { companyId } });
           await tx.salesDocumentItem.deleteMany({ where: { companyId } });
           await tx.salesDocument.deleteMany({ where: { companyId } });
@@ -591,6 +592,88 @@ describeDb('POS multicaja contra PostgreSQL', () => {
     // Cierre con lo declarado por medio: queda guardado tal cual y no cambia el descuadre del efectivo.
     const closed = await cash.closeShift(f.companyId, shift.id, { actualAmount: 10_000, declaredTenders: { TARJETA_DEBITO: 1190 } });
     expect(closed.shift).toMatchObject({ difference: 0, declaredTenders: { TARJETA_DEBITO: 1190 } });
+  });
+
+  it('cobra con cheque (a la cartera, con asiento de cobro que el protesto reversa) y con otro medio nombrado', async () => {
+    const f = await fixture({ accounting: true });
+    const shift = await cash.openShift(f.companyId, f.user1, { cashRegisterId: f.register1, initialAmount: 10_000 });
+    const { localDateKey } = await import('@/modules/pos/calc');
+    const today = localDateKey(new Date(), 'America/Santiago');
+    const rut = '12.345.678-5';
+    await prisma.contact.create({ data: { companyId: f.companyId, rut, rutClean: '123456785', razonSocial: 'Ana Soto', isCustomer: true } });
+    const chequeTender = (number: string, dueDate = today) => ({ method: 'CHEQUE' as const, amount: 1190, cheque: { number, bankCode: '012' as const, dueDate, drawerRut: rut } });
+    const input = saleInput(f, { paymentMethod: undefined, cashReceived: undefined, customerRut: rut, payments: [chequeTender('0012345')], idempotencyKey: `cheque-${run}` });
+    const sale = await pos.createPosSale(f.companyId, f.user1, shift.id, input);
+    expect(sale).toMatchObject({ totalAmount: 1190, paymentMethod: 'CHEQUE', paidAmount: 1190, paymentStatus: 'PAID', changeDue: 0 });
+    const payment = await prisma.payment.findFirstOrThrow({ where: { companyId: f.companyId, salesDocumentId: sale.id } });
+    expect(payment).toMatchObject({ type: 'INCOME', paymentMethod: 'CHEQUE', referenceNumber: 'Cheque 0012345', cashShiftId: shift.id });
+    const cheque = await prisma.cheque.findFirstOrThrow({ where: { companyId: f.companyId, paymentId: payment.id } });
+    expect(cheque).toMatchObject({ direction: 'RECEIVED', status: 'PORTFOLIO', number: '0012345', bankCode: '012', drawerRut: rut, drawerName: 'Ana Soto', amount: 1190, createdById: f.user1 });
+    expect(cheque.dueDate.toISOString().slice(0, 10)).toBe(today);
+    expect(cheque.issueDate.toISOString().slice(0, 10)).toBe(today);
+
+    // Libro: la venta contra Clientes y el cobro del cheque a Banco con su propio asiento.
+    const mapping = async (key: string) => (await prisma.accountMapping.findFirstOrThrow({ where: { companyId: f.companyId, key } })).accountId;
+    const [banco, clientes] = await Promise.all([mapping('BANCO'), mapping('CLIENTES')]);
+    const ledger = async (accountId: string) => {
+      const lines = await prisma.journalLine.findMany({ where: { companyId: f.companyId, accountId, entry: { sourceId: { in: [sale.id, payment.id] } } } });
+      return lines.reduce((sum, l) => sum + l.debit - l.credit, 0);
+    };
+    expect(await prisma.journalEntry.count({ where: { companyId: f.companyId, sourceType: 'PAYMENT', sourceId: payment.id } })).toBe(1);
+    expect(await ledger(banco)).toBe(1190);
+    expect(await ledger(clientes)).toBe(0);
+
+    // Reintento con la misma clave: la misma venta, sin un segundo cheque.
+    const replay = await pos.createPosSale(f.companyId, f.user1, shift.id, input);
+    expect(replay.id).toBe(sale.id);
+    expect(await prisma.cheque.count({ where: { companyId: f.companyId } })).toBe(1);
+
+    // Protesto: el cobro se reversa y la boleta vuelve a quedar por cobrar en Clientes.
+    const cheques = await import('@/modules/treasury/services/cheques.service');
+    await cheques.bounceCheque(f.companyId, f.user1, cheque.id, 'Fondos insuficientes');
+    expect(await prisma.salesDocument.findFirstOrThrow({ where: { id: sale.id, companyId: f.companyId } })).toMatchObject({ paidAmount: 0, paymentStatus: 'UNPAID' });
+    expect(await ledger(banco)).toBe(0);
+    expect(await ledger(clientes)).toBe(1190);
+
+    // Fecha anterior a hoy, o un cheque cobrado sin conexión: se rechaza sin dejar rastro.
+    const yesterday = new Date(`${today}T12:00:00Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const before = await prisma.salesDocument.count({ where: { companyId: f.companyId } });
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, { ...input, idempotencyKey: `cheque-old-${run}`, payments: [chequeTender('77', yesterday.toISOString().slice(0, 10))] })).rejects.toThrow('anterior a hoy');
+    await expect(pos.createPosSale(f.companyId, f.user1, shift.id, { ...input, idempotencyKey: `cheque-off-${run}`, payments: [chequeTender('78')], offline: { capturedAt: new Date().toISOString(), expectedTotal: 1190 } })).rejects.toThrow('El cheque necesita conexión');
+    expect(await prisma.salesDocument.count({ where: { companyId: f.companyId } })).toBe(before);
+    expect(await prisma.cheque.count({ where: { companyId: f.companyId } })).toBe(1);
+
+    // Otro medio: el nombre queda en el cobro y la boleta ingresa directo a Banco (sin asiento de cobro aparte).
+    const otherInput = saleInput(f, { paymentMethod: undefined, cashReceived: undefined, payments: [{ method: 'OTRO', amount: 1190, detail: ' Mercado Pago ', authCode: 'MP-778' }], idempotencyKey: `otro-${run}` });
+    const other = await pos.createPosSale(f.companyId, f.user1, shift.id, otherInput);
+    expect(other).toMatchObject({ paymentMethod: 'OTRO', paymentStatus: 'PAID' });
+    expect(other.tenders).toEqual([{ method: 'OTRO', amount: 1190, authCode: 'MP-778', detail: 'Mercado Pago' }]);
+    const otherPayment = await prisma.payment.findFirstOrThrow({ where: { companyId: f.companyId, salesDocumentId: other.id } });
+    expect(otherPayment).toMatchObject({ paymentMethod: 'OTRO', referenceNumber: 'MP-778' });
+    expect(otherPayment.notes).toMatch(/ · Mercado Pago$/);
+    expect(await prisma.journalEntry.count({ where: { companyId: f.companyId, sourceType: 'PAYMENT', sourceId: otherPayment.id } })).toBe(0);
+    expect((await pos.createPosSale(f.companyId, f.user1, shift.id, otherInput)).tenders).toEqual([{ method: 'OTRO', amount: 1190, authCode: 'MP-778', detail: 'Mercado Pago' }]);
+
+    // Arqueo: cheque y otro medio van aparte y no suman al efectivo esperado.
+    const summary = await cash.getShiftSummary(f.companyId, shift.id);
+    expect(summary.expectedAmount).toBe(10_000);
+    expect(summary.byPaymentMethod).toEqual(expect.arrayContaining([
+      expect.objectContaining({ method: 'CHEQUE', total: 1190 }),
+      expect.objectContaining({ method: 'OTRO', total: 1190 }),
+    ]));
+
+    // Anular una venta pagada con un cheque que sigue en cartera lo deja anulado (se le devuelve al cliente).
+    const second = await pos.createPosSale(f.companyId, f.user1, shift.id, { ...input, idempotencyKey: `cheque-2-${run}`, payments: [chequeTender('555')] });
+    const { cancelSalesDocument } = await import('@/modules/sales/services/sales.service');
+    await cancelSalesDocument(f.companyId, second.id, 'Cliente devolvió todo');
+    const voided = await prisma.cheque.findFirstOrThrow({ where: { companyId: f.companyId, number: '555' } });
+    expect(voided.status).toBe('VOIDED');
+    expect(voided.notes).toContain('Anulado con el documento');
+
+    // Cierre: se pueden cuadrar los cheques del cajón y lo que informan las otras plataformas.
+    const closed = await cash.closeShift(f.companyId, shift.id, { actualAmount: 10_000, declaredTenders: { CHEQUE: 1190, OTRO: 1190 } });
+    expect(closed.shift).toMatchObject({ difference: 0, declaredTenders: { CHEQUE: 1190, OTRO: 1190 } });
   });
 
   it('rechaza un cobro con varios medios que no suma el total o sin efectivo suficiente, sin dejar rastro', async () => {

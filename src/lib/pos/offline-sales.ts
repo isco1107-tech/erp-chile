@@ -25,6 +25,8 @@ export interface OfflineTender {
   method: string;
   amount: number;
   authCode?: string;
+  /** «Otro medio»: el nombre que escribió el cajero. */
+  detail?: string;
 }
 
 /** Cuerpo de la venta tal como se cobró, sin la clave ni el bloque `offline` (se agregan al subir). */
@@ -55,7 +57,12 @@ export interface OfflineSale {
   error?: string;
 }
 
-const tenderSchema = z.object({ method: z.string().min(1).max(40), amount: z.number().int().positive(), authCode: z.string().max(40).optional() });
+const tenderSchema = z.object({
+  method: z.string().min(1).max(40),
+  amount: z.number().int().positive(),
+  authCode: z.string().max(40).optional(),
+  detail: z.string().max(40).optional(),
+});
 
 const offlineSaleSchema = z.object({
   id: z.string().min(1).max(100),
@@ -80,15 +87,18 @@ const offlineSaleSchema = z.object({
 
 export type QueueResult = { ok: true; list: OfflineSale[] } | { ok: false; error: string };
 
-/** Medios que no se pueden cobrar sin conexión: el fiado necesita revisar el límite del cliente en el servidor. */
-export const OFFLINE_BLOCKED_METHODS: readonly string[] = ['FIADO'];
+/**
+ * Medios que no se pueden cobrar sin conexión: el fiado necesita revisar el
+ * límite del cliente en el servidor, y el cheque debe quedar en la cartera de
+ * Tesorería en el momento (sus datos no se guardan en el equipo).
+ */
+export const OFFLINE_BLOCKED_METHODS: readonly string[] = ['FIADO', 'CHEQUE'];
 
 /** Motivo por el que este cobro no se puede guardar sin conexión, o `null` si se puede. */
 export function offlineTenderProblem(payload: Pick<OfflineSalePayload, 'paymentMethod' | 'payments'>): string | null {
   const methods = [payload.paymentMethod, ...(payload.payments ?? []).map((tender) => tender.method)];
-  if (methods.some((method) => method !== undefined && OFFLINE_BLOCKED_METHODS.includes(method))) {
-    return 'El fiado necesita conexión: cobra con otro medio o espera a que vuelva internet';
-  }
+  if (methods.includes('FIADO')) return 'El fiado necesita conexión: cobra con otro medio o espera a que vuelva internet';
+  if (methods.includes('CHEQUE')) return 'El cheque necesita conexión: cobra con otro medio o espera a que vuelva internet';
   return null;
 }
 

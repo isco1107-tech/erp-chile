@@ -10,6 +10,7 @@ import { stockMovementSchema, warehouseCreateSchema } from '../schema';
 import * as stockService from '../services/stock.service';
 import type { StockByWarehouseRow } from '../services/stock.service';
 import { normalizeLotNumber, parseExpiryDate } from '@/lib/inventory/lots';
+import { isEntityId } from '@/lib/security/entity-id';
 
 export type ActionResult<T> =
   | { success: true; data: T; message?: string }
@@ -90,6 +91,20 @@ export async function listStockByWarehouseAction(
   }
 }
 
+/** Productos activos con bodega que nunca recibieron stock (Inventario los muestra «Sin stock»). */
+export async function listProductsWithoutStockAction(): Promise<ActionResult<stockService.UnstockedProduct[]>> {
+  try {
+    const session = await requireAuthWithPermission('products:read');
+    const data = await stockService.listProductsWithoutStock(session.companyId);
+    if (!can(session, 'products:costs')) {
+      return { success: true, data: data.map((product) => ({ ...product, costPricePMP: 0 })) };
+    }
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, error: toErrorMessage(error) };
+  }
+}
+
 export async function registerStockMovementAction(input: unknown): Promise<ActionResult<null>> {
   try {
     const session = await requireAuthWithPermission('inventory:write');
@@ -158,7 +173,14 @@ export async function listMovementsAction(
 ): Promise<ActionResult<stockService.KardexRow[]>> {
   try {
     const session = await requireAuthWithPermission('products:read');
+    // Un objeto en lugar del id llegaría tal cual al filtro de Prisma (ver `isEntityId`).
+    if (!isEntityId(productId) || (warehouseId !== undefined && !isEntityId(warehouseId))) return { success: false, error: 'Datos inválidos' };
     const data = await stockService.listMovements(session.companyId, productId, { warehouseId });
+    // Igual que las existencias: costo y PMP solo con `products:costs` (Ventas ve
+    // cantidades, no a cuánto se compró).
+    if (!can(session, 'products:costs')) {
+      return { success: true, data: data.map((row) => ({ ...row, unitCost: 0, totalCost: 0, previousPmp: 0, newPmp: 0 })) };
+    }
     return { success: true, data };
   } catch (error) {
     return { success: false, error: toErrorMessage(error) };

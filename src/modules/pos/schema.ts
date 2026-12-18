@@ -1,11 +1,19 @@
 import { z } from 'zod';
+import { BANK_CODES } from '@/lib/treasury/banks';
+import { validateRut } from '@/lib/chile/rut';
 
 /**
- * Medios de pago aceptados en el mostrador. Es un subconjunto de
- * `PAYMENT_METHODS` de ventas: en un POS no existe el crédito a 30 días, y
- * separar débito de crédito importa para el arqueo (ninguno entra al cajón).
+ * Medios de pago aceptados en el mostrador. Todos son valores del enum
+ * `PaymentMethodType` (sin migración). En un POS no existe el crédito a 30
+ * días, y separar débito de crédito importa para el arqueo (ninguno entra al
+ * cajón).
+ * - `CHEQUE`: el cheque recibido queda en la cartera de Tesorería
+ *   (`Cheque` RECEIVED) atado a su cobro, para depositarlo o protestarlo.
+ * - `OTRO`: cualquier medio que se cobra fuera del POS y que el cajero nombra
+ *   (billetera digital, gift card, vale de alimentación). El POS no se conecta
+ *   con ninguno: solo deja escrito cuál fue.
  */
-export const POS_PAYMENT_METHODS = ['EFECTIVO', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA'] as const;
+export const POS_PAYMENT_METHODS = ['EFECTIVO', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA', 'CHEQUE', 'OTRO'] as const;
 
 export type PosPaymentMethod = (typeof POS_PAYMENT_METHODS)[number];
 
@@ -14,7 +22,25 @@ export const POS_PAYMENT_METHOD_LABELS: Record<PosPaymentMethod, string> = {
   TARJETA_DEBITO: 'Débito',
   TARJETA_CREDITO: 'Crédito',
   TRANSFERENCIA: 'Transferencia',
+  CHEQUE: 'Cheque',
+  OTRO: 'Otro medio',
 };
+
+/**
+ * Medios con que se cobra una DEUDA en caja («Cobrar fiado»). Sin cheque ni
+ * «otro medio»: esos piden datos propios que ese cobro no recoge.
+ */
+export const POS_DEBT_PAYMENT_METHODS = ['EFECTIVO', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA'] as const;
+export type PosDebtPaymentMethod = (typeof POS_DEBT_PAYMENT_METHODS)[number];
+
+/** Medios que viajan SIEMPRE como parte de `payments` (llevan datos propios: el cheque o el nombre del medio). */
+export const DETAILED_TENDER_METHODS: readonly string[] = ['CHEQUE', 'OTRO'];
+
+/** Sugerencias para «Otro medio»: solo nombres, el POS no se conecta con ninguno. */
+export const OTHER_TENDER_SUGGESTIONS = ['Mercado Pago', 'MACH', 'Tenpo', 'Gift card', 'Pluxee (Sodexo)', 'Edenred', 'Amipass', 'Junaeb'] as const;
+
+/** Cuántos días hacia adelante se acepta un cheque a fecha (más que eso es casi siempre un error de tipeo). */
+export const MAX_CHEQUE_DAYS_AHEAD = 366;
 
 /** Solo el efectivo entra físicamente al cajón y por tanto afecta el arqueo. */
 export const CASH_PAYMENT_METHODS: PosPaymentMethod[] = ['EFECTIVO'];
@@ -44,6 +70,13 @@ export function posPaymentMethodLabel(method: string): string {
   if (method === MIXED_PAYMENT_METHOD) return 'Varios medios';
   if (method === POS_CREDIT_METHOD) return 'Fiado';
   return (POS_PAYMENT_METHOD_LABELS as Record<string, string>)[method] ?? method;
+}
+
+/** Etiqueta de UNA parte del cobro: «Otro medio» muestra el nombre que escribió el cajero. */
+export function posTenderLabel(tender: { method: string; detail?: string | null }): string {
+  const detail = tender.detail?.trim();
+  if (tender.method === 'OTRO' && detail) return detail;
+  return posPaymentMethodLabel(tender.method);
 }
 
 /** Máximo de partes en un mismo cobro: suficiente para «efectivo + dos tarjetas + transferencia». */
@@ -79,6 +112,10 @@ export const closeShiftSchema = z.object({
       TARJETA_DEBITO: z.number().int().min(0).max(2_147_483_647).optional(),
       TARJETA_CREDITO: z.number().int().min(0).max(2_147_483_647).optional(),
       TRANSFERENCIA: z.number().int().min(0).max(2_147_483_647).optional(),
+      /** Suma de los cheques que hay en el cajón. */
+      CHEQUE: z.number().int().min(0).max(2_147_483_647).optional(),
+      /** Lo que informan las otras plataformas (billeteras, vales, gift cards). */
+      OTRO: z.number().int().min(0).max(2_147_483_647).optional(),
     })
     .optional(),
 });
@@ -109,13 +146,51 @@ export const posSaleItemSchema = z.object({
   serials: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
 });
 
-/** Una parte del cobro: cuánto se pagó con un medio. */
-export const posTenderSchema = z.object({
-  method: z.enum(POS_TENDER_METHODS, 'Medio de pago inválido'),
-  amount: z.number().int('El monto debe ser un número entero').positive('Cada parte del pago debe ser mayor a cero').max(2_147_483_647, 'El monto supera el máximo permitido'),
-  /** N° de operación o código de autorización del voucher (opcional), para cuadrar con el terminal. */
-  authCode: z.string().trim().max(40, 'El código de autorización es muy largo').optional().or(z.literal('')),
+/**
+ * Datos del cheque que entrega el cliente. Quedan en la cartera de Tesorería:
+ * el número y el banco para depositarlo, la fecha de cobro (hoy si es «al
+ * día») y quién lo giró, porque a ESA persona se le cobra si el banco lo
+ * protesta. El RUT del girador es obligatorio y se valida (Módulo 11).
+ */
+export const posChequeSchema = z.object({
+  number: z.string().trim().regex(/^\d{1,12}$/, 'El N° de cheque son solo dígitos (hasta 12)'),
+  bankCode: z.enum(BANK_CODES, 'Elige el banco del cheque'),
+  /** Fecha desde la que se puede cobrar (AAAA-MM-DD). */
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha de cobro del cheque inválida'),
+  drawerRut: z
+    .string()
+    .trim()
+    .min(3, 'Indica el RUT de quien gira el cheque')
+    .max(20, 'RUT inválido')
+    .refine((value) => validateRut(value), 'El RUT de quien gira el cheque no es válido'),
+  drawerName: z.string().trim().max(120, 'El nombre es muy largo').optional().or(z.literal('')),
 });
+
+export type PosChequeInput = z.infer<typeof posChequeSchema>;
+
+/** Una parte del cobro: cuánto se pagó con un medio. */
+export const posTenderSchema = z
+  .object({
+    method: z.enum(POS_TENDER_METHODS, 'Medio de pago inválido'),
+    amount: z.number().int('El monto debe ser un número entero').positive('Cada parte del pago debe ser mayor a cero').max(2_147_483_647, 'El monto supera el máximo permitido'),
+    /** N° de operación o código de autorización del voucher (opcional), para cuadrar con el terminal. */
+    authCode: z.string().trim().max(40, 'El código de autorización es muy largo').optional().or(z.literal('')),
+    /** Solo con «Otro medio»: cuál fue (p. ej. «Mercado Pago», «Gift card»). */
+    detail: z.string().trim().max(40, 'El nombre del medio es muy largo').optional().or(z.literal('')),
+    /** Solo con «Cheque»: sus datos para la cartera. */
+    cheque: posChequeSchema.optional(),
+  })
+  .superRefine((tender, ctx) => {
+    if (tender.method === 'CHEQUE' && !tender.cheque) {
+      ctx.addIssue({ code: 'custom', message: 'Completa los datos del cheque', path: ['cheque'] });
+    }
+    if (tender.method !== 'CHEQUE' && tender.cheque) {
+      ctx.addIssue({ code: 'custom', message: 'Los datos de un cheque solo van con el medio Cheque', path: ['cheque'] });
+    }
+    if (tender.method === 'OTRO' && !tender.detail?.trim()) {
+      ctx.addIssue({ code: 'custom', message: 'Indica qué medio usó el cliente (por ejemplo, Mercado Pago)', path: ['detail'] });
+    }
+  });
 
 export type PosTender = z.infer<typeof posTenderSchema>;
 
@@ -160,6 +235,12 @@ export const posSaleSchema = z
     message: 'Indica un medio de pago o el detalle del pago, no ambos',
     path: ['payments'],
   })
+  // Cheque y «otro medio» llevan sus datos en la parte del cobro: sin ellos no
+  // hay cheque que dejar en cartera ni medio que nombrar en la boleta.
+  .refine((data) => data.paymentMethod === undefined || !DETAILED_TENDER_METHODS.includes(data.paymentMethod), {
+    message: 'Completa los datos de este medio de pago',
+    path: ['paymentMethod'],
+  })
   // Sin este refinamiento, omitir `cashReceived` saltaba por completo la
   // comprobación de "efectivo suficiente" del servicio y la venta se registraba
   // como pagada en efectivo sin que nadie hubiera entregado dinero.
@@ -179,7 +260,13 @@ export const posDebtCollectionSchema = z
   .object({
     customerRut: z.string().trim().min(3, 'Indica el RUT del cliente').max(20, 'RUT inválido'),
     payments: z
-      .array(posTenderSchema.extend({ method: z.enum(POS_PAYMENT_METHODS, 'Medio de pago inválido') }))
+      .array(
+        z.object({
+          method: z.enum(POS_DEBT_PAYMENT_METHODS, 'Medio de pago inválido'),
+          amount: z.number().int('El monto debe ser un número entero').positive('Cada parte del pago debe ser mayor a cero').max(2_147_483_647, 'El monto supera el máximo permitido'),
+          authCode: z.string().trim().max(40, 'El código de autorización es muy largo').optional().or(z.literal('')),
+        }),
+      )
       .min(1, 'Indica cuánto paga')
       .max(MAX_TENDERS, `Máximo ${MAX_TENDERS} medios de pago por cobro`),
     cashReceived: z.number().int().min(0).max(2_147_483_647).optional(),

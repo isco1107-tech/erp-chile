@@ -40,7 +40,7 @@ describe('cobro con varios medios: esquema', () => {
     expect(posSaleSchema.safeParse({ items, payments: [{ method: 'CHEQUE', amount: 100 }] }).success).toBe(false);
   });
 
-  it('lo declarado al cerrar solo admite tarjetas y transferencia en enteros', () => {
+  it('lo declarado al cerrar admite solo medios que no son efectivo, en enteros', () => {
     expect(closeShiftSchema.safeParse({ actualAmount: 0, declaredTenders: { TARJETA_DEBITO: 1000 } }).success).toBe(true);
     expect(closeShiftSchema.safeParse({ actualAmount: 0, declaredTenders: { TARJETA_DEBITO: 10.5 } }).success).toBe(false);
     expect(closeShiftSchema.safeParse({ actualAmount: 0, declaredTenders: { EFECTIVO: 1000 } }).data?.declaredTenders).toEqual({});

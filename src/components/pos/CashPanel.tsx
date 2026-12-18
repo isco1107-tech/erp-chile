@@ -56,6 +56,12 @@ interface Props {
  * en el servidor: si el cajero pudiera declararlo, un descuadre siempre daría
  * cero y el arqueo no controlaría nada.
  */
+
+/** De dónde sale lo declarado: el terminal o la cartola, o lo que el cajero contó (cheques) o le informaron (otros medios). */
+function declaredSourceWord(method: string): string {
+  return method === 'CHEQUE' || method === 'OTRO' ? 'declarado' : 'terminal';
+}
+
 export default function CashPanel(props: Props) {
   const { formatBase: formatCurrency, base: baseCurrency } = useMoney();
   const confirm = useConfirm();
@@ -440,7 +446,7 @@ export default function CashPanel(props: Props) {
               {props.closedShift.closingNotes && <p className="break-words rounded-lg bg-muted p-3 text-sm">{props.closedShift.closingNotes}</p>}
               {compareDeclaredTenders(tenderTotals, cleanDeclared(props.closedShift.declaredTenders)).map((row) => (
                 <p key={row.method} className={`text-sm ${row.difference === 0 ? 'text-success' : 'text-warning'}`}>
-                  {POS_PAYMENT_METHOD_LABELS[row.method]}: registrado {formatCurrency(row.recorded)}, terminal {formatCurrency(row.declared)}
+                  {POS_PAYMENT_METHOD_LABELS[row.method]}: registrado {formatCurrency(row.recorded)}, {declaredSourceWord(row.method)} {formatCurrency(row.declared)}
                   {row.difference !== 0 && ` (diferencia ${formatCurrency(row.difference)})`}
                 </p>
               ))}
@@ -493,8 +499,8 @@ export default function CashPanel(props: Props) {
 
               {tenderTotals.some((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)) && (
                 <details className="rounded-lg border border-border p-3">
-                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Cuadrar tarjetas y transferencias (opcional)</summary>
-                  <p className="mb-2 text-xs text-muted-foreground">Escribe lo que informa el cierre del terminal de pagos o la cartola. Queda en el comprobante; no cambia el arqueo del efectivo.</p>
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Cuadrar tarjetas, transferencias y otros medios (opcional)</summary>
+                  <p className="mb-2 text-xs text-muted-foreground">Escribe lo que informa el cierre del terminal de pagos o la cartola; en cheques, la suma de los cheques que hay en el cajón. Queda en el comprobante; no cambia el arqueo del efectivo.</p>
                   <div className="space-y-2">
                     {tenderTotals.filter((row) => (DECLARABLE_METHODS as readonly string[]).includes(row.method)).map((row) => {
                       const method = row.method as DeclarableMethod;

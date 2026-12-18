@@ -192,8 +192,9 @@ const nextConfig = {
           { key: 'Content-Security-Policy', value: appCsp("'none'") },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          // Sin geolocalización/cámara/micrófono en ninguna pantalla del ERP.
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+          // Sin geolocalización/cámara/micrófono/USB/Bluetooth en ninguna pantalla del ERP (el POS
+          // independiente abre USB y Bluetooth más abajo).
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), browsing-topics=()' },
           // Aísla la ventana de otras pestañas de origen distinto (Spectre /
           // tabnabbing) sin romper ventanas emergentes propias (OAuth, pago).
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
@@ -224,7 +225,7 @@ const nextConfig = {
         // solo abre `camera` al propio origen.
         source: '/bodega/:path*',
         headers: [
-          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), browsing-topics=()' },
         ],
       },
       {
@@ -233,17 +234,18 @@ const nextConfig = {
         // `camera` al propio origen.
         source: '/puerta/:path*',
         headers: [
-          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), browsing-topics=()' },
         ],
       },
       {
         // Punto de venta independiente: el cajón y la impresora pueden conectarse por USB directo
-        // (WebUSB), así que abre `usb` al propio origen. Va DESPUÉS de la global (la última gana) y
-        // repite la política completa. El resto del ERP sigue sin USB; el POS dentro del panel
-        // (`/dashboard/pos`) usa puerto serie o la impresora del sistema.
+        // (WebUSB) o por Bluetooth (Web Bluetooth), así que abre `usb` y `bluetooth` al propio
+        // origen. Va DESPUÉS de la global (la última gana) y repite la política completa. El resto
+        // del ERP sigue sin USB ni Bluetooth; el POS dentro del panel (`/dashboard/pos`) usa puerto
+        // serie o la impresora del sistema.
         source: '/pos/:path*',
         headers: [
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(self), browsing-topics=()' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(self), bluetooth=(self), browsing-topics=()' },
         ],
       },
       {

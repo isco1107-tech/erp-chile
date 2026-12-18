@@ -18,10 +18,17 @@ El mostrador pedía el RUT al final, en un campo opcional escondido bajo los med
 8. **`Permissions-Policy`** es del *documento*: WebUSB necesita `usb=(self)`, que se abre SOLO para `/pos/:path*` (`next.config.js`, después de la global, repitiendo la política completa; `tests/pos-hardware.test.ts` lo fija y exige que nada más abra USB). Por eso el login entra a `/pos` con carga completa (`window.location.assign`), igual que `/bodega`. Web Serial no requiere cabecera. El POS dentro del panel (`/dashboard/pos`) usa puerto serie o la impresora del sistema, no USB directo.
 9. **Sonidos** (pitido al agregar, aviso si el código no existe) y atajos (F2 buscar, F4 cliente, F6 espera, F7 lista de esperas, F8 cajón, F9 cobrar) solo funcionan con la pestaña «Vender» a la vista. Las teclas F1, F3, F5, F10, F11 y F12 se dejan al navegador.
 
+## Ampliación (2026-12): Bluetooth, ticket propio y más medios
+
+- **Cuarto modo directo: Bluetooth** (Web Bluetooth BLE, `transports.ts`): impresoras portátiles, comunes en 58 mm. Los bytes ESC/POS son los mismos; se mandan en paquetes de `bluetoothChunk` bytes (20 sirve con todas). `bluetooth=(self)` se abre, como `usb=(self)`, SOLO en `/pos/:path*`: el POS dentro del panel tampoco usa Bluetooth.
+- **Ajustes del cajón e impresora** (siguen siendo de cada equipo): conector y duración del pulso, abrir el cajón también con otros medios (solo modos directos), dos copias (la segunda marcada «COPIA» y sin pulso, en el mismo trabajo) y textos propios bajo los datos del local y al pie. El nombre, RUT y dirección salen siempre del Perfil de Empresa y el aviso «Documento emitido por sistema ERP» no se quita.
+- **Cheque (H) y otro medio (O)** en el cobro: el cheque nace en la cartera de Tesorería con la venta y va contra Clientes con su asiento de cobro, para que el protesto lo reverse; «otro medio» solo anota cuál fue. Ninguno de los dos se conecta con un tercero, y sin conexión no hay cheque.
+
 ## Lo que esto NO verifica
 
 - **Ningún cajón ni impresora física.** Los bytes ESC/POS y los transportes se prueban con dispositivos simulados (`tests/pos-hardware.test.ts`, `e2e/pos-cashier.spec.ts`). Lo que sale de verdad depende del modelo (tabla de caracteres, ancho de papel, conector del cajón): la pantalla trae «Probar el cajón» e «Imprimir hoja de prueba» y hay que usarlas con el equipo real antes de la primera venta.
 - **WebUSB en Windows** solo funciona si la impresora usa el controlador WinUSB; con el controlador del fabricante, usar «Impresora del sistema».
+- **Bluetooth**: ninguna impresora Bluetooth fue probada. Web Bluetooth existe en Chrome y Edge (no en Safari ni Firefox) y algunas impresoras solo hablan Bluetooth clásico (no BLE): esas se instalan en el sistema y se usan con «Impresora del sistema».
 - **La app de escritorio (Tauri).** Su webview (WebView2/WKWebView) no ofrece Web Serial ni WebUSB de la misma forma que Chrome/Edge: allí se usa «Impresora del sistema». Un puente nativo para enviar bytes crudos a la impresora exige compilar y probar el instalador en Windows y queda como trabajo futuro.
 - **Terminales de pago** (Transbank, etc.): no hay integración; el cajero confirma a mano.
 - **Boleta con timbre (PDF417)** en el ticket ESC/POS: no se imprime; igual que el ticket del navegador, dice «Documento emitido por sistema ERP» (ver alcance DTE en CLAUDE.md).

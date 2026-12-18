@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Clock3, HandCoins, Keyboard, MonitorSmartphone, Package, Printer, RefreshCw, ScanBarcode, Search, Settings2, Trash2, Unlock, UserRound } from 'lucide-react';
+import { Clock3, HandCoins, Keyboard, Layers, Minus, MonitorSmartphone, Plus, Printer, RefreshCw, ScanBarcode, Search, Settings2, ShoppingBasket, Trash2, Unlock, UserRound, type LucideIcon } from 'lucide-react';
 import { createIdempotencyTracker } from '@/lib/idempotency';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import PosTicket, { type TicketData } from './PosTicket';
 import PaymentDialog, { type PaymentPart } from './PaymentDialog';
 import RutStep from './RutStep';
@@ -21,9 +22,13 @@ import HardwareDialog from './hardware/HardwareDialog';
 import PriceCheckDialog from './PriceCheckDialog';
 import ShortcutsDialog from './ShortcutsDialog';
 import QuickProducts from './QuickProducts';
+import ProductCatalog from './ProductCatalog';
+import ProductThumb from './ProductThumb';
 import { CUSTOMER_DISPLAY_CHANNEL, CUSTOMER_DISPLAY_PATH, cartMessage, parseDisplayMessage, type CustomerDisplayMessage } from '@/lib/pos/customer-display';
 import { pickQuickProducts, toggleQuickProduct } from '@/lib/pos/quick-products';
 import { quickProductsStore } from '@/lib/pos/quick-products-store';
+import { cartQuantities, stockLevel } from '@/lib/pos/catalog';
+import { EMPTY_CHEQUE_DRAFT, chequeFromDraft, tenderDraftProblem, todayKey, type ChequeDraft } from '@/lib/pos/tender-draft';
 import { usePosHardware } from './hardware/PosHardwareProvider';
 import {
   createPosSaleAction,
@@ -34,7 +39,7 @@ import {
 } from '@/modules/pos/actions/pos.actions';
 import type { PosProduct, PosSaleResult } from '@/modules/pos/services/pos.service';
 import type { PosClubInfo } from '@/modules/loyalty/services/club.service';
-import { POS_TENDER_METHOD_LABELS, posPaymentMethodLabel, type PosTenderMethod } from '@/modules/pos/schema';
+import { DETAILED_TENDER_METHODS, posPaymentMethodLabel, posTenderLabel, type PosTenderMethod } from '@/modules/pos/schema';
 import { computeDocument } from '@/modules/sales/calc';
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { formatRut } from '@/lib/chile/rut';
@@ -123,6 +128,8 @@ interface Charge {
 
 /** Cada cuánto se prueba si el servidor volvió a responder, en modo sin conexión. */
 const PROBE_INTERVAL_MS = 20_000;
+/** Alto mínimo de la venta en curso aunque la ventana sea muy baja. */
+const MIN_TICKET_PANEL_PX = 360;
 
 /** Manda el ticket a la impresora del navegador aislándolo del resto de la interfaz. */
 function printBrowserTicket() {
@@ -132,12 +139,64 @@ function printBrowserTicket() {
 }
 
 /**
+ * La venta en curso queda pegada a la pantalla (columna derecha): su alto se
+ * ajusta a lo que se ve desde donde empieza, para que «Cobrar» nunca quede
+ * bajo el borde de la ventana aunque la venta tenga muchas líneas.
+ */
+function fitTicketPanel(panel: HTMLElement | null) {
+  if (!panel) return;
+  // Pegado queda a 16 px del borde; si se ve más arriba es porque el final
+  // de su columna lo empuja (página al fondo): se calcula como si estuviera
+  // pegado y se deja abajo el margen que queda bajo la columna, para que el
+  // encabezado de la venta no se corte arriba.
+  const top = Math.max(panel.getBoundingClientRect().top, 16);
+  const column = panel.parentElement?.getBoundingClientRect();
+  const below = column ? document.documentElement.scrollHeight - (window.scrollY + column.bottom) : 0;
+  const gap = Math.min(Math.max(16, below), 64);
+  panel.style.setProperty('--pos-ticket-max', `${Math.max(MIN_TICKET_PANEL_PX, Math.floor(window.innerHeight - top - gap))}px`);
+}
+
+function Kbd({ children, className }: { children: string; className?: string }) {
+  return <kbd className={cn('rounded border border-border bg-muted px-1 text-[10px] font-semibold text-muted-foreground pointer-coarse:hidden', className)}>{children}</kbd>;
+}
+
+const TOOL_LINK = 'h-9 rounded-lg px-2.5 text-[13px] text-foreground/80 pointer-coarse:h-11';
+
+/**
+ * Tecla de función del mostrador: grande para el dedo, con su atajo en la
+ * esquina. El atajo va después del texto para que el nombre accesible sea
+ * «Abrir cajón F8».
+ */
+function CounterKey({ icon: Icon, label, kbd, onClick, disabled, highlight }: { icon: LucideIcon; label: string; kbd?: string; onClick: () => void; disabled?: boolean; highlight?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        'relative flex min-h-17 flex-col items-start justify-between gap-2 rounded-xl border bg-card px-3 py-2.5 text-left shadow-xs transition-[border-color,background-color,transform] duration-150 hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-px disabled:pointer-events-none disabled:opacity-45',
+        highlight ? 'border-brand-gold bg-brand-gold/10 hover:bg-brand-gold/20' : 'border-border',
+      )}
+    >
+      <Icon className={cn('size-4.5', highlight ? 'text-foreground' : 'text-muted-foreground')} aria-hidden="true" />
+      <span className="text-[13px] leading-tight font-medium text-foreground">{label}</span>
+      {kbd && <Kbd className="absolute top-2 right-2">{kbd}</Kbd>}
+    </button>
+  );
+}
+
+/**
  * Terminal del cajero. El orden de una venta es el de un supermercado:
  * escanear → (al primer producto) RUT del cliente → seguir escaneando →
  * Enter/F9 → cobrar con el teclado → vuelto a la vista y cajón abierto.
+ *
+ * Pantalla: arriba a la izquierda el lector y las acciones; a la derecha la
+ * venta en curso, siempre a la vista con su total y «Cobrar»; abajo los
+ * productos rápidos y el catálogo con foto, stock y cuántas unidades lleva ya
+ * la venta de cada producto.
  */
 export default function PosTerminal(props: Props) {
-  const { formatBase: formatCurrency, taxRateBps } = useMoney();
+  const { formatBase: formatCurrency, taxRateBps, taxName } = useMoney();
   const confirm = useConfirm();
   const router = useRouter();
   const hardware = usePosHardware();
@@ -160,6 +219,10 @@ export default function PosTerminal(props: Props) {
   /** Pago dividido: partes ya cobradas con otros medios; `paymentMethod` paga lo que falta. */
   const [paymentParts, setPaymentParts] = useState<PaymentPart[]>([]);
   const [authCode, setAuthCode] = useState('');
+  /** «Otro medio»: cuál usó el cliente (Mercado Pago, gift card…). */
+  const [tenderDetail, setTenderDetail] = useState('');
+  /** «Cheque»: sus datos, para dejarlo en la cartera de Tesorería. */
+  const [chequeDraft, setChequeDraft] = useState<ChequeDraft>(EMPTY_CHEQUE_DRAFT);
   const [saving, setSaving] = useState(false);
   const [ticket, setTicket] = useState<TicketData | null>(null);
   const [completed, setCompleted] = useState<CompletedSale | null>(null);
@@ -183,9 +246,11 @@ export default function PosTerminal(props: Props) {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const uncertain = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const ticketPanelRef = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
   const charging = useRef(false);
   const syncingRef = useRef(false);
-  /** El último cobro enviado: si su respuesta se pierde, se puede guardar tal cual como venta sin conexión. */
+  /** El último cobro enviado: si su respuesta se pierde, se reintenta o se guarda sin conexión TAL CUAL, con su clave. */
   const lastCharge = useRef<Charge | null>(null);
   /** La última versión de `syncOffline` (los escuchas no se vuelven a montar en cada render). */
   const latestSync = useRef<() => void>(() => undefined);
@@ -318,12 +383,44 @@ export default function PosTerminal(props: Props) {
     return () => cancelAnimationFrame(frame);
   }, [slip]);
 
+  // La línea recién agregada se muestra dentro de la lista de la venta, sin mover el resto de la página.
   useEffect(() => {
     if (!lastAdded) return;
-    document.getElementById(`pos-line-${lastAdded}`)?.scrollIntoView({ block: 'nearest' });
+    const list = linesRef.current;
+    const row = document.getElementById(`pos-line-${lastAdded}`);
+    if (!list || !row) return;
+    const listBox = list.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    if (rowBox.top < listBox.top) list.scrollTop -= listBox.top - rowBox.top;
+    else if (rowBox.bottom > listBox.bottom) list.scrollTop += rowBox.bottom - listBox.bottom;
   }, [lastAdded, cart.length]);
 
+  // El alto de la venta en curso sigue a la ventana: tras cada cambio de pantalla, al desplazarse y al redimensionar.
+  useLayoutEffect(() => {
+    fitTicketPanel(ticketPanelRef.current);
+  });
+  useEffect(() => {
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fitTicketPanel(ticketPanelRef.current);
+      });
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const matches = useMemo(() => searchProducts(products, query), [query, products]);
+  const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
+  /** Cuántas unidades de cada producto lleva la venta: se marcan en el catálogo y en la búsqueda. */
+  const quantities = useMemo(() => cartQuantities(cart), [cart]);
 
   const computed = useMemo(
     () => computeDocument(cart.map((line) => ({ ...line, unitPrice: line.netPrice })), taxRateBps),
@@ -335,6 +432,7 @@ export default function PosTerminal(props: Props) {
   const received = parseCashDigits(cashReceived);
   const isCash = paymentMethod === 'EFECTIVO';
   const isFiado = paymentMethod === 'FIADO';
+  const isCheque = paymentMethod === 'CHEQUE';
   const paidByParts = paymentParts.reduce((sum, part) => sum + part.amount, 0);
   /** Lo que paga el medio elegido: el total, o lo que falta tras las partes ya cobradas. */
   const remaining = total - paidByParts;
@@ -342,18 +440,26 @@ export default function PosTerminal(props: Props) {
   /** Lo que quedaría fiado; no puede pasar de lo disponible del cliente. */
   const fiadoAmount = paymentParts.filter((part) => part.method === 'FIADO').reduce((sum, part) => sum + part.amount, 0) + (isFiado ? remaining : 0);
   const fiadoExceeds = fiadoAmount > 0 && (customer.fiadoAvailable === null || fiadoAmount > customer.fiadoAvailable);
+  /** Un cheque necesita conexión: queda en la cartera de Tesorería al emitirse la boleta. */
+  const chequeInSale = isCheque || paymentParts.some((part) => part.method === 'CHEQUE');
+  /** «Hoy» para la fecha del cheque es el de Santiago; el servidor lo vuelve a revisar con la zona de la empresa. */
+  const today = todayKey();
+  /** Lo que falta en los datos del medio elegido (cheque u otro medio). */
+  const tenderProblem = tenderDraftProblem(paymentMethod, { cheque: chequeDraft, detail: tenderDetail }, today);
   const rutStepOpen = cart.length > 0 && (!customer.resolved || editingCustomer);
   // Sin conexión se cobra con el catálogo cargado (ADR 0022): no se espera al
-  // catálogo, pero el fiado y una cola llena siguen bloqueando.
+  // catálogo, pero el fiado, el cheque y una cola llena siguen bloqueando.
   const offlineQueueFull = offlineList.length >= MAX_OFFLINE_SALES;
   const offlineBlock = offlineMode
     ? fiadoAmount > 0
       ? offlineTenderProblem({ paymentMethod: 'FIADO' })
-      : offlineQueueFull
-        ? `Este equipo ya guarda ${MAX_OFFLINE_SALES} ventas sin conexión: conéctalo para registrarlas antes de seguir vendiendo.`
-        : null
+      : chequeInSale
+        ? offlineTenderProblem({ paymentMethod: 'CHEQUE' })
+        : offlineQueueFull
+          ? `Este equipo ya guarda ${MAX_OFFLINE_SALES} ventas sin conexión: conéctalo para registrarlas antes de seguir vendiendo.`
+          : null
     : null;
-  const canCharge = cart.length > 0 && !saving && !syncing && !props.shiftClosed && !partsExceedTotal && (!isCash || received >= remaining) && (offlineMode
+  const canCharge = cart.length > 0 && !saving && !syncing && !props.shiftClosed && !partsExceedTotal && tenderProblem === null && (!isCash || received >= remaining) && (offlineMode
     ? offlineBlock === null
     : !catalogError && !loadingProducts && !fiadoExceeds);
   const anyDialogOpen = paymentOpen || heldOpen || drawerOpen || hardwareOpen || debtOpen || clubOpen || priceCheckOpen || shortcutsOpen;
@@ -435,6 +541,8 @@ export default function PosTerminal(props: Props) {
     setCashReceived('');
     setPaymentParts([]);
     setAuthCode('');
+    setTenderDetail('');
+    setChequeDraft(EMPTY_CHEQUE_DRAFT);
     setCustomer(NO_CUSTOMER);
     setEditingCustomer(false);
     setPaymentMethod('EFECTIVO');
@@ -596,6 +704,12 @@ export default function PosTerminal(props: Props) {
     focusSearch();
   }
 
+  /** Nombre del medio de un cobro: con un solo medio, el suyo («Otro medio» muestra cuál fue). */
+  function chargeMethodLabel(tenders: readonly { method: string; detail?: string | null }[], storedMethod: string): string {
+    const single = tenders.length === 1 ? tenders[0] : undefined;
+    return single ? posTenderLabel(single) : posPaymentMethodLabel(storedMethod);
+  }
+
   function ticketFor(sale: PosSaleResult, cashGiven: number | undefined): TicketData {
     const rut = customer.rut;
     return {
@@ -620,8 +734,8 @@ export default function PosTerminal(props: Props) {
       exemptAmount: sale.exemptAmount,
       ivaAmount: sale.ivaAmount,
       totalAmount: sale.totalAmount,
-      paymentMethodLabel: posPaymentMethodLabel(sale.paymentMethod),
-      tenders: sale.tenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })),
+      paymentMethodLabel: chargeMethodLabel(sale.tenders, sale.paymentMethod),
+      tenders: sale.tenders.map((tender) => ({ label: posTenderLabel(tender), amount: tender.amount })),
       cashReceived: cashGiven,
       changeDue: cashGiven !== undefined ? sale.changeDue : undefined,
     };
@@ -634,7 +748,8 @@ export default function PosTerminal(props: Props) {
   async function afterSaleHardware(data: TicketData, cashSale: boolean) {
     const saved = data.provisional ? 'La venta quedó guardada en este equipo' : 'La venta ya quedó cobrada y emitida';
     const { config, direct } = hardware;
-    const openDrawer = cashSale && config.openOnCashSale;
+    // Con efectivo el cajón se abre según «al cobrar en efectivo»; con tarjeta, cheque u otro medio, según «con otros medios».
+    const openDrawer = cashSale ? config.openOnCashSale : config.openOnNonCashSale;
     if (direct) {
       const result = config.printAfterSale
         ? await hardware.printTicket(data, { openDrawer })
@@ -651,15 +766,25 @@ export default function PosTerminal(props: Props) {
   /** Arma el cobro con lo que hay en pantalla; la clave se conserva mientras no cambie. */
   function buildCharge(): Charge {
     const items = cart.map((line) => ({ productId: line.productId, quantity: line.quantity, serials: line.tracksSerials ? line.serials : undefined }));
-    const code = isCash || isFiado ? '' : authCode.trim();
+    // El cheque no lleva N° de voucher: sus datos van en `cheque`.
+    const code = isCash || isFiado || isCheque ? '' : authCode.trim();
     // Efectivo entregado en total: las partes en efectivo van justas y, si lo
     // que falta también se paga en efectivo, se suma lo recibido por eso.
     const cashInParts = paymentParts.filter((part) => part.method === 'EFECTIVO').reduce((sum, part) => sum + part.amount, 0);
     const cashGiven = cashInParts > 0 || isCash ? cashInParts + (isCash ? received : 0) : undefined;
-    const tenders: PaymentPart[] = [...paymentParts, { method: paymentMethod, amount: remaining, authCode: code || undefined }];
-    // Un solo medio sin código viaja como siempre; con partes o con código
-    // viaja el detalle, que el servidor exige que sume exactamente el total.
-    const payload: OfflineSalePayload = paymentParts.length > 0 || code
+    const last: PaymentPart = {
+      method: paymentMethod,
+      amount: remaining,
+      authCode: code || undefined,
+      ...(paymentMethod === 'OTRO' ? { detail: tenderDetail.trim() } : {}),
+      ...(isCheque ? { cheque: chequeFromDraft(chequeDraft, today) } : {}),
+    };
+    const tenders: PaymentPart[] = [...paymentParts, last];
+    // Un solo medio sin código ni datos propios viaja como siempre; con partes,
+    // con código o con cheque / otro medio viaja el detalle, que el servidor
+    // exige que sume exactamente el total.
+    const detailed = paymentParts.length > 0 || code !== '' || DETAILED_TENDER_METHODS.includes(paymentMethod);
+    const payload: OfflineSalePayload = detailed
       ? { items, payments: tenders, cashReceived: cashGiven, customerRut: customer.rut ?? undefined }
       : { items, paymentMethod, cashReceived: isCash ? received : undefined, customerRut: customer.rut ?? undefined };
     return {
@@ -709,7 +834,10 @@ export default function PosTerminal(props: Props) {
 
     setSaving(true);
     try {
-      const charge = buildCharge();
+      // Reintentar es enviar EXACTAMENTE el mismo cobro (misma clave): nunca se
+      // rearma, para que nada que dependa de la hora (la fecha de un cheque al
+      // día, por ejemplo) lo convierta en una venta distinta.
+      const charge = retrying && lastCharge.current ? lastCharge.current : buildCharge();
       lastCharge.current = charge;
       const result = await createPosSaleAction(props.shiftId, { ...charge.payload, idempotencyKey: charge.key });
       setUnreachable(false);
@@ -717,6 +845,7 @@ export default function PosTerminal(props: Props) {
       if (!result.success) {
         uncertain.current = false;
         setUncertainCharge(false);
+        lastCharge.current = null;
         playPosSound('error', sounds);
         toast.error(result.error);
         return;
@@ -732,8 +861,8 @@ export default function PosTerminal(props: Props) {
       setCompleted({
         folio: sale.folio,
         total: sale.totalAmount,
-        methodLabel: posPaymentMethodLabel(sale.paymentMethod),
-        parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
+        methodLabel: chargeMethodLabel(sale.tenders, sale.paymentMethod),
+        parts: sale.tenders.length > 1 ? sale.tenders.map((tender) => ({ label: posTenderLabel(tender), amount: tender.amount })) : [],
         isCash: charge.cashGiven !== undefined,
         received: charge.cashGiven ?? 0,
         change: charge.cashGiven !== undefined ? sale.changeDue : 0,
@@ -756,7 +885,9 @@ export default function PosTerminal(props: Props) {
       setUncertainCharge(true);
       setUnreachable(true);
       setPaymentOpen(false);
-      toast.error('No se pudo confirmar el cobro. Reintenta esta misma venta sin modificarla, o guárdala como venta sin conexión: en ambos casos no se duplica.');
+      toast.error(chequeInSale
+        ? 'No se pudo confirmar el cobro. Reintenta esta misma venta sin modificarla cuando vuelva la conexión: no se duplica.'
+        : 'No se pudo confirmar el cobro. Reintenta esta misma venta sin modificarla, o guárdala como venta sin conexión: en ambos casos no se duplica.');
     } finally {
       charging.current = false;
       setSaving(false);
@@ -778,7 +909,7 @@ export default function PosTerminal(props: Props) {
     }
     const methodLabel = charge.tenders.length > 1
       ? posPaymentMethodLabel('MIXTO')
-      : posPaymentMethodLabel(charge.tenders[0]?.method ?? paymentMethod);
+      : posTenderLabel(charge.tenders[0] ?? { method: paymentMethod });
     const capturedAt = Date.now();
     const sale: OfflineSale = {
       id: charge.key,
@@ -825,7 +956,7 @@ export default function PosTerminal(props: Props) {
       ivaAmount: computed.totals.ivaAmount,
       totalAmount: computed.totals.totalAmount,
       paymentMethodLabel: methodLabel,
-      tenders: visibleTenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })),
+      tenders: visibleTenders.map((tender) => ({ label: posTenderLabel(tender), amount: tender.amount })),
       cashReceived: charge.cashGiven,
       changeDue: charge.cashGiven !== undefined ? change : undefined,
     };
@@ -835,7 +966,7 @@ export default function PosTerminal(props: Props) {
       offline: true,
       total: charge.total,
       methodLabel,
-      parts: visibleTenders.length > 1 ? visibleTenders.map((tender) => ({ label: POS_TENDER_METHOD_LABELS[tender.method], amount: tender.amount })) : [],
+      parts: visibleTenders.length > 1 ? visibleTenders.map((tender) => ({ label: posTenderLabel(tender), amount: tender.amount })) : [],
       isCash: charge.cashGiven !== undefined,
       received: charge.cashGiven ?? 0,
       change,
@@ -860,6 +991,13 @@ export default function PosTerminal(props: Props) {
   function saveUncertainOffline() {
     const charge = lastCharge.current;
     if (!charge || charging.current) return;
+    // Un cheque necesita conexión (queda en la cartera al emitir): solo se puede confirmar el mismo cobro.
+    const problem = offlineTenderProblem(charge.payload);
+    if (problem) {
+      playPosSound('error', sounds);
+      toast.error(problem);
+      return;
+    }
     saveOffline(charge);
   }
 
@@ -1057,6 +1195,12 @@ export default function PosTerminal(props: Props) {
     }
   }
 
+  function reprintTicket() {
+    if (!ticket) return;
+    if (hardware.direct) void hardware.printTicket(ticket, { openDrawer: false }).then((result) => { if (!result.ok) toast.error(result.error); });
+    else printBrowserTicket();
+  }
+
   // --- Atajos de teclado ---------------------------------------------------
 
   function openHeldList() {
@@ -1097,6 +1241,7 @@ export default function PosTerminal(props: Props) {
     ? `${customer.name ? `${customer.name} · ` : ''}${customer.rut}`
     : customer.resolved ? 'Consumidor final' : 'Sin definir';
   const hardwareLabel = hardware.config.mode === 'none' ? 'Sin cajón' : hardware.direct ? 'Cajón directo' : 'Impresora del sistema';
+  const cartById = new Map(cart.map((line) => [line.productId, line]));
 
   return (
     <div className="space-y-3">
@@ -1111,272 +1256,338 @@ export default function PosTerminal(props: Props) {
         onRetryAll={retryAllOffline}
         onDiscard={(sale) => void discardOffline(sale)}
       />
-      {catalogError && !offlineMode && <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">No se pudo actualizar el catálogo. Presiona "Actualizar catálogo" para continuar.</p>}
+      {catalogError && !offlineMode && <p role="alert" className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">No se pudo actualizar el catálogo. Presiona &quot;Actualizar catálogo&quot; para continuar.</p>}
       {uncertainCharge && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
-        <p>El cobro está pendiente de confirmación. Conservamos la misma venta y su clave: no cierres la app ni registres otra venta hasta recuperar el resultado. Si la conexión no vuelve, guárdala como venta sin conexión: se registra sola después, sin duplicarse.</p>
+        <p className="min-w-0 flex-1">
+          El cobro está pendiente de confirmación. Conservamos la misma venta y su clave: no cierres la app ni registres otra venta hasta recuperar el resultado.{' '}
+          {chequeInSale
+            ? 'Esta venta lleva un cheque, que necesita conexión: espera a que vuelva y confirma el mismo cobro.'
+            : 'Si la conexión no vuelve, guárdala como venta sin conexión: se registra sola después, sin duplicarse.'}
+        </p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={saving} onClick={saveUncertainOffline}>Guardar como venta sin conexión</Button>
+          <Button type="button" variant="outline" disabled={saving || chequeInSale} onClick={saveUncertainOffline}>Guardar como venta sin conexión</Button>
           <Button type="button" disabled={saving || !online} onClick={handleCharge}>{saving ? 'Consultando…' : 'Confirmar el mismo cobro'}</Button>
         </div>
       </div>}
-      <fieldset disabled={saving || props.shiftClosed || uncertainCharge} className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="min-w-0 space-y-3">
-        <div className="rounded-2xl border border-border bg-card shadow-card p-4">
-          <Label htmlFor="pos-search" className="mb-2 flex items-center gap-2">
-            <ScanBarcode className="size-4 text-muted-foreground" aria-hidden="true" /> Escanear o buscar producto
-          </Label>
-          <Input
-            id="pos-search"
-            ref={searchRef}
-            autoComplete="off"
-            placeholder="Código de barras, SKU o nombre"
-            value={query}
-            onChange={(event) => { setQuery(event.target.value); setActiveIndex(-1); }}
-            onKeyDown={handleSearchKeyDown}
-            className="h-14 text-base sm:text-xl"
-            aria-describedby="pos-search-hint"
-            aria-controls={matches.length > 0 ? 'pos-search-results' : undefined}
-          />
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <p id="pos-search-hint" className="text-xs text-muted-foreground">
+
+      <fieldset
+        disabled={saving || props.shiftClosed || uncertainCharge}
+        className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_340px] md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]"
+      >
+        {/* Arriba a la izquierda: lector, acciones y lo que pide atención ahora. */}
+        <div className="min-w-0 space-y-3 md:col-start-1 md:row-start-1">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="pos-search" className="flex items-center gap-2 text-sm font-semibold">
+                <ScanBarcode className="size-4 text-muted-foreground" aria-hidden="true" /> Escanear o buscar producto
+              </Label>
+              <Button type="button" variant="ghost" size="xs" onClick={() => void refreshProducts()} disabled={loadingProducts || !online}>
+                <RefreshCw className={cn('size-3', loadingProducts && 'animate-spin')} aria-hidden="true" /> Actualizar catálogo
+              </Button>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                id="pos-search"
+                ref={searchRef}
+                autoComplete="off"
+                placeholder="Código de barras, SKU o nombre"
+                value={query}
+                onChange={(event) => { setQuery(event.target.value); setActiveIndex(-1); }}
+                onKeyDown={handleSearchKeyDown}
+                className="h-14 rounded-xl pr-4 pl-12 text-base sm:text-xl pointer-fine:pr-14"
+                aria-describedby="pos-search-hint"
+                aria-controls={matches.length > 0 ? 'pos-search-results' : undefined}
+              />
+              <Kbd className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2">F2</Kbd>
+            </div>
+            <p id="pos-search-hint" className="mt-2 text-xs text-muted-foreground">
               {loadingProducts ? 'Actualizando catálogo…' : lastRefresh ? `Stock consultado a las ${lastRefresh.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false })}. Para varias unidades escribe 3* y escanea. Enter sin texto = cobrar.` : 'El lector de código de barras agrega el producto al instante.'}
             </p>
-            <Button type="button" variant="ghost" size="xs" onClick={() => void refreshProducts()} disabled={loadingProducts || !online}>
-              <RefreshCw className={`mr-1 size-3 ${loadingProducts ? 'animate-spin' : ''}`} aria-hidden="true" /> Actualizar catálogo
-            </Button>
+            {matches.length > 0 && (
+              <ul id="pos-search-results" aria-label="Resultados de la búsqueda" className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {matches.map((product, index) => {
+                  const level = stockLevel(product);
+                  const inCart = quantities.get(product.id) ?? 0;
+                  return (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        onClick={() => addProduct(product, parseQuantityPrefix(query).units)}
+                        aria-current={index === activeIndex ? 'true' : undefined}
+                        className={cn(
+                          'flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                          index === activeIndex && 'bg-muted',
+                        )}
+                      >
+                        <ProductThumb id={product.id} name={product.name} imageUrl={product.imageUrl} className="size-10 rounded-lg" textClassName="text-xs" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium text-foreground [overflow-wrap:anywhere]">{product.name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{product.sku}{product.brand ? ` · ${product.brand}` : ''}</span>
+                        </span>
+                        {inCart > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground tabular-nums">En la venta: {formatQuantity(inCart)}</span>}
+                        <span className={cn('hidden shrink-0 text-xs tabular-nums sm:inline', level === 'out' ? 'text-danger' : level === 'low' ? 'text-warning' : 'text-muted-foreground')}>
+                          {level === 'none' ? 'Servicio' : level === 'out' ? 'Sin stock' : `Stock ${formatQuantity(product.stock)}`}
+                        </span>
+                        <span className="w-20 shrink-0 text-right font-semibold tabular-nums text-foreground">{formatCurrency(product.grossPrice)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-          {matches.length > 0 && (
-            <ul id="pos-search-results" className="mt-2 divide-y divide-border rounded-lg border border-border">
-              {matches.map((product, index) => (
-                <li key={product.id}>
-                  <button
-                    type="button"
-                    onClick={() => addProduct(product, parseQuantityPrefix(query).units)}
-                    aria-current={index === activeIndex ? 'true' : undefined}
-                    className={`flex w-full flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-3 text-left text-sm transition-colors last:border-0 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring ${index === activeIndex ? 'bg-accent' : ''}`}
-                  >
-                    <span className="min-w-0 break-words">
-                      <span className="font-medium">{product.sku}</span> — {product.name}
-                    </span>
-                    <span className="flex items-center gap-3 text-muted-foreground">
-                      <span className={product.isTrackable && product.stock <= 0 ? 'text-destructive' : ''}>
-                        Stock {formatQuantity(product.stock)}
-                      </span>
-                      <span className="font-medium text-foreground">{formatCurrency(product.grossPrice)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+
+          <div role="group" aria-label="Acciones del mostrador" className="@container space-y-1.5">
+            <div className="grid grid-cols-3 gap-2 @lg:grid-cols-5">
+              <CounterKey icon={Clock3} label="Poner en espera" kbd="F6" onClick={handleHold} disabled={cart.length === 0} />
+              <CounterKey icon={Layers} label={`En espera (${held.length})`} kbd="F7" onClick={openHeldList} highlight={held.length > 0} />
+              <CounterKey icon={Unlock} label="Abrir cajón" kbd="F8" onClick={handleDrawerButton} />
+              <CounterKey icon={HandCoins} label="Cobrar fiado" onClick={() => setDebtOpen(true)} disabled={saving} />
+              <CounterKey icon={Search} label="Consultar precio" kbd="F3" onClick={() => setPriceCheckOpen(true)} />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1">
+              <Button type="button" variant="ghost" size="sm" className={TOOL_LINK} onClick={openCustomerDisplay}>
+                <MonitorSmartphone className="size-4 text-muted-foreground" aria-hidden="true" /> Pantalla del cliente
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className={cn(TOOL_LINK, 'pointer-coarse:hidden')} onClick={() => setShortcutsOpen(true)}>
+                <Keyboard className="size-4 text-muted-foreground" aria-hidden="true" /> Atajos <Kbd>F1</Kbd>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className={TOOL_LINK} onClick={() => setHardwareOpen(true)} title={`Cajón e impresora: ${hardwareLabel}`}>
+                <Settings2 className="size-4 text-muted-foreground" aria-hidden="true" /> Cajón e impresora
+                <span className="sr-only @2xl:not-sr-only">· {hardwareLabel}</span>
+                <span aria-hidden="true" className={cn('size-2 rounded-full', hardware.config.mode === 'none' ? 'bg-muted-foreground/40' : 'bg-success')} />
+              </Button>
+            </div>
+          </div>
+
+          {completed && (
+            <SaleDone
+              sale={completed}
+              hardwareProblem={hardwareProblem}
+              canOpenDrawer={hardware.direct}
+              onOpenDrawer={() => void openDrawerAudited(completed.offline ? 'Reintento tras una venta sin conexión' : `Reintento tras la boleta #${completed.folio ?? ''}`.trim())}
+              onPrint={reprintTicket}
+              onNewSale={() => { setCompleted(null); setHardwareProblem(null); focusSearch(); }}
+            />
+          )}
+
+          {rutStepOpen && (
+            <RutStep
+              products={products}
+              scaleLabelFormat={props.scaleLabelFormat ?? null}
+              initialRut={editingCustomer ? customer.rut : null}
+              editing={editingCustomer}
+              onConfirm={confirmRut}
+              onConsumerFinal={chooseConsumerFinal}
+              onProduct={addResolved}
+              onCancel={() => { setEditingCustomer(false); focusSearch(); }}
+            />
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Acciones del mostrador">
-          <Button type="button" variant="outline" size="sm" onClick={handleHold} disabled={cart.length === 0}>
-            <Clock3 className="mr-1.5 size-4" aria-hidden="true" /> Poner en espera <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F6</kbd>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={openHeldList}>
-            En espera ({held.length}) <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F7</kbd>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={handleDrawerButton}>
-            <Unlock className="mr-1.5 size-4" aria-hidden="true" /> Abrir cajón <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F8</kbd>
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => setDebtOpen(true)} disabled={saving}>
-            <HandCoins className="mr-1.5 size-4" aria-hidden="true" /> Cobrar fiado
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => setPriceCheckOpen(true)}>
-            <Search className="mr-1.5 size-4" aria-hidden="true" /> Consultar precio <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F3</kbd>
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={openCustomerDisplay}>
-            <MonitorSmartphone className="mr-1.5 size-4" aria-hidden="true" /> Pantalla del cliente
-          </Button>
-          <Button type="button" variant="ghost" size="sm" className="pointer-coarse:hidden" onClick={() => setShortcutsOpen(true)}>
-            <Keyboard className="mr-1.5 size-4" aria-hidden="true" /> Atajos <kbd className="ml-2 text-[10px] opacity-60">F1</kbd>
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setHardwareOpen(true)}>
-            <Settings2 className="mr-1.5 size-4" aria-hidden="true" /> Cajón e impresora · {hardwareLabel}
-          </Button>
-        </div>
+        {/* A la derecha: la venta en curso, siempre a la vista. */}
+        <aside aria-label="Venta en curso" className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
+          <div ref={ticketPanelRef} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-card md:sticky md:top-4 md:max-h-(--pos-ticket-max)">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <ShoppingBasket className="size-4.5 text-muted-foreground" aria-hidden="true" /> Venta en curso
+                </h2>
+                <p className="truncate text-xs text-muted-foreground">{props.cashRegisterName} · {props.warehouseName}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
+                {formatQuantity(units)} {units === 1 ? 'unidad' : 'unidades'}
+              </span>
+            </div>
 
-        <QuickProducts products={quickProducts} onAdd={(product) => addProduct(product)} />
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-muted-foreground ring-1 ring-border">
+                  <UserRound className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Cliente</p>
+                  <p className="truncate text-sm font-medium text-foreground" data-testid="pos-customer">{customerLabel}</p>
+                  {customer.club && !customer.club.canEnroll && (
+                    <p className="text-xs text-muted-foreground" data-testid="pos-club-points">
+                      Socio del club · {customer.club.points.toLocaleString('es-CL')} puntos
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {customer.club?.canEnroll && customer.rut && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setClubOpen(true)} disabled={offlineMode || props.shiftClosed}>
+                    Inscribir en el club
+                  </Button>
+                )}
+                <Button type="button" variant="outline" size="sm" onClick={editCustomer} disabled={cart.length === 0}>
+                  Cambiar <Kbd className="ml-1">F4</Kbd>
+                </Button>
+              </div>
+            </div>
 
-        {completed && (
-          <SaleDone
-            sale={completed}
-            hardwareProblem={hardwareProblem}
-            canOpenDrawer={hardware.direct}
-            onOpenDrawer={() => void openDrawerAudited(completed.offline ? 'Reintento tras una venta sin conexión' : `Reintento tras la boleta #${completed.folio ?? ''}`.trim())}
-            onPrint={() => {
-              if (!ticket) return;
-              if (hardware.direct) {
-                void hardware.printTicket(ticket, { openDrawer: false }).then((result) => { if (!result.ok) toast.error(result.error); });
-              } else printBrowserTicket();
-            }}
-            onNewSale={() => { setCompleted(null); setHardwareProblem(null); focusSearch(); }}
-          />
-        )}
+            <div ref={linesRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain max-md:max-h-[60dvh]">
+              <table role="table" aria-label="Productos de la venta" className="block w-full text-sm">
+                <thead role="rowgroup" className="sr-only">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Imagen</th>
+                    <th role="columnheader" scope="col">Producto</th>
+                    <th role="columnheader" scope="col">Total</th>
+                    <th role="columnheader" scope="col">Cantidad</th>
+                    <th role="columnheader" scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup" className="block divide-y divide-border">
+                  {cart.length === 0 && (
+                    <tr role="row" className="block">
+                      <td role="cell" colSpan={5} className="block px-6 py-12 text-center">
+                        <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-muted">
+                          <ScanBarcode className="size-7 text-muted-foreground" aria-hidden="true" />
+                        </span>
+                        <span className="block text-sm font-medium text-foreground">Escanea o busca un producto para comenzar la venta</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">También puedes tocarlo en el catálogo.</span>
+                      </td>
+                    </tr>
+                  )}
+                  {computed.items.map((line) => {
+                    const cartLine = cartById.get(line.productId);
+                    const problem = cartLine?.tracksSerials ? serialProblem(cartLine) : null;
+                    const overStock = line.isTrackable && line.quantity > line.stock;
+                    return (
+                      <tr
+                        key={line.productId}
+                        role="row"
+                        id={`pos-line-${line.productId}`}
+                        className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 transition-colors', line.productId === lastAdded && 'bg-brand-gold/10')}
+                      >
+                        <td role="cell" className="row-span-2">
+                          <ProductThumb id={line.productId} name={line.name} imageUrl={productById.get(line.productId)?.imageUrl ?? null} className="size-12 rounded-xl" textClassName="text-sm" />
+                        </td>
+                        <td role="cell" className="min-w-0 [overflow-wrap:anywhere]">
+                          <p className="leading-snug font-medium text-foreground">{line.name}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {line.sku} · {formatCurrency(line.grossPrice)} c/u{line.isExempt ? ' · exento' : ''}
+                          </p>
+                          {cartLine?.tracksSerials && (
+                            <button
+                              type="button"
+                              className={cn('mt-1 rounded-md border px-2 py-0.5 text-left text-xs', problem ? 'border-danger text-danger' : 'border-border text-muted-foreground')}
+                              onClick={() => setSerialsOpen({ focus: line.productId })}
+                            >
+                              {problem ?? `Series: ${cartLine.serials?.join(', ')}`}
+                            </button>
+                          )}
+                        </td>
+                        <td role="cell" className="text-right text-base font-semibold tabular-nums text-foreground">
+                          {formatCurrency(line.total)}
+                        </td>
+                        <td role="cell" className="col-start-2">
+                          <div className="inline-flex items-center overflow-hidden rounded-lg border border-border bg-background">
+                            <button
+                              type="button"
+                              className="flex size-9 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50 pointer-coarse:size-11"
+                              aria-label={`Quitar una unidad de ${line.name}`}
+                              onClick={() => handleChangeQuantity(line.productId, -1)}
+                            >
+                              <Minus className="size-4" aria-hidden="true" />
+                            </button>
+                            <input
+                              key={`${line.productId}:${line.quantity}`}
+                              defaultValue={formatQuantity(line.quantity)}
+                              aria-label={`Cantidad de ${line.name}`}
+                              inputMode="decimal"
+                              autoComplete="off"
+                              className="h-9 w-14 border-x border-border bg-muted/40 text-center text-base font-semibold tabular-nums outline-none focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/30 pointer-coarse:h-11"
+                              onFocus={(event) => event.currentTarget.select()}
+                              onBlur={(event) => commitQuantity(event.currentTarget, line)}
+                              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
+                            />
+                            <button
+                              type="button"
+                              className="flex size-9 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50 pointer-coarse:size-11"
+                              aria-label={`Agregar una unidad de ${line.name}`}
+                              onClick={() => handleChangeQuantity(line.productId, 1)}
+                            >
+                              <Plus className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                          {overStock && <p className="mt-1 text-xs text-danger">Sobre stock ({formatQuantity(line.stock)})</p>}
+                        </td>
+                        <td role="cell" className="col-start-3 text-right">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-9 text-muted-foreground hover:text-danger pointer-coarse:size-11"
+                            aria-label={`Quitar ${line.name}`}
+                            onClick={() => { setCart((previous) => removeLine(previous, line.productId)); focusSearch(); }}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-        {rutStepOpen && (
-          <RutStep
-            products={products}
-            scaleLabelFormat={props.scaleLabelFormat ?? null}
-            initialRut={editingCustomer ? customer.rut : null}
-            editing={editingCustomer}
-            onConfirm={confirmRut}
-            onConsumerFinal={chooseConsumerFinal}
-            onProduct={addResolved}
-            onCancel={() => { setEditingCustomer(false); focusSearch(); }}
-          />
-        )}
-
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-          <table role="table" aria-label="Productos de la venta" className="block w-full table-auto text-sm sm:table">
-            <thead role="rowgroup" className="sr-only bg-muted/50 text-left sm:not-sr-only sm:table-header-group">
-              <tr role="row">
-                <th role="columnheader" scope="col" className="p-3 text-left text-xs font-semibold text-muted-foreground">Producto</th>
-                <th role="columnheader" scope="col" className="p-3 text-left text-xs font-semibold text-muted-foreground">Cantidad</th>
-                <th role="columnheader" scope="col" className="hidden p-3 text-right text-xs font-semibold text-muted-foreground md:table-cell">Precio c/IVA</th>
-                <th role="columnheader" scope="col" className="p-3 text-right text-xs font-semibold text-muted-foreground">Total</th>
-                <th role="columnheader" scope="col" className="p-2"><span className="sr-only">Acciones</span></th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup" className="block sm:table-row-group">
-              {cart.length === 0 && (
-                <tr role="row" className="block sm:table-row">
-                  <td role="cell" className="block p-8 text-center text-sm text-muted-foreground sm:table-cell sm:p-12" colSpan={5}>
-                    <Package className="mx-auto mb-2 size-7 text-muted-foreground/60" aria-hidden="true" />
-                    Escanea o busca un producto para comenzar la venta
-                  </td>
-                </tr>
-              )}
-              {computed.items.map((line) => (
-                <tr
-                  key={line.productId}
-                  role="row"
-                  id={`pos-line-${line.productId}`}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-t border-border p-3 first:border-t-0 sm:table-row sm:p-0 sm:first:border-t sm:hover:bg-muted/50 ${line.productId === lastAdded ? 'bg-accent/60' : ''}`}
-                >
-                  <td role="cell" className="min-w-0 [overflow-wrap:anywhere] sm:p-2">
-                    <p className="text-base leading-snug font-medium">{line.name}</p>
-                    <p className="text-xs text-muted-foreground">{line.sku}{line.isExempt ? ' · exento' : ''}</p>
-                    {cart.find((item) => item.productId === line.productId)?.tracksSerials && (() => {
-                      const cartLine = cart.find((item) => item.productId === line.productId)!;
-                      const problem = serialProblem(cartLine);
-                      return (
-                        <button
-                          type="button"
-                          className={`mt-1 rounded-md border px-2 py-0.5 text-xs ${problem ? 'border-destructive text-destructive' : 'border-border text-muted-foreground'}`}
-                          onClick={() => setSerialsOpen({ focus: line.productId })}
-                        >
-                          {problem ?? `Series: ${cartLine.serials?.join(', ')}`}
-                        </button>
-                      );
-                    })()}
-                  </td>
-                  <td role="cell" className="col-start-1 row-start-2 sm:p-2">
-                    <div className="flex items-center gap-1">
-                      <Button type="button" size="sm" variant="outline" className="h-10 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-10" aria-label={`Quitar una unidad de ${line.name}`} onClick={() => handleChangeQuantity(line.productId, -1)}>
-                        −
-                      </Button>
-                      <input
-                        key={`${line.productId}:${line.quantity}`}
-                        defaultValue={formatQuantity(line.quantity)}
-                        aria-label={`Cantidad de ${line.name}`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        className="h-10 w-14 rounded-lg border border-input bg-muted text-center pointer-coarse:h-11 text-base font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                        onFocus={(event) => event.currentTarget.select()}
-                        onBlur={(event) => commitQuantity(event.currentTarget, line)}
-                        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
-                      />
-                      <Button type="button" size="sm" variant="outline" className="h-10 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-10" aria-label={`Agregar una unidad de ${line.name}`} onClick={() => handleChangeQuantity(line.productId, 1)}>
-                        +
-                      </Button>
-                    </div>
-                    {line.isTrackable && line.quantity > line.stock && (
-                      <p className="mt-1 text-xs text-destructive">Sobre stock ({formatQuantity(line.stock)})</p>
-                    )}
-                  </td>
-                  <td role="cell" className="hidden p-2 text-right tabular-nums text-muted-foreground md:table-cell">{formatCurrency(line.grossPrice)}</td>
-                  <td role="cell" className="col-start-2 row-start-1 text-right text-base font-semibold tabular-nums sm:p-2">
-                    {formatCurrency(line.total)}
-                  </td>
-                  <td role="cell" className="col-start-2 row-start-2 text-right sm:p-2">
-                    <Button type="button" size="icon" variant="ghost" className="size-10 text-muted-foreground pointer-coarse:size-11" aria-label={`Quitar ${line.name}`} onClick={() => { setCart((previous) => removeLine(previous, line.productId)); focusSearch(); }}>
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
-        <div className="rounded-2xl bg-primary p-5 text-primary-foreground shadow-card">
-          <p className="text-[11px] font-medium tracking-wide uppercase opacity-70">
-            {props.cashRegisterName} · {props.warehouseName}
-          </p>
-          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="text-sm opacity-80">Total a pagar</span>
-            <span className="max-w-full text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-5xl" aria-live="polite">{formatCurrency(total)}</span>
-          </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-1 text-xs tabular-nums opacity-80">
-            <span>{formatQuantity(units)} {units === 1 ? 'unidad' : 'unidades'}</span>
-            <span>Neto {formatCurrency(computed.totals.netAmount)} · IVA {formatCurrency(computed.totals.ivaAmount)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 shadow-card">
-          <div className="flex min-w-0 items-center gap-2">
-            <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Cliente</p>
-              <p className="truncate text-sm font-medium" data-testid="pos-customer">{customerLabel}</p>
-              {customer.club && !customer.club.canEnroll && (
-                <p className="text-xs text-muted-foreground" data-testid="pos-club-points">
-                  Socio del club · {customer.club.points.toLocaleString('es-CL')} puntos
-                </p>
-              )}
+            <div className="shrink-0 space-y-3 border-t border-border p-4">
+              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-sm text-muted-foreground tabular-nums">
+                <dt>Neto</dt>
+                <dd className="text-right">{formatCurrency(computed.totals.netAmount)}</dd>
+                {computed.totals.exemptAmount > 0 && (
+                  <>
+                    <dt>Exento</dt>
+                    <dd className="text-right">{formatCurrency(computed.totals.exemptAmount)}</dd>
+                  </>
+                )}
+                <dt>{taxName}</dt>
+                <dd className="text-right">{formatCurrency(computed.totals.ivaAmount)}</dd>
+              </dl>
+              <div className="relative overflow-hidden rounded-xl bg-primary px-4 py-3 text-primary-foreground">
+                <div aria-hidden="true" className="pointer-events-none absolute -top-14 -right-10 size-36 rounded-full bg-brand-gold/25 blur-2xl" />
+                <div className="relative flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="text-sm opacity-80">Total a pagar</span>
+                  <span className="max-w-full text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl" aria-live="polite">{formatCurrency(total)}</span>
+                </div>
+              </div>
+              <Button
+                type="button"
+                className="h-auto min-h-14 w-full rounded-xl bg-brand-gold py-3 text-lg font-semibold whitespace-normal text-brand-ink hover:bg-brand-gold/90 sm:min-h-16 sm:text-xl"
+                disabled={cart.length === 0 || saving || props.shiftClosed}
+                onClick={openPayment}
+              >
+                Cobrar {formatCurrency(total)} <kbd className="ml-2 rounded border border-brand-ink/30 px-1.5 text-[10px] font-semibold pointer-coarse:hidden">F9</kbd>
+              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="ghost" className="h-10 flex-1" onClick={clearAll} disabled={cart.length === 0}>
+                  Cancelar venta
+                </Button>
+                {ticket && !completed && (
+                  <Button type="button" variant="outline" className="h-10 flex-1" onClick={reprintTicket}>
+                    <Printer className="size-4" aria-hidden="true" /> {ticket.provisional ? 'Reimprimir comprobante provisorio' : `Reimprimir boleta #${ticket.folio ?? '—'}`}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {customer.club?.canEnroll && customer.rut && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setClubOpen(true)} disabled={offlineMode || props.shiftClosed}>
-                Inscribir en el club
-              </Button>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={editCustomer} disabled={cart.length === 0}>
-              Cambiar <kbd className="ml-2 text-[10px] opacity-60 pointer-coarse:hidden">F4</kbd>
-            </Button>
-          </div>
+        </aside>
+
+        {/* Abajo a la izquierda: los productos a un toque. */}
+        <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-2">
+          <QuickProducts products={quickProducts} quantities={quantities} onAdd={(product) => addProduct(product)} />
+          <ProductCatalog
+            products={products}
+            quickIds={quickIds}
+            quantities={quantities}
+            loading={loadingProducts}
+            onAdd={(product) => addProduct(product)}
+            onToggleQuick={handleToggleQuick}
+          />
         </div>
-
-        <div className="rounded-2xl border bg-card p-3 shadow-card">
-          <Button type="button" className="min-h-14 w-full whitespace-normal py-2 text-lg sm:h-16 sm:text-xl" disabled={cart.length === 0 || saving || props.shiftClosed} onClick={openPayment}>
-            Cobrar {formatCurrency(total)} <kbd className="ml-3 rounded border border-primary-foreground/40 px-1.5 text-[10px] pointer-coarse:hidden">F9</kbd>
-          </Button>
-          <Button type="button" variant="ghost" className="mt-2 w-full" onClick={clearAll} disabled={cart.length === 0}>
-            Cancelar venta
-          </Button>
-        </div>
-
-        {ticket && !completed && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => {
-              if (hardware.direct) void hardware.printTicket(ticket, { openDrawer: false }).then((result) => { if (!result.ok) toast.error(result.error); });
-              else printBrowserTicket();
-            }}
-          >
-            <Printer className="mr-2 size-4" /> {ticket.provisional ? 'Reimprimir comprobante provisorio' : `Reimprimir boleta #${ticket.folio ?? '—'}`}
-          </Button>
-        )}
-      </div>
-
       </fieldset>
 
       <PaymentDialog
@@ -1393,6 +1604,13 @@ export default function PosTerminal(props: Props) {
         onRemovePart={(index) => setPaymentParts((previous) => previous.filter((_, i) => i !== index))}
         authCode={authCode}
         onAuthCodeChange={setAuthCode}
+        cheque={chequeDraft}
+        onChequeChange={setChequeDraft}
+        detail={tenderDetail}
+        onDetailChange={setTenderDetail}
+        methodProblem={tenderProblem}
+        customerRut={customer.rut}
+        customerName={customer.name}
         saving={saving}
         canCharge={canCharge}
         blockedReason={blockedReason}
@@ -1450,12 +1668,19 @@ export default function PosTerminal(props: Props) {
           router.refresh();
           playPosSound('done', sounds);
           // El cobro ya quedó registrado: el cajón solo se informa si falla.
-          if (cashCollected && hardware.direct && hardware.config.openOnCashSale) {
+          const { config } = hardware;
+          if (hardware.direct && (cashCollected ? config.openOnCashSale : config.openOnNonCashSale)) {
             void hardware.openDrawer().then((result) => { if (!result.ok) toast.error(`El cobro quedó registrado, pero no se pudo abrir el cajón: ${result.error}`); });
           }
         }}
       />
-      <HardwareDialog open={hardwareOpen} onClose={() => { setHardwareOpen(false); focusSearch(); }} />
+      <HardwareDialog
+        open={hardwareOpen}
+        companyName={props.companyName}
+        companyRut={props.companyRut}
+        companyAddress={props.companyAddress}
+        onClose={() => { setHardwareOpen(false); focusSearch(); }}
+      />
       <PriceCheckDialog
         open={priceCheckOpen}
         products={products}

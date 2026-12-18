@@ -2,6 +2,7 @@
 
 import { useMoney } from '@/components/currency/DisplayCurrencyProvider';
 import { ticketHeading, type TicketData, type TicketLine } from '@/lib/pos/ticket';
+import { usePosHardware } from './hardware/PosHardwareProvider';
 
 export type { TicketData, TicketLine };
 
@@ -12,28 +13,50 @@ export type { TicketData, TicketLine };
  * reglas de `@media print` en globals.css ocultan el resto de la aplicación.
  * El ancho de página se fija en `80mm auto` para que la impresora térmica no
  * escale el contenido a tamaño carta.
+ *
+ * Los mensajes propios (encabezado y pie) y las copias salen de la
+ * configuración de ESTE equipo («Cajón e impresora»), igual que en ESC/POS.
  */
 export default function PosTicket({ data }: { data: TicketData }) {
-  const { formatBase: formatCurrency } = useMoney();
+  const { config } = usePosHardware();
   return (
     <div className="pos-ticket hidden print:block">
+      <TicketCopy data={data} header={config.ticketHeader} footer={config.ticketFooter} />
+      {config.copies === 2 && (
+        <div className="ticket-copy">
+          <TicketCopy data={data} header={config.ticketHeader} footer={config.ticketFooter} copyLabel="COPIA" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TicketCopy({ data, header, footer, copyLabel }: { data: TicketData; header: string; footer: string; copyLabel?: string }) {
+  const { formatBase: formatCurrency } = useMoney();
+  const heading = ticketHeading(data);
+  const headerText = header.trim();
+  const footerText = footer.trim();
+  return (
+    <>
       <div className="ticket-center">
         <p className="ticket-strong">{data.companyName}</p>
         <p>RUT {data.companyRut}</p>
         {data.companyAddress && <p>{data.companyAddress}</p>}
+        {headerText && <p className="ticket-message">{headerText}</p>}
       </div>
 
       <div className="ticket-divider" />
 
       <div className="ticket-center">
-        <p className="ticket-strong">{ticketHeading(data).title}</p>
+        <p className="ticket-strong">{heading.title}</p>
+        {copyLabel && <p className="ticket-total">* {copyLabel} *</p>}
         <p>N° {data.folio ?? '-'}</p>
-        <p>{ticketHeading(data).notice}</p>
+        <p>{heading.notice}</p>
       </div>
 
       <div className="ticket-divider" />
 
-      <p>Fecha: {data.issuedAt.toLocaleString('es-CL')}</p>
+      <p>Fecha: {data.issuedAt.toLocaleString('es-CL', { timeZone: 'America/Santiago' })}</p>
       <p>Atiende: {data.cashierName}</p>
       <p>Cliente: {data.customerName}</p>
       <p>RUT: {data.customerRut}</p>
@@ -107,9 +130,9 @@ export default function PosTicket({ data }: { data: TicketData }) {
 
       <div className="ticket-divider" />
       <div className="ticket-center">
-        <p>¡Gracias por su compra!</p>
+        {footerText && <p className="ticket-message">{footerText}</p>}
         <p className="ticket-small">Documento emitido por sistema ERP</p>
       </div>
-    </div>
+    </>
   );
 }

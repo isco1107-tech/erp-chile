@@ -11,11 +11,11 @@ import { createIdempotencyTracker } from '@/lib/idempotency';
 import { parseCashDigits } from '@/lib/pos/cash';
 import { validateRut } from '@/lib/chile/rut';
 import { collectPosDebtAction, getPosCustomerDebtAction } from '@/modules/pos/actions/pos.actions';
-import { MAX_TENDERS, POS_PAYMENT_METHODS, POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel, type PosPaymentMethod } from '@/modules/pos/schema';
+import { MAX_TENDERS, POS_DEBT_PAYMENT_METHODS, POS_PAYMENT_METHOD_LABELS, posPaymentMethodLabel, type PosDebtPaymentMethod } from '@/modules/pos/schema';
 import type { PosCustomerDebt, PosDebtCollectionResult } from '@/modules/pos/services/pos.service';
 
 interface Row {
-  method: PosPaymentMethod;
+  method: PosDebtPaymentMethod;
   /** Solo dígitos. */
   digits: string;
   authCode: string;
@@ -206,9 +206,9 @@ export default function DebtCollectionDialog(props: Props) {
                         className="h-10 rounded-md border bg-background px-2 text-sm"
                         value={row.method}
                         disabled={saving}
-                        onChange={(event) => updateRow(index, { method: event.target.value as PosPaymentMethod })}
+                        onChange={(event) => updateRow(index, { method: event.target.value as PosDebtPaymentMethod })}
                       >
-                        {POS_PAYMENT_METHODS.map((method) => <option key={method} value={method}>{POS_PAYMENT_METHOD_LABELS[method]}</option>)}
+                        {POS_DEBT_PAYMENT_METHODS.map((method) => <option key={method} value={method}>{POS_PAYMENT_METHOD_LABELS[method]}</option>)}
                       </select>
                       <Input
                         aria-label={`Monto ${index + 1}`}

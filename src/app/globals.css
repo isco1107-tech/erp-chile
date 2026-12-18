@@ -413,6 +413,19 @@ html.pos-printing {
   font-weight: 700;
 }
 
+/* Mensajes propios del ticket (encabezado y pie): respetan los saltos de línea que escribió la caja. */
+.pos-ticket .ticket-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Segunda copia: va a continuación, separada por una línea de corte. */
+.pos-ticket .ticket-copy {
+  margin-top: 8mm;
+  padding-top: 4mm;
+  border-top: 1px dashed #000;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
