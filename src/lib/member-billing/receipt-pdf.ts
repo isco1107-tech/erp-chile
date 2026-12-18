@@ -117,3 +117,18 @@ export async function buildBillingReceiptPdf(data: ReceiptPdfData): Promise<Uint
   }
   return pdf.save();
 }
+
+/** Nombre del archivo que junta varios comprobantes de un mismo pago repartido. */
+export const receiptsFilename = (first: number, last: number) =>
+  first === last ? receiptFilename(first) : `comprobantes-pago-${String(first).padStart(6, '0')}-${String(last).padStart(6, '0')}.pdf`;
+
+/** Une varios comprobantes (cada uno su página) en un solo PDF, en el orden dado. */
+export async function mergeReceiptPdfs(pdfs: readonly Uint8Array[]): Promise<Uint8Array> {
+  const merged = await PDFDocument.create();
+  for (const bytes of pdfs) {
+    const doc = await PDFDocument.load(bytes);
+    const pages = await merged.copyPages(doc, doc.getPageIndices());
+    for (const page of pages) merged.addPage(page);
+  }
+  return merged.save();
+}

@@ -15,7 +15,8 @@ jest.mock('@/modules/member-billing/services/member-billing.service', () => {
   return { BillingError, getReceiptData: (...args: unknown[]) => getReceiptData(...args) };
 });
 
-import { sendReceiptEmailAfterPayment } from '@/modules/member-billing/services/receipt.service';
+import { PDFDocument } from 'pdf-lib';
+import { sendBulkReceiptEmailAfterPayment, sendReceiptEmailAfterPayment } from '@/modules/member-billing/services/receipt.service';
 
 const receipt = (personEmail: string | null) => ({
   receiptNo: 5,
@@ -67,5 +68,39 @@ describe('Comprobante automático al registrar un pago', () => {
   it('si algo revienta (base de datos, mailer) tampoco lanza', async () => {
     getReceiptData.mockRejectedValue(new Error('base de datos caída'));
     await expect(sendReceiptEmailAfterPayment('c1', 'p1')).resolves.toBe('failed');
+  });
+});
+
+describe('Pago repartido en varios cobros: un solo correo', () => {
+  it('junta los comprobantes en un PDF (una página por cobro) y los lista en el correo', async () => {
+    getReceiptData
+      .mockResolvedValueOnce({ ...receipt('maria@example.com'), receiptNo: 12, concept: 'Mensualidad octubre', amount: 30000 })
+      .mockResolvedValueOnce({ ...receipt('maria@example.com'), receiptNo: 13, concept: 'Mensualidad noviembre', amount: 10000, chargePendingAfter: 20000 });
+    sendEmail.mockResolvedValue({ status: 'sent' });
+    await expect(sendBulkReceiptEmailAfterPayment('c1', ['p1', 'p2'])).resolves.toBe('sent');
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const args = sendEmail.mock.calls[0][0];
+    expect(args.subject).toContain('N° 000012 a N° 000013');
+    expect(args.text).toContain('$40000');
+    expect(args.text).toContain('queda $20000');
+    expect(args.attachments).toHaveLength(1);
+    expect(args.attachments[0].filename).toBe('comprobantes-pago-000012-000013.pdf');
+    const merged = await PDFDocument.load(args.attachments[0].content);
+    expect(merged.getPageCount()).toBe(2);
+  });
+
+  it('con un solo cobro usa el correo de siempre', async () => {
+    getReceiptData.mockResolvedValue(receipt('maria@example.com'));
+    sendEmail.mockResolvedValue({ status: 'sent' });
+    await expect(sendBulkReceiptEmailAfterPayment('c1', ['p1'])).resolves.toBe('sent');
+    expect(sendEmail.mock.calls[0][0].attachments[0].filename).toBe('comprobante-pago-000005.pdf');
+  });
+
+  it('sin correo o con fallo no lanza', async () => {
+    getReceiptData.mockResolvedValue(receipt(null));
+    await expect(sendBulkReceiptEmailAfterPayment('c1', ['p1', 'p2'])).resolves.toBe('no-email');
+    getReceiptData.mockRejectedValue(new Error('base de datos caída'));
+    await expect(sendBulkReceiptEmailAfterPayment('c1', ['p1', 'p2'])).resolves.toBe('failed');
+    expect(captureException).toHaveBeenCalled();
   });
 });

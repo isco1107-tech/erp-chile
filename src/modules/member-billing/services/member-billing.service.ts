@@ -20,7 +20,8 @@ import {
   type ChargeState,
   type ReminderSettings,
 } from '@/lib/member-billing/calc';
-import type { ChargesInput, GroupData, PaymentData, PersonData, SettingsInput, SubscriptionInput } from '../schema';
+import { ADVANCE_MAX_MONTHS, advanceDues, planBulkPayment, subscriptionDueKey, type AdvanceDue } from '@/lib/member-billing/bulk-payment';
+import type { BulkPaymentData, ChargesInput, GroupData, PaymentData, PersonData, SettingsInput, SubscriptionInput } from '../schema';
 
 /** Error con mensaje ya listo para mostrarle a la persona. */
 export class BillingError extends Error {}
@@ -69,6 +70,8 @@ export interface ChargeRow {
   pending: number;
   state: ChargeState;
   fromSubscription: boolean;
+  /** Mensualidad de la que salió el cobro (la vista previa del adelanto la necesita). */
+  subscriptionId: string | null;
 }
 
 export interface PersonDetail {
@@ -269,7 +272,8 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
     include: {
       group: { select: { name: true } },
       subscriptions: { orderBy: { createdAt: 'desc' } },
-      charges: { orderBy: { dueDate: 'asc' } },
+      // Mismo orden que `registerBulkPayment`: así la vista previa reparte igual que el servidor.
+      charges: { orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }] },
       payments: { orderBy: [{ paidOn: 'desc' }, { createdAt: 'desc' }], include: { charge: { select: { concept: true } }, bankAccount: { select: { name: true } } }, take: 100 },
     },
   });
@@ -294,6 +298,7 @@ export async function getPersonDetail(companyId: string, id: string, now: Date =
       pending: left,
       state: chargeState({ dueIso, today, paymentStatus: c.paymentStatus, cancelled }),
       fromSubscription: c.subscriptionId !== null,
+      subscriptionId: c.subscriptionId,
     };
   });
   return {
@@ -428,6 +433,126 @@ export async function registerPayment(
     });
     return { paymentStatus: next.paymentStatus, paymentId: payment.id, receiptNo };
   }, LOCKING_TX_OPTIONS);
+}
+
+export interface BulkPaymentResult {
+  payments: Array<{ paymentId: string; chargeId: string; receiptNo: number; amount: number; paymentStatus: 'PARTIAL' | 'PAID' }>;
+  /** Cobros que quedaron saldados. */
+  settled: number;
+  /** Mensualidades futuras que se generaron para pagarlas por adelantado. */
+  advanced: number;
+}
+
+/**
+ * UN pago de la persona repartido en varios cobros: se pone al día del más
+ * antiguo al más nuevo y, con `allowAdvance`, lo que sobra paga mensualidades
+ * futuras (se generan solo las que el pago alcanza). Todo o nada, en una
+ * transacción: cada cobro tocado deja su `BillingPayment` con su comprobante,
+ * igual que un pago de a uno (reportes y egresos no distinguen la diferencia).
+ */
+export async function registerBulkPayment(
+  companyId: string,
+  userId: string,
+  personId: string,
+  data: BulkPaymentData,
+  now: Date = new Date()
+): Promise<BulkPaymentResult> {
+  if (data.bankAccountId) {
+    const account = await prisma.bankAccount.findFirst({ where: { id: data.bankAccountId, companyId }, select: { id: true } });
+    if (!account) throw new BillingError('La cuenta bancaria no existe');
+  }
+  const today = todayIso(now);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // Candado por persona: dos pagos repartidos a la vez no generan dos veces la misma mensualidad.
+      const locked = await tx.$queryRaw<Array<{ id: string; isActive: boolean }>>`SELECT id, "isActive" FROM "BillingPerson" WHERE id = ${personId} AND "companyId" = ${companyId} FOR UPDATE`;
+      const person = locked[0];
+      if (!person) throw new BillingError('La persona no existe');
+      // Y sobre sus cobros abiertos: un pago de a uno (`registerPayment`) bloquea esos mismos cobros.
+      await tx.$queryRaw`SELECT id FROM "BillingCharge" WHERE "personId" = ${personId} AND "companyId" = ${companyId} AND "cancelledAt" IS NULL AND "paymentStatus" <> 'PAID' ORDER BY id FOR UPDATE`;
+
+      const charges = await tx.billingCharge.findMany({
+        where: { companyId, personId, cancelledAt: null, paymentStatus: { not: 'PAID' } },
+        orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, amount: true, paidAmount: true, dueDate: true },
+      });
+      const byId = new Map(charges.map((c) => [c.id, c]));
+
+      // Adelantar solo se ofrece a una persona activa y sobre mensualidades activas.
+      let advance: AdvanceDue[] = [];
+      if (data.allowAdvance && person.isActive) {
+        const subs = await tx.billingSubscription.findMany({ where: { companyId, personId, isActive: true }, orderBy: { createdAt: 'asc' } });
+        if (subs.length > 0) {
+          const generated = await tx.billingCharge.findMany({
+            where: { companyId, personId, subscriptionId: { in: subs.map((s) => s.id) }, dueDate: { gt: isoToDueDate(today) } },
+            select: { subscriptionId: true, dueDate: true },
+          });
+          advance = advanceDues(
+            subs.map((s) => ({ id: s.id, concept: s.concept, amount: s.amount, dayOfMonth: s.dayOfMonth, startsOn: dueDateToIso(s.startsOn), endsOn: s.endsOn ? dueDateToIso(s.endsOn) : null })),
+            new Set(generated.map((g) => subscriptionDueKey(g.subscriptionId!, dueDateToIso(g.dueDate)))),
+            today
+          );
+        }
+      }
+
+      const plan = planBulkPayment({ open: charges.map((c) => ({ id: c.id, dueIso: dueDateToIso(c.dueDate), pending: c.amount - c.paidAmount })), advance, amount: data.amount });
+      if (plan.applications.length === 0) throw new BillingError('No tiene cobros pendientes ni mensualidades que se puedan adelantar');
+      if (plan.leftover > 0) {
+        const money = await getCompanyMoneyFormatter(companyId);
+        if (!data.allowAdvance) throw new BillingError(`El pago supera lo que debe (${money(plan.owed)})`);
+        if (advance.length === 0) throw new BillingError(`El pago supera lo que debe (${money(plan.owed)}) y no tiene mensualidades activas que se puedan adelantar`);
+        const max = plan.owed + advance.reduce((sum, d) => sum + d.amount, 0);
+        throw new BillingError(`El pago supera lo que debe más ${ADVANCE_MAX_MONTHS} meses de mensualidades por adelantado (${money(max)})`);
+      }
+
+      const paidOn = isoToDueDate(data.paidOn);
+      const payments: BulkPaymentResult['payments'] = [];
+      for (const app of plan.applications) {
+        let chargeId: string;
+        let before: { amount: number; paidAmount: number };
+        if (app.target.kind === 'ADVANCE') {
+          const created = await tx.billingCharge.create({
+            data: { companyId, personId, subscriptionId: app.target.subscriptionId, concept: app.target.concept, amount: app.target.pending, dueDate: isoToDueDate(app.target.dueIso) },
+            select: { id: true },
+          });
+          chargeId = created.id;
+          before = { amount: app.target.pending, paidAmount: 0 };
+        } else {
+          const charge = byId.get(app.target.chargeId)!;
+          chargeId = charge.id;
+          before = charge;
+        }
+        const next = applyPayment(before, app.amount); // lanza si algo no cuadra: nunca deja un cobro pagado de más
+        const receiptNo = await takeReceiptNo(tx, companyId);
+        const payment = await tx.billingPayment.create({
+          data: {
+            companyId,
+            personId,
+            chargeId,
+            amount: app.amount,
+            method: data.method,
+            paidOn,
+            note: data.note,
+            createdById: userId,
+            receiptNo,
+            bankAccountId: data.bankAccountId ?? null,
+            operationRef: data.operationRef ?? null,
+          },
+          select: { id: true },
+        });
+        await tx.billingCharge.updateMany({
+          where: { id: chargeId, companyId },
+          data: { paidAmount: next.paidAmount, paymentStatus: next.paymentStatus, paidAt: next.paymentStatus === 'PAID' ? new Date() : null },
+        });
+        payments.push({ paymentId: payment.id, chargeId, receiptNo, amount: app.amount, paymentStatus: next.paymentStatus });
+      }
+      return { payments, settled: payments.filter((p) => p.paymentStatus === 'PAID').length, advanced: plan.advanced };
+    }, LOCKING_TX_OPTIONS);
+  } catch (error) {
+    // El cron generó esa mensualidad justo mientras se registraba el pago.
+    if (constraintInvolves(error, 'subscriptionId', 'dueDate')) throw new BillingError('Se acaba de generar una mensualidad de esta persona. Revisa y vuelve a registrar el pago');
+    throw error;
+  }
 }
 
 /**

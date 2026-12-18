@@ -532,6 +532,18 @@ export const FINANZAS_SECTIONS: ManualSection[] = [
         tip: 'Este módulo es control de cobranza: no emite boletas ni facturas ni genera asientos contables.',
       },
       {
+        id: 'pago-varias-cuotas-socios',
+        title: 'Ponerse al día o pagar por adelantado (varias cuotas de una vez)',
+        permission: 'memberbilling:write',
+        steps: [
+          'En la ficha de la persona, sobre la tabla de Cobros, haz clic en "Pagar varias cuotas".',
+          'Escribe el "Monto pagado" o usa un atajo: "Lo vencido" (solo lo atrasado) o "Todo lo pendiente". Si tiene una mensualidad activa, en "Adelantar mensualidades hasta" elige el mes hasta el que quiere dejar pagado.',
+          'Revisa la tabla: el pago se aplica del cobro más antiguo al más nuevo y, si no alcanza para el último, ese queda con abono. Lo que sobra después de saldar todo paga las mensualidades siguientes («por adelantado»).',
+          'Completa fecha, medio y, si quieres, nota, cuenta y N° de operación, y confirma con "Registrar pago en N cobros". Si incluye mensualidades por adelantado, se te pide confirmarlo.',
+        ],
+        tip: 'Cada cobro queda con su propio pago y su comprobante; a la persona le llega un solo correo con todos los comprobantes juntos en un PDF. Se puede adelantar hasta 24 meses, y solo a personas activas con su mensualidad activa.',
+      },
+      {
         id: 'comprobante-pago-socios',
         title: 'Generar el comprobante de un pago',
         permission: 'memberbilling:read',

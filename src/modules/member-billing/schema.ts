@@ -108,6 +108,17 @@ export const paymentSchema = z.object({
 export type PaymentInput = z.input<typeof paymentSchema>;
 export type PaymentData = z.output<typeof paymentSchema>;
 
+/**
+ * Un pago repartido en varios cobros de la persona, del más antiguo al más nuevo.
+ * `allowAdvance`: lo que sobre después de saldar todo puede ir a mensualidades futuras.
+ * Sin él, un monto mayor a la deuda se rechaza (la vista previa pudo quedar vieja).
+ */
+export const bulkPaymentSchema = paymentSchema.extend({
+  allowAdvance: z.boolean().default(false),
+});
+export type BulkPaymentInput = z.input<typeof bulkPaymentSchema>;
+export type BulkPaymentData = z.output<typeof bulkPaymentSchema>;
+
 export const settingsSchema = z.object({
   remindersEnabled: z.boolean(),
   daysBefore: z.number().int().min(0, 'No puede ser negativo').max(30, 'Máximo 30 días'),
