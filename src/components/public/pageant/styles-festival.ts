@@ -388,6 +388,11 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-partners-title { color: var(--spark); font-size: 0.95rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 & .pgs-partner { border-radius: var(--round); background: #fbfaff; box-shadow: none; }
 & ~ .aether-platform-badge { background: rgba(var(--night-rgb, 5, 6, 15), 0.8) !important; }
+/* En pantallas chicas los botones ocupan todo el ancho y la etiqueta fija los tapaba: ahí va al pie de la página. */
+@media (max-width: 899px) {
+  & .pgs-footer { padding-bottom: 5.5rem; }
+  & ~ .aether-platform-badge { position: relative; right: auto; bottom: auto; width: fit-content; margin: -3.6rem 0 1.6rem clamp(1.15rem, 5vw, 4.5rem); }
+}
 
 /* ── Franja del evento anfitrión ── */
 & .pgs-host { background: linear-gradient(100deg, rgba(var(--glow-rgb), 0.46), rgba(var(--glow-2-rgb), 0.24) 62%, rgba(var(--glow-3-rgb), 0.22)), var(--night-2); }
