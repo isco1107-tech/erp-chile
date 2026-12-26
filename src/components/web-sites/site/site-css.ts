@@ -254,7 +254,7 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 .ws-root[data-anim=slide] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=slide] .ws-reveal{animation:ws-slide linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
 .ws-root[data-anim=flip] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=flip] .ws-reveal{animation:ws-flip linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
 .ws-root[data-anim=pop] .ws-section:not([data-reveal]) .ws-reveal,.ws-root[data-motion] .ws-section[data-reveal=pop] .ws-reveal{animation:ws-pop linear both;animation-timeline:view();animation-range:entry 0% entry 40%}
-.ws-root[data-still] .ws-reveal{animation:none}
+.ws-root[data-still] .ws-reveal{animation:none!important}
 }
 }
 @media (prefers-reduced-motion:reduce){

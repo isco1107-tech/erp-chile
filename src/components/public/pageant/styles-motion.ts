@@ -43,6 +43,8 @@ export const PAGEANT_MOTION_STYLES = withFontAdjust(`
 .pgs-light.is-2 { --at: 74%; --tone: var(--glow-rgb); --from: -22deg; --to: 14deg; --pace: 12s; --on: 0.8s; }
 .pgs-light.is-3 { --at: 92%; --tone: var(--glow-2-rgb); --from: 34deg; --to: 10deg; --pace: 10s; --on: 1.1s; }
 .pgs-word, .pgs-letter { display: inline-block; transform-origin: 50% 100%; }
+/* Partida en letras, la edición no puede ser una fila con separación: también vale con «reducir movimiento». */
+.pgs[${PAGEANT_MOTION_ATTRIBUTE}] .pgs-title .pgs-title-edition:has(.pgs-letter) { display: block; }
 /* El nombre gigante que se desliza antes del pie. */
 .pgs-kinetic { position: relative; overflow: hidden; padding: clamp(2.5rem, 6vw, 5rem) 0; background: var(--night); border-top: 1px solid var(--line-night); }
 .pgs-kinetic-track { display: flex; width: max-content; }
@@ -59,7 +61,6 @@ export const PAGEANT_MOTION_STYLES = withFontAdjust(`
   /* El degradado pasa a cada letra: con el fondo recortado en la línea completa, el navegador encima las letras que se mueven. */
   ${S} .pgs-title-main:has(.pgs-letter) { background: none; color: #fff; }
   ${S} .pgs-title-main .pgs-letter { padding: 0.16em 0; margin: -0.16em 0; background: linear-gradient(178deg, #fff 38%, #dcdcf0 56%, #9ba0cc 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  ${S} .pgs-title-edition:has(.pgs-letter) { display: block; }
   ${S} .pgs-letter { animation: pgs-show-letter 1s calc(0.35s + min(var(--i), 22) * 0.06s) var(--ease) backwards; }
   @keyframes pgs-show-letter { from { opacity: 0; transform: translateY(0.6em) rotateX(-88deg) scale(0.9); } }
   /* Con los focos en movimiento, la cinta de luz se queda quieta (se funde con el fondo en una sola capa) y el velo va detrás de ellos: cada capa del ancho de la pantalla cuesta en todos los cuadros. */

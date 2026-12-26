@@ -6,6 +6,7 @@ import { applyMotionToStudioTheme, countPlan, starCutFrames, starIris, starReach
 import { festivalStarVertices } from '@/lib/events/festival-art';
 import { buildPageantView } from '@/lib/events/pageant-site';
 import { pageantSiteDesignSchema } from '@/lib/events/pageant-site-design';
+import { SITE_CSS } from '@/components/web-sites/site/site-css';
 import { baseSite } from '../scripts/responsive/fixtures';
 
 const NOW = new Date('2026-12-26T12:00:00Z');
@@ -133,5 +134,14 @@ describe('hoja del movimiento', () => {
     expect(css.slice(0, start)).not.toMatch(/animation\s*:/);
     // El telón queda fuera: `canCut()` no lo inicia con «reducir movimiento».
     for (const rule of css.slice(start, end).matchAll(/([^{}]*:not\(\[data-in\]\)[^{}]*)\{/g)) expect(rule[1]).toContain("[data-motion='on']");
+  });
+
+  it('una captura (`data-still`) muestra también los bloques del estudio que aparecen con el scroll', () => {
+    // Las reglas de aparición son más específicas: sin `!important`, el bloque quedaba invisible en la captura.
+    expect(SITE_CSS).toContain('.ws-root[data-still] .ws-reveal{animation:none!important}');
+  });
+
+  it('el año no queda con las cifras separadas con «reducir movimiento»', () => {
+    expect(css.slice(0, css.indexOf('@media (prefers-reduced-motion'))).toMatch(/\.pgs-title-edition:has\(\.pgs-letter\) \{ display: block; \}/);
   });
 });

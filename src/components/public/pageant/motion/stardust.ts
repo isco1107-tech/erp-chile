@@ -12,6 +12,8 @@
 
 const FLASH_ZONES = '.pgs-hero, #gala, #resultados, .pgs-footer';
 const BURST = '.pgs-btn.is-gold, .pgs-card, .pgs-audience button';
+/** Donde un flash taparía algo que se está leyendo o por tocar. */
+const READING = 'h1, h2, h3, p, a, button, li, dl, form, .pgs-top, .pgs-dialog, .pgs-menu, .pgs-count';
 const MAX_SPARKS = 150;
 
 interface Mote { x: number; y: number; depth: number; size: number; phase: number; speed: number; tint: number }
@@ -50,7 +52,7 @@ function sprite(color: string, side: number): HTMLCanvasElement {
 
 export function startStardust(canvas: HTMLCanvasElement, root: HTMLElement): () => void {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return () => undefined;
+  if (!ctx || !('IntersectionObserver' in window)) return () => undefined;
   const styles = getComputedStyle(root);
   const token = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   const accent = token('--a', '#ffffff');
@@ -109,14 +111,23 @@ export function startStardust(canvas: HTMLCanvasElement, root: HTMLElement): () 
     dirty.push([x, y, size * 1.5 + 2]);
   };
 
-  /** Un punto al azar de una zona con flashes que esté a la vista, o nada. */
+  /** ¿Cae sobre un texto o un botón? Se mira el centro y las cuatro puntas. */
+  const covers = (x: number, y: number, reach: number) =>
+    [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dy]) => document.elementFromPoint(x + dx!, y + dy!)?.closest(READING));
+
+  /** Un punto al azar de una zona con flashes que esté a la vista y no tape un texto, o nada. */
   const flashSpot = (): Flash | null => {
     const zone = [...zones][Math.floor(Math.random() * zones.size)];
     if (!zone) return null;
     const box = zone.getBoundingClientRect();
     const [top, bottom] = [Math.max(0, box.top), Math.min(height, box.bottom)];
     if (bottom - top < 120) return null;
-    return { x: Math.random() * width, y: top + Math.random() * (bottom - top), size: 60 + Math.random() * 90, age: 0 };
+    const size = 60 + Math.random() * 90;
+    for (let tries = 0; tries < 4; tries++) {
+      const [x, y] = [Math.random() * width, top + Math.random() * (bottom - top)];
+      if (!covers(x, y, size / 2)) return { x, y, size, age: 0 };
+    }
+    return null;
   };
 
   let frame = 0;
