@@ -87,7 +87,7 @@ describe('orden libre guardado', () => {
     const design = pageantSiteDesignSchema.parse({ enabled: true, placement: 'afterHero', blocks: [] });
     expect(design.layout).toBeUndefined();
     expect(design.sections).toEqual({});
-    expect(design.options).toEqual({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true });
+    expect(design.options).toEqual({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave' });
   });
 });
 

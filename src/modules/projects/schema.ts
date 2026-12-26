@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PAGEANT_NATIVE_TEXT } from '@/lib/events/pageant-native-text';
+import { hostEventProblem } from '@/lib/events/pageant-host-event';
 import { pageantSiteDesignSchema } from '@/lib/events/pageant-site-design';
 import { contactEmailField, contactWhatsappField, instagramHandleField } from '@/lib/events/pageant-contact';
 import type { ProjectStatus } from '@prisma/client';
@@ -159,6 +160,8 @@ export const projectPublicSiteSchema = z
       const problem = publicSlugProblem(data.publicSlug);
       if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['publicSlug'] });
     }
+    const hostProblem = data.publicSiteDesign ? hostEventProblem(data.publicSiteDesign.hostEvent) : null;
+    if (hostProblem) ctx.addIssue({ code: 'custom', message: `Evento anfitrión: ${hostProblem}`, path: ['publicSiteDesign', 'hostEvent'] });
     if (data.publicSiteEnabled && !data.publicSlug) {
       ctx.addIssue({ code: 'custom', message: 'Para publicar el sitio define su dirección', path: ['publicSlug'] });
     }

@@ -56,6 +56,8 @@ export interface HallOfFameLook {
   toneClass?: string;
   /** Solo en el editor visual: marcas para seleccionar y editar textos. */
   editable?: boolean;
+  /** Palabras sueltas para el movimiento «Espectáculo». */
+  split?: boolean;
 }
 
 export function HallOfFame({ winners, index, look = {}, overlay }: { winners: Winner[]; index?: string; look?: HallOfFameLook; overlay?: ReactNode }) {
@@ -109,7 +111,7 @@ export function HallOfFame({ winners, index, look = {}, overlay }: { winners: Wi
             )}
             {(look.lead !== '' || look.accent !== '') && (
             <h2 data-pageant-item="ganadoras.title" id="pgs-hof-title" className="pgs-h2">
-                <HeadingText lead={look.lead ?? 'Nuestras'} accent={look.accent ?? (winners.length === 1 ? 'ganadora' : 'ganadoras')} editable={look.editable} />
+                <HeadingText lead={look.lead ?? 'Nuestras'} accent={look.accent ?? (winners.length === 1 ? 'ganadora' : 'ganadoras')} editable={look.editable} split={look.split} />
               </h2>
             )}
           </div>

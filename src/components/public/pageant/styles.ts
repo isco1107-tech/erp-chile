@@ -13,7 +13,7 @@ import { PAGEANT_HERO_MOBILE_WIDTH, PAGEANT_HERO_TABLET_WIDTH } from '@/lib/even
  * que la de fábrica, `pageantTypographyCss` la define para que ocupe lo mismo
  * (ver `src/lib/events/pageant-typography.ts`).
  */
-function withFontAdjust(css: string): string {
+export function withFontAdjust(css: string): string {
   return css
     .replace(/font-family: var\(--(display|serif|numeric|sans)\);/g, 'font-family: var(--$1); font-size-adjust: var(--$1-adjust, none);')
     // El atajo `font:` reinicia `font-size-adjust` a `none`: se vuelve a poner después.
@@ -921,4 +921,19 @@ a.pgs-partner:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--a
 .pgs-beam { filter: none; mix-blend-mode: normal; clip-path: none; -webkit-mask-image: none; mask-image: none; height: 110%;
   background: conic-gradient(from 170deg at 50% 0%, transparent 0deg, color-mix(in srgb, var(--a-bright) 30%, transparent) 10deg, transparent 20deg, transparent 360deg); }
 .pgs-beam.is-left, .pgs-beam.is-right { opacity: 0.3; }
+
+/* ── Evento anfitrión: el festival o la fiesta de la que sale la reina (franja bajo la portada) ── */
+.pgs-host { position: relative; padding: clamp(2rem, 5vw, 3.2rem) 0; background: radial-gradient(80% 140% at 100% 0%, var(--night-3), var(--night-2) 70%); border-bottom: 1px solid var(--line-night); color: var(--on-night); }
+.pgs-host-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.6rem clamp(2rem, 6vw, 5rem); }
+.pgs-host-body { flex: 1 1 22rem; max-width: 46rem; }
+.pgs-host-kicker { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--a); }
+.pgs-host-name { margin: 0.6rem 0 0; font-family: var(--display); font-size: clamp(1.35rem, 1rem + 1.35vw, 2.1rem); line-height: 1.2; text-wrap: balance; }
+.pgs-host-meta { display: flex; flex-wrap: wrap; gap: 0.45rem 1.6rem; margin: 0.9rem 0 0; font-size: 0.95rem; line-height: 1.5; color: var(--on-night); }
+.pgs-host-meta > span { display: inline-flex; align-items: flex-start; gap: 0.55rem; }
+.pgs-host-meta .pgs-inline-icon { margin-top: 0.2em; color: var(--a); }
+.pgs-host-side { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 2.4rem; }
+.pgs-host-days { margin: 0; display: flex; align-items: center; gap: 0.9rem; }
+.pgs-host-number { font-family: var(--numeric); font-size: clamp(3rem, 7vw, 4.8rem); line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.pgs-host-unit { max-width: 8.5rem; font-size: 0.95rem; line-height: 1.35; color: var(--on-night-dim); }
+.pgs-host-live { margin: 0; display: inline-flex; align-items: center; gap: 0.7rem; font-size: 1rem; font-weight: 600; }
 `);

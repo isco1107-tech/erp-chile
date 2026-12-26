@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FONT_OPTIONS, FONT_STACKS } from '@/lib/web-sites/theme';
+import type { PageantLook } from './pageant-look';
 import { CORMORANT_ITALIC_METRIC, PAGEANT_FONT_METRICS, type PageantFontMetric, type PageantWidths } from './pageant-font-metrics';
 
 /**
@@ -58,7 +59,7 @@ export const PAGEANT_TEXT_FONT_KEYS = PAGEANT_FONT_KEYS.filter((key) => !pageant
 // ── Familias generales ───────────────────────────────────────────────────────
 
 /** Contra qué se compara el ancho: la fuente de fábrica del bloque (la cursiva de Cormorant es más angosta). */
-type Reference = 'italiana' | 'karla' | 'cormorant' | 'cormorant-italic';
+type Reference = 'italiana' | 'karla' | 'cormorant' | 'cormorant-italic' | 'poppins';
 /** Qué texto se mide: corrido, en mayúsculas, ambos (el más exigente) o cifras. */
 type Fit = 'text' | 'caps' | 'mixed' | 'digits';
 
@@ -160,13 +161,13 @@ export function parsePageantTypography(value: unknown): PageantTypography {
 }
 
 /** Fuente que se ve hoy en una familia o bloque (para mostrar «Igual que…»). */
-export function effectiveFont(typography: PageantTypography, key: PageantTypographyKey): PageantFontKey {
+export function effectiveFont(typography: PageantTypography, key: PageantTypographyKey, look: PageantLook = 'gala'): PageantFontKey {
   const own = typography[key];
   if (own) return own;
   const role = PAGEANT_FONT_ROLES.find((r) => r.key === key);
-  if (role) return role.defaultFont;
+  if (role) return look === 'festival' ? 'poppins' : role.defaultFont;
   const block = PAGEANT_TEXT_BLOCKS.find((b) => b.key === key);
-  return effectiveFont(typography, block?.inherits ?? 'sans');
+  return effectiveFont(typography, block?.inherits ?? 'sans', look);
 }
 
 /** Clase que activa la hoja de `pageantTypographyCss` en el contenedor `.pgs`. */
@@ -177,6 +178,7 @@ const REFERENCE_METRIC: Record<Reference, PageantFontMetric> = {
   karla: PAGEANT_FONT_METRICS.karla,
   cormorant: PAGEANT_FONT_METRICS.cormorant,
   'cormorant-italic': CORMORANT_ITALIC_METRIC,
+  poppins: PAGEANT_FONT_METRICS.poppins,
 };
 
 /**
@@ -219,14 +221,18 @@ function fontCss(key: PageantFontKey): string {
  * Hoja de estilos de lo elegido ('' si todo es de fábrica). Los selectores van
  * prefijados con `.pgs.pgs-typo`, más específicos que los de `styles.ts`, así
  * ganan sin `!important`; las familias generales se cambian en sus variables.
+ * El estilo «Festival» se calculó con Poppins y títulos en negrita: ahí el
+ * ancho se compara contra ella y no contra las fuentes de «Gala».
  */
-export function pageantTypographyCss(typography: PageantTypography): string {
+export function pageantTypographyCss(typography: PageantTypography, look: PageantLook = 'gala'): string {
   const parsed = parsePageantTypography(typography);
+  const adjust = (font: PageantFontKey, { reference, fit, bold }: Pick<TextBlockDef, 'reference' | 'fit' | 'bold'>) =>
+    look === 'festival' ? fontSizeAdjust(font, 'poppins', fit, true) : fontSizeAdjust(font, reference, fit, bold);
   const root = `.pgs.${PAGEANT_TYPOGRAPHY_CLASS}`;
   const vars: string[] = [];
   for (const role of PAGEANT_FONT_ROLES) {
     const font = parsed[role.key];
-    if (font) vars.push(`${role.cssVar}: ${fontCss(font)};`, `${role.cssVar}-adjust: ${fontSizeAdjust(font, role.reference, role.fit, role.bold)};`);
+    if (font) vars.push(`${role.cssVar}: ${fontCss(font)};`, `${role.cssVar}-adjust: ${adjust(font, role)};`);
   }
   const rules: string[] = [];
   for (const block of PAGEANT_TEXT_BLOCKS as ReadonlyArray<TextBlockDef & { key: PageantTextBlock }>) {
@@ -234,12 +240,12 @@ export function pageantTypographyCss(typography: PageantTypography): string {
     if (block.cssVar) {
       // Sin cifra propia, las cifras siguen a «Cursivas y frases» (de fábrica son la misma fuente).
       const numeric = font ?? parsed[block.inherits];
-      if (numeric) vars.push(`${block.cssVar}: ${fontCss(numeric)};`, `${block.cssVar}-adjust: ${fontSizeAdjust(numeric, block.reference, block.fit, block.bold)};`);
+      if (numeric) vars.push(`${block.cssVar}: ${fontCss(numeric)};`, `${block.cssVar}-adjust: ${adjust(numeric, block)};`);
       continue;
     }
     if (!font) continue;
     // `em:not(.ws-root em)` de styles.ts pesa (0,2,2): `.pgs.pgs-typo .pgs-h2 em` (0,3,1) le gana.
-    rules.push(`${block.selectors.map((selector) => `${root} ${selector}`).join(', ')} { font-family: ${fontCss(font)}; font-size-adjust: ${fontSizeAdjust(font, block.reference, block.fit, block.bold)}; }`);
+    rules.push(`${block.selectors.map((selector) => `${root} ${selector}`).join(', ')} { font-family: ${fontCss(font)}; font-size-adjust: ${adjust(font, block)}; }`);
   }
   if (vars.length === 0 && rules.length === 0) return '';
   // Las secciones del estudio visual (.ws-root) traen sus propias fuentes: no heredan la compensación.
