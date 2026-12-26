@@ -5,6 +5,7 @@
  *   npm run verify:responsive                 → todos los casos en todos los dispositivos
  *   npm run verify:responsive -- --only=slash → un solo caso
  *   npm run verify:responsive -- --device=iphone-se
+ *   npm run verify:responsive -- --only=normal,festival  (varios casos: sirve para repartirlos)
  *   npm run verify:perf                       → además mide la FLUIDEZ (cuadros por segundo) de la portada
  *
  * Renderiza el sitio real (mismos componentes y estilos que producción, con las
@@ -92,9 +93,9 @@ const { FIXTURE_NAMES } = require(bundle);
 
 // 2) Fuentes reales (las mismas que next/font descarga en producción), guardadas en local.
 async function loadFonts() {
-  const cssPath = path.join(out, 'fonts', 'fonts-v4.css');
+  const cssPath = path.join(out, 'fonts', 'fonts-v5.css');
   if (fs.existsSync(cssPath)) return fs.readFileSync(cssPath, 'utf8');
-  const url = 'https://fonts.googleapis.com/css2?family=Italiana&family=Karla:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Raleway:wght@400;600&family=Playfair+Display:wght@400;700&family=Unbounded:wght@400&family=Cinzel:wght@400&family=Lora:ital,wght@0,400;1,400&family=Libre+Baskerville:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Abril+Fatface&family=Work+Sans:wght@400;600&family=Merriweather:wght@400&family=Fraunces:wght@400&display=swap';
+  const url = 'https://fonts.googleapis.com/css2?family=Italiana&family=Karla:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Raleway:wght@400;600&family=Playfair+Display:wght@400;700&family=Unbounded:wght@400&family=Cinzel:wght@400&family=Lora:ital,wght@0,400;1,400&family=Libre+Baskerville:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Abril+Fatface&family=Work+Sans:wght@400;600&family=Merriweather:wght@400&family=Fraunces:wght@400&family=Poppins:wght@400;500;600;700&display=swap';
   const ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
   const css = execFileSync('curl', ['-sS', '-m', '30', '-A', ua, url], { encoding: 'utf8' });
   let result = '';
@@ -132,13 +133,13 @@ const wrapper = () => `<!doctype html><html lang="es-CL"><head><meta charset="ut
 <style>${fontCss}
 html,body{margin:0}
 .pgs{--pgs-display:'Italiana';--pgs-body:'Karla';--pgs-serif:'Cormorant Garamond'}
-:root{--wsf-raleway:'Raleway';--wsf-playfair:'Playfair Display';--wsf-unbounded:'Unbounded';--wsf-cinzel:'Cinzel';--wsf-lora:'Lora';--wsf-libre-baskerville:'Libre Baskerville';--wsf-montserrat:'Montserrat';--wsf-abril:'Abril Fatface';--wsf-work-sans:'Work Sans';--wsf-merriweather:'Merriweather';--wsf-fraunces:'Fraunces'}
+:root{--wsf-raleway:'Raleway';--wsf-playfair:'Playfair Display';--wsf-unbounded:'Unbounded';--wsf-cinzel:'Cinzel';--wsf-lora:'Lora';--wsf-libre-baskerville:'Libre Baskerville';--wsf-montserrat:'Montserrat';--wsf-abril:'Abril Fatface';--wsf-work-sans:'Work Sans';--wsf-merriweather:'Merriweather';--wsf-fraunces:'Fraunces';--wsf-poppins:'Poppins'}
 ${tailwindCss}
 </style></head><body><div id="root"></div></body></html>`;
 
 const only = args.get('only');
 const onlyDevice = args.get('device');
-const fixtures = FIXTURE_NAMES.filter((n) => !only || n === only);
+const fixtures = FIXTURE_NAMES.filter((n) => !only || only.split(',').includes(n));
 const devices = DEVICES.filter((d) => !onlyDevice || d.id === onlyDevice);
 if (!fixtures.length || !devices.length) {
   console.error('Nada que revisar: revisa --only y --device');
@@ -170,7 +171,8 @@ for (const name of fixtures) {
     // completa no recorre. Se cargan las imágenes y se muestra todo antes de medir.
     await page.evaluate(async () => {
       document.querySelectorAll('.ws-root img[loading=lazy], .pgs img[loading=lazy]').forEach((img) => img.setAttribute('loading', 'eager'));
-      document.querySelectorAll('.ws-root').forEach((el) => el.setAttribute('data-still', ''));
+      // `.pgs[data-still]`: el movimiento «Espectáculo» queda en su estado final (lo atado al scroll no se recorre en una captura completa).
+      document.querySelectorAll('.ws-root, .pgs').forEach((el) => el.setAttribute('data-still', ''));
       await Promise.all([...document.querySelectorAll('.ws-root img, .pgs-partners img, .pgs-canvas-overlay img')].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
     });
     await page.waitForTimeout(100);
@@ -317,12 +319,14 @@ if (args.has('perf')) {
     { id: 'escritorio', width: 1440, height: 900, mobile: false, rate: 4, minIdle: 25, minScroll: 25 },
     { id: 'teléfono', width: 390, height: 844, mobile: true, rate: 6, minIdle: 35, minScroll: 30 },
   ];
-  for (const cfg of PERF) {
+  // Las dos portadas del micrositio (estilos «Gala» y «Festival»), una a la vez: en paralelo se robarían cuadros.
+  const RUNS = ['normal', 'festival'].flatMap((fixture) => PERF.map((cfg) => ({ ...cfg, fixture, id: `${cfg.id} · ${fixture}` })));
+  for (const cfg of RUNS) {
     const context = await browser.newContext({ viewport: { width: cfg.width, height: cfg.height }, isMobile: cfg.mobile, hasTouch: cfg.mobile, deviceScaleFactor: cfg.mobile ? 2 : 1, locale: 'es-CL' });
     const page = await context.newPage();
     await page.setContent(wrapper(), { waitUntil: 'load' });
     await page.addScriptTag({ content: browserScript });
-    await page.evaluate(() => window.mountPageant('normal'));
+    await page.evaluate((name) => window.mountPageant(name), cfg.fixture);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(2500);
     const cdp = await context.newCDPSession(page);

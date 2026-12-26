@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { MAX_BLOCKS } from '@/lib/web-sites/blocks';
 import type { CreativePlacement } from '@/lib/web-sites/creative';
+import { pageantHeroVisualSchema, pageantLookSchema } from './pageant-look';
+import { pageantMotionSchema } from './pageant-motion';
 
 /**
  * Diseño libre del micrositio del certamen: en qué orden van sus secciones
@@ -146,10 +148,16 @@ export const pageantOptionsSchema = z
     countdown: z.boolean().catch(true).default(true),
     /** Píldoras de datos clave de la portada. */
     pills: z.boolean().catch(true).default(true),
+    /** Lenguaje visual completo del sitio (ver `pageant-look.ts`). */
+    look: pageantLookSchema,
+    /** Protagonista de la portada en el estilo «Festival»: la estrella con corona o la imagen de portada. */
+    heroVisual: pageantHeroVisualSchema,
+    /** Cuánto se mueve el sitio (ver `pageant-motion.ts`). */
+    motion: pageantMotionSchema,
   })
-  .catch({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true });
+  .catch({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave' });
 export type PageantOptions = z.infer<typeof pageantOptionsSchema>;
-export const DEFAULT_PAGEANT_OPTIONS: PageantOptions = { numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true };
+export const DEFAULT_PAGEANT_OPTIONS: PageantOptions = { numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave' };
 
 // ── Claves ──────────────────────────────────────────────────────────────────
 

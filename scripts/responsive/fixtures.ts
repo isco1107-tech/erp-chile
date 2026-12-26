@@ -352,4 +352,46 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
   paleta: baseSite({ slug: 'paleta', palette: { base: '#4e2336', accent: '#f7cf6f', highlight: '#db3770', source: 'portada' } }),
   // Una portada clara (casi blanca): el fondo se oscurece y el acento se aclara solos, el sitio no queda ilegible.
   paletaClara: baseSite({ slug: 'paleta-clara', palette: { base: '#f2f2f2', accent: '#ffffff', highlight: '#fff200', source: 'manual' } }),
+  // Estilo «Festival» con todo encendido, nombre y evento anfitrión larguísimos y una sección del estudio con fondo claro (aquí debe verse de noche).
+  // El movimiento «Espectáculo» sobre el estilo de fábrica, con el nombre más incómodo.
+  galaShow: baseSite({ name: 'Miss Universo Temuco/Longuimay 2026', slug: 'gala-show', creative: pageantSiteDesignSchema.parse({ options: { motion: 'show' } }) }),
+  festival: baseSite({
+    name: 'Miss Universo Temuco/Longuimay 2026',
+    slug: 'festival',
+    creative: pageantSiteDesignSchema.parse({
+      enabled: true,
+      layout: [{ kind: 'section', id: 'inicio' }, { kind: 'section', id: 'certamen' }, { kind: 'block', id: 'relato' }],
+      blocks: [{ id: 'relato', type: 'text', heading: 'Temuco/Longuimay vive un verano histórico', body: `${LOREM}\n\nInformación oficial: [festival.test](https://festival.test)`, style: { background: 'light', font: 'montserrat' } }],
+      options: { look: 'festival', motion: 'show' },
+      hostEvent: { name: 'Quincuagésimo Festival Internacional de la Canción de Temuco/Longuimay', startsOn: '2026-11-28', endsOn: '2026-12-02', venue: 'Estadio Municipal Germán Riesco Errázuriz, sector Pueblo Nuevo', href: 'https://festival.test' },
+    }),
+  }),
+  // «Festival» recién armado: sin gala, sin convocatoria, sin candidatas ni paquetes. Lo poco que hay tiene que verse terminado.
+  festivalInicio: baseSite({
+    name: 'Miss Temuco 2027',
+    slug: 'festival-inicio',
+    galaDate: null,
+    venueName: null,
+    venueAddress: null,
+    candidates: [],
+    sponsorsByTier: [],
+    packages: [],
+    tickets: null,
+    voting: null,
+    registration: null,
+    registrationNotice: { state: 'soon', opensAtLabel: null },
+    voteRanking: null,
+    pastWinners: [],
+    director: { name: 'Marcela Alvarado', title: 'Directora', role: 'Directora nacional', bio: LOREM, photoUrl: null, highlights: ['Más de 15 años produciendo certámenes'] },
+    creative: pageantSiteDesignSchema.parse({ options: { look: 'festival', motion: 'show' }, hostEvent: { name: 'Festival de la Canción', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Municipal' } }),
+  }),
+  // «Festival» con foto de portada, colores propios y una letra ancha: la composición no depende de la estrella ni de sus colores.
+  festivalPropio: baseSite({
+    name: 'Reina Nacional de la Vendimia de la Región de La Araucanía 2026',
+    slug: 'festival-propio',
+    coverImageUrl: PHOTO,
+    palette: { base: '#4e2336', accent: '#f7cf6f', highlight: '#db3770', source: 'manual' },
+    typography: { display: 'unbounded', sans: 'montserrat' },
+    creative: pageantSiteDesignSchema.parse({ options: { look: 'festival', motion: 'show', heroVisual: 'cover' } }),
+  }),
 };

@@ -82,11 +82,12 @@ export function withPaletteColor(palette: PageantPalette, role: PaletteRole, hex
  * Qué paleta queda al subir una portada nueva. Lo que la persona ajustó a mano
  * no se pisa solo (cambiar la foto no debe borrar sus colores): para eso está
  * «Detectar desde la portada». Una portada sin colores legibles tampoco borra
- * la paleta que ya había.
+ * la paleta que ya había, y un estilo con colores propios (`keepsOwnColors`: el
+ * «Festival») los conserva mientras nadie pida otros.
  */
-export function paletteAfterNewCover(current: PageantPalette | null, detected: PageantPalette | null): { palette: PageantPalette | null; applied: boolean } {
+export function paletteAfterNewCover(current: PageantPalette | null, detected: PageantPalette | null, keepsOwnColors = false): { palette: PageantPalette | null; applied: boolean } {
   if (!detected) return { palette: current, applied: false };
-  if (current?.source === 'manual') return { palette: current, applied: false };
+  if (current?.source === 'manual' || (keepsOwnColors && !current)) return { palette: current, applied: false };
   return { palette: { ...detected, source: 'portada' }, applied: true };
 }
 

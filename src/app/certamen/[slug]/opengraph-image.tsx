@@ -1,9 +1,11 @@
 import { ImageResponse } from 'next/og';
+import { festivalShareImage } from '@/components/public/pageant/festival-share-image';
+import { hostEventView } from '@/lib/events/pageant-host-event';
 import { derivePaletteTokens } from '@/lib/events/pageant-palette';
-import { galaDateParts, splitPageantTitle } from '@/lib/events/pageant-site';
+import { galaDateParts, splitPageantTitle, type PageantTitle } from '@/lib/events/pageant-site';
 import { captureException } from '@/lib/observability';
 import { fetchGoogleFontSubset, fetchImageAsDataUrl } from '@/lib/images/subset-font';
-import { getPublicPageantSite } from '@/modules/projects/services/public-site.service';
+import { getPublicPageantSite, type PublicPageantSite } from '@/modules/projects/services/public-site.service';
 
 /**
  * Imagen para compartir el micrositio (WhatsApp, Instagram, Facebook): el
@@ -30,6 +32,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
     return null;
   });
   const title = splitPageantTitle(site?.name ?? 'Certamen');
+  if (site?.creative?.options?.look === 'festival') return festivalImage(site, title);
   // Con los colores de la portada, la imagen para compartir lleva los mismos que el sitio.
   const palette = site?.palette ? derivePaletteTokens(site.palette).main : null;
   const accent = palette ? { a: palette['--a'], mid: palette['--a-mid'] } : (ACCENTS[site?.accent ?? 'gold'] ?? ACCENTS.gold);
@@ -78,4 +81,26 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
     ),
     { ...size, fonts: font ? [{ name: 'Italiana', data: font, style: 'normal', weight: 400 }] : undefined }
   );
+}
+
+/** El estilo «Festival» comparte su propia portada: la estrella o la foto, y de qué evento sale la reina. */
+async function festivalImage(site: PublicPageantSite, title: PageantTitle) {
+  const gala = site.galaDate ? galaDateParts(site.galaDate) : null;
+  const host = hostEventView(site.creative?.hostEvent, new Date());
+  const withHost = !gala && host && host.phase !== 'past' ? host : null;
+  const kicker = withHost ? 'En el marco de' : '';
+  const meta = gala
+    ? [`${gala.day} de ${gala.month} · ${gala.time} h`, site.venueName].filter(Boolean).join(' · ')
+    : withHost
+      ? [withHost.name, withHost.dates].filter(Boolean).join(' · ')
+      : (site.tagline ?? '');
+  const text = `${title.lead} ${title.main} ${kicker}`.toUpperCase() + (title.edition ?? '') + meta;
+  const [font, cover] = await Promise.all([
+    fetchGoogleFontSubset('Poppins', text, { weight: 700 }),
+    site.creative?.options?.heroVisual === 'cover' ? fetchImageAsDataUrl(site.coverImageUrl) : null,
+  ]);
+  return new ImageResponse(festivalShareImage({ title, kicker, meta, palette: site.palette, cover, fontFamily: font ? 'Poppins' : undefined }), {
+    ...size,
+    fonts: font ? [{ name: 'Poppins', data: font, style: 'normal', weight: 700 }] : undefined,
+  });
 }

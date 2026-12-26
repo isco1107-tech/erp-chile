@@ -66,6 +66,7 @@ export function PalettePicker({
   onChange,
   coverImageUrl,
   disabled,
+  ownColors = false,
 }: {
   projectId: string;
   value: PageantPalette | null;
@@ -73,6 +74,8 @@ export function PalettePicker({
   /** La portada que hay en pantalla (guardada o recién subida): de ella salen los colores. */
   coverImageUrl: string;
   disabled?: boolean;
+  /** El estilo del sitio ya trae sus colores (`festival`): sin paleta valen esos, no el acento prediseñado. */
+  ownColors?: boolean;
 }) {
   const [detecting, setDetecting] = useState(false);
 
@@ -113,7 +116,7 @@ export function PalettePicker({
             {value && (
               <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
                 <RotateCcw aria-hidden="true" />
-                Usar el acento prediseñado
+                {ownColors ? 'Usar los colores del estilo' : 'Usar el acento prediseñado'}
               </Button>
             )}
           </div>

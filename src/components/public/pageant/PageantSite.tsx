@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { formatCurrency } from '@/lib/chile/tax';
 import {
   audienceHero,
@@ -41,7 +41,12 @@ import { AboutHeading, AboutProse, HeadingText, HeroSky, Kicker, pad } from './p
 import { SponsorLeadForm } from './SponsorLeadForm';
 import { CandidateApplicationForm } from './CandidateApplicationForm';
 import { WhatsappFloat } from './WhatsappFloat';
+import { FestivalBackdrop, FestivalStar, HostEventBand, StarMark } from './FestivalStage';
 import { PAGEANT_SITE_STYLES } from './styles';
+import { PAGEANT_FESTIVAL_STYLES } from './styles-festival';
+import { PAGEANT_MOTION_STYLES } from './styles-motion';
+import { canCut, centerOf, goToSection, portraitCut, starCut, type StagePoint } from './motion/stage-cut';
+import { CountUp, Letters, ScrollThread, StageLights, Stardust, usePointerLight } from './motion/StageEffects';
 
 /**
  * Micrositio público de un certamen — la cara del evento hacia el público,
@@ -87,7 +92,7 @@ function useOffscreenPause(rootRef: React.RefObject<HTMLDivElement | null>) {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) entry.target.classList.toggle('is-offscreen', !entry.isIntersecting);
     });
-    root.querySelectorAll('.pgs-hero, .pgs-ribbon').forEach((el) => observer.observe(el));
+    root.querySelectorAll('.pgs-hero, .pgs-ribbon, .pgs-host, .pgs-kinetic').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [rootRef]);
 }
@@ -246,6 +251,13 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   const isEditing = Boolean(editing);
   const design = site.creative;
   const options = design?.options ?? DEFAULT_PAGEANT_OPTIONS;
+  // Estilo del sitio: «Festival» cambia la composición de la portada y su hoja; el resto de la estructura es la misma.
+  const festival = options.look === 'festival';
+  // En «Festival» la protagonista es la estrella; la imagen de portada solo si la organización la eligió.
+  const showCover = Boolean(site.coverImageUrl) && (!festival || options.heroVisual === 'cover');
+  const BrandMark = festival ? StarMark : Crown;
+  // Movimiento «Espectáculo»: nunca dentro de los editores, donde movería lo que se está seleccionando.
+  const show = options.motion === 'show' && !isEditing && !layerEditor;
   const galaCountdown = useCountdown(site.results || !options.countdown ? null : site.galaDate);
   const closeCountdown = useCountdown(site.registration?.closesAt ?? null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -267,7 +279,15 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     const params = new URLSearchParams(window.location.search);
     if (showAudienceSwitch && (params.get('vista') === 'sponsor' || window.location.hash === '#auspicios')) setAudience('sponsor');
   }, [showAudienceSwitch]);
-  const switchAudience = (next: PageantAudience) => {
+  const switchAudience = (next: PageantAudience, from: Element) => {
+    if (show && next !== audience && canCut()) {
+      starCut(centerOf(from), () => {
+        setAudience(next);
+        setMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      return;
+    }
     setAudience(next);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -279,6 +299,37 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     : null;
   useReveal(rootRef, !isEditing);
   useOffscreenPause(rootRef);
+  usePointerLight(rootRef, show);
+  /** Con el movimiento completo, ir a otra sección es un cambio de escena: el telón de estrella se abre donde se tocó. */
+  const onStageClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!show || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]:not(.pgs-skip)') : null;
+    const id = link?.getAttribute('href')?.slice(1);
+    if (!link || !id || !document.getElementById(id) || !canCut()) return;
+    event.preventDefault();
+    // Con el teclado no hay un punto tocado: se abre desde el enlace.
+    const from: StagePoint = event.detail === 0 ? centerOf(link) : { x: event.clientX, y: event.clientY };
+    starCut(from, () => {
+      setMenuOpen(false);
+      goToSection(id);
+    });
+  };
+  const toggleMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    const change = () => setMenuOpen((open) => !open);
+    if (show) starCut(centerOf(event.currentTarget), change);
+    else change();
+  };
+  /** La foto de la tarjeta vuela hasta la ficha, y de vuelta al cerrarla. */
+  const cardPhoto = (index: number) => rootRef.current?.querySelectorAll<HTMLElement>('.pgs-grid .pgs-card-photo')[index];
+  const dialogPhoto = () => rootRef.current?.querySelector<HTMLElement>('.pgs-dialog-photo');
+  const openCandidate = (index: number) => {
+    if (show) portraitCut(cardPhoto(index), () => setSelected(index), dialogPhoto);
+    else setSelected(index);
+  };
+  const closeCandidate = () => {
+    if (show && selected !== null) portraitCut(dialogPhoto(), () => setSelected(null), () => cardPhoto(selected));
+    else setSelected(null);
+  };
   const [openPackages, setOpenPackages] = useState<Set<string>>(() => new Set());
   const togglePackage = (id: string) =>
     setOpenPackages((prev) => {
@@ -376,7 +427,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   };
   const heading = (id: PageantSectionId, lead: string, accent: string) => {
     const parts = headingOf(id, lead, accent);
-    return <HeadingText lead={parts.lead} accent={parts.accent} editable={isEditing} />;
+    return <HeadingText lead={parts.lead} accent={parts.accent} editable={isEditing} split={show} />;
   };
   const hasHeading = (id: PageantSectionId, lead: string, accent: string) => {
     const parts = headingOf(id, lead, accent);
@@ -430,6 +481,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     site.venueName,
     site.voting ? 'Votación del público abierta' : null,
     site.tickets ? 'Entradas a la venta' : null,
+    ...(view.host && view.host.phase !== 'past' ? [view.host.name, view.host.dates] : []),
   ].filter((item): item is string => Boolean(item));
 
   const ribbonMotion = ribbonLoop(ribbon);
@@ -451,7 +503,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   const taglineEditable = isEditing && !isSponsorView && Boolean(site.tagline);
 
   const aboutParagraphs = useMemo(() => splitDescription(site.description), [site.description]);
-  const typographyCss = useMemo(() => pageantTypographyCss(site.typography), [site.typography]);
+  const typographyCss = useMemo(() => pageantTypographyCss(site.typography, options.look), [site.typography, options.look]);
   const paletteCss = useMemo(() => pageantPaletteCss(site.palette), [site.palette]);
 
   // --pgs-lead-fit: "MISS UNIVERSO" crece hasta llenar el ancho sin desbordar en teléfonos.
@@ -459,153 +511,175 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   const studioBase = site.customDomain ? '' : `/certamen/${site.slug}`;
   const hasStudio = items.some((item) => item.kind === 'block');
 
+  // El nombre entra letra por letra solo en «Festival»: el metal de «Gala» es un solo degradado a lo largo de la palabra.
+  const spelled = show && festival;
+
+  // ── Textos y botones de la portada (los mismos en todos los estilos) ─────────
+  const heroCopy = (
+    <>
+      {heroKicker && (
+        <p data-pageant-item="inicio.kicker" className="pgs-hero-eyebrow pgs-rise" style={{ animationDelay: '0.2s' }}>
+          {isEditing ? <span data-edit-field="kicker">{heroKicker}</span> : heroKicker}
+        </p>
+      )}
+      <h1 id="pgs-title" className="pgs-title" style={titleFit} aria-label={spelled ? [title.lead, title.main, title.edition].filter(Boolean).join(' ') : undefined}>
+        {title.lead && (
+          <span data-pageant-item="inicio.title-lead" className="pgs-title-lead pgs-rise" style={{ animationDelay: '0.3s' }}>
+            <span className="pgs-title-rule" aria-hidden="true" />
+            {title.lead}
+            <span className="pgs-title-rule" aria-hidden="true" />
+          </span>
+        )}
+        <FitText data-pageant-item="inicio.title" className="pgs-title-main pgs-foil pgs-rise" style={{ animationDelay: '0.42s' }}>
+          {spelled ? <Letters text={title.main} /> : title.main}
+        </FitText>
+        {title.edition && (
+          <span data-pageant-item="inicio.edition" className="pgs-title-edition pgs-rise" style={{ animationDelay: '0.56s' }}>
+            {spelled ? <Letters text={title.edition} from={title.main.length} /> : title.edition}
+          </span>
+        )}
+      </h1>
+      {heroCall && (
+        <p data-pageant-item="inicio.heading" className="pgs-hero-call pgs-rise" style={{ animationDelay: '0.62s' }}>
+          {isEditing ? <span data-edit-field="title">{heroCall}</span> : heroCall}
+        </p>
+      )}
+      <p data-pageant-item="inicio.tagline" className="pgs-tagline pgs-rise" style={{ animationDelay: '0.7s' }}>
+        {taglineEditable ? <span data-edit-field="tagline">{hero.lead}</span> : isSponsorView ? hero.lead : nativeText('publicTagline', hero.lead)}
+      </p>
+      {options.pills && hero.pills.length > 0 && (
+        <ul className="pgs-pills pgs-rise" style={{ animationDelay: '0.74s' }} aria-label="Datos clave">
+          {hero.pills.map((pill) => (
+            <li key={pill}>
+              <Diamond className="pgs-pill-mark" />
+              {pill}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(view.gala || site.venueName) && (
+        <p data-pageant-item="inicio.details" className="pgs-hero-meta pgs-rise" style={{ animationDelay: '0.76s' }}>
+          {view.gala && (
+            <span>
+              <Calendar className="pgs-inline-icon" />
+              <span>{view.gala.long}</span>
+            </span>
+          )}
+          {site.venueName && (
+            <span>
+              <Pin className="pgs-inline-icon" />
+              {site.venueName}
+            </span>
+          )}
+        </p>
+      )}
+
+      {/* «Gala» reserva el alto de la cuenta aunque no haya fecha (así se ha visto siempre); «Festival» no deja ese hueco. */}
+      {options.countdown && (!festival || (site.galaDate && !site.results)) && (
+        <div className="pgs-countdown pgs-rise" style={{ animationDelay: '0.86s' }} role="timer" aria-label="Cuenta regresiva a la gala" aria-hidden={galaCountdown ? undefined : true}>
+          {galaCountdown &&
+            (
+              [
+                ['Días', 'Días', galaCountdown.days],
+                ['Horas', 'Hrs', galaCountdown.hours],
+                ['Minutos', 'Min', galaCountdown.minutes],
+                ['Segundos', 'Seg', galaCountdown.seconds],
+              ] as const
+            ).map(([label, short, value]) => (
+              <div key={label} className="pgs-count">
+                <span key={show ? value : undefined} className="pgs-count-value">
+                  {pad(value)}
+                </span>
+                <span className="pgs-count-label">
+                  <span className="pgs-lg">{label}</span>
+                  <span className="pgs-sm">{short}</span>
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
+
+      <div className="pgs-hero-ctas pgs-rise" style={{ animationDelay: '0.96s' }}>
+        {isSponsorView ? (
+          <>
+            {site.sponsorLeadForm ? (
+              <a className="pgs-btn is-gold" href="#formulario-sponsor">
+                <span>Quiero ser sponsor</span>
+                <Arrow className="pgs-btn-icon" />
+              </a>
+            ) : (
+              whatsappFloat && (
+                <a className="pgs-btn is-gold" href={whatsappFloat.href} target="_blank" rel="noopener noreferrer">
+                  <span>Quiero ser sponsor</span>
+                  <Arrow className="pgs-btn-icon" />
+                </a>
+              )
+            )}
+            {site.packages.length > 0 && (
+              <a className="pgs-btn is-ghost" href="#paquetes">
+                <span>
+                  Ver {site.packages.length === 1 ? 'el paquete' : `los ${site.packages.length} paquetes`}
+                </span>
+              </a>
+            )}
+          </>
+        ) : (
+          (site.registration || site.registrationNotice) && (
+            <a className={`pgs-btn ${site.registration || (festival && !site.tickets) ? 'is-gold' : 'is-ghost'}`} href="#postula">
+              <span>{site.registration ? 'Quiero inscribirme' : site.registrationNotice?.state === 'closed' ? 'Postulaciones cerradas' : 'Postulaciones próximamente'}</span>
+              <Arrow className="pgs-btn-icon" />
+            </a>
+          )
+        )}
+        {!isSponsorView && site.tickets && (
+          <a className={`pgs-btn ${site.registration ? 'is-ghost' : 'is-gold'}`} href={site.tickets.href}>
+            <Ticket className="pgs-btn-icon is-lead" />
+            <span>
+              Entradas
+              {site.tickets.fromPrice != null && <span className="pgs-lg"> · desde {formatCurrency(site.tickets.fromPrice)}</span>}
+            </span>
+          </a>
+        )}
+        {!isSponsorView && site.voting && (
+          <a className="pgs-btn is-ghost" href={site.voting.href}>
+            <span className="pgs-lg">Vota por tu favorita</span>
+            <span className="pgs-sm">Votar</span>
+          </a>
+        )}
+      </div>
+      {site.director && isShown('director') && (
+        <a className="pgs-link pgs-hero-link pgs-rise" style={{ animationDelay: '1s' }} href="#director">
+          {directorCopy(site.director.title).invite}
+          <Arrow className="pgs-btn-icon" />
+        </a>
+      )}
+    </>
+  );
+
   // ── Secciones propias ────────────────────────────────────────────────────────
   const renderers: Record<PageantSectionId, () => ReactNode> = {
     inicio: () => (
       <>
-        <section id="inicio" className={`pgs-hero${site.coverImageUrl ? ' has-cover' : ''}`} aria-labelledby="pgs-title" {...editKey('inicio')}>
-          {site.coverImageUrl && (
+        <section id="inicio" className={`pgs-hero${showCover ? ' has-cover' : ''}`} aria-labelledby="pgs-title" {...editKey('inicio')}>
+          {showCover && site.coverImageUrl && (
             <div className="pgs-hero-cover" aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img data-pageant-item="inicio.cover-photo" src={site.coverImageUrl} alt="" fetchPriority="high" />
             </div>
           )}
-          <HeroSky />
+          {festival ? showCover ? show && <StageLights /> : <FestivalBackdrop lights={show} /> : <HeroSky />}
 
           <div className="pgs-hero-inner">
-            <Tiara className="pgs-tiara" />
-            {heroKicker && (
-              <p data-pageant-item="inicio.kicker" className="pgs-hero-eyebrow pgs-rise" style={{ animationDelay: '0.2s' }}>
-                {isEditing ? <span data-edit-field="kicker">{heroKicker}</span> : heroKicker}
-              </p>
-            )}
-            <h1 id="pgs-title" className="pgs-title" style={titleFit}>
-              {title.lead && (
-                <span data-pageant-item="inicio.title-lead" className="pgs-title-lead pgs-rise" style={{ animationDelay: '0.3s' }}>
-                  <span className="pgs-title-rule" aria-hidden="true" />
-                  {title.lead}
-                  <span className="pgs-title-rule" aria-hidden="true" />
-                </span>
-              )}
-              <FitText data-pageant-item="inicio.title" className="pgs-title-main pgs-foil pgs-rise" style={{ animationDelay: '0.42s' }}>
-                {title.main}
-              </FitText>
-              {title.edition && (
-                <span data-pageant-item="inicio.edition" className="pgs-title-edition pgs-rise" style={{ animationDelay: '0.56s' }}>
-                  {title.edition}
-                </span>
-              )}
-            </h1>
-            {heroCall && (
-              <p data-pageant-item="inicio.heading" className="pgs-hero-call pgs-rise" style={{ animationDelay: '0.62s' }}>
-                {isEditing ? <span data-edit-field="title">{heroCall}</span> : heroCall}
-              </p>
-            )}
-            <p data-pageant-item="inicio.tagline" className="pgs-tagline pgs-rise" style={{ animationDelay: '0.7s' }}>
-              {taglineEditable ? <span data-edit-field="tagline">{hero.lead}</span> : isSponsorView ? hero.lead : nativeText('publicTagline', hero.lead)}
-            </p>
-            {options.pills && hero.pills.length > 0 && (
-              <ul className="pgs-pills pgs-rise" style={{ animationDelay: '0.74s' }} aria-label="Datos clave">
-                {hero.pills.map((pill) => (
-                  <li key={pill}>
-                    <Diamond className="pgs-pill-mark" />
-                    {pill}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {(view.gala || site.venueName) && (
-              <p data-pageant-item="inicio.details" className="pgs-hero-meta pgs-rise" style={{ animationDelay: '0.76s' }}>
-                {view.gala && (
-                  <span>
-                    <Calendar className="pgs-inline-icon" />
-                    <span>{view.gala.long}</span>
-                  </span>
-                )}
-                {site.venueName && (
-                  <span>
-                    <Pin className="pgs-inline-icon" />
-                    {site.venueName}
-                  </span>
-                )}
-              </p>
-            )}
-
-            {options.countdown && (
-              <div className="pgs-countdown pgs-rise" style={{ animationDelay: '0.86s' }} role="timer" aria-label="Cuenta regresiva a la gala" aria-hidden={galaCountdown ? undefined : true}>
-                {galaCountdown &&
-                  (
-                    [
-                      ['Días', 'Días', galaCountdown.days],
-                      ['Horas', 'Hrs', galaCountdown.hours],
-                      ['Minutos', 'Min', galaCountdown.minutes],
-                      ['Segundos', 'Seg', galaCountdown.seconds],
-                    ] as const
-                  ).map(([label, short, value]) => (
-                    <div key={label} className="pgs-count">
-                      <span className="pgs-count-value">{pad(value)}</span>
-                      <span className="pgs-count-label">
-                        <span className="pgs-lg">{label}</span>
-                        <span className="pgs-sm">{short}</span>
-                      </span>
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            <div className="pgs-hero-ctas pgs-rise" style={{ animationDelay: '0.96s' }}>
-              {isSponsorView ? (
-                <>
-                  {site.sponsorLeadForm ? (
-                    <a className="pgs-btn is-gold" href="#formulario-sponsor">
-                      <span>Quiero ser sponsor</span>
-                      <Arrow className="pgs-btn-icon" />
-                    </a>
-                  ) : (
-                    whatsappFloat && (
-                      <a className="pgs-btn is-gold" href={whatsappFloat.href} target="_blank" rel="noopener noreferrer">
-                        <span>Quiero ser sponsor</span>
-                        <Arrow className="pgs-btn-icon" />
-                      </a>
-                    )
-                  )}
-                  {site.packages.length > 0 && (
-                    <a className="pgs-btn is-ghost" href="#paquetes">
-                      <span>
-                        Ver {site.packages.length === 1 ? 'el paquete' : `los ${site.packages.length} paquetes`}
-                      </span>
-                    </a>
-                  )}
-                </>
-              ) : (
-                (site.registration || site.registrationNotice) && (
-                  <a className={`pgs-btn ${site.registration ? 'is-gold' : 'is-ghost'}`} href="#postula">
-                    <span>{site.registration ? 'Quiero inscribirme' : site.registrationNotice?.state === 'closed' ? 'Postulaciones cerradas' : 'Postulaciones próximamente'}</span>
-                    <Arrow className="pgs-btn-icon" />
-                  </a>
-                )
-              )}
-              {!isSponsorView && site.tickets && (
-                <a className={`pgs-btn ${site.registration ? 'is-ghost' : 'is-gold'}`} href={site.tickets.href}>
-                  <Ticket className="pgs-btn-icon is-lead" />
-                  <span>
-                    Entradas
-                    {site.tickets.fromPrice != null && <span className="pgs-lg"> · desde {formatCurrency(site.tickets.fromPrice)}</span>}
-                  </span>
-                </a>
-              )}
-              {!isSponsorView && site.voting && (
-                <a className="pgs-btn is-ghost" href={site.voting.href}>
-                  <span className="pgs-lg">Vota por tu favorita</span>
-                  <span className="pgs-sm">Votar</span>
-                </a>
-              )}
-            </div>
-            {site.director && isShown('director') && (
-              <a className="pgs-link pgs-hero-link pgs-rise" style={{ animationDelay: '1s' }} href="#director">
-                {directorCopy(site.director.title).invite}
-                <Arrow className="pgs-btn-icon" />
-              </a>
+            {festival ? (
+              <>
+                <div className="pgs-hero-copy">{heroCopy}</div>
+                {!showCover && <FestivalStar still={isEditing} />}
+              </>
+            ) : (
+              <>
+                <Tiara className="pgs-tiara" />
+                {heroCopy}
+              </>
             )}
           </div>
           {overlays.inicio}
@@ -613,6 +687,8 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
             <span />
           </a>
         </section>
+
+        {view.host && <HostEventBand host={view.host} editKey={editKey('inicio')} show={show} />}
 
         {/* ── Cinta ──────────────────────────────────────────────────────── */}
         {options.ribbon && ribbon.length > 0 && (
@@ -622,7 +698,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
                 <span key={copy} className="pgs-ribbon-group">
                   {ribbonMotion.group.map((item, i) => (
                     <span key={`${item}-${i}`} className="pgs-ribbon-item">
-                      <Diamond className="pgs-ribbon-diamond" />
+                      {festival ? <StarMark filled className="pgs-ribbon-diamond" /> : <Diamond className="pgs-ribbon-diamond" />}
                       {item}
                     </span>
                   ))}
@@ -687,6 +763,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
               lead={parts.lead}
               accent={parts.accent}
               editable={isEditing}
+              split={show}
             />
             {layerEditor?.renderNativeText
               ? <div data-pageant-item="certamen.description">{nativeText('publicDescription', aboutParagraphs.length > 0 && <AboutProse paragraphs={aboutParagraphs} reveal />)}</div>
@@ -698,7 +775,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
                 {view.highlights.map((h) => (
                   <div key={h.label} className="pgs-stat">
                     <dt>{h.label}</dt>
-                    <dd>{h.value}</dd>
+                    <dd>{show ? <CountUp value={h.value} /> : h.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -715,7 +792,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
           winners={site.pastWinners}
           overlay={overlays.ganadoras}
           index={numberOf('ganadoras')}
-          look={{ kicker: c.kicker ?? undefined, lead: c.title ?? undefined, accent: c.titleAccent ?? undefined, toneClass: sectionToneClasses(c.tone, c.spacing), editable: isEditing }}
+          look={{ kicker: c.kicker ?? undefined, lead: c.title ?? undefined, accent: c.titleAccent ?? undefined, toneClass: sectionToneClasses(c.tone, c.spacing), editable: isEditing, split: show }}
         />
       );
     },
@@ -906,7 +983,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
           <ul className="pgs-grid">
             {site.candidates.map((c, i) => (
               <li key={c.id} data-reveal style={{ transitionDelay: `${(i % 4) * 0.07}s` }}>
-                <button type="button" className={`pgs-card${c.isWinner ? ' is-winner' : ''}`} onClick={() => setSelected(i)} aria-haspopup="dialog">
+                <button type="button" className={`pgs-card${c.isWinner ? ' is-winner' : ''}`} onClick={() => openCandidate(i)} aria-haspopup="dialog">
                   <span className="pgs-card-photo">
                     <Portrait candidate={c} />
                     <span className="pgs-card-shade" aria-hidden="true" />
@@ -1370,8 +1447,10 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   flushRun();
 
   return (
-    <div ref={rootRef} className={`pgs ${PAGEANT_FONT_CLASSES}${typographyCss ? ` ${SITE_FONT_CLASSES} ${PAGEANT_TYPOGRAPHY_CLASS}` : ''}`} data-accent={site.accent} data-palette={paletteCss ? 'custom' : undefined}>
+    <div ref={rootRef} className={`pgs ${PAGEANT_FONT_CLASSES}${typographyCss || festival ? ` ${SITE_FONT_CLASSES}` : ''}${typographyCss ? ` ${PAGEANT_TYPOGRAPHY_CLASS}` : ''}`} data-look={festival ? 'festival' : undefined} data-accent={site.accent} data-palette={paletteCss ? 'custom' : undefined} data-show={show ? '' : undefined} onClick={onStageClick}>
       <style>{PAGEANT_SITE_STYLES}</style>
+      {festival && <style>{PAGEANT_FESTIVAL_STYLES}</style>}
+      {show && <style>{PAGEANT_MOTION_STYLES}</style>}
       {/* Tipografía elegida por bloque: después de la hoja base y solo con claves de la lista cerrada. */}
       {typographyCss && <style>{typographyCss}</style>}
       {/* Colores de la portada: después de la hoja base (y de un acento prediseñado), solo con colores #rrggbb validados. */}
@@ -1382,10 +1461,17 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
         Saltar al contenido
       </a>
 
+      {show && (
+        <>
+          <Stardust stage={rootRef} />
+          <ScrollThread />
+        </>
+      )}
+
       {/* ── Barra superior ─────────────────────────────────────────────── */}
       <header className={`pgs-top${scrolled || menuOpen ? ' is-solid' : ''}`}>
         <a className="pgs-brand" href={heroShown ? '#inicio' : '#contenido'} aria-label={`${site.name}, inicio`}>
-          <Crown className="pgs-brand-mark" />
+          <BrandMark className="pgs-brand-mark" />
           <span className="pgs-brand-name" data-truncate>
             {title.lead && <span className="pgs-brand-lead">{title.lead} </span>}
             {title.main}
@@ -1403,11 +1489,11 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
         <div className="pgs-top-actions">
           {showAudienceSwitch && (
             <div className="pgs-audience" role="group" aria-label="¿Qué te interesa?">
-              <button type="button" aria-pressed={isSponsorView} className={isSponsorView ? 'is-active' : ''} onClick={() => switchAudience('sponsor')}>
+              <button type="button" aria-pressed={isSponsorView} className={isSponsorView ? 'is-active' : ''} onClick={(event) => switchAudience('sponsor', event.currentTarget)}>
                 <span className="pgs-lg">Ser sponsor</span>
                 <span className="pgs-sm">Sponsor</span>
               </button>
-              <button type="button" aria-pressed={!isSponsorView} className={!isSponsorView ? 'is-active' : ''} onClick={() => switchAudience('candidata')}>
+              <button type="button" aria-pressed={!isSponsorView} className={!isSponsorView ? 'is-active' : ''} onClick={(event) => switchAudience('candidata', event.currentTarget)}>
                 <span className="pgs-lg">Quiero ser candidata</span>
                 <span className="pgs-sm">Candidata</span>
               </button>
@@ -1419,7 +1505,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
             </a>
           )}
           {navItems.length > 0 && (
-            <button type="button" className={`pgs-burger${menuOpen ? ' is-open' : ''}`} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="pgs-menu" onClick={() => setMenuOpen((v) => !v)}>
+            <button type="button" className={`pgs-burger${menuOpen ? ' is-open' : ''}`} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="pgs-menu" onClick={toggleMenu}>
               <span />
               <span />
             </button>
@@ -1431,7 +1517,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
           <ol>
             {sections.map((item, i) => (
               <li key={item.id} style={{ animationDelay: `${0.05 + i * 0.05}s` }}>
-                <a href={`#${item.id}`} onClick={() => setMenuOpen(false)}>
+                <a href={`#${item.id}`} onClick={() => !(show && canCut()) && setMenuOpen(false)}>
                   <span className="pgs-menu-index">{pad(i + 1)}</span>
                   {item.label}
                 </a>
@@ -1467,6 +1553,20 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
         {layerEditor && <div data-pageant-insertion="beforeFooter">{layerEditor.renderInsertion({ slot: 'beforeFooter' })}</div>}
       </main>
 
+      {/* El nombre del certamen, gigante, se desliza con el scroll como cierre. */}
+      {show && (
+        <div className="pgs-kinetic" aria-hidden="true">
+          <div className="pgs-kinetic-track">
+            {[0, 1, 2, 3].map((copy) => (
+              <span key={copy} className="pgs-kinetic-item">
+                {[shortName, title.edition].filter(Boolean).join(' ')}
+                <BrandMark {...(festival ? { filled: true } : {})} />
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Pie ────────────────────────────────────────────────────────── */}
       <footer className="pgs-footer" {...(isEditing ? { 'data-edit-key': 'footer' } : {})}>
         {overlays.footer}
@@ -1476,12 +1576,12 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
               <Instagram className="pgs-inline-icon" />
               Síguenos en Instagram
             </span>
-            <span className="pgs-follow-handle">@{handle}</span>
+            <FitText className="pgs-follow-handle">@{handle}</FitText>
           </a>
         ))}
         <div className="pgs-wrap pgs-footer-grid">
           <div className="pgs-footer-brand">
-            <Crown className="pgs-brand-mark" />
+            <BrandMark className="pgs-brand-mark" />
             <p data-pageant-item="footer.title" className="pgs-footer-name">
               {footer?.title || <>{shortName}{title.edition && <span className="pgs-footer-edition">{title.edition}</span>}</>}
             </p>
@@ -1561,7 +1661,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       {options.whatsappFloat && whatsappFloat && <WhatsappFloat href={whatsappFloat.href} label={whatsappFloat.label} />}
 
       {selected !== null && site.candidates[selected] && (
-        <CandidateDialog candidates={site.candidates} index={selected} voting={site.voting} onNavigate={setSelected} onClose={() => setSelected(null)} />
+        <CandidateDialog candidates={site.candidates} index={selected} voting={site.voting} onNavigate={setSelected} onClose={closeCandidate} />
       )}
     </div>
   );

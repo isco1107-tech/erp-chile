@@ -17,6 +17,7 @@ import {
   type PageantTypography,
   type PageantTypographyKey,
 } from '@/lib/events/pageant-typography';
+import type { PageantLook } from '@/lib/events/pageant-look';
 import { cn } from '@/lib/utils';
 
 /** Bloques que en el sitio van en cursiva: la muestra también. */
@@ -121,11 +122,14 @@ export function TypographyPicker({
   onChange,
   disabled,
   texts,
+  look = 'gala',
 }: {
   value: PageantTypography;
   onChange: (next: PageantTypography) => void;
   disabled: boolean;
   texts: { name: string; tagline: string; description: string };
+  /** El estilo del sitio decide la letra de fábrica (y «Festival» no usa cursivas). */
+  look?: PageantLook;
 }) {
   const set = (key: PageantTypographyKey, font: PageantFontKey | undefined) => {
     const next = { ...value };
@@ -161,11 +165,11 @@ export function TypographyPicker({
               label={role.label}
               hint={role.hint}
               value={value[role.key]}
-              inheritLabel={`De fábrica: ${pageantFontInfo(role.defaultFont).label}`}
+              inheritLabel={`De fábrica: ${pageantFontInfo(effectiveFont({}, role.key, look)).label}`}
               options={fontsFor(role.key)}
-              previewFont={effectiveFont(value, role.key)}
+              previewFont={effectiveFont(value, role.key, look)}
               previewText={sample(role.key, texts)}
-              italic={ITALIC.has(role.key)}
+              italic={look === 'gala' && ITALIC.has(role.key)}
               large={role.key === 'display'}
               disabled={disabled}
               onChange={(font) => set(role.key, font)}
@@ -191,11 +195,11 @@ export function TypographyPicker({
                 label={block.label}
                 hint={block.hint}
                 value={value[block.key]}
-                inheritLabel={`Igual que «${inherited?.label ?? 'el sitio'}»: ${pageantFontInfo(effectiveFont(value, block.inherits)).label}`}
+                inheritLabel={`Igual que «${inherited?.label ?? 'el sitio'}»: ${pageantFontInfo(effectiveFont(value, block.inherits, look)).label}`}
                 options={fontsFor(block.key)}
-                previewFont={effectiveFont(value, block.key)}
+                previewFont={effectiveFont(value, block.key, look)}
                 previewText={sample(block.key, texts)}
-                italic={ITALIC.has(block.key)}
+                italic={look === 'gala' && ITALIC.has(block.key)}
                 large={block.key === 'heroTitle' || block.key === 'sectionTitles' || block.key === 'dropCap'}
                 disabled={disabled}
                 onChange={(font) => set(block.key, font)}

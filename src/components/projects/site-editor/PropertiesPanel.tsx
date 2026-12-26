@@ -33,7 +33,9 @@ import { PUBLIC_ACCENT_LABELS, PUBLIC_ACCENT_SWATCH, PUBLIC_ACCENTS } from '@/mo
 import { cn } from '@/lib/utils';
 import { FooterPartnersEditor, type FooterPartnersDraft } from '../FooterPartnersEditor';
 import { PageantFooterFields } from '../PageantFooterFields';
+import { HostEventFields } from '../HostEventFields';
 import { PalettePicker } from '../PalettePicker';
+import { SiteLookPicker } from '../SiteLookPicker';
 import { TypographyPicker } from '../TypographyPicker';
 import { paletteAfterNewCover, type PageantPalette } from '@/lib/events/pageant-palette';
 import type { SiteEditorState, SiteFormValues } from './site-draft';
@@ -239,6 +241,7 @@ export function SectionPanel({ id, api, rendered }: { id: PageantSectionId; api:
         <Group title="Apariencia">
           <ChoiceGroup<SectionTone>
             label="Fondo"
+            hint={options.look === 'festival' ? 'Con el estilo «Festival» todos los fondos son de noche: cambia el matiz, no pasa a claro.' : undefined}
             value={toneValue}
             columns={3}
             onChange={(tone) => set({ tone: tone === 'auto' ? undefined : tone }, true)}
@@ -267,7 +270,7 @@ function SectionContent({ id, api, setOption, options }: { id: PageantSectionId;
     let detected: PageantPalette | null = null;
     const url = await api.upload(file, purpose, purpose === 'cover' ? { onPalette: (palette) => (detected = palette) } : undefined);
     if (url) {
-      const { palette, applied } = paletteAfterNewCover(values.publicPalette, detected);
+      const { palette, applied } = paletteAfterNewCover(values.publicPalette, detected, options.look === 'festival');
       api.changeValues({ [field]: url, ...(purpose === 'cover' ? { publicPalette: palette } : {}) } as Partial<SiteFormValues>, true);
       toast.success(applied ? 'Portada cargada y colores del sitio detectados: guarda para publicarlos' : 'Imagen cargada: guarda para publicarla');
     }
@@ -282,6 +285,10 @@ function SectionContent({ id, api, setOption, options }: { id: PageantSectionId;
           <SwitchRow label="Cuenta regresiva a la gala" checked={options.countdown} disabled={readOnly} onChange={(countdown) => setOption({ countdown })} />
           <SwitchRow label="Datos clave (cupos, fechas, paquetes)" checked={options.pills} disabled={readOnly} onChange={(pills) => setOption({ pills })} />
           <SwitchRow label="Cinta animada bajo la portada" checked={options.ribbon} disabled={readOnly} onChange={(ribbon) => setOption({ ribbon })} />
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <p className="text-sm font-medium">Evento anfitrión</p>
+            <HostEventFields value={values.publicSiteDesign.hostEvent} onChange={(hostEvent) => api.changeDesign((current) => ({ ...current, hostEvent }))} disabled={readOnly} />
+          </div>
         </Group>
       );
     case 'certamen':
@@ -430,9 +437,12 @@ export function DesignPanel({ api }: { api: PanelApi }) {
   const { values } = state;
   const design = values.publicSiteDesign;
   const setOption = (patch: Partial<PageantSiteDesign['options']>) => api.changeDesign((current) => ({ ...current, options: { ...current.options, ...patch } }), true);
+  const festival = design.options.look === 'festival';
   return (
     <div className="space-y-5">
-      <Group title="Color de acento" hint={values.publicPalette ? 'Con los colores del sitio activos (más abajo) este acento no se usa.' : 'El tono metálico de títulos, botones y detalles de todo el sitio.'}>
+      <SiteLookPicker values={values} onChange={(patch) => api.changeValues(patch, true)} disabled={readOnly} />
+
+      <Group title="Color de acento" hint={values.publicPalette ? 'Con los colores del sitio activos (más abajo) este acento no se usa.' : festival ? 'El estilo «Festival» trae sus propios colores: este acento no se usa.' : 'El tono metálico de títulos, botones y detalles de todo el sitio.'}>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Color de acento">
           {PUBLIC_ACCENTS.map((accent) => (
             <button
@@ -457,6 +467,7 @@ export function DesignPanel({ api }: { api: PanelApi }) {
         onChange={(publicPalette) => api.changeValues({ publicPalette }, true)}
         coverImageUrl={values.coverImageUrl}
         disabled={readOnly}
+        ownColors={festival}
       />
 
       <Group title="Piezas del sitio">
@@ -467,13 +478,14 @@ export function DesignPanel({ api }: { api: PanelApi }) {
         <SwitchRow label="Datos clave de la portada" checked={design.options.pills} disabled={readOnly} onChange={(pills) => setOption({ pills })} />
       </Group>
 
-      <TypographyPicker value={values.publicTypography} onChange={(publicTypography) => api.changeValues({ publicTypography }, true)} disabled={readOnly} texts={{ name: api.projectName, tagline: values.publicTagline, description: values.publicDescription }} />
+      <TypographyPicker look={design.options.look} value={values.publicTypography} onChange={(publicTypography) => api.changeValues({ publicTypography }, true)} disabled={readOnly} texts={{ name: api.projectName, tagline: values.publicTagline, description: values.publicDescription }} />
 
       <Group title="Secciones del estudio" hint="Las que agregas con «+ Agregar aquí»: textos, fotos, galerías, lienzos libres y más, con su propio tema.">
         <SwitchRow label="Mostrar las secciones del estudio" checked={design.enabled} disabled={readOnly} onChange={(enabled) => api.changeDesign((current) => ({ ...current, enabled }), true)} />
         <details className="rounded-lg border border-border px-3">
           <summary className="cursor-pointer py-2 text-sm font-medium">Colores, tipografía y botones del estudio</summary>
           <div className="pb-3">
+            {festival && <Note>Con el estilo «Festival», las secciones del estudio toman sus colores, su letra y el ancho del sitio.</Note>}
             <ThemePanel theme={design.theme} disabled={readOnly} onChange={(patch) => api.changeDesign((current) => ({ ...current, theme: { ...current.theme, ...patch } }), true)} />
           </div>
         </details>

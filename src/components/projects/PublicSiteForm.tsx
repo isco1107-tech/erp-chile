@@ -23,7 +23,9 @@ import { pageantNativeTextOf } from '@/lib/events/pageant-native-text';
 import { SiteDesignAssistant } from '@/components/web-sites/SiteDesignAssistant';
 import { CustomDomainSection } from './CustomDomainSection';
 import { PageantFooterFields } from './PageantFooterFields';
+import { HostEventFields } from './HostEventFields';
 import { PalettePicker } from './PalettePicker';
+import { SiteLookPicker } from './SiteLookPicker';
 import { TypographyPicker } from './TypographyPicker';
 import { derivePaletteTokens, paletteAfterNewCover, parsePageantPalette, type PageantPalette } from '@/lib/events/pageant-palette';
 import { effectiveFont, pageantFontInfo } from '@/lib/events/pageant-typography';
@@ -48,6 +50,8 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
   const router = useRouter();
   const [values, setValues] = useState(() => initialSiteFormValues(project));
   const { footer, ...creative } = values.publicSiteDesign;
+  const { look } = creative.options;
+  const festival = look === 'festival';
   const draft = usePageantDraft({ project, canWrite, userId, values });
   // Logos del pie: el enlace queda como se escribió y se normaliza al guardar.
   const [partners, setPartners] = useState<FooterPartnersDraft>(() => initialPartners(project));
@@ -147,13 +151,15 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
       let detected: PageantPalette | null = null;
       const url = await uploadImage(file, 'cover', { onPalette: (palette) => (detected = palette) });
       if (url) {
-        const { applied } = paletteAfterNewCover(values.publicPalette, detected);
-        setValues((previous) => ({ ...previous, coverImageUrl: url, publicPalette: paletteAfterNewCover(previous.publicPalette, detected).palette }));
+        const { applied } = paletteAfterNewCover(values.publicPalette, detected, festival);
+        setValues((previous) => ({ ...previous, coverImageUrl: url, publicPalette: paletteAfterNewCover(previous.publicPalette, detected, festival).palette }));
         toast.success(
           applied
             ? 'Portada cargada y colores del sitio detectados: revisa cómo queda y guarda los cambios'
             : detected
-              ? 'Portada cargada: tus colores ajustados a mano se conservaron (usa «Detectar desde la portada» para cambiarlos). Guarda para publicarla'
+              ? festival && !values.publicPalette
+                ? 'Portada cargada: el estilo «Festival» conserva sus colores (usa «Detectar desde la portada» si prefieres los de la imagen). Guarda para publicarla'
+                : 'Portada cargada: tus colores ajustados a mano se conservaron (usa «Detectar desde la portada» para cambiarlos). Guarda para publicarla'
               : 'Portada cargada: guarda para publicarla'
         );
       }
@@ -260,6 +266,8 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
 
         <CustomDomainSection projectId={project.id} canWrite={canWrite} siteEnabled={project.publicSiteEnabled} />
 
+        <SiteLookPicker values={values} onChange={(patch) => setValues((previous) => ({ ...previous, ...patch }))} disabled={!canWrite} />
+
         <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
           <h2 className="text-base font-semibold">Portada y textos</h2>
           <div>
@@ -324,8 +332,8 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
             <Label htmlFor="site-tagline">Frase principal</Label>
             <Input
               id="site-tagline"
-              className={cn(PAGEANT_FONT_CLASSES, SITE_FONT_CLASSES, 'text-base italic md:text-base')}
-              style={{ fontFamily: pageantFontInfo(effectiveFont(values.publicTypography, 'tagline')).css }}
+              className={cn(PAGEANT_FONT_CLASSES, SITE_FONT_CLASSES, 'text-base md:text-base', !festival && 'italic')}
+              style={{ fontFamily: pageantFontInfo(effectiveFont(values.publicTypography, 'tagline', look)).css }}
               value={values.publicTagline} onChange={(e) => set('publicTagline', e.target.value)} placeholder="La belleza con propósito vuelve a Viña del Mar" disabled={!canWrite} />
           </div>
           <div>
@@ -334,7 +342,7 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
             <textarea
               id="site-description"
               className={cn(textareaClass, PAGEANT_FONT_CLASSES, SITE_FONT_CLASSES, 'min-h-32 text-lg leading-relaxed md:text-lg')}
-              style={{ fontFamily: pageantFontInfo(effectiveFont(values.publicTypography, 'lead')).css }}
+              style={{ fontFamily: pageantFontInfo(effectiveFont(values.publicTypography, 'lead', look)).css }}
               value={values.publicDescription}
               onChange={(e) => set('publicDescription', e.target.value)}
               placeholder="Historia del certamen, qué se busca en una reina, causa social, premios…"
@@ -342,12 +350,12 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
             />
             <p className="mt-1 text-xs text-muted-foreground">Deja una línea en blanco para empezar otro párrafo. El primero va destacado y con letra capital.</p>
             <div className="mt-3">
-              <AboutTextPreview name={project.name} description={values.publicDescription} typography={values.publicTypography} accent={values.publicAccent} />
+              <AboutTextPreview name={project.name} description={values.publicDescription} typography={values.publicTypography} accent={values.publicAccent} look={look} />
             </div>
           </div>
           <div>
             <Label>Color de acento</Label>
-            {values.publicPalette && <p className="text-xs text-muted-foreground">Con los colores del sitio activos (más abajo) este acento no se usa.</p>}
+            {(values.publicPalette || festival) && <p className="text-xs text-muted-foreground">{values.publicPalette ? 'Con los colores del sitio activos (más abajo) este acento no se usa.' : 'El estilo «Festival» trae sus propios colores: este acento no se usa.'}</p>}
             <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-label="Color de acento">
               {PUBLIC_ACCENTS.map((accent) => (
                 <button
@@ -382,12 +390,21 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
           <p className="text-xs text-muted-foreground">El mismo contacto aparece en el formulario de postulación del certamen.</p>
         </section>
 
-        <PalettePicker projectId={project.id} value={values.publicPalette} onChange={(palette) => set('publicPalette', palette)} coverImageUrl={values.coverImageUrl} disabled={!canWrite} />
+        <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
+          <div>
+            <h2 className="text-base font-semibold">Evento anfitrión</h2>
+            <p className="text-xs text-muted-foreground">El festival o la fiesta de la que saldrá la reina. Aparece en una franja bajo la portada con los días que faltan.</p>
+          </div>
+          <HostEventFields value={values.publicSiteDesign.hostEvent} onChange={(hostEvent) => setValues((previous) => ({ ...previous, publicSiteDesign: { ...previous.publicSiteDesign, hostEvent } }))} disabled={!canWrite} />
+        </section>
+
+        <PalettePicker ownColors={festival} projectId={project.id} value={values.publicPalette} onChange={(palette) => set('publicPalette', palette)} coverImageUrl={values.coverImageUrl} disabled={!canWrite} />
 
         <TypographyPicker
           value={values.publicTypography}
           onChange={(typography) => set('publicTypography', typography)}
           disabled={!canWrite}
+          look={look}
           texts={{ name: project.name, tagline: values.publicTagline, description: values.publicDescription }}
         />
 

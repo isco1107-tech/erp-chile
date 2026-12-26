@@ -11,6 +11,7 @@
  * Cada cifra, etapa o pregunta sale de algo configurado en el proyecto.
  */
 
+import { hostEventView, type HostEventView, type PageantHostEvent } from './pageant-host-event';
 import { formatHeightMeters, type RegistrationRequirements } from '@/lib/events/registration-requirements';
 
 const TIME_ZONE = 'America/Santiago';
@@ -285,6 +286,7 @@ export interface PageantViewSource {
   results: unknown[] | null;
   sponsorLeadForm: boolean;
   packages: unknown[];
+  creative?: { hostEvent?: PageantHostEvent };
 }
 
 export interface PageantView {
@@ -297,6 +299,8 @@ export interface PageantView {
   calendarUrl: string | null;
   mapsUrl: string | null;
   siteUrl: string;
+  /** Evento del que nace el certamen, con los días que faltan; `null` si no se ha escrito. */
+  host: HostEventView | null;
 }
 
 /** Todo lo derivado del micrositio, calculado una vez en el servidor con el mismo `now`. */
@@ -334,6 +338,7 @@ export function buildPageantView(
     calendarUrl: site.galaDate ? galaCalendarUrl({ name: site.name, galaDate: site.galaDate, venueName: site.venueName, venueAddress: site.venueAddress, siteUrl }) : null,
     mapsUrl: venueMapsUrl(site.venueName, site.venueAddress),
     siteUrl,
+    host: hostEventView(site.creative?.hostEvent, now),
   };
 }
 

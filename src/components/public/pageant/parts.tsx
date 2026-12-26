@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { titleWords } from '@/lib/events/pageant-motion';
 import { headingSize, type PageantTitle } from '@/lib/events/pageant-site';
+import { Words } from './motion/StageEffects';
 
 /**
  * Piezas visuales compartidas por el micrositio del certamen y su página de
@@ -87,9 +89,24 @@ export function Kicker({ index, children, tone = 'night', editable = false }: { 
 /**
  * Título de dos partes de las secciones del micrositio: la normal y la palabra
  * en cursiva («Conoce a *las candidatas*»). Cualquiera puede venir vacía. En el
- * editor visual cada parte se marca para editarla con doble clic.
+ * editor visual cada parte se marca para editarla con doble clic. Con `split`
+ * (movimiento «Espectáculo») las palabras van sueltas, para que entren una tras
+ * otra; el texto que se lee es el mismo.
  */
-export function HeadingText({ lead, accent, editable = false }: { lead: string; accent: string; editable?: boolean }) {
+export function HeadingText({ lead, accent, editable = false, split = false }: { lead: string; accent: string; editable?: boolean; split?: boolean }) {
+  if (split && !editable) {
+    return (
+      <>
+        {lead && <Words text={lead} />}
+        {lead && accent ? ' ' : null}
+        {accent && (
+          <em>
+            <Words text={accent} from={titleWords(lead).length} />
+          </em>
+        )}
+      </>
+    );
+  }
   return (
     <>
       {lead ? editable ? <span data-edit-field="title">{lead}</span> : lead : null}
@@ -117,6 +134,7 @@ export function AboutHeading({
   lead,
   accent,
   editable = false,
+  split = false,
 }: {
   title: PageantTitle;
   index?: string;
@@ -127,6 +145,8 @@ export function AboutHeading({
   lead?: string;
   accent?: string;
   editable?: boolean;
+  /** Palabras sueltas para el movimiento «Espectáculo». */
+  split?: boolean;
 }) {
   const shownLead = lead ?? title.lead;
   const shownAccent = accent ?? title.main;
@@ -139,7 +159,7 @@ export function AboutHeading({
       )}
       {(shownLead || shownAccent) && (
         <h2 id={titleId} data-pageant-item={titleId ? 'certamen.about-title' : undefined} className={`pgs-h2 is-ink ${headingSize([shownLead, shownAccent].filter(Boolean).join(' '))}`.trim()}>
-          <HeadingText lead={shownLead} accent={shownAccent} editable={editable} />
+          <HeadingText lead={shownLead} accent={shownAccent} editable={editable} split={split} />
         </h2>
       )}
     </div>

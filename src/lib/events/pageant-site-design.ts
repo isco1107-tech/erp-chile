@@ -4,6 +4,7 @@ import { canvasSchema } from '@/lib/web-sites/canvas';
 import { creativeSiteSchema } from '@/lib/web-sites/creative';
 import { MAX_FOOTER_LINKS, menuLinkSchema } from '@/lib/web-sites/site';
 import { safeHref, safeImageSrc } from '@/lib/web-sites/urls';
+import { pageantHostEventSchema } from './pageant-host-event';
 import { compositionsFit, MAX_PAGEANT_COMPOSITIONS, pageantCompositionSchema } from './pageant-compositions';
 import { insertBlockAt, PAGEANT_SECTIONS, pageantLayoutSchema, pageantOptionsSchema, pageantSectionsSchema, resolveLayout, type LayoutItem, type PageantSectionId, type ResolvedLayout } from './pageant-layout';
 
@@ -88,6 +89,7 @@ export const pageantSiteDesignSchema = creativeSiteSchema.safeExtend({
   layout: pageantLayoutSchema,
   sections: pageantSectionsSchema,
   options: pageantOptionsSchema,
+  hostEvent: pageantHostEventSchema,
   blockPlacements: z.record(z.string().min(1).max(40), insertionSchema).optional(),
   overlays: z.partialRecord(pageantRegionSchema, canvasSchema).optional(),
   relocated: z.record(pageantItemKeySchema, pageantLayerIdSchema).optional(),
