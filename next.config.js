@@ -107,6 +107,8 @@ const nextConfig = {
   // en Vercel `public/` se sirve desde el CDN y no entra sola a la función.
   outputFileTracingIncludes: {
     '/api/manual/docx': ['./public/manual/screenshots/**/*'],
+    // La imagen para compartir de un certamen dibuja su logo.
+    '/certamen/**': ['./public/branding/certamenes/**/*'],
   },
   outputFileTracingExcludes: {
     '/*': unusedSharpBinaries,

@@ -1,6 +1,8 @@
 import { ImageResponse } from 'next/og';
-import { festivalShareImage } from '@/components/public/pageant/festival-share-image';
+import { FESTIVAL_SHARE_LOGO, festivalShareImage } from '@/components/public/pageant/festival-share-image';
 import { hostEventView } from '@/lib/events/pageant-host-event';
+import { pageantLogoView } from '@/lib/events/pageant-logo';
+import { pageantLogoPng } from '@/lib/events/pageant-logo-image';
 import { derivePaletteTokens } from '@/lib/events/pageant-palette';
 import { galaDateParts, splitPageantTitle, type PageantTitle } from '@/lib/events/pageant-site';
 import { captureException } from '@/lib/observability';
@@ -57,7 +59,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
           position: 'relative',
           background: `radial-gradient(circle at 50% 0%, ${night.c1} 0%, ${night.c2} 45%, ${night.c3} 100%)`,
           color: '#f5f1e8',
-          fontFamily: font ? 'Italiana' : undefined,
+          ...(font && { fontFamily: 'Italiana' }),
         }}
       >
         {cover && (
@@ -95,11 +97,12 @@ async function festivalImage(site: PublicPageantSite, title: PageantTitle) {
       ? [withHost.name, withHost.dates].filter(Boolean).join(' · ')
       : (site.tagline ?? '');
   const text = `${title.lead} ${title.main} ${kicker}`.toUpperCase() + (title.edition ?? '') + meta;
-  const [font, cover] = await Promise.all([
+  const [font, cover, logo] = await Promise.all([
     fetchGoogleFontSubset('Poppins', text, { weight: 700 }),
     site.creative?.options?.heroVisual === 'cover' ? fetchImageAsDataUrl(site.coverImageUrl) : null,
+    pageantLogoPng(pageantLogoView(site.creative?.logo).symbol, FESTIVAL_SHARE_LOGO.size),
   ]);
-  return new ImageResponse(festivalShareImage({ title, kicker, meta, palette: site.palette, cover, fontFamily: font ? 'Poppins' : undefined }), {
+  return new ImageResponse(festivalShareImage({ title, kicker, meta, palette: site.palette, cover, logo, fontFamily: font ? 'Poppins' : undefined }), {
     ...size,
     fonts: font ? [{ name: 'Poppins', data: font, style: 'normal', weight: 700 }] : undefined,
   });

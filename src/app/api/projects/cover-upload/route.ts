@@ -6,6 +6,7 @@ import { captureException } from '@/lib/observability';
 import { sniffImageType, SNIFFED_IMAGE_EXTENSION } from '@/lib/security/file-signature';
 import { readImageSize } from '@/lib/images/dimensions';
 import { prisma } from '@/lib/prisma';
+import { PAGEANT_LOGOS_FOLDER } from '@/lib/events/pageant-logo';
 import { FOOTER_PARTNERS_FOLDER } from '@/lib/events/pageant-partners';
 import { paletteFromImageBytes } from '@/lib/events/pageant-palette-image';
 
@@ -31,6 +32,8 @@ const MIN_SIZE = {
   director: null,
   studio: null,
   favicon: { width: 64, height: 64, label: 'El logo', hint: 'cuadrado, de al menos 64 × 64 px (ideal 512 × 512)' },
+  // Logo del certamen: el símbolo llena la portada; el completo puede ser alargado.
+  logo: { width: 300, height: 100, label: 'El logo', hint: 'de al menos 1000 × 1000 px, ideal PNG con fondo transparente' },
   // Afiches: la foto principal llena buena parte del afiche; un logo puede ser chico y alargado.
   'poster-photo': { width: 600, height: 600, label: 'La foto', hint: 'de al menos 1080 × 1080 px' },
   'poster-logo': { width: 80, height: 40, label: 'El logo', hint: 'de al menos 300 px de ancho, ideal PNG con fondo transparente' },
@@ -88,6 +91,8 @@ export async function POST(req: Request) {
         ? `pageant-posters/${session.companyId}/${projectId}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${SNIFFED_IMAGE_EXTENSION[sniffed]}`
         : purpose === 'partner'
         ? `${FOOTER_PARTNERS_FOLDER}/${session.companyId}/${projectId}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${SNIFFED_IMAGE_EXTENSION[sniffed]}`
+        : purpose === 'logo'
+        ? `${PAGEANT_LOGOS_FOLDER}/${session.companyId}/${projectId}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${SNIFFED_IMAGE_EXTENSION[sniffed]}`
         : purpose === 'favicon'
         ? `pageant-favicons/${session.companyId}/${projectId}-${Date.now()}.${SNIFFED_IMAGE_EXTENSION[sniffed]}`
         : purpose === 'winner'
@@ -102,7 +107,7 @@ export async function POST(req: Request) {
       action: 'UPDATE',
       entity: 'Project',
       entityId: projectId,
-      metadata: { field: purpose === 'winner' ? 'pastWinnerPhoto' : purpose === 'partner' ? 'footerPartnerLogo' : purpose === 'favicon' ? 'faviconUrl' : purpose.startsWith('poster') ? 'posterImage' : 'coverImageUrl', url: blob.url },
+      metadata: { field: purpose === 'winner' ? 'pastWinnerPhoto' : purpose === 'partner' ? 'footerPartnerLogo' : purpose === 'favicon' ? 'faviconUrl' : purpose === 'logo' ? 'pageantLogo' : purpose.startsWith('poster') ? 'posterImage' : 'coverImageUrl', url: blob.url },
     });
 
     // La portada trae sus tres colores: con ellos se pinta el sitio. Si no se pueden leer, la subida igual vale (el sitio sigue con su acento).

@@ -24,6 +24,7 @@ import { documentFromBlocks } from '@/lib/web-sites/site';
 import type { PageantNativeTextField } from '@/lib/events/pageant-native-text';
 import type { PageantLayerEditor } from './PageantSiteLayout';
 import type { WebSiteBlock } from '@/lib/web-sites/blocks';
+import { pageantLogoView } from '@/lib/events/pageant-logo';
 import { DEFAULT_PAGEANT_OPTIONS, PAGEANT_SECTION_INFO, overrideOr, sectionSettings, sectionToneClasses, type LayoutItem, type PageantSectionId } from '@/lib/events/pageant-layout';
 import SiteRenderer from '@/components/web-sites/SiteRenderer';
 import { SITE_CSS } from '@/components/web-sites/site/site-css';
@@ -41,7 +42,7 @@ import { AboutHeading, AboutProse, HeadingText, HeroSky, Kicker, pad } from './p
 import { SponsorLeadForm } from './SponsorLeadForm';
 import { CandidateApplicationForm } from './CandidateApplicationForm';
 import { WhatsappFloat } from './WhatsappFloat';
-import { FestivalBackdrop, FestivalStar, HeroHostEvent, HostEventBand, StarMark } from './FestivalStage';
+import { FestivalBackdrop, FestivalLogo, FestivalStar, HeroHostEvent, HostEventBand, StarMark } from './FestivalStage';
 import { PAGEANT_SITE_STYLES } from './styles';
 import { PAGEANT_FESTIVAL_STYLES } from './styles-festival';
 import { PAGEANT_MOTION_STYLES } from './styles-motion';
@@ -256,6 +257,14 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   // En «Festival» la protagonista es la estrella; la imagen de portada solo si la organización la eligió.
   const showCover = Boolean(site.coverImageUrl) && (!festival || options.heroVisual === 'cover');
   const BrandMark = festival ? StarMark : Crown;
+  // El logo propio reemplaza al dibujo del estilo; al lado siempre va el nombre escrito, así que el símbolo es decorativo.
+  const logo = pageantLogoView(design?.logo);
+  const brandMark = logo.symbol ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="pgs-brand-mark is-logo" src={logo.symbol} alt="" />
+  ) : (
+    <BrandMark className="pgs-brand-mark" />
+  );
   // Movimiento «Espectáculo»: nunca dentro de los editores, donde movería lo que se está seleccionando.
   const show = options.motion === 'show' && !isEditing && !layerEditor;
   const galaCountdown = useCountdown(site.results || !options.countdown ? null : site.galaDate);
@@ -409,7 +418,12 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     return link.label && href ? [{ ...link, href }] : [];
   }) ?? [];
   const showFooterContact = footer?.showContact !== false;
-  const footerInstagram = showFooterContact ? site.instagramHandles : [];
+  // Al cierre van las cuentas del certamen y la del evento del que es parte (si es otra).
+  const footerInstagram = showFooterContact ? site.instagramHandles.map((handle) => ({ handle, label: 'Síguenos en Instagram' })) : [];
+  const hostHandle = view.host?.instagram;
+  if (showFooterContact && view.host && hostHandle && !footerInstagram.some(({ handle }) => handle.toLowerCase() === hostHandle.toLowerCase())) {
+    footerInstagram.push({ handle: hostHandle, label: `Instagram ${view.host.link.replace('parte ', '')} ${view.host.name}` });
+  }
   const active = useScrollSpy(sections.map((s) => s.id));
   const heroShown = items.some((item) => item.kind === 'section' && item.id === 'inicio');
   const startsWithHero = items[0]?.kind === 'section' && items[0].id === 'inicio';
@@ -676,11 +690,16 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
             {festival ? (
               <>
                 <div className="pgs-hero-copy">{heroCopy}</div>
-                {!showCover && <FestivalStar still={isEditing} />}
+                {!showCover && (logo.symbol ? <FestivalLogo src={logo.symbol} still={isEditing} /> : <FestivalStar still={isEditing} />)}
               </>
             ) : (
               <>
-                <Tiara className="pgs-tiara" />
+                {logo.symbol ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="pgs-tiara is-logo" src={logo.symbol} alt="" fetchPriority="high" />
+                ) : (
+                  <Tiara className="pgs-tiara" />
+                )}
                 {heroCopy}
               </>
             )}
@@ -1474,7 +1493,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       {/* ── Barra superior ─────────────────────────────────────────────── */}
       <header className={`pgs-top${scrolled || menuOpen ? ' is-solid' : ''}`}>
         <a className="pgs-brand" href={heroShown ? '#inicio' : '#contenido'} aria-label={`${site.name}, inicio`}>
-          <BrandMark className="pgs-brand-mark" />
+          {brandMark}
           <span className="pgs-brand-name" data-truncate>
             {title.lead && <span className="pgs-brand-lead">{title.lead} </span>}
             {title.main}
@@ -1573,21 +1592,29 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       {/* ── Pie ────────────────────────────────────────────────────────── */}
       <footer className="pgs-footer" {...(isEditing ? { 'data-edit-key': 'footer' } : {})}>
         {overlays.footer}
-        {footerInstagram.map((handle) => (
+        {footerInstagram.map(({ handle, label }) => (
           <a key={handle} className="pgs-follow" href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer" data-reveal>
             <span className="pgs-follow-label">
               <Instagram className="pgs-inline-icon" />
-              Síguenos en Instagram
+              {label}
             </span>
             <FitText className="pgs-follow-handle">@{handle}</FitText>
           </a>
         ))}
         <div className="pgs-wrap pgs-footer-grid">
           <div className="pgs-footer-brand">
-            <BrandMark className="pgs-brand-mark" />
-            <p data-pageant-item="footer.title" className="pgs-footer-name">
-              {footer?.title || <>{shortName}{title.edition && <span className="pgs-footer-edition">{title.edition}</span>}</>}
-            </p>
+            {logo.full ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="pgs-footer-logo" src={logo.full} alt={site.name} loading="lazy" decoding="async" />
+            ) : (
+              brandMark
+            )}
+            {/* El logo completo ya trae el nombre: solo se escribe debajo un título distinto. */}
+            {!(logo.full && (!footer?.title || footer.title === site.name)) && (
+              <p data-pageant-item="footer.title" className="pgs-footer-name">
+                {footer?.title || <>{shortName}{title.edition && <span className="pgs-footer-edition">{title.edition}</span>}</>}
+              </p>
+            )}
             {footer?.description && <p data-pageant-item="footer.description" className="pgs-muted pgs-footer-description">{footer.description}</p>}
           </div>
           {(footerMenu.length > 0 || footerLinks.length > 0) && (
@@ -1618,7 +1645,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
                   {site.contactEmail}
                 </a>
               )}
-              {footerInstagram.map((handle) => (
+              {footerInstagram.map(({ handle }) => (
                 <a key={handle} href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer">
                   <Instagram className="pgs-inline-icon" />@{handle}
                 </a>

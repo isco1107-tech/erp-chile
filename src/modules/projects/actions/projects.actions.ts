@@ -1,5 +1,6 @@
 'use server';
 
+import { isCompanyLogo, isPlatformLogo } from '@/lib/events/pageant-logo';
 import { pageantDesignImageUrls } from '@/lib/events/pageant-site-design';
 import { blockVideoUrls } from '@/lib/web-sites/blocks';
 import { revalidatePath } from 'next/cache';
@@ -170,9 +171,14 @@ export async function updatePublicSiteAction(id: string, input: unknown): Promis
     if (creativeImages.some((url) => url && (!isAllowedBlobUrl(url) || !prefixes.some((prefix) => blobPathnameStartsWith(url, prefix))))) return { success: false, error: 'Las imágenes del estudio deben subirse desde este certamen o evento.' };
     // Aquí no se suben videos: un fondo de video solo puede ser un enlace de YouTube o Vimeo.
     if ((parsed.data.publicSiteDesign?.blocks ?? []).some((block) => blockVideoUrls(block).length > 0)) return { success: false, error: 'Los videos de fondo del estudio solo pueden ser enlaces de YouTube o Vimeo.' };
-    // El logo de la pestaña tiene que haberlo subido esta empresa desde el panel (no se acepta una URL cualquiera).
-    if (parsed.data.faviconUrl && !(isAllowedBlobUrl(parsed.data.faviconUrl) && blobPathnameStartsWith(parsed.data.faviconUrl, `pageant-favicons/${session.companyId}/`))) {
+    // El logo de la pestaña tiene que haberlo subido esta empresa desde el panel o venir con la plataforma (no se acepta una URL cualquiera).
+    if (parsed.data.faviconUrl && !isPlatformLogo(parsed.data.faviconUrl) && !(isAllowedBlobUrl(parsed.data.faviconUrl) && blobPathnameStartsWith(parsed.data.faviconUrl, `pageant-favicons/${session.companyId}/`))) {
       return { success: false, error: 'El logo de la pestaña debe subirse desde este panel (PNG, JPG o WEBP)' };
+    }
+    // El logo del certamen: subido por esta empresa, o uno de los que vienen con la plataforma.
+    const { symbolUrl = '', fullUrl = '' } = parsed.data.publicSiteDesign?.logo ?? {};
+    if ([symbolUrl, fullUrl].some((url) => url && !isCompanyLogo(url, session.companyId))) {
+      return { success: false, error: 'El logo del certamen debe subirse desde este panel (PNG, JPG o WEBP)' };
     }
     // Los logos del pie tienen que haberlos subido esta empresa desde este panel.
     if (parsed.data.footerPartners.items.some((p) => !(isAllowedBlobUrl(p.logoUrl) && blobPathnameStartsWith(p.logoUrl, `${FOOTER_PARTNERS_FOLDER}/${session.companyId}/`)))) {

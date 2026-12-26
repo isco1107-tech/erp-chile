@@ -70,6 +70,8 @@ export const PAGEANT_MOTION_STYLES = withFontAdjust(`
   @keyframes pgs-show-flash { 0% { opacity: 0; transform: scale(0.5); } 62% { opacity: 1; transform: scale(1.42); } 100% { opacity: 1; transform: none; } }
   ${S} .pgs-fest-star > .pgs-fest-tiara { animation: pgs-show-crown 1.3s 1.35s var(--ease) backwards; }
   @keyframes pgs-show-crown { 0% { opacity: 0; transform: translateY(-2.6rem) rotate(-16deg) scale(1.3); } 62% { opacity: 1; transform: translateY(0.25rem) rotate(4deg); } 82% { transform: translateY(-0.1rem) rotate(-1.5deg); } 100% { transform: none; } }
+  ${S} .pgs-fest-star > .pgs-fest-logo { animation: pgs-show-emblem 1.7s 0.25s var(--ease) backwards; }
+  @keyframes pgs-show-emblem { 0% { opacity: 0; transform: scale(0.4) rotate(-45deg); } 60% { opacity: 1; transform: scale(1.06) rotate(3deg); } 100% { transform: none; } }
   ${S} .pgs-count-value { animation: pgs-show-tick 0.5s var(--ease) backwards; }
   @keyframes pgs-show-tick { from { opacity: 0.1; transform: translateY(0.35em) scale(0.92); } }
   /* El botón principal llama solo: cada tanto lo cruza un brillo. */

@@ -98,6 +98,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-top { padding: 1.15rem max(var(--gutter), calc((100vw - 84rem) / 2 + var(--gutter))); }
 & .pgs-top.is-solid { padding-top: 0.75rem; padding-bottom: 0.75rem; background: rgba(var(--night-rgb), 0.88); }
 & .pgs-brand-mark { width: 2rem; height: 2rem; }
+& .pgs-brand-mark.is-logo { width: 2.6rem; height: 2.6rem; }
 & .pgs-brand-name { font-size: 1.02rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
 & .pgs-brand-lead { font-weight: 400; color: var(--on-night-dim); }
 & .pgs-nav a { font-size: 0.86rem; letter-spacing: 0; text-transform: none; }
@@ -170,6 +171,13 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-fest-shine::before { content: ''; position: absolute; inset: -22%; opacity: 0; background: conic-gradient(transparent 0 68%, color-mix(in srgb, var(--aura-2) 70%, transparent) 82%, color-mix(in srgb, var(--aura-3) 85%, transparent) 91%, #fff 98%, transparent); will-change: transform; animation: pgs-fade 1s 2.2s ease forwards, pgs-fest-orbit 6s linear infinite; }
 @keyframes pgs-fest-orbit { to { transform: rotate(360deg); } }
 & .pgs-fest-star > .pgs-fest-tiara { inset: 41.5% auto auto 34%; width: 32%; height: auto; transform: translateZ(3rem); }
+
+/* El símbolo propio ocupa el lugar de la estrella. El destello es una franja de luz que lo cruza, recortada con su silueta. */
+& .pgs-fest-star > .pgs-fest-logo { object-fit: contain; animation: pgs-fest-arrive 1.1s 0.15s var(--ease) backwards; }
+@keyframes pgs-fest-arrive { from { opacity: 0; transform: scale(0.82); } }
+& .pgs-fest-star > .pgs-fest-glint { overflow: hidden; }
+& .pgs-fest-glint::before { content: ''; position: absolute; inset: -10% 0; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%); transform: translateX(-110%); will-change: transform; animation: pgs-fest-glint 6.5s 2.2s ease-in-out infinite; }
+@keyframes pgs-fest-glint { 0% { transform: translateX(-110%); } 34%, 100% { transform: translateX(110%); } }
 
 @media (min-width: 900px) {
   & .pgs-hero-inner { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); padding-top: 7rem; padding-bottom: 5rem; }
@@ -421,6 +429,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-footer-name { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 700; letter-spacing: -0.03em; background: none; color: var(--on-night); }
 & .pgs-footer-edition { color: var(--a); }
 & .pgs-footer-brand .pgs-brand-mark { filter: none; width: 2.6rem; height: 2.6rem; }
+& .pgs-footer-brand .pgs-brand-mark.is-logo { width: 4.5rem; height: 4.5rem; }
 & .pgs-footer-grid, & .pgs-partners { border-top-color: var(--line-night); }
 & .pgs-partners-title { color: var(--spark); font-size: 0.95rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 & .pgs-partner { border-radius: var(--round); background: #fbfaff; box-shadow: none; }

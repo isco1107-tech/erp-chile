@@ -182,6 +182,7 @@ export const PAGEANT_SITE_STYLES = withFontAdjust(`
 .pgs-top.is-solid { padding-top: 0.7rem; padding-bottom: 0.7rem; background: rgba(var(--night-rgb), 0.82); border-bottom-color: var(--line-night); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
 .pgs-brand { display: inline-flex; align-items: center; gap: 0.65rem; text-decoration: none; min-width: 0; }
 .pgs-brand-mark { width: 1.6rem; height: 1.6rem; color: var(--a); flex: none; }
+.pgs-brand-mark.is-logo { width: 2.3rem; height: 2.3rem; object-fit: contain; }
 .pgs-brand-name { font-family: var(--display); font-size: 1.3rem; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pgs-nav { display: none; gap: 2rem; }
 .pgs-nav a { position: relative; font-size: 0.74rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; color: var(--on-night-dim); transition: color 0.3s; padding: 0.3rem 0; }
@@ -561,7 +562,8 @@ ${heroCanvasBreakpoints}
 /* ── Pie ── */
 .pgs-footer { position: relative; overflow: hidden; padding: clamp(4rem, 10vw, 7rem) 0 2rem; background: var(--night); border-top: 1px solid var(--line-night); }
 .pgs-follow { display: flex; flex-direction: column; align-items: center; gap: 1rem; margin: 0 auto clamp(4rem, 9vw, 6.5rem); padding: 0 var(--gutter); text-align: center; text-decoration: none; }
-.pgs-follow-label { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--a); }
+.pgs-follow-label { display: block; text-wrap: balance; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--a); }
+.pgs-follow-label svg { display: inline-block; margin-right: 0.6rem; vertical-align: -0.15em; }
 .pgs-follow-handle { font-family: var(--serif); font-style: italic; font-size: clamp(2.2rem, 7vw, 5.4rem); line-height: 1.05; overflow-wrap: anywhere; transition: color 0.4s; }
 .pgs-follow:hover .pgs-follow-handle { color: var(--a-bright); }
 .pgs-footer-grid { display: grid; gap: 2.5rem; padding-top: 3rem; border-top: 1px solid var(--line-night); }
@@ -569,6 +571,7 @@ ${heroCanvasBreakpoints}
 @media (min-width: 900px) { .pgs-footer-grid { grid-template-columns: 5fr 4fr 3fr; } }
 .pgs-footer-brand { display: flex; flex-direction: column; gap: 0.5rem; }
 .pgs-footer-brand .pgs-muted { margin: 0; font-size: 0.9rem; }
+.pgs-footer-logo { align-self: flex-start; width: auto; height: auto; max-width: min(100%, 22rem); max-height: clamp(13rem, 24vw, 17rem); margin-bottom: 0.8rem; }
 .pgs-footer-name { margin: 0.6rem 0 0; font-family: var(--display); font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.1; }
 .pgs-footer-description { white-space: pre-line; }
 .pgs-footer-edition { margin-left: 0.5rem; font-size: 0.85em; color: var(--a); }
@@ -701,6 +704,7 @@ ${heroCanvasBreakpoints}
 /* Resplandor detrás del título: degradado fijo (se pinta una vez), no un filter sobre las letras. */
 .pgs-title::before { content: ''; position: absolute; z-index: -1; inset: 8% -6% -4%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 26%, transparent), transparent 72%); }
 .pgs-tiara { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--a) 60%, transparent)); }
+.pgs-tiara.is-logo { aspect-ratio: 1; object-fit: contain; }
 
 /* Secciones nocturnas con halos de color y una línea dorada entre una y otra (en vez de fondo plano). */
 .pgs-section.is-night { isolation: isolate; }

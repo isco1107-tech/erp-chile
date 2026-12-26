@@ -20,6 +20,9 @@ const PHOTO =
     '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2f63"/><stop offset="1" stop-color="#c9a45c"/></linearGradient></defs><rect width="600" height="800" fill="url(#g)"/><circle cx="300" cy="300" r="120" fill="rgba(255,255,255,.25)"/><rect x="150" y="460" width="300" height="340" rx="150" fill="rgba(255,255,255,.2)"/></svg>'
   );
 
+/** Logo propio de prueba: símbolo cuadrado y logo completo muy ancho (el caso incómodo para el pie). */
+const TEST_LOGO = { symbolUrl: 'https://img.test/logo-cuadrado.svg', fullUrl: 'https://img.test/logo-1.svg' };
+
 function candidates(names: string[], reps: Array<string | null>): PublicPageantSite['candidates'] {
   return names.map((name, i) => ({
     id: `c${i}`,
@@ -354,7 +357,7 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
   paletaClara: baseSite({ slug: 'paleta-clara', palette: { base: '#f2f2f2', accent: '#ffffff', highlight: '#fff200', source: 'manual' } }),
   // Estilo «Festival» con todo encendido, nombre y evento anfitrión larguísimos y una sección del estudio con fondo claro (aquí debe verse de noche).
   // El movimiento «Espectáculo» sobre el estilo de fábrica, con el nombre más incómodo.
-  galaShow: baseSite({ name: 'Miss Universo Temuco/Longuimay 2026', slug: 'gala-show', creative: pageantSiteDesignSchema.parse({ options: { motion: 'show' } }) }),
+  galaShow: baseSite({ name: 'Miss Universo Temuco/Longuimay 2026', slug: 'gala-show', creative: pageantSiteDesignSchema.parse({ options: { motion: 'show' }, logo: TEST_LOGO }) }),
   festival: baseSite({
     name: 'Miss Universo Temuco/Longuimay 2026',
     slug: 'festival',
@@ -383,7 +386,7 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
     voteRanking: null,
     pastWinners: [],
     director: { name: 'Marcela Alvarado', title: 'Directora', role: 'Directora nacional', bio: LOREM, photoUrl: null, highlights: ['Más de 15 años produciendo certámenes'] },
-    creative: pageantSiteDesignSchema.parse({ options: { look: 'festival', motion: 'show' }, hostEvent: { name: 'Festival de la Canción', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Municipal' } }),
+    creative: pageantSiteDesignSchema.parse({ options: { look: 'festival', motion: 'show' }, hostEvent: { name: 'Festival de la Canción', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Municipal' }, logo: TEST_LOGO }),
   }),
   // «Festival» con foto de portada, colores propios y una letra ancha: la composición no depende de la estrella ni de sus colores.
   festivalPropio: baseSite({
