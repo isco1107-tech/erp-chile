@@ -203,7 +203,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   & .pgs-hero-ctas { max-width: none; }
   & .pgs-hero-ctas .pgs-btn.is-ghost { padding-left: 0.6rem; padding-right: 0.6rem; gap: 0.5rem; font-size: 0.82rem; letter-spacing: 0; }
 }
-/* Pantallas bajas: la portada se compacta para que el botón principal se vea sin bajar. */
+/* Pantallas bajas: la portada se compacta para que el botón principal se vea sin bajar. Una etiqueta sola («Inscripción en línea») repite el botón; con cupos o plazo se muestran. */
 @media (min-width: 900px) and (max-height: 840px) {
   & .pgs-title { --tall: 19vh; }
   & .pgs-hero-inner { padding-top: 5.6rem; padding-bottom: 2.4rem; }
@@ -211,12 +211,12 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   & .pgs-hero-call { margin-top: 1.1rem; }
   & .pgs-tagline { margin-top: 0.4rem; }
   & .pgs-hero-host { margin-top: 1rem; }
-  & .pgs-hero-host ~ .pgs-pills { display: none; }
+  & .pgs-hero-host ~ .pgs-pills:not(:has(li + li)) { display: none; }
   & .pgs-hero-ctas { margin-top: 1.3rem; }
 }
 @media (min-width: 641px) and (max-width: 899px) {
   & .pgs-title { --tall: 14vh; }
-  & .pgs-hero-host ~ .pgs-pills { display: none; }
+  & .pgs-hero-host ~ .pgs-pills:not(:has(li + li)) { display: none; }
 }
 @media (max-width: 640px) and (max-height: 760px) {
   & .pgs-hero-inner { padding-top: 5rem; gap: 1rem; }
