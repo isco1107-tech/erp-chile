@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAGEANT_NATIVE_TEXT } from '@/lib/events/pageant-native-text';
 import { hostEventProblem } from '@/lib/events/pageant-host-event';
+import { isPlatformLogo } from '@/lib/events/pageant-logo';
 import { pageantSiteDesignSchema } from '@/lib/events/pageant-site-design';
 import { contactEmailField, contactWhatsappField, instagramHandleField } from '@/lib/events/pageant-contact';
 import type { ProjectStatus } from '@prisma/client';
@@ -151,8 +152,8 @@ export const projectPublicSiteSchema = z
     faviconUrl: z
       .string()
       .trim()
-      .url('El logo de la pestaña no es una URL válida')
       .max(1000)
+      .refine((value) => !value || isPlatformLogo(value) || z.url().safeParse(value).success, 'El logo de la pestaña no es una URL válida')
       .optional()
       .or(z.literal(''))
       .transform((value) => (value ? value : null)),

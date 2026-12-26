@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
-import { ImagePlus, Lightbulb, RefreshCw, RotateCcw, Undo2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Lightbulb, RefreshCw, RotateCcw, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -34,13 +34,15 @@ import { cn } from '@/lib/utils';
 import { FooterPartnersEditor, type FooterPartnersDraft } from '../FooterPartnersEditor';
 import { PageantFooterFields } from '../PageantFooterFields';
 import { HostEventFields } from '../HostEventFields';
+import { PageantLogoFields } from '../PageantLogoFields';
 import { PalettePicker } from '../PalettePicker';
 import { SiteLookPicker } from '../SiteLookPicker';
 import { TypographyPicker } from '../TypographyPicker';
 import { paletteAfterNewCover, type PageantPalette } from '@/lib/events/pageant-palette';
+import { ImageField } from './ImageField';
 import type { SiteEditorState, SiteFormValues } from './site-draft';
 
-export type UploadPurpose = 'cover' | 'director' | 'favicon';
+export type UploadPurpose = 'cover' | 'director' | 'favicon' | 'logo';
 
 export interface PanelApi {
   state: SiteEditorState;
@@ -127,55 +129,6 @@ function OverrideField({
         placeholder={none ? 'Sin texto' : automatic}
         onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value)}
       />
-    </div>
-  );
-}
-
-function ImageField({ label, url, hint, disabled, onUpload, onClear, round = false }: { label: string; url: string; hint: string; disabled: boolean; onUpload: (file: File) => Promise<void>; onClear: () => void; round?: boolean }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <div className="flex items-center gap-3">
-        <div className={cn('size-16 shrink-0 overflow-hidden border border-border bg-muted', round ? 'rounded-full' : 'rounded-md')}>
-          {url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt="" className="size-full object-cover" />
-          ) : (
-            <span className="grid size-full place-items-center text-[10px] text-muted-foreground">Sin imagen</span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              setBusy(true);
-              try {
-                await onUpload(file);
-              } finally {
-                setBusy(false);
-                if (fileRef.current) fileRef.current.value = '';
-              }
-            }}
-          />
-          <Button type="button" size="sm" variant="outline" disabled={disabled || busy} onClick={() => fileRef.current?.click()}>
-            <ImagePlus aria-hidden="true" />
-            {busy ? 'Subiendo…' : url ? 'Cambiar' : 'Subir'}
-          </Button>
-          {url && (
-            <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onClear}>
-              Quitar
-            </Button>
-          )}
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -338,7 +291,7 @@ function SectionContent({ id, api, setOption, options }: { id: PageantSectionId;
     case 'director':
       return (
         <Group title="Contenido" hint="Sin nombre, la sección no se muestra.">
-          <ImageField label="Foto" url={values.directorPhotoUrl} hint="Vertical u horizontal, JPG o PNG." round disabled={readOnly} onUpload={uploadTo('director', 'directorPhotoUrl')} onClear={() => api.changeValues({ directorPhotoUrl: '' }, true)} />
+          <ImageField label="Foto" url={values.directorPhotoUrl} hint="Vertical u horizontal, JPG o PNG." shape="round" disabled={readOnly} onUpload={uploadTo('director', 'directorPhotoUrl')} onClear={() => api.changeValues({ directorPhotoUrl: '' }, true)} />
           <ChoiceGroup label="Se muestra como" value={values.directorTitle} columns={2} disabled={readOnly} onChange={(directorTitle) => api.changeValues({ directorTitle }, true)} options={DIRECTOR_TITLES.map((title) => ({ value: title, label: title }))} />
           <TextField label="Nombre" value={values.directorName} max={120} disabled={readOnly} placeholder="Constanza Rey Ortiz" onChange={(directorName) => api.changeValues({ directorName })} />
           <TextField label="Cargo o empresas" value={values.directorRole} max={160} disabled={readOnly} onChange={(directorRole) => api.changeValues({ directorRole })} />
@@ -441,6 +394,15 @@ export function DesignPanel({ api }: { api: PanelApi }) {
   return (
     <div className="space-y-5">
       <SiteLookPicker values={values} onChange={(patch) => api.changeValues(patch, true)} disabled={readOnly} />
+
+      <Group title="Logo del certamen" hint="Reemplaza el dibujo del estilo por el tuyo. Sin logo, el sitio se ve como siempre.">
+        <PageantLogoFields
+          value={design.logo}
+          onChange={(patch) => api.changeDesign((current) => ({ ...current, logo: { ...current.logo, ...patch } }), true)}
+          upload={(file) => api.upload(file, 'logo')}
+          disabled={readOnly}
+        />
+      </Group>
 
       <Group title="Color de acento" hint={values.publicPalette ? 'Con los colores del sitio activos (más abajo) este acento no se usa.' : festival ? 'El estilo «Festival» trae sus propios colores: este acento no se usa.' : 'El tono metálico de títulos, botones y detalles de todo el sitio.'}>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Color de acento">

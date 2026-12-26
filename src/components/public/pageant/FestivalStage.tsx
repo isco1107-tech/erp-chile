@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type SVGProps } from 'react';
-import { FESTIVAL_BLOOM, FESTIVAL_RIBBONS as RIBBONS, FESTIVAL_STAR as STAR, FESTIVAL_STAR_BAND as BAND } from '@/lib/events/festival-art';
+import { FESTIVAL_BLOOM, FESTIVAL_STAR_OUTSIDE, FESTIVAL_RIBBONS as RIBBONS, FESTIVAL_STAR as STAR, FESTIVAL_STAR_BAND as BAND } from '@/lib/events/festival-art';
 import type { HostEventView } from '@/lib/events/pageant-host-event';
 import { Arrow, Calendar, Instagram, Pin, Tiara } from './icons';
 import { CountUp, StageLights, Words } from './motion/StageEffects';
@@ -87,6 +87,39 @@ export function FestivalBackdrop({ lights = false }: { lights?: boolean }) {
   );
 }
 
+/** Lo que rodea a la protagonista: el halo, los ecos que se abren como ondas de sonido y el resplandor de color. */
+function StarGlow({ outside = false }: { outside?: boolean }) {
+  return (
+    <>
+      {!outside && <span className="pgs-fest-glow" />}
+      {[1, 2, 3].map((echo) => (
+        <svg key={echo} className={`pgs-fest-echo is-${echo}`} viewBox="-104 -104 208 208" fill="none">
+          <path d={STAR.shape} />
+        </svg>
+      ))}
+      <svg className="pgs-fest-bloom" viewBox="-104 -104 208 208" fill="none" strokeLinejoin="round">
+        <defs>
+          <linearGradient id="pgs-fest-aura" x1="-90" y1="-70" x2="90" y2="80" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="var(--aura-1)" />
+            <stop offset="0.5" stopColor="var(--aura-2)" />
+            <stop offset="1" stopColor="var(--aura-3)" />
+          </linearGradient>
+          {outside && (
+            <clipPath id="pgs-fest-outside">
+              <path d={FESTIVAL_STAR_OUTSIDE} clipRule="evenodd" />
+            </clipPath>
+          )}
+        </defs>
+        <g stroke="url(#pgs-fest-aura)" clipPath={outside ? 'url(#pgs-fest-outside)' : undefined}>
+          {FESTIVAL_BLOOM.map(({ width, opacity }) => (
+            <path key={width} d={STAR.outer} strokeWidth={width} opacity={opacity} />
+          ))}
+        </g>
+      </svg>
+    </>
+  );
+}
+
 /** La estrella se inclina hacia el puntero (solo con mouse y sin «reducir movimiento»): escribe dos variables, el CSS hace el resto. */
 function useTilt(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -119,6 +152,24 @@ function useTilt(enabled: boolean) {
 }
 
 /**
+ * El símbolo propio del certamen en el lugar de la estrella: conserva el
+ * resplandor y los ecos del estilo, y cada tanto lo cruza un destello recortado
+ * con su misma silueta.
+ */
+export function FestivalLogo({ src, still = false }: { src: string; still?: boolean }) {
+  const ref = useTilt(!still);
+  const outline = `url(${JSON.stringify(src)}) center / contain no-repeat`;
+  return (
+    <div ref={ref} className="pgs-fest-star is-logo" aria-hidden="true">
+      <StarGlow outside />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="pgs-fest-logo" src={src} alt="" fetchPriority="high" />
+      {!still && <span className="pgs-fest-glint" style={{ mask: outline, WebkitMask: outline }} />}
+    </div>
+  );
+}
+
+/**
  * La estrella protagonista: dos franjas de neón iguales, el resplandor de color
  * alrededor, una luz que las recorre sin parar, ecos que se abren como ondas de
  * sonido y la corona en el centro, que la estrella deja vacío.
@@ -127,26 +178,7 @@ export function FestivalStar({ still = false }: { still?: boolean }) {
   const ref = useTilt(!still);
   return (
     <div ref={ref} className="pgs-fest-star" aria-hidden="true">
-      <span className="pgs-fest-glow" />
-      {[1, 2, 3].map((echo) => (
-        <svg key={echo} className={`pgs-fest-echo is-${echo}`} viewBox="-104 -104 208 208" fill="none">
-          <path d={STAR.shape} />
-        </svg>
-      ))}
-      <svg className="pgs-fest-bloom" viewBox="-104 -104 208 208" fill="none" strokeLinejoin="round">
-        <defs>
-          <linearGradient id="pgs-fest-aura" x1="-90" y1="-70" x2="90" y2="80" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="var(--aura-1)" />
-            <stop offset="0.5" stopColor="var(--aura-2)" />
-            <stop offset="1" stopColor="var(--aura-3)" />
-          </linearGradient>
-        </defs>
-        <g stroke="url(#pgs-fest-aura)">
-          {FESTIVAL_BLOOM.map(({ width, opacity }) => (
-            <path key={width} d={STAR.outer} strokeWidth={width} opacity={opacity} />
-          ))}
-        </g>
-      </svg>
+      <StarGlow />
       <svg className="pgs-fest-neon" viewBox="-104 -104 208 208" fill="none">
         <defs>
           <linearGradient id="pgs-fest-neon" x1="-80" y1="-100" x2="80" y2="100" gradientUnits="userSpaceOnUse">

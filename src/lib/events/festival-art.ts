@@ -57,6 +57,9 @@ export const FESTIVAL_STAR = {
   edges: [festivalStarPath(100, 37), festivalStarPath(80.8, 29), festivalStarPath(68.6, 25.3), festivalStarPath(49.2, 17.3)],
 } as const;
 
+/** Todo menos el interior de la estrella (con `clip-rule: evenodd`): con un logo propio la luz sale solo hacia afuera y su fondo queda transparente. */
+export const FESTIVAL_STAR_OUTSIDE = `M-220-220H220V220H-220Z${festivalStarPath(97, 32)}`;
+
 /** El resplandor alrededor de la estrella: trazos cada vez más angostos y transparentes sobre `outer` (nunca un `filter`). */
 export const FESTIVAL_BLOOM = Array.from({ length: 12 }, (_, i) => ({ width: 48 - i * 3.2, opacity: Number((0.03 + i * 0.0085).toFixed(3)) }));
 

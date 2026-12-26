@@ -25,6 +25,7 @@ import { CustomDomainSection } from './CustomDomainSection';
 import { PageantFooterFields } from './PageantFooterFields';
 import { HostEventFields } from './HostEventFields';
 import { PalettePicker } from './PalettePicker';
+import { PageantLogoFields } from './PageantLogoFields';
 import { SiteLookPicker } from './SiteLookPicker';
 import { TypographyPicker } from './TypographyPicker';
 import { derivePaletteTokens, paletteAfterNewCover, parsePageantPalette, type PageantPalette } from '@/lib/events/pageant-palette';
@@ -96,7 +97,7 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
     return () => window.clearTimeout(timer);
   }, [values.publicSlug, project.id, project.publicSlug]);
 
-  async function uploadImage(file: File, purpose: 'cover' | 'director' | 'favicon' | 'studio' = 'cover', options?: { onPalette?: (palette: PageantPalette | null) => void }): Promise<string | null> {
+  async function uploadImage(file: File, purpose: 'cover' | 'director' | 'favicon' | 'logo' | 'studio' = 'cover', options?: { onPalette?: (palette: PageantPalette | null) => void }): Promise<string | null> {
     const form = new FormData();
     form.append('projectId', project.id);
     form.append('purpose', purpose);
@@ -267,6 +268,19 @@ export function PublicSiteForm({ project, canWrite, userId }: { project: Project
         <CustomDomainSection projectId={project.id} canWrite={canWrite} siteEnabled={project.publicSiteEnabled} />
 
         <SiteLookPicker values={values} onChange={(patch) => setValues((previous) => ({ ...previous, ...patch }))} disabled={!canWrite} />
+
+        <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
+          <div>
+            <h2 className="text-base font-semibold">Logo del certamen</h2>
+            <p className="text-xs text-muted-foreground">Reemplaza el dibujo del estilo por el tuyo. Sin logo, el sitio se ve como siempre.</p>
+          </div>
+          <PageantLogoFields
+            value={values.publicSiteDesign.logo}
+            onChange={(patch) => setValues((previous) => ({ ...previous, publicSiteDesign: { ...previous.publicSiteDesign, logo: { ...previous.publicSiteDesign.logo, ...patch } } }))}
+            upload={(file) => uploadImage(file, 'logo')}
+            disabled={!canWrite}
+          />
+        </section>
 
         <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-card">
           <h2 className="text-base font-semibold">Portada y textos</h2>
