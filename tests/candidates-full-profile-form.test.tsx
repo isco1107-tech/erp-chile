@@ -37,6 +37,17 @@ describe('CandidateApplicationForm — ficha ampliada', () => {
     expect(render(true)).not.toContain('id="insc-participationComuna"');
   });
 
+  it('pide declarar de dónde es oriunda solo si el certamen lo exige', () => {
+    const html = renderToStaticMarkup(
+      <CandidateApplicationForm token="abc" requirements={{ ...DEFAULT_REGISTRATION_REQUIREMENTS, originComuna: 'Temuco', chileanNationality: true }} privacyHref="/politica-privacidad" />
+    );
+    expect(html).toContain('id="insc-declaraOrigen"');
+    expect(html).toContain('Declaro ser oriunda de Temuco.');
+    expect(html).toContain('<li>Ser oriunda de Temuco</li>');
+    expect(html).toContain('id="insc-declaraNacionalidadChilena"');
+    expect(render(false)).not.toContain('declaraOrigen');
+  });
+
   it('sin ella sigue siendo el formulario de siempre', () => {
     const html = render(false);
     for (const id of ['insc-age', 'insc-comuna', 'insc-email', 'insc-motivacion', 'insc-instagram']) {

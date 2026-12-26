@@ -63,7 +63,7 @@ export function baseSite(overrides: Partial<PublicPageantSite> = {}): PublicPage
     ],
     tickets: { href: '/tickets/abc', fromPrice: 15000 },
     voting: { href: '/votar/abc', pricePerVote: 1000 },
-    registration: { href: '/register/candidate/abc', token: 'abc', closesAt: '2026-10-19T23:00:00.000Z', minAge: 18, requirements: { minAge: 18, chileanNationality: true, instagram: true, photo: true, fullProfile: false, minHeightCm: null, participationComunas: ['Temuco', 'Pucón', 'Loncoche', 'Teodoro Schmidt y Puerto Saavedra (Región de La Araucanía)'] }, maxCandidates: 12, benefits: ['Clases de pasarela', 'Sesión de fotos profesional'], classesNote: 'Sábados 10:00 h, Gimnasio Municipal' },
+    registration: { href: '/register/candidate/abc', token: 'abc', closesAt: '2026-10-19T23:00:00.000Z', minAge: 18, requirements: { minAge: 18, chileanNationality: true, originComuna: null, instagram: true, photo: true, fullProfile: false, minHeightCm: null, participationComunas: ['Temuco', 'Pucón', 'Loncoche', 'Teodoro Schmidt y Puerto Saavedra (Región de La Araucanía)'] }, maxCandidates: 12, benefits: ['Clases de pasarela', 'Sesión de fotos profesional'], classesNote: 'Sábados 10:00 h, Gimnasio Municipal' },
     candidateSide: true,
     registrationNotice: null,
     voteRanking: [
@@ -288,7 +288,7 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
     name: 'Fiesta de la Primavera Temuco',
     slug: 'ficha-ampliada',
     accent: 'primavera',
-    registration: { ...baseSite().registration!, requirements: { minAge: 18, chileanNationality: false, instagram: true, photo: true, fullProfile: true, minHeightCm: 165, participationComunas: ['Temuco', 'Pucón', 'Loncoche'] } },
+    registration: { ...baseSite().registration!, requirements: { minAge: 18, chileanNationality: false, originComuna: null, instagram: true, photo: true, fullProfile: true, minHeightCm: 165, participationComunas: ['Temuco', 'Pucón', 'Loncoche'] } },
   }),
   convocatoriaCerrada: baseSite({ registration: null, registrationNotice: { state: 'soon', opensAtLabel: '19 de octubre' } }),
   // Acento Primavera + estudio visual después de la portada (pétalos, historia, carrusel de logos). Logos servidos por `img.test`.

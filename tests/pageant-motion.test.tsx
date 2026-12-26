@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PageantPage } from '@/components/public/pageant/PageantPage';
 import { PAGEANT_MOTION_STYLES } from '@/components/public/pageant/styles-motion';
 import { formatCurrency } from '@/lib/chile/tax';
-import { applyMotionToStudioTheme, countPlan, starCutFrames, starIris, starReach, titleWords } from '@/lib/events/pageant-motion';
+import { applyMotionToStudioTheme, countPlan, STAR_IRIS_OPEN, starCutFrames, starIris, starReach, titleWords } from '@/lib/events/pageant-motion';
 import { festivalStarVertices } from '@/lib/events/festival-art';
 import { buildPageantView } from '@/lib/events/pageant-site';
 import { pageantSiteDesignSchema } from '@/lib/events/pageant-site-design';
@@ -54,11 +54,11 @@ describe('telón de estrella', () => {
   it('todos los cuadros tienen las mismas esquinas: si no, el navegador salta en vez de interpolar', () => {
     const { scene, edge } = starCutFrames(100, 50, 1280, 800);
     for (const frames of [scene, edge]) expect(new Set(frames.map((frame) => frame.split(',').length)).size).toBe(1);
-    expect(new Set([starIris(0, -60), starIris(46, -18), starIris(126)].map((frame) => frame.split(',').length)).size).toBe(1);
+    expect(new Set([starIris(0, -60), starIris(46, -18), starIris(STAR_IRIS_OPEN)].map((frame) => frame.split(',').length)).size).toBe(1);
   });
 
   it('la foto termina entera', () => {
-    const open = festivalStarVertices(126).map(([dx, dy]): [number, number] => [50 + dx, 50 + dy]);
+    const open = festivalStarVertices(STAR_IRIS_OPEN).map(([dx, dy]): [number, number] => [50 + dx, 50 + dy]);
     for (const [x, y] of [[0, 0], [100, 0], [0, 100], [100, 100]] as const) expect(inside(x, y, open)).toBe(true);
   });
 });

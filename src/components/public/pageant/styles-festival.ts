@@ -1,4 +1,4 @@
-import { festivalStarPath } from '@/lib/events/festival-art';
+import { FESTIVAL_STAR, FESTIVAL_STAR_BAND } from '@/lib/events/festival-art';
 import { FESTIVAL_COLORS as C, PAGEANT_LOOK_ATTRIBUTE } from '@/lib/events/pageant-look';
 import { withFontAdjust } from './styles';
 
@@ -17,9 +17,12 @@ const SCOPE = `.pgs[${PAGEANT_LOOK_ATTRIBUTE}='festival']`;
 
 /** Estrella de ocho puntas de fondo (blanca y translúcida: sirve con cualquier paleta). */
 const ghostStar = (opacity: number) => {
-  const paths = [100, 78, 52].map((outer) => `%3Cpath d='${festivalStarPath(outer)}'/%3E`).join('');
+  const paths = FESTIVAL_STAR.edges.map((d) => `%3Cpath d='${d}'/%3E`).join('');
   return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104 -104 208 208' fill='none' stroke='%23fff' stroke-opacity='${opacity}' stroke-width='.7'%3E${paths}%3C/svg%3E")`;
 };
+
+/** Las dos franjas de la estrella como máscara: por ellas corre la luz de la portada. */
+const STAR_BANDS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104 -104 208 208' fill='none' stroke='%23fff' stroke-width='${FESTIVAL_STAR_BAND}' stroke-miterlimit='6'%3E%3Cpath d='${FESTIVAL_STAR.outer}'/%3E%3Cpath d='${FESTIVAL_STAR.inner}'/%3E%3C/svg%3E")`;
 
 const SELECT_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c9c6dd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E")`;
 
@@ -39,7 +42,8 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   /* Propias del estilo: la chispa (etiquetas y botones), la cinta de luz y el neón de la estrella. */
   --spark: ${C.spark}; --on-accent: ${C.onAccent}; --round: 6px;
   --r-1: ${C.cobalt}; --r-2: ${C.cyan}; --r-3: ${C.violet}; --r-4: ${C.magenta}; --r-5: ${C.spark};
-  --neon-1: #f3ecff; --neon-2: #c39bff; --neon-3: #ff8fc4;
+  --neon-1: #ffffff; --neon-2: #dcd6ff; --neon-3: #f6cdec;
+  --aura-1: var(--r-1); --aura-2: var(--r-3); --aura-3: var(--r-4);
   --display: var(--wsf-poppins), 'Poppins', system-ui, sans-serif;
   --serif: var(--wsf-poppins), 'Poppins', system-ui, sans-serif;
   --numeric: var(--wsf-poppins), 'Poppins', system-ui, sans-serif;
@@ -50,7 +54,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 &[data-palette] {
   --spark: var(--a); --on-accent: var(--night);
   --r-1: rgb(var(--glow-3-rgb)); --r-2: rgb(var(--glow-2-rgb)); --r-3: rgb(var(--glow-rgb)); --r-4: var(--a-mid); --r-5: var(--a);
-  --neon-1: var(--a-bright); --neon-2: var(--a); --neon-3: rgb(var(--glow-rgb));
+  --neon-1: #fff; --neon-2: var(--a-bright); --neon-3: var(--a);
 }
 & .pgs-section.is-deep, & .pgs-footer {
   --night: ${C.night}; --night-2: ${C.night2}; --night-3: ${C.night3};
@@ -123,6 +127,8 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-pills { justify-content: flex-start; margin-top: 1.5rem; }
 & .pgs-pills li { border-radius: var(--round); border-color: var(--line-night); background: rgba(var(--night-rgb), 0.55); font-size: 0.82rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--on-night); }
 & .pgs-pill-mark { color: var(--spark); }
+& .pgs-hero-host-name { letter-spacing: -0.01em; }
+& .pgs-hero-host-mark { color: var(--neon-2); }
 & .pgs-hero-meta { justify-content: flex-start; font-size: 1rem; letter-spacing: 0; color: var(--on-night); }
 & .pgs-hero-meta .pgs-inline-icon { color: var(--spark); }
 & .pgs-countdown { justify-content: flex-start; gap: clamp(1.2rem, 3vw, 2.4rem); margin-top: 1.9rem; min-height: 4.4rem; }
@@ -148,18 +154,22 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-fest-veil { position: absolute; inset: 0; background: radial-gradient(72% 74% at 8% 40%, rgba(var(--night-rgb), 0.9) 30%, transparent 78%), linear-gradient(0deg, rgba(var(--night-rgb), 0.72) 0%, transparent 16%); }
 
 /* La estrella con corona. Los ecos son capas completas que crecen y se apagan, como el sonido de un parlante. */
-& .pgs-fest-star { position: relative; justify-self: center; width: min(100%, 60vw, 26vh, 17.5rem); aspect-ratio: 1; order: -1; transform-style: preserve-3d; transform: perspective(60rem) rotateX(calc(var(--lean-y, 0) * -9deg)) rotateY(calc(var(--lean-x, 0) * 11deg)); transition: transform 0.7s var(--ease); }
+& .pgs-fest-star { position: relative; justify-self: center; width: min(100%, 62vw, 25.5vh, 19rem); aspect-ratio: 1; order: -1; transform-style: preserve-3d; transform: perspective(60rem) rotateX(calc(var(--lean-y, 0) * -9deg)) rotateY(calc(var(--lean-x, 0) * 11deg)); transition: transform 0.7s var(--ease); }
 & .pgs-fest-star > * { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-& .pgs-fest-glow { inset: -32%; width: auto; height: auto; background: radial-gradient(closest-side, rgba(var(--glow-rgb), 0.5), rgba(var(--glow-3-rgb), 0.16) 52%, transparent 78%); }
+& .pgs-fest-star > .pgs-fest-glow { inset: -32%; width: auto; height: auto; background: radial-gradient(closest-side, rgba(var(--glow-rgb), 0.5), rgba(var(--glow-3-rgb), 0.16) 52%, transparent 78%); }
 & .pgs-fest-echo { stroke: var(--neon-2); stroke-width: 0.9; opacity: 0; will-change: transform, opacity; animation: pgs-fest-echo 7.5s linear infinite; }
 & .pgs-fest-echo.is-2 { animation-delay: 2.5s; }
 & .pgs-fest-echo.is-3 { animation-delay: 5s; }
 @keyframes pgs-fest-echo { 0% { transform: scale(0.98); opacity: 0; } 14% { opacity: 0.6; } 100% { transform: scale(1.6); opacity: 0; } }
 & .pgs-fest-line { stroke-dasharray: 100; stroke-dashoffset: 100; animation: pgs-draw 2.2s 0.15s var(--ease) forwards; }
-& .pgs-fest-line.is-thin { animation-delay: 0.55s; }
-& .pgs-fest-line.is-inner { animation-delay: 0.85s; }
-& .pgs-fest-bloom { opacity: 0; animation: pgs-fade 1.4s 1.3s ease forwards; }
-& .pgs-fest-star > .pgs-fest-tiara { inset: 39% 33% auto; width: 34%; height: auto; transform: translateZ(3rem); }
+& .pgs-fest-line.is-inner { animation-delay: 0.6s; }
+/* El color alrededor respira; la luz blanca da la vuelta por las dos franjas. */
+& .pgs-fest-bloom { opacity: 0; will-change: opacity; animation: pgs-fade 1.4s 1.3s ease forwards, pgs-fest-breathe 5s 2.7s ease-in-out infinite alternate; }
+@keyframes pgs-fest-breathe { from { opacity: 1; } to { opacity: 0.55; } }
+& .pgs-fest-star > .pgs-fest-shine { overflow: hidden; -webkit-mask: ${STAR_BANDS} center / 100% 100% no-repeat; mask: ${STAR_BANDS} center / 100% 100% no-repeat; }
+& .pgs-fest-shine::before { content: ''; position: absolute; inset: -22%; opacity: 0; background: conic-gradient(transparent 0 68%, color-mix(in srgb, var(--aura-2) 70%, transparent) 82%, color-mix(in srgb, var(--aura-3) 85%, transparent) 91%, #fff 98%, transparent); will-change: transform; animation: pgs-fade 1s 2.2s ease forwards, pgs-fest-orbit 6s linear infinite; }
+@keyframes pgs-fest-orbit { to { transform: rotate(360deg); } }
+& .pgs-fest-star > .pgs-fest-tiara { inset: 41.5% auto auto 34%; width: 32%; height: auto; transform: translateZ(3rem); }
 
 @media (min-width: 900px) {
   & .pgs-hero-inner { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); padding-top: 7rem; padding-bottom: 5rem; }
@@ -168,6 +178,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   & .pgs-hero.has-cover .pgs-hero-inner { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 }
 @media (max-width: 899px) {
+  & .pgs-fest-tiara g { stroke-width: 2.1; }
   & .pgs-hero-inner { padding-top: 5.8rem; padding-bottom: 3.5rem; gap: 1.6rem; }
   & .pgs-hero.has-cover .pgs-hero-inner { align-content: end; padding-top: 46vh; }
   & .pgs-hero.has-cover .pgs-hero-cover::after { background: linear-gradient(0deg, var(--night) 22%, rgba(var(--night-rgb), 0.82) 52%, rgba(var(--night-rgb), 0.2) 88%); }
@@ -178,7 +189,13 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 @media (max-width: 640px) {
   & .pgs-hero-eyebrow { margin-bottom: 0.9rem; font-size: 0.72rem; letter-spacing: 0.18em; }
   & .pgs-title-lead { letter-spacing: 0.2em; }
-  & .pgs-hero-call { margin-top: 1.2rem; }
+  & .pgs-hero-call { margin-top: 1.1rem; }
+  & .pgs-hero-host { margin-top: 1rem; gap: 0.7rem; }
+  & .pgs-hero-host-mark { width: 2.3rem; height: 2.3rem; }
+  & .pgs-hero-host-name { font-size: 0.97rem; }
+  /* Con la línea del evento, las etiquetas empujarían el botón de inscripción bajo el de WhatsApp. */
+  & .pgs-hero-host ~ .pgs-pills { display: none; }
+  & .pgs-hero-ctas { margin-top: 1.2rem; }
   & .pgs-hero-meta { align-items: flex-start; font-size: 0.95rem; }
   & .pgs-countdown { justify-content: space-between; width: 100%; max-width: 22rem; }
   & .pgs-hero-ctas { max-width: none; }

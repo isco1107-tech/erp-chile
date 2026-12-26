@@ -88,7 +88,7 @@ async function festivalImage(site: PublicPageantSite, title: PageantTitle) {
   const gala = site.galaDate ? galaDateParts(site.galaDate) : null;
   const host = hostEventView(site.creative?.hostEvent, new Date());
   const withHost = !gala && host && host.phase !== 'past' ? host : null;
-  const kicker = withHost ? 'En el marco de' : '';
+  const kicker = withHost ? `Es ${withHost.link}` : '';
   const meta = gala
     ? [`${gala.day} de ${gala.month} · ${gala.time} h`, site.venueName].filter(Boolean).join(' · ')
     : withHost

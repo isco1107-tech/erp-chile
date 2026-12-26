@@ -41,7 +41,7 @@ import { AboutHeading, AboutProse, HeadingText, HeroSky, Kicker, pad } from './p
 import { SponsorLeadForm } from './SponsorLeadForm';
 import { CandidateApplicationForm } from './CandidateApplicationForm';
 import { WhatsappFloat } from './WhatsappFloat';
-import { FestivalBackdrop, FestivalStar, HostEventBand, StarMark } from './FestivalStage';
+import { FestivalBackdrop, FestivalStar, HeroHostEvent, HostEventBand, StarMark } from './FestivalStage';
 import { PAGEANT_SITE_STYLES } from './styles';
 import { PAGEANT_FESTIVAL_STYLES } from './styles-festival';
 import { PAGEANT_MOTION_STYLES } from './styles-motion';
@@ -452,7 +452,9 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       ? { href: site.tickets.href, label: 'Entradas' }
       : site.voting
         ? { href: site.voting.href, label: 'Votar' }
-        : null;
+        : festival && site.registrationNotice?.state === 'soon'
+          ? { href: '#postula', label: 'Quiero ser candidata' }
+          : null;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -547,6 +549,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       <p data-pageant-item="inicio.tagline" className="pgs-tagline pgs-rise" style={{ animationDelay: '0.7s' }}>
         {taglineEditable ? <span data-edit-field="tagline">{hero.lead}</span> : isSponsorView ? hero.lead : nativeText('publicTagline', hero.lead)}
       </p>
+      {view.host && view.host.phase !== 'past' && <HeroHostEvent host={view.host} />}
       {options.pills && hero.pills.length > 0 && (
         <ul className="pgs-pills pgs-rise" style={{ animationDelay: '0.74s' }} aria-label="Datos clave">
           {hero.pills.map((pill) => (

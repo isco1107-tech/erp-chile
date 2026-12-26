@@ -200,6 +200,7 @@ function requirementsSentence(registration: { minAge: number; requirements?: Reg
   if (!requirements) return `Debes tener al menos ${registration.minAge} años.`;
   const parts = [`tener al menos ${requirements.minAge} años`];
   if (requirements.minHeightCm) parts.push(`medir al menos ${formatHeightMeters(requirements.minHeightCm)}`);
+  if (requirements.originComuna) parts.push(`ser oriunda de ${requirements.originComuna}`);
   if (requirements.chileanNationality) parts.push('ser chilena');
   if (requirements.instagram) parts.push('tener Instagram');
   if (requirements.photo) parts.push('subir una foto tuya');

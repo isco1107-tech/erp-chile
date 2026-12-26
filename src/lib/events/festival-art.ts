@@ -4,33 +4,61 @@
  * imagen para compartir dibujen exactamente lo mismo.
  */
 
-const POINTS = 8;
+/**
+ * La estrella es la de ocho puntas en parejas de la tradición mapuche, trazada
+ * solo con líneas rectas y a 45°: dos puntas miran a cada lado, con un ángulo
+ * recto entre un lado y el otro y una «V» entre las dos puntas de cada pareja.
+ *
+ * Dos medidas la definen: `tip`, hasta dónde llega la punta, y `side`, cuánto se
+ * separa del eje. Todo lo demás (la esquina recta en `side, side` y el fondo de
+ * la «V» en `tip - side`) sale de ahí, porque ningún borde se inclina de otra forma.
+ */
+const SIDE = 0.37;
 
-/** Cuánto entra cada valle respecto de la punta. */
-export const FESTIVAL_STAR_VALLEY = 0.58;
+/** Radio del círculo que cabe dentro de la estrella (su esquina recta), respecto de la punta. */
+export const FESTIVAL_STAR_VALLEY = SIDE * Math.SQRT2;
 
-/** Las 16 esquinas de la estrella (punta, valle, punta…), centrada en 0,0. */
-export function festivalStarVertices(outer: number, inner = outer * FESTIVAL_STAR_VALLEY, turn = 0): [number, number][] {
-  return Array.from({ length: POINTS * 2 }, (_, i) => {
-    const radius = i % 2 === 0 ? outer : inner;
-    const angle = ((22.5 + i * 22.5 + turn) * Math.PI) / 180;
-    return [radius * Math.cos(angle), radius * Math.sin(angle)];
+/** Las 16 esquinas de la estrella (punta, esquina recta, punta, «V»…), centrada en 0,0 y girada `turn` grados. */
+export function festivalStarVertices(tip: number, side = tip * SIDE, turn = 0): [number, number][] {
+  const quarter = [[tip, side], [side, side], [side, tip], [0, tip - side]] as const;
+  return Array.from({ length: 16 }, (_, i) => {
+    const [x, y] = quarter[i % 4]!;
+    const angle = ((Math.floor(i / 4) * 90 + turn) * Math.PI) / 180;
+    return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
   });
 }
 
 /**
- * Contorno de la estrella: puntas en parejas (22,5°) y valles entre ellas,
- * centrada en 0,0. Parte a mitad de un lado y no en una punta: al dibujarse el
- * trazo, la unión del comienzo queda en una recta y ninguna punta se ve cortada.
+ * Contorno de la estrella, centrado en 0,0. Parte a mitad de un lado y no en una
+ * punta: al dibujarse el trazo, la unión del comienzo queda en una recta y
+ * ninguna punta se ve cortada.
  */
-export function festivalStarPath(outer: number, inner?: number): string {
-  const vertices = festivalStarVertices(outer, inner);
+export function festivalStarPath(tip: number, side?: number): string {
+  const vertices = festivalStarVertices(tip, side);
   const [first, last] = [vertices[0]!, vertices[vertices.length - 1]!];
   const middle = [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2] as const;
   return `M${[middle, ...vertices].map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
 }
 
-export const FESTIVAL_STAR = { outer: festivalStarPath(100), middle: festivalStarPath(82), inner: festivalStarPath(62, 38), mark: festivalStarPath(56) } as const;
+/** Grosor de cada franja, con la punta de la estrella en 100. */
+export const FESTIVAL_STAR_BAND = 8;
+
+/**
+ * La estrella completa: dos franjas del mismo grosor, una dentro de la otra, con
+ * un canal angosto entre medio y el centro vacío. `outer` e `inner` son el centro
+ * de cada franja (se trazan con `FESTIVAL_STAR_BAND`); `shape` es la silueta y
+ * `core`, el espacio del centro. `edges` son los cuatro bordes, para dibujarla en línea fina.
+ */
+export const FESTIVAL_STAR = {
+  shape: festivalStarPath(100, 37),
+  outer: festivalStarPath(90.4, 33),
+  inner: festivalStarPath(58.9, 21.3),
+  core: festivalStarPath(49.2, 17.3),
+  edges: [festivalStarPath(100, 37), festivalStarPath(80.8, 29), festivalStarPath(68.6, 25.3), festivalStarPath(49.2, 17.3)],
+} as const;
+
+/** El resplandor alrededor de la estrella: trazos cada vez más angostos y transparentes sobre `outer` (nunca un `filter`). */
+export const FESTIVAL_BLOOM = Array.from({ length: 12 }, (_, i) => ({ width: 48 - i * 3.2, opacity: Number((0.03 + i * 0.0085).toFixed(3)) }));
 
 type Curve = readonly number[];
 

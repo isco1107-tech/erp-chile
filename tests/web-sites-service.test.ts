@@ -105,7 +105,7 @@ const MODEL_METHODS = {
   webSiteAsset: ['findFirst', 'findMany', 'create', 'count', 'aggregate', 'updateMany', 'deleteMany'],
   webSiteMessage: ['findMany', 'create', 'count', 'updateMany', 'deleteMany', 'groupBy'],
   contact: ['findFirst'],
-  project: ['findFirst', 'findUnique'],
+  project: ['findFirst', 'findUnique', 'findMany'],
   academySite: ['findUnique'],
   company: ['findFirst', 'findUnique'],
   storeOrder: ['count'],
@@ -158,6 +158,8 @@ beforeEach(() => {
   jest.resetAllMocks();
   db = installDb();
   db.webSiteStore.findFirst.mockResolvedValue(null);
+  // Ningún certamen usa una imagen de estos sitios como foto de su directora, salvo que la prueba lo diga.
+  db.project.findMany.mockResolvedValue([]);
   // Tope de sitios de la empresa (lo fija la Supersuite): por omisión el que regía antes.
   db.company.findUnique.mockResolvedValue({ maxWebSites: MAX_SITES_PER_COMPANY });
   jest.mocked(isAllowedBlobUrl).mockImplementation((url: string) => url.startsWith('https://blob.test/'));
@@ -900,24 +902,34 @@ describe('deleteAsset: biblioteca de imágenes', () => {
   it('si no se usa, borra con deleteMany {id, companyId} y devuelve la URL a borrar cuando nadie más la comparte', async () => {
     db.webSiteAsset.findFirst.mockResolvedValue(asset());
     db.webSiteAsset.deleteMany.mockResolvedValue({ count: 1 });
-    db.webSiteAsset.count.mockResolvedValue(0);
+    db.webSiteAsset.findMany.mockResolvedValue([]);
 
     const result = await deleteAsset(COMPANY, 'asset-1');
 
     expect(argsOf(db.webSiteAsset.findFirst).where).toEqual({ id: 'asset-1', companyId: COMPANY });
     expect(argsOf(db.webSiteAsset.deleteMany).where).toEqual({ id: 'asset-1', companyId: COMPANY });
     // El recuento de "otra fila usa la misma URL" también es de la empresa: filas ajenas no bloquean ni revelan nada.
-    expect(argsOf(db.webSiteAsset.count).where).toEqual({ url: ASSET_URL, companyId: COMPANY });
+    expect(argsOf(db.webSiteAsset.findMany).where).toEqual({ companyId: COMPANY, url: { in: [ASSET_URL] } });
+    expect(argsOf(db.project.findMany).where).toEqual({ companyId: COMPANY, directorPhotoUrl: { in: [ASSET_URL] } });
     expect(result).toEqual({ urlToDelete: ASSET_URL });
   });
 
   it('devuelve urlToDelete=null si otra fila de biblioteca (p. ej. una copia del sitio) comparte la URL', async () => {
     db.webSiteAsset.findFirst.mockResolvedValue(asset());
     db.webSiteAsset.deleteMany.mockResolvedValue({ count: 1 });
-    db.webSiteAsset.count.mockResolvedValue(1);
+    db.webSiteAsset.findMany.mockResolvedValue([{ url: ASSET_URL }]);
 
     await expect(deleteAsset(COMPANY, 'asset-1')).resolves.toEqual({ urlToDelete: null });
     expect(db.webSiteAsset.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('devuelve urlToDelete=null si un certamen la usa como foto de su directora', async () => {
+    db.webSiteAsset.findFirst.mockResolvedValue(asset());
+    db.webSiteAsset.deleteMany.mockResolvedValue({ count: 1 });
+    db.webSiteAsset.findMany.mockResolvedValue([]);
+    db.project.findMany.mockResolvedValue([{ directorPhotoUrl: ASSET_URL }]);
+
+    await expect(deleteAsset(COMPANY, 'asset-1')).resolves.toEqual({ urlToDelete: null });
   });
 
   it('una imagen de otra empresa no se encuentra ni se borra', async () => {
@@ -1871,7 +1883,7 @@ describe('acciones que eliminan: limpieza de archivos del almacenamiento', () =>
     function asset(sharedByOthers: number) {
       db.webSiteAsset.findFirst.mockResolvedValue({ id: 'asset-1', companyId: COMPANY, siteId: SITE, url: U1, site: emptySite });
       db.webSiteAsset.deleteMany.mockResolvedValue({ count: 1 });
-      db.webSiteAsset.count.mockResolvedValue(sharedByOthers);
+      db.webSiteAsset.findMany.mockResolvedValue(sharedByOthers ? [{ url: U1 }] : []);
     }
 
     it('borra el archivo del almacenamiento cuando ninguna otra fila lo comparte', async () => {

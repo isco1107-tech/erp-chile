@@ -11,8 +11,8 @@ import { Arrow, Check } from './icons';
 /**
  * Formulario de inscripción de candidatas: solo los 8 datos de la
  * convocatoria (nombre, RUT, edad, comuna, teléfono, correo, Instagram y por
- * qué quiere participar) más lo que el certamen exija (declarar ser chilena,
- * Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
+ * qué quiere participar) más lo que el certamen exija (declarar de dónde es
+ * oriunda y ser chilena, Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
  * pide en cambio dirección, fecha de nacimiento, medidas, calzado, hobbies y
  * actividad (sin edad, comuna ni motivación). Si el certamen tiene comunas de
  * participación (`requirements.participationComunas`), en ambos casos pide elegir
@@ -73,6 +73,23 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
+/** Casilla que la postulante marca para declarar o aceptar algo, con su error debajo. */
+function Declaration({ id, checked, onChange, error, children }: { id: string; checked: boolean; onChange: (checked: boolean) => void; error?: string; children: ReactNode }) {
+  return (
+    <div className={`pgs-consent${error ? ' has-error' : ''}`}>
+      <label htmlFor={id}>
+        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} {...(error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})} />
+        <span>{children}</span>
+      </label>
+      {error && (
+        <p className="pgs-field-error" id={`${id}-error`}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function CandidateApplicationForm({
   token,
   requirements,
@@ -88,6 +105,7 @@ export function CandidateApplicationForm({
   const [values, setValues] = useState<Values>(EMPTY);
   const [consent, setConsent] = useState(false);
   const [chilean, setChilean] = useState(false);
+  const [fromOrigin, setFromOrigin] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -98,29 +116,31 @@ export function CandidateApplicationForm({
   const [turnstileKey, setTurnstileKey] = useState(0);
   const honeypot = useRef<HTMLInputElement>(null);
 
-  const set = (key: keyof Values, value: string) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
+  const clearError = (key: string) =>
     setErrors((prev) => {
       if (!(key in prev)) return prev;
       const next = { ...prev };
       delete next[key];
       return next;
     });
+  const set = (key: keyof Values, value: string) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    clearError(key);
+  };
+  const declare = (key: string, setChecked: (checked: boolean) => void) => (checked: boolean) => {
+    setChecked(checked);
+    clearError(key);
   };
   const fullProfile = requirements.fullProfile;
   const askParticipation = requirements.participationComunas.length > 0;
   const ageNumber = fullProfile ? ageFromDateInput(values.birthDate) : values.age.trim() === '' ? null : Number(values.age);
   const isMinor = ageNumber !== null && Number.isFinite(ageNumber) && ageNumber > 0 && ageNumber < MINOR_AGE;
-  const described = (key: keyof Values | 'aceptaTratamientoDatos' | 'declaraNacionalidadChilena' | 'photoUrl') => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `insc-${key}-error` } : {});
+  const described = (key: keyof Values | 'photoUrl') => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `insc-${key}-error` } : {});
 
   async function uploadPhoto(file: File | undefined) {
     if (!file) return;
     setServerError('');
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next.photoUrl;
-      return next;
-    });
+    clearError('photoUrl');
     if (file.size > 5 * 1024 * 1024) {
       setErrors((prev) => ({ ...prev, photoUrl: 'La foto supera los 5 MB. Elige una más liviana.' }));
       return;
@@ -158,6 +178,7 @@ export function CandidateApplicationForm({
       guardianRut: isMinor ? values.guardianRut : undefined,
       photoUrl: photoUrl ?? undefined,
       declaraNacionalidadChilena: requirements.chileanNationality ? chilean : undefined,
+      declaraOrigen: requirements.originComuna ? fromOrigin : undefined,
       participationComuna: askParticipation ? values.participationComuna : undefined,
       aceptaTratamientoDatos: consent,
     };
@@ -194,6 +215,7 @@ export function CandidateApplicationForm({
         instagram: values.instagram,
         photoUrl,
         declaraNacionalidadChilena: chilean,
+        declaraOrigen: fromOrigin,
         participationComuna: values.participationComuna,
       });
       for (const [key, message] of Object.entries(unmet)) next[key === 'age' && fullProfile ? 'birthDate' : key] ??= message;
@@ -387,62 +409,23 @@ export function CandidateApplicationForm({
           </Field>
         </div>
       )}
-      {requirements.chileanNationality && (
-        <div className={`pgs-consent${errors.declaraNacionalidadChilena ? ' has-error' : ''}`}>
-          <label htmlFor="insc-declaraNacionalidadChilena">
-            <input
-              id="insc-declaraNacionalidadChilena"
-              type="checkbox"
-              checked={chilean}
-              onChange={(e) => {
-                setChilean(e.target.checked);
-                setErrors((prev) => {
-                  const next = { ...prev };
-                  delete next.declaraNacionalidadChilena;
-                  return next;
-                });
-              }}
-              {...described('declaraNacionalidadChilena')}
-            />
-            <span>Declaro ser chilena.</span>
-          </label>
-          {errors.declaraNacionalidadChilena && (
-            <p className="pgs-field-error" id="insc-declaraNacionalidadChilena-error">
-              {errors.declaraNacionalidadChilena}
-            </p>
-          )}
-        </div>
+      {requirements.originComuna && (
+        <Declaration id="insc-declaraOrigen" checked={fromOrigin} onChange={declare('declaraOrigen', setFromOrigin)} error={errors.declaraOrigen}>
+          Declaro ser oriunda de {requirements.originComuna}.
+        </Declaration>
       )}
-      <div className={`pgs-consent${errors.aceptaTratamientoDatos ? ' has-error' : ''}`}>
-        <label htmlFor="insc-aceptaTratamientoDatos">
-          <input
-            id="insc-aceptaTratamientoDatos"
-            type="checkbox"
-            checked={consent}
-            onChange={(e) => {
-              setConsent(e.target.checked);
-              setErrors((prev) => {
-                const next = { ...prev };
-                delete next.aceptaTratamientoDatos;
-                return next;
-              });
-            }}
-            {...described('aceptaTratamientoDatos')}
-          />
-          <span>
-            Acepto el tratamiento de mis datos según la{' '}
-            <a href={privacyHref} target="_blank" rel="noopener noreferrer">
-              política de privacidad
-            </a>{' '}
-            del certamen.
-          </span>
-        </label>
-        {errors.aceptaTratamientoDatos && (
-          <p className="pgs-field-error" id="insc-aceptaTratamientoDatos-error">
-            {errors.aceptaTratamientoDatos}
-          </p>
-        )}
-      </div>
+      {requirements.chileanNationality && (
+        <Declaration id="insc-declaraNacionalidadChilena" checked={chilean} onChange={declare('declaraNacionalidadChilena', setChilean)} error={errors.declaraNacionalidadChilena}>
+          Declaro ser chilena.
+        </Declaration>
+      )}
+      <Declaration id="insc-aceptaTratamientoDatos" checked={consent} onChange={declare('aceptaTratamientoDatos', setConsent)} error={errors.aceptaTratamientoDatos}>
+        Acepto el tratamiento de mis datos según la{' '}
+        <a href={privacyHref} target="_blank" rel="noopener noreferrer">
+          política de privacidad
+        </a>{' '}
+        del certamen.
+      </Declaration>
       <input ref={honeypot} type="text" name={CANDIDATE_HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" aria-hidden="true" className="pgs-hp" />
       <TurnstileWidget key={turnstileKey} action="candidate-application" onToken={setTurnstileToken} />
       {serverError && (

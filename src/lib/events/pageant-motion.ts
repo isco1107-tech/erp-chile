@@ -36,7 +36,7 @@ function corners(x: number, y: number, radius: number, turn: number): string {
   return festivalStarVertices(radius, undefined, turn).map(([dx, dy]) => `${px(x + dx)} ${px(y + dy)}`).join(', ');
 }
 
-/** Radio con que una estrella abierta en (x, y) ya cubre toda la pantalla: el valle más lejano pasa la esquina más lejana. */
+/** Radio con que una estrella abierta en (x, y) ya cubre toda la pantalla: su esquina recta pasa la esquina más lejana. */
 export function starReach(x: number, y: number, width: number, height: number): number {
   const far = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
   return Math.ceil((far / FESTIVAL_STAR_VALLEY) * 1.02);
@@ -63,6 +63,9 @@ export function starCutFrames(x: number, y: number, width: number, height: numbe
     }),
   };
 }
+
+/** Radio (en % de la caja) con que la estrella ya muestra la foto entera, esquinas incluidas. */
+export const STAR_IRIS_OPEN = Math.ceil(((50 * Math.SQRT2) / FESTIVAL_STAR_VALLEY) * 1.02);
 
 /** La misma estrella en porcentajes de una caja, para abrir una foto (se estira con ella). */
 export function starIris(radius: number, turn = 0): string {

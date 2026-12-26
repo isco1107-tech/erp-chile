@@ -139,6 +139,7 @@ describe('submitCandidateRegistration — ficha ampliada', () => {
       registrationClosesAt: null,
       minCandidateAge: 18,
       requireChileanNationality: false,
+      requiredOriginComuna: null,
       requireCandidateInstagram: true,
       requireCandidatePhoto: false,
       candidateFullProfile: true,

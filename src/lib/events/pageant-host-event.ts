@@ -38,6 +38,8 @@ export type PageantHostEvent = z.infer<typeof pageantHostEventSchema>;
 
 export interface HostEventView {
   name: string;
+  /** «parte del», «parte de la» o «parte de», según cómo empieza el nombre. */
+  link: string;
   /** «5 y 6 de febrero de 2027»; `null` sin fecha. */
   dates: string | null;
   /** «5 de febrero»: el primer día, para «Rumbo al…». */
@@ -66,6 +68,16 @@ export function hostEventDates(startsOn: string, endsOn: string): string | null 
   return `${sameMonth ? format(startsOn, { day: 'numeric' }) : dayMonth(startsOn)} ${joint} ${dayMonth(endsOn)} de ${year}`;
 }
 
+/** Primeras palabras con que se sabe el artículo; con cualquier otra queda «parte de», que nunca suena mal. */
+const MASCULINE = /^(primer|segundo|tercer|festival|carnaval|aniversario|encuentro|concurso|campeonato|certamen|verano)(?!\p{L})/iu;
+const FEMININE = /^(primera|segunda|tercera|fiesta|feria|semana|gala|expo|noche|muestra|celebraci[oó]n)(?!\p{L})/iu;
+
+/** «parte del» Primer Festival, «parte de la» Fiesta de la Vendimia, «parte de» Temuco Suena. */
+export function hostEventLink(name: string): string {
+  const start = name.trim();
+  return MASCULINE.test(start) ? 'parte del' : FEMININE.test(start) ? 'parte de la' : 'parte de';
+}
+
 /** Lo que muestra la franja, calculado en el servidor con el «hoy» de Santiago. */
 export function hostEventView(event: PageantHostEvent | null | undefined, now: Date): HostEventView | null {
   const name = event?.name.trim();
@@ -78,6 +90,7 @@ export function hostEventView(event: PageantHostEvent | null | undefined, now: D
   const phase = !starts || !ends ? 'undated' : daysLeft > 0 ? 'upcoming' : utc(ends).getTime() >= todayUtc ? 'live' : 'past';
   return {
     name,
+    link: hostEventLink(name),
     dates: starts ? hostEventDates(event.startsOn, event.endsOn) : null,
     startLabel: starts ? dayMonth(starts) : null,
     venue: event.venue.trim() || null,

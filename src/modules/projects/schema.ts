@@ -42,6 +42,13 @@ export const projectCreateSchema = z.object({
   // Requisitos de inscripción (los marca la organización al crear el certamen).
   minCandidateAge: z.number().int('La edad mínima debe ser un número entero').min(1, 'La edad mínima debe ser al menos 1').max(99, 'La edad mínima no puede superar 99').optional(),
   requireChileanNationality: z.boolean().optional(),
+  /** Comuna de la que debe ser oriunda la postulante; vacío = no se exige (sin el dato, no se toca). */
+  requiredOriginComuna: z
+    .string()
+    .trim()
+    .max(80, 'Máximo 80 caracteres')
+    .nullish()
+    .transform((value) => (value === undefined ? undefined : value || null)),
   requireCandidateInstagram: z.boolean().optional(),
   requireCandidatePhoto: z.boolean().optional(),
   candidateFullProfile: z.boolean().optional(),
