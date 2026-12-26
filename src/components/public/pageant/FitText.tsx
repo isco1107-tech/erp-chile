@@ -28,6 +28,9 @@ export function FitText({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Con «reducir movimiento» la hoja le da a TODO una transición de 0,01 ms: al quitar el tamaño y medir en el mismo
+    // instante se leía el tamaño anterior, el texto parecía caber y quedaba cortado. Sin transición se mide el real.
+    el.style.setProperty('transition', 'none', 'important');
     const fit = () => {
       el.style.fontSize = '';
       const available = el.clientWidth;
@@ -44,9 +47,11 @@ export function FitText({
     if (parent) observer?.observe(parent);
     // Las fuentes se cargan después del primer pintado: se vuelve a medir con la fuente real.
     void document.fonts?.ready.then(fit);
+    document.fonts?.addEventListener?.('loadingdone', fit);
     window.addEventListener('resize', fit);
     return () => {
       observer?.disconnect();
+      document.fonts?.removeEventListener?.('loadingdone', fit);
       window.removeEventListener('resize', fit);
     };
   }, [children]);

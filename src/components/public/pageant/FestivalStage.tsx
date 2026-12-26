@@ -3,7 +3,7 @@
 import { useEffect, useRef, type SVGProps } from 'react';
 import { FESTIVAL_BLOOM, FESTIVAL_RIBBONS as RIBBONS, FESTIVAL_STAR as STAR, FESTIVAL_STAR_BAND as BAND } from '@/lib/events/festival-art';
 import type { HostEventView } from '@/lib/events/pageant-host-event';
-import { Arrow, Calendar, Pin, Tiara } from './icons';
+import { Arrow, Calendar, Instagram, Pin, Tiara } from './icons';
 import { CountUp, StageLights, Words } from './motion/StageEffects';
 
 /**
@@ -204,7 +204,7 @@ export function HostEventBand({ host, editKey, show = false }: { host: HostEvent
             </p>
           )}
         </div>
-        {(counting || host.phase === 'live' || host.href) && (
+        {(counting || host.phase === 'live' || host.href || host.instagram) && (
           <div className="pgs-host-side">
             {counting && (
               <p className="pgs-host-days">
@@ -220,11 +220,20 @@ export function HostEventBand({ host, editKey, show = false }: { host: HostEvent
                 Se vive ahora
               </p>
             )}
-            {host.href && (
-              <a className="pgs-link" href={host.href} target="_blank" rel="noopener noreferrer">
-                Conoce el evento
-                <Arrow className="pgs-btn-icon" />
-              </a>
+            {(host.href || host.instagram) && (
+              <div className="pgs-host-links">
+                {host.href && (
+                  <a className="pgs-link" href={host.href} target="_blank" rel="noopener noreferrer">
+                    Conoce el evento
+                    <Arrow className="pgs-btn-icon" />
+                  </a>
+                )}
+                {host.instagram && (
+                  <a className="pgs-link pgs-host-insta" href={`https://www.instagram.com/${host.instagram}/`} target="_blank" rel="noopener noreferrer" aria-label={`Instagram del evento: @${host.instagram}`}>
+                    <Instagram className="pgs-btn-icon" />@{host.instagram}
+                  </a>
+                )}
+              </div>
             )}
           </div>
         )}

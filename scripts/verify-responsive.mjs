@@ -253,6 +253,17 @@ for (const name of fixtures) {
     }
     const shot = `shots/${name}__${device.id}.jpg`;
     await page.screenshot({ path: path.join(out, shot), fullPage: true, type: 'jpeg', quality: 55 });
+    // Con «reducir movimiento» (común en Windows y iPhone) la hoja cambia las transiciones: los textos de una línea que se
+    // ajustan solos deben seguir cabiendo. En producción la última letra del nombre salía cortada solo en esos equipos.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const cut = await page.evaluate(async () => {
+      for (let i = 0; i < 2; i++) {
+        window.dispatchEvent(new Event('resize'));
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      return [...document.querySelectorAll('.pgs-title-main, .pgs-follow-handle')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `«${el.textContent}» mide ${el.scrollWidth}px en ${el.clientWidth}px`);
+    });
+    problems.push(...cut.map((detail) => ({ kind: 'corte-con-movimiento-reducido', detail })));
     results.push({ fixture: name, device, problems, shot });
     await context.close();
   }

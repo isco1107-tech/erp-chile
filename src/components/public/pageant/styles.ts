@@ -943,6 +943,8 @@ a.pgs-partner:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--a
 .pgs-host-meta > span { display: inline-flex; align-items: flex-start; gap: 0.55rem; }
 .pgs-host-meta .pgs-inline-icon { margin-top: 0.2em; color: var(--a); }
 .pgs-host-side { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 2.4rem; }
+.pgs-host-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; min-width: 0; }
+.pgs-host-insta { max-width: 100%; letter-spacing: 0.01em; text-transform: none; overflow-wrap: anywhere; }
 .pgs-host-days { margin: 0; display: flex; align-items: center; gap: 0.9rem; }
 .pgs-host-number { font-family: var(--numeric); font-size: clamp(3rem, 7vw, 4.8rem); line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
 .pgs-host-unit { max-width: 8.5rem; font-size: 0.95rem; line-height: 1.35; color: var(--on-night-dim); }

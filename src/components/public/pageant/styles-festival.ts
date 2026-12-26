@@ -119,8 +119,8 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-title::before { display: none; }
 & .pgs-title-lead { font-size: clamp(1.05rem, min(calc(84vw / var(--pgs-lead-fit, 12)), 3.2vw), 2.1rem); font-weight: 500; letter-spacing: 0.26em; margin: 0; text-align: left; text-transform: uppercase; text-shadow: none; }
 & .pgs-title-rule { display: none; }
-& .pgs-title-main { width: 100%; font-weight: 700; font-size: min(13rem, var(--size), 22vh); line-height: 0.98; letter-spacing: -0.045em; margin: 0.1rem 0 0; padding: 0; text-transform: uppercase; background: linear-gradient(178deg, #fff 32%, #dcdcf0 56%, #9ba0cc 88%); -webkit-background-clip: text; background-clip: text; }
-& .pgs-title-edition { font-family: var(--display); font-size: clamp(2.2rem, min(var(--size), 22vh), 13rem); font-weight: 700; line-height: 0.92; letter-spacing: -0.045em; margin: 0; max-width: 100%; white-space: nowrap; color: var(--a); }
+& .pgs-title-main { width: 100%; font-weight: 700; font-size: min(13rem, var(--size), var(--tall, 22vh)); line-height: 0.98; letter-spacing: -0.045em; margin: 0.1rem 0 0; padding: 0; text-transform: uppercase; background: linear-gradient(178deg, #fff 32%, #dcdcf0 56%, #9ba0cc 88%); -webkit-background-clip: text; background-clip: text; }
+& .pgs-title-edition { font-family: var(--display); font-size: clamp(2.2rem, min(var(--size), var(--tall, 22vh)), 13rem); font-weight: 700; line-height: 0.92; letter-spacing: -0.045em; margin: 0; max-width: 100%; white-space: nowrap; color: var(--a); }
 & .pgs-title-edition::before, & .pgs-title-edition::after { display: none; }
 & .pgs-hero-call { margin: 1.7rem 0 0; font-size: clamp(1.35rem, 2.5vw, 2.05rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 & .pgs-tagline { margin: 0.7rem 0 0; max-width: 32rem; font-size: clamp(1rem, 1.4vw, 1.15rem); font-style: normal; line-height: 1.65; color: var(--on-night-dim); }
@@ -173,9 +173,11 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 
 @media (min-width: 900px) {
   & .pgs-hero-inner { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); padding-top: 7rem; padding-bottom: 5rem; }
-  & .pgs-title { --size: calc(min(50vw, 44rem) / (var(--pgs-fit, 4) * 1.07)); }
+  /* El ancho REAL de la columna del texto (1.28 de 2.28, sin márgenes): el nombre cabe aunque no alcance a medirse. */
+  & .pgs-title { --size: calc(min(48vw, 39.5rem) / (var(--pgs-fit, 4) * 1.07)); }
   & .pgs-fest-star { width: min(100%, 32rem, 64vh); order: 0; }
   & .pgs-hero.has-cover .pgs-hero-inner { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  & .pgs-hero.has-cover .pgs-title { --size: calc(min(50vw, 42rem) / (var(--pgs-fit, 4) * 1.07)); }
 }
 @media (max-width: 899px) {
   & .pgs-fest-tiara g { stroke-width: 2.1; }
@@ -200,6 +202,34 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   & .pgs-countdown { justify-content: space-between; width: 100%; max-width: 22rem; }
   & .pgs-hero-ctas { max-width: none; }
   & .pgs-hero-ctas .pgs-btn.is-ghost { padding-left: 0.6rem; padding-right: 0.6rem; gap: 0.5rem; font-size: 0.82rem; letter-spacing: 0; }
+}
+/* Pantallas bajas: la portada se compacta para que el botón principal se vea sin bajar. Una etiqueta sola («Inscripción en línea») repite el botón; con cupos o plazo se muestran. */
+@media (min-width: 900px) and (max-height: 840px) {
+  & .pgs-title { --tall: 19vh; }
+  & .pgs-hero-inner { padding-top: 5.6rem; padding-bottom: 2.4rem; }
+  & .pgs-hero-eyebrow { margin-bottom: 0.8rem; }
+  & .pgs-hero-call { margin-top: 1.1rem; }
+  & .pgs-tagline { margin-top: 0.4rem; }
+  & .pgs-hero-host { margin-top: 1rem; }
+  & .pgs-hero-host ~ .pgs-pills:not(:has(li + li)) { display: none; }
+  & .pgs-hero-ctas { margin-top: 1.3rem; }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  & .pgs-title { --tall: 14vh; }
+  & .pgs-hero-host ~ .pgs-pills:not(:has(li + li)) { display: none; }
+}
+@media (max-width: 640px) and (max-height: 760px) {
+  & .pgs-hero-inner { padding-top: 5rem; gap: 1rem; }
+  & .pgs-fest-star { width: min(62vw, 19vh); }
+  & .pgs-hero-eyebrow { margin-bottom: 0.5rem; }
+}
+/* Teléfono acostado: el texto y la estrella van lado a lado, como en el computador. */
+@media (min-width: 560px) and (max-width: 899px) and (max-height: 500px) {
+  & .pgs-hero:not(.has-cover) .pgs-hero-inner { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); align-items: start; padding-top: 5rem; }
+  & .pgs-title { --size: calc(48vw / (var(--pgs-fit, 4) * 1.07)); --tall: 21vh; }
+  & .pgs-fest-star { width: min(100%, 68vh); order: 0; }
+  & .pgs-hero-eyebrow { margin-bottom: 0.5rem; }
+  & .pgs-hero-call { margin-top: 0.8rem; }
 }
 
 /* ── Cinta: letra gruesa con estrellas ── */
@@ -388,6 +418,11 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-partners-title { color: var(--spark); font-size: 0.95rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 & .pgs-partner { border-radius: var(--round); background: #fbfaff; box-shadow: none; }
 & ~ .aether-platform-badge { background: rgba(var(--night-rgb, 5, 6, 15), 0.8) !important; }
+/* En pantallas chicas los botones ocupan todo el ancho y la etiqueta fija los tapaba: ahí va al pie de la página. */
+@media (max-width: 899px) {
+  & .pgs-footer { padding-bottom: 5.5rem; }
+  & ~ .aether-platform-badge { position: relative; right: auto; bottom: auto; width: fit-content; margin: -3.6rem 0 1.6rem clamp(1.15rem, 5vw, 4.5rem); }
+}
 
 /* ── Franja del evento anfitrión ── */
 & .pgs-host { background: linear-gradient(100deg, rgba(var(--glow-rgb), 0.46), rgba(var(--glow-2-rgb), 0.24) 62%, rgba(var(--glow-3-rgb), 0.22)), var(--night-2); }

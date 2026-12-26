@@ -363,7 +363,7 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
       layout: [{ kind: 'section', id: 'inicio' }, { kind: 'section', id: 'certamen' }, { kind: 'block', id: 'relato' }],
       blocks: [{ id: 'relato', type: 'text', heading: 'Temuco/Longuimay vive un verano histórico', body: `${LOREM}\n\nInformación oficial: [festival.test](https://festival.test)`, style: { background: 'light', font: 'montserrat' } }],
       options: { look: 'festival', motion: 'show' },
-      hostEvent: { name: 'Quincuagésimo Festival Internacional de la Canción de Temuco/Longuimay', startsOn: '2026-11-28', endsOn: '2026-12-02', venue: 'Estadio Municipal Germán Riesco Errázuriz, sector Pueblo Nuevo', href: 'https://festival.test' },
+      hostEvent: { name: 'Quincuagésimo Festival Internacional de la Canción de Temuco/Longuimay', startsOn: '2026-11-28', endsOn: '2026-12-02', venue: 'Estadio Municipal Germán Riesco Errázuriz, sector Pueblo Nuevo', href: 'https://festival.test', instagram: '@festivalinternacional_longuima' },
     }),
   }),
   // «Festival» recién armado: sin gala, sin convocatoria, sin candidatas ni paquetes. Lo poco que hay tiene que verse terminado.
