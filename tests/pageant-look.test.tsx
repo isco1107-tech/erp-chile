@@ -16,7 +16,7 @@ import type { PublicPageantSite } from '@/modules/projects/services/public-site.
 import { baseSite, FIXTURES } from '../scripts/responsive/fixtures';
 
 const NOW = new Date('2026-12-26T12:00:00Z');
-const HOST = { name: 'Festival de la Canción', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Municipal', href: 'https://festival.test' };
+const HOST = { name: 'Festival de la Canción', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Municipal', href: 'https://festival.test', instagram: '' };
 const PALETTE: PageantPalette = { base: '#4e2336', accent: '#f7cf6f', highlight: '#db3770', source: 'manual' };
 
 function render(site: PublicPageantSite, now = NOW) {
@@ -196,6 +196,17 @@ describe('evento anfitrión', () => {
     expect(html).toContain('id="evento-anfitrion"');
     expect(render(withDesign({ ...design, hostEvent: EMPTY_HOST_EVENT }))).not.toMatch(/class="pgs-hero-host|evento-anfitrion"/);
     expect(render(withDesign({ ...design, hostEvent: { ...HOST, startsOn: '2020-02-05', endsOn: '2020-02-06' } }))).not.toContain('class="pgs-hero-host');
+  });
+
+  it('la franja enlaza el Instagram del evento, escrito como cuenta o como enlace, y nunca uno inválido', () => {
+    for (const instagram of ['@temucofestival', 'https://www.instagram.com/temucofestival/']) {
+      const html = render(withDesign({ hostEvent: { ...HOST, instagram } }));
+      expect(html).toContain('href="https://www.instagram.com/temucofestival/"');
+      expect(html).toContain('@temucofestival');
+    }
+    expect(render(withDesign({ hostEvent: HOST }))).not.toContain('class="pgs-link pgs-host-insta"');
+    expect(hostEventView({ ...HOST, instagram: 'dos palabras' }, NOW)?.instagram).toBeNull();
+    expect(hostEventProblem({ ...HOST, instagram: 'dos palabras' })).toMatch(/Instagram/);
   });
 
   it('avisa en palabras simples qué falta, y el servidor lo exige al guardar', () => {

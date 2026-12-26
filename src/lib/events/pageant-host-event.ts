@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { santiagoDateParts } from '@/lib/chile/timezone';
+import { normalizeInstagramHandle } from './pageant-contact';
 import { normalizePartnerLink } from './pageant-partners';
 
 /**
@@ -22,16 +23,23 @@ export function isCalendarDay(value: string): boolean {
 }
 
 /** Máximo de caracteres de cada texto (el mismo en el formulario y en el esquema). */
-export const PAGEANT_HOST_EVENT_LIMITS = { name: 90, venue: 120, href: 300 } as const;
+export const PAGEANT_HOST_EVENT_LIMITS = { name: 90, venue: 120, href: 300, instagram: 100 } as const;
 
 const text = (max: number) => z.string().trim().max(max).catch('').default('');
 const day = z.string().refine((value) => value === '' || isCalendarDay(value)).catch('').default('');
 
-export const EMPTY_HOST_EVENT = { name: '', startsOn: '', endsOn: '', venue: '', href: '' };
+export const EMPTY_HOST_EVENT = { name: '', startsOn: '', endsOn: '', venue: '', href: '', instagram: '' };
 
 /** Lectura tolerante: un dato mal escrito queda vacío y el resto del diseño se conserva. */
 export const pageantHostEventSchema = z
-  .object({ name: text(PAGEANT_HOST_EVENT_LIMITS.name), startsOn: day, endsOn: day, venue: text(PAGEANT_HOST_EVENT_LIMITS.venue), href: text(PAGEANT_HOST_EVENT_LIMITS.href) })
+  .object({
+    name: text(PAGEANT_HOST_EVENT_LIMITS.name),
+    startsOn: day,
+    endsOn: day,
+    venue: text(PAGEANT_HOST_EVENT_LIMITS.venue),
+    href: text(PAGEANT_HOST_EVENT_LIMITS.href),
+    instagram: text(PAGEANT_HOST_EVENT_LIMITS.instagram),
+  })
   .catch({ ...EMPTY_HOST_EVENT })
   .prefault({});
 export type PageantHostEvent = z.infer<typeof pageantHostEventSchema>;
@@ -46,6 +54,8 @@ export interface HostEventView {
   startLabel: string | null;
   venue: string | null;
   href: string | null;
+  /** Cuenta de Instagram del evento, sin @. */
+  instagram: string | null;
   /** Días que faltan para el primer día (0 = empezó o ya pasó). */
   daysLeft: number;
   phase: 'undated' | 'upcoming' | 'live' | 'past';
@@ -95,6 +105,7 @@ export function hostEventView(event: PageantHostEvent | null | undefined, now: D
     startLabel: starts ? dayMonth(starts) : null,
     venue: event.venue.trim() || null,
     href: normalizePartnerLink(event.href) ?? null,
+    instagram: normalizeInstagramHandle(event.instagram),
     daysLeft,
     phase,
   };
@@ -102,10 +113,11 @@ export function hostEventView(event: PageantHostEvent | null | undefined, now: D
 
 /** Qué corregir antes de guardar, en palabras de la persona. `null` si está bien. */
 export function hostEventProblem(event: PageantHostEvent): string | null {
-  const { name, startsOn, endsOn, venue, href } = event;
-  if (!name.trim()) return startsOn || endsOn || venue.trim() || href.trim() ? 'Escribe el nombre del evento: sin nombre, la franja no aparece.' : null;
+  const { name, startsOn, endsOn, venue, href, instagram } = event;
+  if (!name.trim()) return startsOn || endsOn || venue.trim() || href.trim() || instagram.trim() ? 'Escribe el nombre del evento: sin nombre, la franja no aparece.' : null;
   if (endsOn && !startsOn) return 'Falta el primer día del evento.';
   if (startsOn && endsOn && endsOn < startsOn) return 'El último día es anterior al primero.';
   if (normalizePartnerLink(href) === undefined) return 'El enlace debe ser una dirección web (por ejemplo, festival.cl) o una cuenta de Instagram (@cuenta).';
+  if (instagram.trim() && !normalizeInstagramHandle(instagram)) return 'El Instagram debe ser una cuenta (@cuenta) o el enlace de su perfil.';
   return null;
 }

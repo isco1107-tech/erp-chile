@@ -29,9 +29,10 @@ export function HostEventFields({ value, onChange, disabled }: { value: PageantH
           <Input id={`${id}-end`} type="date" value={value.endsOn} min={value.startsOn || undefined} disabled={disabled} onChange={(event) => set({ endsOn: event.target.value })} />
         </div>
       </div>
+      <TextField label="Lugar" value={value.venue} max={PAGEANT_HOST_EVENT_LIMITS.venue} placeholder="Estadio, teatro o plaza" disabled={disabled} onChange={(venue) => set({ venue })} />
       <div className="grid gap-3 @md:grid-cols-2">
-        <TextField label="Lugar" value={value.venue} max={PAGEANT_HOST_EVENT_LIMITS.venue} placeholder="Estadio, teatro o plaza" disabled={disabled} onChange={(venue) => set({ venue })} />
-        <TextField label="Sitio web o Instagram" value={value.href} max={PAGEANT_HOST_EVENT_LIMITS.href} placeholder="festival.cl o @cuenta" disabled={disabled} onChange={(href) => set({ href })} />
+        <TextField label="Sitio web" value={value.href} max={PAGEANT_HOST_EVENT_LIMITS.href} placeholder="festival.cl" disabled={disabled} onChange={(href) => set({ href })} />
+        <TextField label="Instagram" value={value.instagram} max={PAGEANT_HOST_EVENT_LIMITS.instagram} placeholder="@cuenta" disabled={disabled} onChange={(instagram) => set({ instagram })} />
       </div>
       <p className={problem ? 'text-xs text-danger' : 'text-xs text-muted-foreground'} role={problem ? 'alert' : undefined}>
         {problem ?? (value.name.trim() ? `Bajo la portada se verá «${value.name.trim()}»${dates ? `, ${dates}, con los días que faltan` : ''}.` : 'Déjalo vacío si el certamen no es parte de otro evento: la franja no aparece.')}
