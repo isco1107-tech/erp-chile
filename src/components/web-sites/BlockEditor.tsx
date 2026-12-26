@@ -199,6 +199,7 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
       ) : (
         <Tip>Este diseño de portada no lleva foto. Si quieres una imagen, elige otro diseño arriba.</Tip>
       )}
+      {block.variant === 'cinema' || block.variant === 'wall' ? <Tip>Este diseño va siempre sobre fondo oscuro, aunque elijas otro abajo: así el texto se lee sobre las fotos.</Tip> : null}
       {block.variant === 'collage' || block.variant === 'wall' || showcase ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">

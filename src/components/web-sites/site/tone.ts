@@ -91,9 +91,11 @@ export function sectionLook(block: WebSiteBlock): SectionLook {
       if (heroPhoto) return { tone: 'dark', image: heroPhoto, overlay, fx: null };
       return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx };
     }
+    // «Cine» y «Muro en 3D» llevan el texto sobre fotos oscurecidas: siempre van en oscuro, sea cual sea el fondo
+    // elegido (sobre un acento o un color principal claro, el texto oscuro no se leía).
+    if (block.variant === 'cinema' || block.variant === 'wall') return { tone: 'dark', image: null, overlay, fx: null };
     // La «Vitrina» pinta sus propias fotos con velo oscuro: la franja es oscura (y el encabezado transparente, claro).
-    // «Cine» y «Muro en 3D» también traen las suyas.
-    if (block.variant === 'showcase' || block.variant === 'cinema' || block.variant === 'wall') return { tone: chosen === 'default' && !fx ? 'dark' : chosen, image: null, overlay, fx };
+    if (block.variant === 'showcase') return { tone: chosen === 'default' && !fx ? 'dark' : chosen, image: null, overlay, fx };
     if (block.variant === 'gradient') return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx: fx ?? (chosen === 'default' ? 'gradient' : null) };
     return { tone: chosen, image: null, overlay, fx };
   }

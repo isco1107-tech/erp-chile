@@ -454,16 +454,18 @@ await Promise.all(Array.from({ length: workers }, async () => {
       const rows = page.locator('.ws-hs');
       for (let i = 0; i < (await rows.count()); i++) {
         const row = rows.nth(i);
-        const pinned = await row.evaluate((el) => {
-          if (getComputedStyle(el.querySelector('.ws-hs-pin')).position !== 'sticky') return false;
-          const box = el.getBoundingClientRect();
-          window.scrollTo(0, window.scrollY + box.bottom - window.innerHeight);
-          return true;
-        });
+        const pinned = await row.evaluate((el) => getComputedStyle(el.querySelector('.ws-hs-pin')).position === 'sticky');
         if (!pinned) continue;
         const reached = await page
           .waitForFunction((n) => {
-            const r = document.querySelectorAll('.ws-hs')[n].querySelector('.ws-hs-item:last-child').getBoundingClientRect();
+            const el = document.querySelectorAll('.ws-hs')[n];
+            // Al saltar desde lejos la sección aún se está desplegando y su final se mide corto: se corrige hasta llegar.
+            const gap = el.getBoundingClientRect().bottom - window.innerHeight;
+            if (Math.abs(gap) > 8) {
+              window.scrollBy(0, gap);
+              return false;
+            }
+            const r = el.querySelector('.ws-hs-item:last-child').getBoundingClientRect();
             return r.left >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
           }, i, { timeout: 5000 })
           .then(() => true, () => false);

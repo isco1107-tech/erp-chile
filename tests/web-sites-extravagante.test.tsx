@@ -161,6 +161,16 @@ describe('botones, puntero, páginas y telón de bienvenida', () => {
   });
 });
 
+describe('portadas sobre fotos', () => {
+  it('«Cine» y «Muro en 3D» van en oscuro con cualquier fondo: el texto siempre se lee', () => {
+    for (const variant of ['cinema', 'wall'] as const)
+      for (const background of ['default', 'muted', 'primary', 'accent', 'soft', 'gradient'] as const) {
+        const section = markup(render([withStyle({ ...createBlock('hero'), title: 'Hola', variant } as WebSiteBlock, { background })])).match(/<section[^>]*>/)?.[0] ?? '';
+        expect(section).toContain('ws-tone-dark');
+      }
+  });
+});
+
 describe('fondos y formas', () => {
   it('cada textura viva es decorativa y no usa azar (servidor y navegador pintan lo mismo)', () => {
     for (const pattern of SECTION_PATTERNS) {
