@@ -176,7 +176,8 @@ export const SITE_FX_CSS = `
 .ws-hs-view{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--s-fg) 35%,transparent) transparent}
 .ws-hs-track{display:flex;width:max-content;min-width:100%;align-items:stretch;gap:1rem;padding-inline:1.25rem;padding-bottom:.5rem}
 .ws-hs-item{flex:none;scroll-snap-align:center;width:min(82cqi,20rem)}
-.ws-hs-shot{width:auto;height:min(calc(var(--ws-vh,100svh) * .52),26rem);max-width:82cqi;object-fit:cover;border-radius:calc(var(--ws-radius) * 1.2)}
+/* El ancho mínimo sostiene la fila mientras la foto carga (y el marcador de la miniatura). */
+.ws-hs-shot{width:auto;min-width:min(60cqi,14rem);height:min(calc(var(--ws-vh,100svh) * .52),26rem);max-width:82cqi;object-fit:cover;border-radius:calc(var(--ws-radius) * 1.2)}
 @container (min-width:42rem){.ws-hs-head{padding-inline:2rem}.ws-hs-track{gap:1.5rem;padding-inline:max(2rem,calc((100cqi - var(--ws-max)) / 2 + 2rem))}.ws-hs-item{width:26rem}}
 @keyframes ws-hs{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-100% + 100cqi),0,0)}}
 
