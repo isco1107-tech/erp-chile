@@ -439,6 +439,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
       await page.waitForTimeout(1200);
       const total = await page.evaluate(() => document.documentElement.scrollHeight);
       const faded = new Set();
+      const headingFx = await page.evaluate(() => Boolean(document.querySelector('main section h2 .ws-roll, main section h2 .ws-mask, main section h2 .ws-letter')));
       for (let y = 0; y < total; y += Math.round(device.height * 0.6)) {
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(120);
@@ -470,7 +471,8 @@ await Promise.all(Array.from({ length: workers }, async () => {
         });
         let found = await scan();
         if (found.length) {
-          await page.waitForTimeout(400);
+          // Un título de sección con efecto entra palabra por palabra cuando aparece: se le da tiempo de terminar.
+          await page.waitForTimeout(headingFx ? 2600 : 400);
           await frames();
           const again = new Set(await scan());
           found = found.filter((c) => again.has(c));

@@ -1,7 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { MAX_HERO_IMAGES } from '@/lib/web-sites/blocks';
 import { FONT_STACKS, headingFitFactor, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { safeImageSrc } from '@/lib/web-sites/urls';
+import { parseRichText, type RichInline } from '@/lib/web-sites/rich-text';
 import HeroShowcase, { type ShowcaseSlide } from '../HeroShowcase';
+import LoopBox from '../LoopBox';
+import { resolveIn, type RenderCtx } from '../context';
+import SiteLink from '../SiteLink';
 import { cx, Fit, hasPhoto, heroTitleClass, Photo, RichText, SectionHeading, HeadingTag, TitleText } from '../parts';
 import type { SectionLook } from '../tone';
 import { ActionButtons, type SectionProps } from './shared';
@@ -111,7 +116,9 @@ function Showcase({ block, ctx }: SectionProps<'hero'>) {
         />
       ),
     },
+    // Un sitio que viene del «Muro en 3D» puede traer más fotos de las que caben en la Vitrina.
     ...block.images
+      .slice(0, MAX_HERO_IMAGES)
       .filter((image) => safeImageSrc(image.url) || image.caption.trim())
       .map((image) => ({
         title: image.caption || image.alt,
@@ -137,6 +144,27 @@ function Showcase({ block, ctx }: SectionProps<'hero'>) {
       })),
   ];
   return <HeroShowcase slides={slides} label={block.title || 'Destacados'} />;
+}
+
+/** Fotos de cada columna del muro: las mismas, empezando por otra, y repetidas para que el giro no se note. */
+const WALL_SECONDS = [46, 58, 40, 52] as const;
+
+function WallScene({ ctx, photos }: { ctx: RenderCtx; photos: string[] }) {
+  if (photos.length === 0) return null;
+  const size = Math.max(4, photos.length);
+  return (
+    <LoopBox className="ws-wall-scene">
+      <div className="ws-wall-plane">
+        {WALL_SECONDS.map((seconds, column) => (
+          <div key={seconds} className="ws-wall-col" style={{ '--t': `${seconds}s` } as CSSProperties}>
+            {Array.from({ length: size * 2 }, (_, row) => (
+              <Photo key={row} ctx={ctx} src={photos[((row % size) + column) % photos.length]} alt="" eager={row < 3} className="ws-wall-img" />
+            ))}
+          </div>
+        ))}
+      </div>
+    </LoopBox>
+  );
 }
 
 export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { look: SectionLook }) {
@@ -235,6 +263,32 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
       );
     case 'showcase':
       return <Showcase block={block} ctx={ctx} center={false} />;
+    case 'cinema':
+      return (
+        <div className="ws-cine">
+          <div className="ws-cine-pin">
+            <div aria-hidden="true" className="ws-cine-frame">
+              {hasPhoto(ctx, block.imageUrl) ? <Photo ctx={ctx} src={block.imageUrl} alt="" eager className="ws-cine-img" /> : <span className="ws-fx ws-fx-gradient" />}
+              <span className="ws-cine-shade" />
+            </div>
+            <div className="ws-cine-copy">{text}</div>
+          </div>
+          <div aria-hidden="true" className="ws-pin-space" />
+        </div>
+      );
+    case 'wall':
+      return (
+        <div className="ws-wall">
+          <WallScene
+            ctx={ctx}
+            photos={heroPhotos(block)
+              .map((photo) => photo.url)
+              .filter((url) => hasPhoto(ctx, url))}
+          />
+          <span aria-hidden="true" className="ws-wall-shade" />
+          <div className="ws-wall-copy">{text}</div>
+        </div>
+      );
     case 'gradient':
     case 'center':
       return text;
@@ -250,6 +304,64 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
 // ---------------------------------------------------------------------------
 // Texto
 // ---------------------------------------------------------------------------
+
+/** Sobre esta cantidad de palabras, el manifiesto no cabría fijo en la pantalla: va como texto grande y quieto. */
+const MANIFESTO_MAX_WORDS = 90;
+
+const inlineText = (nodes: RichInline[]): string => nodes.map((node) => (node.kind === 'text' ? node.text : inlineText(node.children))).join('');
+
+/** Párrafos del manifiesto: cada palabra se enciende al bajar (`--p` = su lugar en el texto, de 0 a 1). */
+function Manifesto({ ctx, text, lit }: { ctx: RenderCtx; text: string; lit: boolean }) {
+  const paragraphs = parseRichText(text).flatMap((block): RichInline[][][] => {
+    if (block.kind === 'p') return [block.lines];
+    if (block.kind === 'h3') return [[block.content]];
+    return block.items.map((item) => [item]);
+  });
+  const total = paragraphs.flat().map(inlineText).join(' ').split(/\s+/).filter(Boolean).length;
+  let order = 0;
+  const paint = (nodes: RichInline[]): ReactNode =>
+    nodes.map((node, index) => {
+      if (node.kind === 'text') {
+        if (!lit) return <Fragment key={index}>{node.text}</Fragment>;
+        return node.text.split(/(\s+)/).map((part, position) =>
+          part === '' || /^\s+$/.test(part) ? (
+            part
+          ) : (
+            <span key={`${index}-${position}`} className="ws-lit" style={{ '--p': (order++ / Math.max(1, total)).toFixed(3) } as CSSProperties}>
+              {part}
+            </span>
+          )
+        );
+      }
+      const children = paint(node.children);
+      if (node.kind === 'strong') return <strong key={index} className="[color:var(--s-mark)]">{children}</strong>;
+      if (node.kind === 'em') return <em key={index}>{children}</em>;
+      const link = resolveIn(ctx, node.href);
+      if (!link) return <Fragment key={index}>{children}</Fragment>;
+      return (
+        <SiteLink key={index} ctx={ctx} link={link} className="underline decoration-2 underline-offset-[0.18em]">
+          {children}
+        </SiteLink>
+      );
+    });
+  return (
+    <div className="ws-mani-text" data-long={total > 45 ? '' : undefined}>
+      {paragraphs.map((lines, index) => (
+        <p key={index}>
+          {lines.map((line, position) => (
+            <Fragment key={position}>
+              {position > 0 && <br />}
+              {paint(line)}
+            </Fragment>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** ¿El manifiesto cabe fijo en la pantalla? */
+const manifestoFits = (text: string) => text.split(/\s+/).filter(Boolean).length <= MANIFESTO_MAX_WORDS;
 
 export function TextSection({ block, ctx, center, theme }: SectionProps<'text'> & { theme: WebSiteTheme }) {
   const { font } = block.style;
@@ -270,6 +382,22 @@ export function TextSection({ block, ctx, center, theme }: SectionProps<'text'> 
           <RichText ctx={ctx} text={block.body} className="gap-12 @3xl:columns-2 [&>*]:break-inside-avoid" />
         </div>
       );
+    case 'manifesto': {
+      const pinned = manifestoFits(block.body);
+      return (
+        <div className={cx(pinned && 'ws-mani')} style={style}>
+          <div className={cx('max-w-5xl', center && 'mx-auto', pinned && 'ws-mani-pin')}>
+            {block.heading && (
+              <HeadingTag ctx={ctx} blockId={block.id} className="ws-eyebrow mb-6">
+                {block.heading}
+              </HeadingTag>
+            )}
+            <Manifesto ctx={ctx} text={block.body} lit={pinned} />
+          </div>
+          {pinned && <div aria-hidden="true" className="ws-pin-space" />}
+        </div>
+      );
+    }
     case 'sidebar':
       return (
         <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @3xl:gap-14" style={style}>

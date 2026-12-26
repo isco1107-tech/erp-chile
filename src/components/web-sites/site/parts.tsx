@@ -3,6 +3,7 @@ import { ImageIcon } from 'lucide-react';
 import { parseRichText, type RichInline } from '@/lib/web-sites/rich-text';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from './context';
+import InView from './InView';
 import SiteLink from './SiteLink';
 import { pageantNamedItem } from '@/lib/events/pageant-site-design';
 
@@ -168,7 +169,9 @@ export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, si
       {eyebrow && <p data-pageant-item={movable('eyebrow')} className="ws-eyebrow mb-3">{eyebrow}</p>}
       {title && (
         <Fit>
-          <Tag data-pageant-item={movable('title')} className={cx('ws-h', size === 'lg' ? 'ws-t-lg' : 'ws-t-2')}>{title}</Tag>
+          <Tag data-pageant-item={movable('title')} className={cx('ws-h', size === 'lg' ? 'ws-t-lg' : 'ws-t-2', ctx.headingEffects && heroTitleClass(ctx))}>
+            <HeadingText ctx={ctx} text={title} />
+          </Tag>
         </Fit>
       )}
       {intro && <p data-pageant-item={movable('intro')} className="ws-muted mt-4 text-lg leading-relaxed">{intro}</p>}
@@ -190,12 +193,17 @@ export function Fit({ children, className }: { children: ReactNode; className?: 
  * Texto del título de la portada con su efecto (`theme.titleEffect`):
  * «Palabra por palabra» envuelve cada palabra (suben una tras otra al abrir
  * la página), «Subrayado vivo» marca la última palabra y «Degradado» lo pone
- * `heroTitleClass`. Los espacios quedan como texto: el lector de pantalla y el
- * buscador leen el título igual que siempre.
+ * `heroTitleClass`. «Cortina» y «Giro 3D» también van palabra por palabra.
+ * Los espacios quedan como texto: el lector de pantalla y el buscador leen el
+ * título igual que siempre. «Letra por letra» y «Máquina de escribir» parten
+ * las palabras, así que el texto entero va aparte para el lector de pantalla;
+ * un título muy largo va por palabras (letra a letra tardaría demasiado).
  */
 export function TitleText({ ctx, text }: { ctx: RenderCtx; text: string }) {
   const effect = ctx.titleEffect ?? 'none';
-  if (effect !== 'words' && effect !== 'marker') return <>{text}</>;
+  if (effect === 'none' || effect === 'gradient') return <>{text}</>;
+  const byLetter = (effect === 'letters' || effect === 'type') && text.length <= MAX_LETTERS;
+  if (byLetter) return <LetterText text={text} caret={effect === 'type'} />;
   const parts = text.split(/(\s+)/).filter((part) => part !== '');
   let last = -1;
   parts.forEach((part, position) => {
@@ -215,13 +223,65 @@ export function TitleText({ ctx, text }: { ctx: RenderCtx; text: string }) {
             part
           );
         const style = { '--w': order++ } as CSSProperties;
+        if (effect === 'mask')
+          return (
+            <span key={position} className="ws-mask">
+              <span className="ws-mask-in" style={style}>
+                {part}
+              </span>
+            </span>
+          );
         return (
-          <span key={position} className="ws-word" style={style}>
+          <span key={position} className={effect === 'roll' ? 'ws-roll' : 'ws-word'} style={style}>
             {part}
           </span>
         );
       })}
     </>
+  );
+}
+
+/** Hasta cuántas letras tiene sentido animar de a una. */
+const MAX_LETTERS = 90;
+
+/** Letras tal como se ven (un emoji compuesto o una tilde suelta no se parten). */
+function graphemes(text: string): string[] {
+  if (typeof Intl === 'undefined' || !('Segmenter' in Intl)) return Array.from(text);
+  return Array.from(new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(text), (part) => part.segment);
+}
+
+function LetterText({ text, caret }: { text: string; caret: boolean }) {
+  let order = 0;
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {text.split(/(\s+)/).map((part, position) =>
+          part === '' || /^\s+$/.test(part) ? (
+            part
+          ) : (
+            <span key={position} className="ws-letters">
+              {graphemes(part).map((letter, index) => (
+                <span key={index} className="ws-letter" style={{ '--w': order++ } as CSSProperties}>
+                  {letter}
+                </span>
+              ))}
+            </span>
+          )
+        )}
+        {caret && <span className="ws-caret" style={{ '--w': order } as CSSProperties} />}
+      </span>
+    </>
+  );
+}
+
+/** Título de una sección: con `headingEffects`, el mismo efecto de la portada al aparecer en pantalla. */
+export function HeadingText({ ctx, text }: { ctx: RenderCtx; text: string }) {
+  if (!ctx.headingEffects || !ctx.titleEffect || ctx.titleEffect === 'none' || ctx.titleEffect === 'gradient') return <>{text}</>;
+  return (
+    <InView>
+      <TitleText ctx={ctx} text={text} />
+    </InView>
   );
 }
 
@@ -235,7 +295,9 @@ export function HeadingTag({ ctx, blockId, className, children }: { ctx: RenderC
   const Tag = ctx.h1BlockId === blockId ? 'h1' : 'h2';
   return (
     <Fit>
-      <Tag data-pageant-item={ctx.pageantBlockId && pageantNamedItem('block.title', blockId)} className={cx('ws-h', className)}>{children}</Tag>
+      <Tag data-pageant-item={ctx.pageantBlockId && pageantNamedItem('block.title', blockId)} className={cx('ws-h', className, ctx.headingEffects && heroTitleClass(ctx))}>
+        {typeof children === 'string' ? <HeadingText ctx={ctx} text={children} /> : children}
+      </Tag>
     </Fit>
   );
 }

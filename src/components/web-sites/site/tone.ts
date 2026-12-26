@@ -92,7 +92,8 @@ export function sectionLook(block: WebSiteBlock): SectionLook {
       return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx };
     }
     // La «Vitrina» pinta sus propias fotos con velo oscuro: la franja es oscura (y el encabezado transparente, claro).
-    if (block.variant === 'showcase') return { tone: chosen === 'default' && !fx ? 'dark' : chosen, image: null, overlay, fx };
+    // «Cine» y «Muro en 3D» también traen las suyas.
+    if (block.variant === 'showcase' || block.variant === 'cinema' || block.variant === 'wall') return { tone: chosen === 'default' && !fx ? 'dark' : chosen, image: null, overlay, fx };
     if (block.variant === 'gradient') return { tone: chosen === 'default' && !fx ? 'primary' : chosen, image: null, overlay, fx: fx ?? (chosen === 'default' ? 'gradient' : null) };
     return { tone: chosen, image: null, overlay, fx };
   }
@@ -117,16 +118,20 @@ export function spacingClass(block: WebSiteBlock): string {
     case 'lg':
       return 'ws-sp-lg';
     case 'auto':
-      if (block.type === 'hero') return block.variant === 'minimal' ? 'ws-sp-md' : block.variant === 'showcase' ? 'ws-sp-none' : 'ws-sp-hero';
+      if (block.type === 'hero') return block.variant === 'minimal' ? 'ws-sp-md' : sectionBleeds(block) ? 'ws-sp-none' : 'ws-sp-hero';
+      // El recorrido horizontal trae su propio aire: con él calza justo en la pantalla.
+      if (block.variant === 'horizontal') return 'ws-sp-none';
       if (block.type === 'divider') return 'ws-sp-none';
       if (block.type === 'marquee') return block.variant === 'big' ? 'ws-sp-sm' : 'ws-sp-xs';
       return 'ws-sp-md';
   }
 }
 
-/** ¿El contenido va de borde a borde, sin el margen lateral? (Imagen «a todo el ancho» y la portada «Vitrina».) */
+/** ¿El contenido va de borde a borde, sin el margen lateral? (Imagen «a todo el ancho», portadas «Vitrina», «Cine» y «Muro en 3D», y el recorrido horizontal.) */
 export function sectionBleeds(block: WebSiteBlock): boolean {
-  return (block.type === 'image' && block.size === 'full') || (block.type === 'hero' && block.variant === 'showcase');
+  if (block.type === 'image') return block.size === 'full';
+  if (block.type === 'hero') return block.variant === 'showcase' || block.variant === 'cinema' || block.variant === 'wall';
+  return (block.type === 'features' || block.type === 'gallery') && block.variant === 'horizontal';
 }
 
 export type Alignment = 'left' | 'center';
@@ -136,7 +141,7 @@ export function resolveAlign(block: WebSiteBlock): Alignment {
   if (block.style.align !== 'auto') return block.style.align;
   switch (block.type) {
     case 'hero':
-      return block.variant === 'center' || block.variant === 'full' || block.variant === 'card' || block.variant === 'gradient' || block.variant === 'stacked' ? 'center' : 'left';
+      return block.variant === 'center' || block.variant === 'full' || block.variant === 'card' || block.variant === 'gradient' || block.variant === 'stacked' || block.variant === 'cinema' || block.variant === 'wall' ? 'center' : 'left';
     case 'cta':
       return block.variant === 'split' || block.variant === 'banner' ? 'left' : 'center';
     case 'text':
@@ -175,7 +180,7 @@ export function resolveAlign(block: WebSiteBlock): Alignment {
     case 'features':
       return block.variant === 'icons' ? 'center' : 'left';
     case 'gallery':
-      return 'left';
+      return block.variant === 'coverflow' ? 'center' : 'left';
     case 'split':
     case 'image':
     case 'testimonials':

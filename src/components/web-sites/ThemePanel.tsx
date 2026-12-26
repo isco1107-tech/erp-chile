@@ -1,19 +1,28 @@
 'use client';
 
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Ban, FlipVertical2, Flashlight, Hand, MousePointer2, MoveRight, MoveUp, Rotate3d, Sparkles, Sun, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Aperture, ArrowRight, Ban, Blinds, Circle, CircleDot, DoorOpen, FlipVertical2, Flashlight, Hand, Layers2, Magnet, MousePointer2, MoveDown, MoveLeft, MoveRight, MoveUp, PaintBucket, Rotate3d, Scroll, Sparkle, Sparkles, SquareStack, Sun, Theater, ZoomIn } from 'lucide-react';
+import { activeMotionPreset, MOTION_PRESETS, type MotionPreset } from '@/lib/web-sites/motion-director';
 import {
   ANIMATION_INFO,
   ANIMATION_OPTIONS,
   activeKit,
+  BUTTON_EFFECT_INFO,
+  BUTTON_EFFECTS,
   BUTTON_STYLES,
   BUTTON_STYLE_INFO,
   CARD_STYLES,
   CARD_STYLE_INFO,
   HEADING_WEIGHTS,
   HEADING_WEIGHT_INFO,
+  CURSOR_EFFECT_INFO,
+  CURSOR_EFFECTS,
   HOVER_EFFECTS,
   HOVER_EFFECT_INFO,
+  INTRO_INFO,
+  INTRO_STYLES,
+  PAGE_TRANSITION_INFO,
+  PAGE_TRANSITION_STYLES,
   TITLE_EFFECTS,
   TITLE_EFFECT_INFO,
   kitTheme,
@@ -37,6 +46,10 @@ import {
   type SiteHeadingWeight,
   type SiteHeadingFont,
   type SiteHoverEffect,
+  type SiteButtonEffect,
+  type SiteCursorEffect,
+  type SiteIntro,
+  type SitePageTransition,
   type SiteTitleEffect,
   type SiteRadius,
   type SiteSpacing,
@@ -213,6 +226,10 @@ const ANIMATION_ICONS: Record<SiteAnimation, ReactNode> = {
   slide: <MoveRight className="size-5" />,
   flip: <FlipVertical2 className="size-5" />,
   pop: <Sparkles className="size-5" />,
+  right: <MoveLeft className="size-5" />,
+  drop: <MoveDown className="size-5" />,
+  swing: <DoorOpen className="size-5" />,
+  unfold: <Scroll className="size-5" />,
 };
 
 const HOVER_ICONS: Record<SiteHoverEffect, ReactNode> = {
@@ -221,7 +238,58 @@ const HOVER_ICONS: Record<SiteHoverEffect, ReactNode> = {
   spotlight: <Flashlight className="size-5" />,
   glow: <Sun className="size-5" />,
   none: <Hand className="size-5" />,
+  shine: <Sparkle className="size-5" />,
+  offset: <SquareStack className="size-5" />,
 };
+
+const BUTTON_FX_ICONS: Record<SiteButtonEffect, ReactNode> = {
+  none: <Hand className="size-5" />,
+  shine: <Sparkle className="size-5" />,
+  fill: <PaintBucket className="size-5" />,
+  arrow: <ArrowRight className="size-5" />,
+  magnetic: <Magnet className="size-5" />,
+};
+
+const CURSOR_ICONS: Record<SiteCursorEffect, ReactNode> = {
+  none: <MousePointer2 className="size-5" />,
+  ring: <Circle className="size-5" />,
+  dot: <CircleDot className="size-5" />,
+  glow: <Flashlight className="size-5" />,
+};
+
+const PAGE_TRANSITION_ICONS: Record<SitePageTransition, ReactNode> = {
+  fade: <Sun className="size-5" />,
+  slide: <MoveLeft className="size-5" />,
+  rise: <MoveUp className="size-5" />,
+  zoom: <Layers2 className="size-5" />,
+  curtain: <Theater className="size-5" />,
+  iris: <Aperture className="size-5" />,
+};
+
+const INTRO_ICONS: Record<SiteIntro, ReactNode> = {
+  none: <Ban className="size-5" />,
+  lift: <Blinds className="size-5" />,
+  doors: <DoorOpen className="size-5" />,
+  fade: <Sun className="size-5" />,
+};
+
+/** Recuadro con un ícono: la muestra de las opciones que son puro movimiento. */
+function IconTile({ children }: { children: ReactNode }) {
+  return <span className="grid h-14 place-items-center rounded-md border border-border bg-muted/50 text-accent-foreground">{children}</span>;
+}
+
+/** Barras que crecen con la intensidad del movimiento. */
+function IntensitySketch({ level }: { level: number }) {
+  return (
+    <IconTile>
+      <span className="flex h-7 items-end gap-1">
+        {['h-1.5', 'h-2.5', 'h-3.5', 'h-5', 'h-7'].map((height, index) => (
+          <span key={height} className={cn('block w-1.5 rounded-sm', height, index < level ? 'bg-primary' : 'bg-foreground/15')} />
+        ))}
+      </span>
+    </IconTile>
+  );
+}
 
 /** Título de muestra con el efecto elegido, con las tipografías y colores del sitio. */
 function TitleEffectSample({ effect, theme }: { effect: SiteTitleEffect; theme: WebSiteTheme }) {
@@ -240,6 +308,44 @@ function TitleEffectSample({ effect, theme }: { effect: SiteTitleEffect; theme: 
       <span style={style}>
         Tu marca{' '}
         <span style={{ backgroundImage: `linear-gradient(${theme.accent}73, ${theme.accent}73)`, backgroundRepeat: 'no-repeat', backgroundSize: '100% 40%', backgroundPosition: '0 90%' }}>aquí</span>
+      </span>
+    );
+  if (effect === 'letters')
+    return (
+      <span style={style}>
+        {Array.from('Tu marca aquí').map((letter, index) => (
+          <span key={index} className="inline-block whitespace-pre" style={{ transform: `translateY(${Math.max(0, index - 5)}px)`, opacity: 1 - Math.max(0, index - 5) * 0.11 }}>
+            {letter}
+          </span>
+        ))}
+      </span>
+    );
+  if (effect === 'mask')
+    return (
+      <span style={style} className="inline-flex gap-1">
+        {['Tu', 'marca', 'aquí'].map((word, index) => (
+          <span key={word} className="inline-block overflow-hidden">
+            <span className="inline-block" style={{ transform: `translateY(${index * 32}%)` }}>
+              {word}
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  if (effect === 'roll')
+    return (
+      <span style={style} className="inline-flex gap-1">
+        {['Tu', 'marca', 'aquí'].map((word, index) => (
+          <span key={word} className="inline-block" style={{ transform: `perspective(80px) rotateX(${index * -32}deg)`, opacity: 1 - index * 0.25 }}>
+            {word}
+          </span>
+        ))}
+      </span>
+    );
+  if (effect === 'type')
+    return (
+      <span style={style}>
+        Tu marca a<span className="ml-0.5 inline-block h-4 w-0.5 align-middle" style={{ backgroundColor: theme.accent }} />
       </span>
     );
   return <span style={style}>Tu marca aquí</span>;
@@ -290,12 +396,14 @@ interface ThemePanelProps {
   theme: WebSiteTheme;
   onChange: (patch: Partial<WebSiteTheme>) => void;
   disabled: boolean;
+  /** Aplica una intensidad de movimiento a TODO el sitio (tema y secciones) en un solo paso. Sin esto, solo cambia el tema. */
+  onApplyMotion?: (preset: MotionPreset) => void;
 }
 
 const DEFAULT_KIT_BASE: Partial<WebSiteTheme> = { headingFont: 'same', headingCase: 'normal', headingWeight: 'bold', radius: 'soft' };
 
 /** Apariencia del sitio: estilos completos, paletas, colores, tipografías, botones, tarjetas, bordes, espacio, ancho y animación (solo modo guiado). */
-export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
+export function ThemePanel({ theme, onChange, disabled, onApplyMotion }: ThemePanelProps) {
   const problems = themeProblems(theme);
   const activePalette = THEME_PALETTES.find((palette) => (['primary', 'accent', 'background', 'text'] as const).every((key) => palette.colors[key].toLowerCase() === theme[key].toLowerCase()));
   const activePairing = FONT_PAIRINGS.find((pairing) => pairing.font === theme.font && pairing.headingFont === theme.headingFont);
@@ -604,6 +712,29 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
       </Section>
 
       <Section
+        title="Intensidad del movimiento"
+        description={
+          onApplyMotion
+            ? 'Un clic pone a todo el sitio en movimiento: títulos, botones, transiciones entre secciones y fondos, con un ritmo que combina. Tus textos, fotos, colores y diseños no cambian, y puedes deshacerlo. Después ajusta cada detalle abajo o en cada sección.'
+            : 'Un clic ajusta títulos, botones y apariciones con un ritmo que combina. Después puedes cambiar cada detalle abajo.'
+        }
+      >
+        <ChoiceGroup
+          label="Elige la intensidad"
+          value={activeMotionPreset(theme)?.id ?? ''}
+          disabled={disabled}
+          columns={3}
+          onChange={(id) => {
+            const preset = MOTION_PRESETS.find((item) => item.id === id);
+            if (!preset) return;
+            if (onApplyMotion) onApplyMotion(preset);
+            else onChange(preset.theme);
+          }}
+          options={MOTION_PRESETS.map((preset, level) => ({ value: preset.id, label: preset.label, description: preset.description, preview: <IntensitySketch level={level} /> }))}
+        />
+      </Section>
+
+      <Section
         title="Animación al bajar"
         description="Cómo aparecen las secciones cuando la persona baja por la página. Lo sutil suele verse más profesional. Para verlo mientras editas, usa «Ver con movimiento» sobre la vista previa."
       >
@@ -631,7 +762,7 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
         />
       </Section>
 
-      <Section title="Título de la portada" description="Un toque de movimiento o color en el título grande de la portada. Solo en la portada: el resto de los títulos se mantiene sobrio.">
+      <Section title="Título de la portada" description="Un toque de movimiento o color en el título grande de la portada. Si quieres, también en los títulos de las demás secciones.">
         <ChoiceGroup<SiteTitleEffect>
           label="Efecto del título"
           value={theme.titleEffect}
@@ -649,6 +780,13 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
             ),
           }))}
         />
+        <SwitchRow
+          label="También en los títulos de las secciones"
+          description="El mismo efecto corre en cada título cuando aparece en pantalla."
+          checked={theme.headingEffects}
+          disabled={disabled || theme.titleEffect === 'none'}
+          onChange={(headingEffects) => onChange({ headingEffects })}
+        />
       </Section>
 
       <Section title="Efectos al pasar el mouse" description="Cómo reaccionan las tarjetas de servicios, planes y testimonios al pasar el mouse. En celulares no hay mouse: ahí se ven quietas.">
@@ -662,8 +800,25 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
             value: effect,
             label: HOVER_EFFECT_INFO[effect].label,
             description: HOVER_EFFECT_INFO[effect].description,
-            preview: <span className="grid h-14 place-items-center rounded-md border border-border bg-muted/50 text-accent-foreground">{HOVER_ICONS[effect]}</span>,
+            preview: <IconTile>{HOVER_ICONS[effect]}</IconTile>,
           }))}
+        />
+        <ChoiceGroup<SiteButtonEffect>
+          label="Botones"
+          value={theme.buttonEffect}
+          disabled={disabled}
+          columns={3}
+          onChange={(buttonEffect) => onChange({ buttonEffect })}
+          options={BUTTON_EFFECTS.map((effect) => ({ value: effect, label: BUTTON_EFFECT_INFO[effect].label, description: BUTTON_EFFECT_INFO[effect].description, preview: <IconTile>{BUTTON_FX_ICONS[effect]}</IconTile> }))}
+        />
+        <ChoiceGroup<SiteCursorEffect>
+          label="Puntero del mouse"
+          hint="Se ve en el sitio publicado, no en la vista previa."
+          value={theme.cursorEffect}
+          disabled={disabled}
+          columns={2}
+          onChange={(cursorEffect) => onChange({ cursorEffect })}
+          options={CURSOR_EFFECTS.map((effect) => ({ value: effect, label: CURSOR_EFFECT_INFO[effect].label, description: CURSOR_EFFECT_INFO[effect].description, preview: <IconTile>{CURSOR_ICONS[effect]}</IconTile> }))}
         />
       </Section>
 
@@ -685,15 +840,35 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
           />
           <SwitchRow
             label="Transición entre páginas"
-            description="Al pasar de una página del sitio a otra, el cambio se funde suavemente en vez de saltar."
+            description="Al pasar de una página del sitio a otra, el cambio se anima en vez de saltar."
             checked={theme.pageTransitions}
             disabled={disabled}
             onChange={(pageTransitions) => onChange({ pageTransitions })}
           />
+          {theme.pageTransitions ? (
+            <ChoiceGroup<SitePageTransition>
+              label="Cómo cambia de página"
+              hint="Se ve en el sitio publicado, en Chrome, Edge y Safari. En otros navegadores la página cambia como siempre."
+              value={theme.pageTransitionStyle}
+              disabled={disabled}
+              columns={3}
+              onChange={(pageTransitionStyle) => onChange({ pageTransitionStyle })}
+              options={PAGE_TRANSITION_STYLES.map((style) => ({ value: style, label: PAGE_TRANSITION_INFO[style].label, description: PAGE_TRANSITION_INFO[style].description, preview: <IconTile>{PAGE_TRANSITION_ICONS[style]}</IconTile> }))}
+            />
+          ) : null}
+          <ChoiceGroup<SiteIntro>
+            label="Bienvenida"
+            hint="Dura unos dos segundos, una sola vez por visita y solo en la página de inicio publicada."
+            value={theme.intro}
+            disabled={disabled}
+            columns={2}
+            onChange={(intro) => onChange({ intro })}
+            options={INTRO_STYLES.map((intro) => ({ value: intro, label: INTRO_INFO[intro].label, description: INTRO_INFO[intro].description, preview: <IconTile>{INTRO_ICONS[intro]}</IconTile> }))}
+          />
         </div>
         <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <MousePointer2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Los videos y fondos que se mueven se eligen en cada sección: pestaña Contenido → la sección → «Fondo, movimiento y espacio».
+          Los videos, los fondos que se mueven y las transiciones entre secciones se eligen en cada sección: pestaña Contenido → la sección → «Fondo, movimiento y espacio».
         </p>
       </Section>
     </div>

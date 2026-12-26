@@ -173,7 +173,7 @@ export const SPACING_INFO: Record<SiteSpacing, { label: string; description: str
 
 export const WIDTH_OPTIONS = ['narrow', 'normal', 'wide'] as const;
 export type SiteWidth = (typeof WIDTH_OPTIONS)[number];
-export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop'] as const;
+export const ANIMATION_OPTIONS = ['none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop', 'right', 'drop', 'swing', 'unfold'] as const;
 export type SiteAnimation = (typeof ANIMATION_OPTIONS)[number];
 export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description: string }> = {
   none: { label: 'Sin animación', description: 'Todo aparece de inmediato.' },
@@ -183,6 +183,10 @@ export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description:
   slide: { label: 'Deslizar', description: 'Entran desde un costado al bajar.' },
   flip: { label: 'Inclinar', description: 'Se enderezan en 3D, como una hoja que se levanta.' },
   pop: { label: 'Rebote', description: 'Crecen con un pequeño rebote; alegre y juvenil.' },
+  right: { label: 'Desde la derecha', description: 'Entran desde el costado derecho al bajar.' },
+  drop: { label: 'Caer', description: 'Bajan desde arriba y se asientan en su lugar.' },
+  swing: { label: 'Puerta', description: 'Giran en 3D como una puerta que se abre.' },
+  unfold: { label: 'Desplegar', description: 'Se estiran desde arriba, como un afiche que se desenrolla.' },
 };
 
 // ---------------------------------------------------------------------------
@@ -196,17 +200,21 @@ export const ANIMATION_INFO: Record<SiteAnimation, { label: string; description:
 // ---------------------------------------------------------------------------
 
 /** Efecto del título principal de la portada. */
-export const TITLE_EFFECTS = ['none', 'words', 'gradient', 'marker'] as const;
+export const TITLE_EFFECTS = ['none', 'words', 'gradient', 'marker', 'letters', 'mask', 'roll', 'type'] as const;
 export type SiteTitleEffect = (typeof TITLE_EFFECTS)[number];
 export const TITLE_EFFECT_INFO: Record<SiteTitleEffect, { label: string; description: string }> = {
   none: { label: 'Sin efecto', description: 'El título aparece tal cual.' },
   words: { label: 'Palabra por palabra', description: 'Las palabras suben una tras otra al abrir la página.' },
   gradient: { label: 'Degradado', description: 'El título se pinta con un degradado de tus colores.' },
   marker: { label: 'Subrayado vivo', description: 'Un trazo de tu color de acento se dibuja bajo la última palabra.' },
+  letters: { label: 'Letra por letra', description: 'Las letras aparecen en cascada, una tras otra.' },
+  mask: { label: 'Telón de palabras', description: 'Cada palabra sube desde detrás de una línea invisible, como en el cine.' },
+  roll: { label: 'Giro 3D', description: 'Las palabras giran hacia adelante hasta quedar de frente.' },
+  type: { label: 'Máquina de escribir', description: 'El título se escribe solo, con un cursor que parpadea.' },
 };
 
 /** Qué pasa al pasar el mouse sobre una tarjeta (servicios, planes, testimonios…). */
-export const HOVER_EFFECTS = ['lift', 'tilt', 'spotlight', 'glow', 'none'] as const;
+export const HOVER_EFFECTS = ['lift', 'tilt', 'spotlight', 'glow', 'none', 'shine', 'offset'] as const;
 export type SiteHoverEffect = (typeof HOVER_EFFECTS)[number];
 export const HOVER_EFFECT_INFO: Record<SiteHoverEffect, { label: string; description: string }> = {
   lift: { label: 'Elevar', description: 'La tarjeta sube un poco y proyecta sombra.' },
@@ -214,6 +222,51 @@ export const HOVER_EFFECT_INFO: Record<SiteHoverEffect, { label: string; descrip
   spotlight: { label: 'Foco de luz', description: 'Un brillo suave sigue al mouse dentro de la tarjeta.' },
   glow: { label: 'Borde brillante', description: 'El borde se ilumina con tu color de acento.' },
   none: { label: 'Quietas', description: 'Las tarjetas no reaccionan al mouse.' },
+  shine: { label: 'Destello', description: 'Una luz cruza la tarjeta en diagonal.' },
+  offset: { label: 'Sombra de color', description: 'La tarjeta se despega y deja una sombra sólida de tu acento.' },
+};
+
+/** Qué hacen los botones al pasar el mouse (se suma a su estilo). */
+export const BUTTON_EFFECTS = ['none', 'shine', 'fill', 'arrow', 'magnetic'] as const;
+export type SiteButtonEffect = (typeof BUTTON_EFFECTS)[number];
+export const BUTTON_EFFECT_INFO: Record<SiteButtonEffect, { label: string; description: string }> = {
+  none: { label: 'Normal', description: 'El botón sube apenas al pasar el mouse.' },
+  shine: { label: 'Destello', description: 'Una luz cruza el botón.' },
+  fill: { label: 'Relleno', description: 'Un segundo tono lo llena de izquierda a derecha.' },
+  arrow: { label: 'Flecha', description: 'Aparece una flecha que invita a avanzar.' },
+  magnetic: { label: 'Magnético', description: 'El botón se acerca al mouse, como atraído.' },
+};
+
+/** Acompañante del mouse en computadores. Nunca esconde el puntero de la persona. */
+export const CURSOR_EFFECTS = ['none', 'ring', 'dot', 'glow'] as const;
+export type SiteCursorEffect = (typeof CURSOR_EFFECTS)[number];
+export const CURSOR_EFFECT_INFO: Record<SiteCursorEffect, { label: string; description: string }> = {
+  none: { label: 'Normal', description: 'Solo el puntero de siempre.' },
+  ring: { label: 'Aro', description: 'Un aro sigue al mouse y crece sobre los enlaces.' },
+  dot: { label: 'Punto', description: 'Un punto de tu acento sigue al mouse.' },
+  glow: { label: 'Linterna', description: 'Una luz suave ilumina por donde pasa el mouse.' },
+};
+
+/** Cómo cambia una página por otra (con `pageTransitions` encendido). */
+export const PAGE_TRANSITION_STYLES = ['fade', 'slide', 'rise', 'zoom', 'curtain', 'iris'] as const;
+export type SitePageTransition = (typeof PAGE_TRANSITION_STYLES)[number];
+export const PAGE_TRANSITION_INFO: Record<SitePageTransition, { label: string; description: string }> = {
+  fade: { label: 'Fundido', description: 'Una página se disuelve en la otra.' },
+  slide: { label: 'Deslizar', description: 'La página nueva entra desde el costado.' },
+  rise: { label: 'Subir', description: 'La página nueva sube y tapa a la anterior.' },
+  zoom: { label: 'Profundidad', description: 'La anterior se aleja y la nueva se acerca.' },
+  curtain: { label: 'Telón', description: 'La página nueva se abre desde el centro hacia los lados.' },
+  iris: { label: 'Iris', description: 'La página nueva se abre en un círculo, como en el cine.' },
+};
+
+/** Telón de bienvenida con el nombre del sitio: una vez por visita, solo en la página de inicio publicada. */
+export const INTRO_STYLES = ['none', 'lift', 'doors', 'fade'] as const;
+export type SiteIntro = (typeof INTRO_STYLES)[number];
+export const INTRO_INFO: Record<SiteIntro, { label: string; description: string }> = {
+  none: { label: 'Sin bienvenida', description: 'El sitio se muestra de inmediato.' },
+  lift: { label: 'Telón que sube', description: 'Tu nombre o logo, y el telón sube.' },
+  doors: { label: 'Puertas', description: 'Dos hojas se abren hacia los lados.' },
+  fade: { label: 'Fundido', description: 'Tu nombre o logo se desvanece suavemente.' },
 };
 
 const hex = z.string().regex(HEX_COLOR_RE, 'Color inválido');
@@ -237,12 +290,18 @@ export const themeSchema = z.object({
   cascade: z.boolean().default(false),
   titleEffect: pick(TITLE_EFFECTS, 'none'),
   hoverEffect: pick(HOVER_EFFECTS, 'lift'),
+  buttonEffect: pick(BUTTON_EFFECTS, 'none'),
+  cursorEffect: pick(CURSOR_EFFECTS, 'none'),
+  /** El efecto del título también corre en los títulos de cada sección, al aparecer en pantalla. */
+  headingEffects: z.boolean().default(false),
   /** Las cifras de «Cifras» cuentan desde cero cuando aparecen en pantalla. */
   counters: z.boolean().default(false),
   /** Barra fina arriba que se llena a medida que se baja por la página. */
   scrollProgress: z.boolean().default(false),
   /** Fundido suave al pasar de una página del sitio a otra (View Transitions). */
   pageTransitions: z.boolean().default(false),
+  pageTransitionStyle: pick(PAGE_TRANSITION_STYLES, 'fade'),
+  intro: pick(INTRO_STYLES, 'none'),
   cardStyle: pick(CARD_STYLES, 'bordered'),
   headingWeight: pick(HEADING_WEIGHTS, 'bold'),
   /**
@@ -270,7 +329,10 @@ export const NEW_SITE_THEME: WebSiteTheme = themeSchema.parse({
 });
 
 /** Campos del tema que forman el «movimiento» del sitio (los aplica un estilo completo sin contar para reconocerlo). */
-export type ThemeMotion = Pick<WebSiteTheme, 'cascade' | 'titleEffect' | 'hoverEffect' | 'counters' | 'scrollProgress' | 'pageTransitions'>;
+export type ThemeMotion = Pick<
+  WebSiteTheme,
+  'cascade' | 'titleEffect' | 'headingEffects' | 'hoverEffect' | 'buttonEffect' | 'cursorEffect' | 'counters' | 'scrollProgress' | 'pageTransitions' | 'pageTransitionStyle' | 'intro'
+>;
 
 /** Tema guardado → tema completo. Un valor inválido cae al de fábrica, campo por campo. */
 export function parseTheme(raw: unknown): WebSiteTheme {
@@ -340,6 +402,10 @@ export const THEME_PALETTES: ThemePalette[] = [
   { id: 'forest-night', label: 'Bosque nocturno', mood: 'Oscuro, outdoor, cervecerías', colors: { primary: '#06140f', accent: '#4ade80', background: '#0b1a14', text: '#e7f5ee' } },
   { id: 'aurora', label: 'Aurora', mood: 'Oscuro, tecnología, inteligencia artificial', colors: { primary: '#0b1026', accent: '#2dd4bf', background: '#0a0f1f', text: '#e6f7f5' } },
   { id: 'crimson-dark', label: 'Carmesí nocturno', mood: 'Oscuro, discotecas, tatuajes', colors: { primary: '#120809', accent: '#f43f5e', background: '#140a0c', text: '#fbe9ec' } },
+  { id: 'synthwave', label: 'Synthwave', mood: 'Oscuro y retro, fiestas ochenteras, música electrónica', colors: { primary: '#1b0b38', accent: '#ff5fd2', background: '#130722', text: '#f7ecff' } },
+  { id: 'cosmos', label: 'Cosmos', mood: 'Oscuro, astronomía, ciencia, innovación', colors: { primary: '#0a0a23', accent: '#a78bfa', background: '#070716', text: '#eceafd' } },
+  { id: 'spotlight-gold', label: 'Alfombra dorada', mood: 'Oscuro y lujoso, galas, cine, premiaciones', colors: { primary: '#16120a', accent: '#e2b857', background: '#0d0b07', text: '#f8f1e1' } },
+  { id: 'carnival', label: 'Carnaval', mood: 'Explosión de color, festivales, comparsas', colors: { primary: '#3b0a57', accent: '#d9267e', background: '#fffaf0', text: '#2a0f38' } },
   { id: 'mint-dark', label: 'Menta nocturna', mood: 'Oscuro, fintech, apps', colors: { primary: '#03201c', accent: '#34d399', background: '#04231f', text: '#e2fbf3' } },
 ];
 
@@ -422,6 +488,10 @@ export const THEME_KITS: ThemeKit[] = [
   { id: 'press', label: 'Prensa', description: 'Para leer mucho y bien. Blogs, medios, abogados, escritores.', palette: 'slate', style: { font: 'merriweather', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'bordered', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'none', width: 'narrow' }, motion: { cascade: false, titleEffect: 'none', hoverEffect: 'none', counters: false, scrollProgress: true } },
   { id: 'spring-fest', label: 'Fiesta de primavera', description: 'Verde bosque, rosado y destellos dorados. Fiestas de primavera, reinas, carros alegóricos.', palette: 'primavera', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' }, motion: { titleEffect: 'marker' } },
   { id: 'spring-copihue', label: 'Primavera copihue', description: 'Vino de copihue, dorado y rosado. La fiesta de primavera con menos verde: galas, reinas y carros alegóricos.', palette: 'copihue', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' } },
+  { id: 'cinema', label: 'Cinematográfico', description: 'Negro y dorado, títulos enormes y transiciones de película. Productoras, galas, premiaciones.', palette: 'spotlight-gold', style: { font: 'manrope', headingFont: 'playfair', buttonStyle: 'solid', radius: 'none', cardStyle: 'glass', headingWeight: 'regular', headingCase: 'normal', spacing: 'airy', animation: 'unfold', width: 'wide' }, motion: { titleEffect: 'mask', headingEffects: true, hoverEffect: 'spotlight', buttonEffect: 'fill', cursorEffect: 'glow', scrollProgress: true, pageTransitionStyle: 'curtain', intro: 'lift' } },
+  { id: 'synthwave', label: 'Synthwave', description: 'Neón rosado sobre violeta, como los ochenta. Fiestas, música electrónica, videojuegos.', palette: 'synthwave', style: { font: 'outfit', headingFont: 'unbounded', buttonStyle: 'glow', radius: 'medium', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'uppercase', spacing: 'normal', animation: 'pop', width: 'wide' }, motion: { titleEffect: 'letters', headingEffects: true, hoverEffect: 'glow', buttonEffect: 'shine', cursorEffect: 'ring', scrollProgress: true, pageTransitionStyle: 'zoom', intro: 'doors' } },
+  { id: 'cosmos', label: 'Espacial', description: 'Violeta profundo y mucho espacio. Ciencia, innovación, inteligencia artificial.', palette: 'cosmos', style: { font: 'inter', headingFont: 'space-grotesk', buttonStyle: 'gradient', radius: 'round', cardStyle: 'glass', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'zoom', width: 'wide' }, motion: { titleEffect: 'gradient', hoverEffect: 'tilt', buttonEffect: 'magnetic', cursorEffect: 'glow', scrollProgress: true, pageTransitionStyle: 'iris' } },
+  { id: 'carnival', label: 'Carnaval', description: 'Colores a toda fiesta, bordes gruesos y movimiento en todo. Festivales, comparsas, cumpleaños.', palette: 'carnival', style: { font: 'rubik', headingFont: 'syne', buttonStyle: 'brutal', radius: 'medium', cardStyle: 'brutal', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'swing', width: 'wide' }, motion: { titleEffect: 'roll', headingEffects: true, hoverEffect: 'offset', buttonEffect: 'arrow', cursorEffect: 'dot', pageTransitionStyle: 'slide' } },
 ];
 
 /** Tema que deja un estilo completo (los colores salen de su paleta). */
@@ -439,10 +509,15 @@ function kitLook(kit: ThemeKit): Partial<WebSiteTheme> {
 const KIT_MOTION_BASE: ThemeMotion = {
   cascade: true,
   titleEffect: 'words',
+  headingEffects: false,
   hoverEffect: 'lift',
+  buttonEffect: 'none',
+  cursorEffect: 'none',
   counters: true,
   scrollProgress: false,
   pageTransitions: true,
+  pageTransitionStyle: 'fade',
+  intro: 'none',
 };
 
 /** Estilo completo que coincide exactamente con el tema, si lo hay. */

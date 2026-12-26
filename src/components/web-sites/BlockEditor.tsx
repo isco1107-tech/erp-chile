@@ -7,6 +7,7 @@ import {
   heroImageSchema,
   MAX_GALLERY_IMAGES,
   MAX_HERO_IMAGES,
+  MAX_WALL_IMAGES,
   MAX_LIST_ITEMS,
   testimonialItemSchema,
   type BlockOf,
@@ -153,8 +154,9 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
   const set = (patch: Partial<BlockOf<'hero'>>) => onChange({ ...block, ...patch });
   const usesImage = block.variant !== 'minimal' && block.variant !== 'gradient';
   const sideImage =
-    block.variant === 'split' || block.variant === 'split-left' || block.variant === 'collage' || block.variant === 'editorial' || block.variant === 'stacked' || block.variant === 'showcase';
+    block.variant === 'split' || block.variant === 'split-left' || block.variant === 'collage' || block.variant === 'editorial' || block.variant === 'stacked' || block.variant === 'showcase' || block.variant === 'cinema' || block.variant === 'wall';
   const showcase = block.variant === 'showcase';
+  const maxPhotos = block.variant === 'wall' ? MAX_WALL_IMAGES : MAX_HERO_IMAGES;
   return (
     <div className="space-y-5">
       <TextField
@@ -197,23 +199,25 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
       ) : (
         <Tip>Este diseño de portada no lleva foto. Si quieres una imagen, elige otro diseño arriba.</Tip>
       )}
-      {block.variant === 'collage' || showcase ? (
+      {block.variant === 'collage' || block.variant === 'wall' || showcase ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            {showcase ? 'Más diapositivas' : 'Fotos extra del collage'} ({block.images.length}/{MAX_HERO_IMAGES})
+            {showcase ? 'Más diapositivas' : block.variant === 'wall' ? 'Más fotos del muro' : 'Fotos extra del collage'} ({block.images.length}/{maxPhotos})
           </p>
           <Tip>
             {showcase
               ? 'La primera diapositiva usa el título, la frase y los botones de arriba. Cada diapositiva extra lleva su foto, su titular y, si quieres, una etiqueta y un botón. Pasan solas cada pocos segundos y se pueden pausar.'
-              : 'El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.'}
+              : block.variant === 'wall'
+                ? 'El muro repite tus fotos en columnas que suben y bajan detrás del título. Con cinco o más fotos distintas luce mucho mejor.'
+                : 'El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.'}
           </Tip>
           <ListEditor
             idPrefix={`${block.id}-${showcase ? 'slides' : 'collage'}`}
             noun={showcase ? 'diapositiva' : 'foto'}
             items={block.images}
-            max={MAX_HERO_IMAGES}
+            max={maxPhotos}
             disabled={disabled}
-            addLabel={showcase ? 'Agregar diapositiva' : 'Agregar foto al collage'}
+            addLabel={showcase ? 'Agregar diapositiva' : block.variant === 'wall' ? 'Agregar foto al muro' : 'Agregar foto al collage'}
             createItem={() => heroImageSchema.parse({})}
             onChange={(images) => set({ images })}
             summary={(image) => (showcase ? image.caption || image.alt : image.alt)}
@@ -465,7 +469,7 @@ function GalleryFields({ block, disabled, onChange }: FieldsProps<BlockOf<'galle
         placeholder="Ej.: Nuestros trabajos"
         hint="También aparece en el menú del sitio."
       />
-      {block.variant === 'grid' || block.variant === 'masonry' || block.variant === 'carousel' || block.variant === 'polaroid' ? (
+      {block.variant === 'grid' || block.variant === 'masonry' || block.variant === 'carousel' || block.variant === 'polaroid' || block.variant === 'drift' ? (
         <ChoiceGroup
           label="Fotos por fila"
           value={block.columns}
@@ -475,6 +479,13 @@ function GalleryFields({ block, disabled, onChange }: FieldsProps<BlockOf<'galle
           hint="En el celular se ven de a una o dos, sin importar lo que elijas."
         />
       ) : null}
+      <SwitchRow
+        label="Ampliar las fotos al tocarlas"
+        description="Cada foto se abre en grande, a pantalla completa, con flechas para pasar a la siguiente. Pruébalo en el sitio publicado."
+        checked={block.lightbox}
+        disabled={disabled}
+        onChange={(lightbox) => set({ lightbox })}
+      />
       <div className="space-y-2">
         <p className="text-sm font-medium">
           Fotos ({block.images.length}/{MAX_GALLERY_IMAGES})

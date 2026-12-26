@@ -1,3 +1,6 @@
+import type { SitePageTransition } from '@/lib/web-sites/theme';
+import { SITE_FX_CSS } from './site-css-fx';
+
 /**
  * CSS estático del renderizador de sitios. Va en un <style> con contenido
  * CONSTANTE: nada del usuario entra acá (los colores y medidas del tema llegan
@@ -12,7 +15,7 @@
  * Sin comillas, `>` ni `&` a propósito: React pinta el texto de un <style> tal
  * cual y así el contenido es idéntico en servidor y navegador.
  */
-export const SITE_CSS = `
+const SITE_BASE_CSS = `
 .ws-root{font-family:var(--ws-font);background-color:var(--ws-bg);color:var(--ws-text);font-feature-settings:normal;line-height:1.65;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .ws-root :focus-visible{outline:2px solid var(--s-mark,var(--ws-accent));outline-offset:3px}
 
@@ -351,14 +354,46 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 @media print{.ws-canvas-motion{animation:none!important}}
 `;
 
+/** Hoja completa del renderizador: la base y, después, los efectos (`site-css-fx.ts`). */
+export const SITE_CSS = SITE_BASE_CSS + SITE_FX_CSS;
+
+/** Entrada y salida de cada estilo de transición entre páginas (`theme.pageTransitionStyle`). */
+const PAGE_TRANSITIONS: Record<SitePageTransition, string> = {
+  fade: '::view-transition-old(root),::view-transition-new(root){animation-duration:.38s;animation-timing-function:cubic-bezier(.4,0,.2,1)}',
+  slide: `::view-transition-old(root){animation:ws-vt-left .5s cubic-bezier(.65,0,.35,1) both}
+::view-transition-new(root){animation:ws-vt-from-right .5s cubic-bezier(.65,0,.35,1) both}
+@keyframes ws-vt-left{to{opacity:.4;transform:translate3d(-28%,0,0)}}
+@keyframes ws-vt-from-right{from{transform:translate3d(100%,0,0)}}`,
+  rise: `::view-transition-old(root){animation:ws-vt-sink .6s cubic-bezier(.65,0,.35,1) both}
+::view-transition-new(root){animation:ws-vt-rise .6s cubic-bezier(.65,0,.35,1) both}
+@keyframes ws-vt-sink{to{opacity:.4;transform:scale(.94)}}
+@keyframes ws-vt-rise{from{transform:translate3d(0,100%,0)}}`,
+  zoom: `::view-transition-old(root){animation:ws-vt-away .45s ease-in both}
+::view-transition-new(root){animation:ws-vt-near .55s cubic-bezier(.2,.75,.25,1) .1s both}
+@keyframes ws-vt-away{to{opacity:0;transform:scale(1.12)}}
+@keyframes ws-vt-near{from{opacity:0;transform:scale(.9)}}`,
+  curtain: `::view-transition-old(root){animation:none}
+::view-transition-new(root){animation:ws-vt-curtain .75s cubic-bezier(.76,0,.24,1) both}
+@keyframes ws-vt-curtain{from{clip-path:inset(0 50%)}to{clip-path:inset(0 0)}}`,
+  iris: `::view-transition-old(root){animation:none}
+::view-transition-new(root){animation:ws-vt-iris .8s cubic-bezier(.65,0,.35,1) both}
+@keyframes ws-vt-iris{from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(75vmax at 50% 50%)}}`,
+};
+
 /**
- * Fundido entre páginas del mismo sitio (View Transitions entre documentos).
- * Va aparte porque declara una regla del documento entero: solo la pone el
- * sitio publicado con `theme.pageTransitions`, nunca el editor ni un sitio
- * incrustado. Con «reducir movimiento», sin transición.
+ * Transición entre páginas del mismo sitio (View Transitions entre
+ * documentos). Va aparte porque declara una regla del documento entero: solo
+ * la pone el sitio publicado con `theme.pageTransitions`, nunca el editor ni
+ * un sitio incrustado. Con «reducir movimiento», sin transición. El estilo
+ * elige un texto de una lista cerrada: nada del usuario entra al CSS.
  */
-export const PAGE_TRANSITION_CSS = `
+export function pageTransitionCss(style: SitePageTransition): string {
+  return `
 @view-transition{navigation:auto}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.38s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+${PAGE_TRANSITIONS[style]}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 `;
+}
+
+/** El fundido de siempre. */
+export const PAGE_TRANSITION_CSS = pageTransitionCss('fade');
