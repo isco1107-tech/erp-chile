@@ -123,7 +123,7 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 & .pgs-title-edition { font-family: var(--display); font-size: clamp(2.2rem, min(var(--size), var(--tall, 22vh)), 13rem); font-weight: 700; line-height: 0.92; letter-spacing: -0.045em; margin: 0; max-width: 100%; white-space: nowrap; color: var(--a); }
 & .pgs-title-edition::before, & .pgs-title-edition::after { display: none; }
 & .pgs-hero-call { margin: 1.7rem 0 0; font-size: clamp(1.35rem, 2.5vw, 2.05rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
-& .pgs-tagline { margin: 0.7rem 0 0; max-width: 32rem; font-size: clamp(1rem, 1.4vw, 1.15rem); font-style: normal; line-height: 1.65; color: var(--on-night-dim); }
+& .pgs-tagline { text-wrap: balance; margin: 0.7rem 0 0; max-width: 32rem; font-size: clamp(1rem, 1.4vw, 1.15rem); font-style: normal; line-height: 1.65; color: var(--on-night-dim); }
 & .pgs-pills { justify-content: flex-start; margin-top: 1.5rem; }
 & .pgs-pills li { border-radius: var(--round); border-color: var(--line-night); background: rgba(var(--night-rgb), 0.55); font-size: 0.82rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--on-night); }
 & .pgs-pill-mark { color: var(--spark); }
@@ -192,6 +192,9 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
   & .pgs-hero-eyebrow { margin-bottom: 0.9rem; font-size: 0.72rem; letter-spacing: 0.18em; }
   & .pgs-title-lead { letter-spacing: 0.2em; }
   & .pgs-hero-call { margin-top: 1.1rem; }
+  & .pgs-tagline { margin-top: 0.4rem; line-height: 1.5; }
+  /* Deja sobre el botón de WhatsApp el de inscripción, aunque la bajada ocupe dos líneas. */
+  & .pgs-fest-star { width: min(48vw, 21vh); }
   & .pgs-hero-host { margin-top: 1rem; gap: 0.7rem; }
   & .pgs-hero-host-mark { width: 2.3rem; height: 2.3rem; }
   & .pgs-hero-host-name { font-size: 0.97rem; }
@@ -220,8 +223,12 @@ export const PAGEANT_FESTIVAL_STYLES = withFontAdjust(
 }
 @media (max-width: 640px) and (max-height: 760px) {
   & .pgs-hero-inner { padding-top: 5rem; gap: 1rem; }
-  & .pgs-fest-star { width: min(62vw, 19vh); }
+  & .pgs-fest-star { width: min(48vw, 17vh); }
   & .pgs-hero-eyebrow { margin-bottom: 0.5rem; }
+}
+/* Aquí ambos botones coinciden en altura: el de inscripción le deja su espacio al de WhatsApp. */
+@media (min-width: 350px) and (max-width: 640px) and (max-height: 760px) {
+  &:has(.pgs-wa-float) .pgs-hero-ctas { padding-right: 4rem; }
 }
 /* Teléfono acostado: el texto y la estrella van lado a lado, como en el computador. */
 @media (min-width: 560px) and (max-width: 899px) and (max-height: 500px) {

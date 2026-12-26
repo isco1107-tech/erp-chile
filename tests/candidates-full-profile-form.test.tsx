@@ -37,13 +37,15 @@ describe('CandidateApplicationForm — ficha ampliada', () => {
     expect(render(true)).not.toContain('id="insc-participationComuna"');
   });
 
-  it('pide declarar de dónde es oriunda solo si el certamen lo exige', () => {
+  it('pide declarar que es oriunda o residente, sin preguntar la comuna, solo si el certamen lo exige', () => {
     const html = renderToStaticMarkup(
       <CandidateApplicationForm token="abc" requirements={{ ...DEFAULT_REGISTRATION_REQUIREMENTS, originComuna: 'Temuco', chileanNationality: true }} privacyHref="/politica-privacidad" />
     );
     expect(html).toContain('id="insc-declaraOrigen"');
-    expect(html).toContain('Declaro ser oriunda de Temuco.');
-    expect(html).toContain('<li>Ser oriunda de Temuco</li>');
+    expect(html).toContain('Declaro ser oriunda o residente de Temuco.');
+    expect(html).toContain('<li>Ser oriunda o residente de Temuco</li>');
+    // La casilla ya lo dice: no se pregunta la comuna de nuevo.
+    expect(html).not.toContain('id="insc-comuna"');
     expect(html).toContain('id="insc-declaraNacionalidadChilena"');
     expect(render(false)).not.toContain('declaraOrigen');
   });

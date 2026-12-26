@@ -168,7 +168,7 @@ export const candidateSelfRegistrationSchema = z
     // Foto subida por la propia postulante (`/api/public/candidates/{token}/photo`); el servidor
     // comprueba que sea de la carpeta de postulaciones de esa empresa.
     photoUrl: z.string().trim().url('La foto no es válida').max(1000).optional(),
-    // Casillas "Declaro ser chilena" y "Declaro ser oriunda de…": solo se exigen si el certamen lo pide.
+    // Casillas "Declaro ser chilena" y "Declaro ser oriunda o residente de…": solo se exigen si el certamen lo pide.
     declaraNacionalidadChilena: z.boolean().optional(),
     declaraOrigen: z.boolean().optional(),
     motivacion: z.string().trim().min(10, 'Cuéntanos por qué quieres participar').max(2000, 'Máximo 2000 caracteres'),
@@ -325,7 +325,7 @@ export const registrationSettingsSchema = z
     registrationClosesAt: z.coerce.date('Fecha de cierre inválida').nullable().optional(),
     minCandidateAge: z.number().int().min(1).max(99).default(18),
     requireChileanNationality: z.boolean().default(false),
-    /** Comuna de la que debe ser oriunda la postulante; vacío = no se exige. */
+    /** Comuna de la que debe ser oriunda o residente la postulante; vacío = no se exige. */
     requiredOriginComuna: z.string().trim().max(80, 'Máximo 80 caracteres').nullish().transform((value) => value || null),
     requireCandidateInstagram: z.boolean().default(true),
     requireCandidatePhoto: z.boolean().default(false),

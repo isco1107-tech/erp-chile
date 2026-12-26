@@ -88,7 +88,7 @@ describe('requisitos de inscripción', () => {
     });
   });
 
-  describe('oriunda de una comuna', () => {
+  describe('oriunda o residente de una comuna', () => {
     const local = { ...none, originComuna: 'Temuco', chileanNationality: true };
 
     it('sale de la columna del certamen; vacía o con espacios = no se exige', () => {
@@ -99,9 +99,9 @@ describe('requisitos de inscripción', () => {
     });
 
     it('se publica como requisito y se declara con una casilla', () => {
-      expect(describeRequirements(local)).toEqual(['Tener al menos 18 años', 'Ser oriunda de Temuco', 'Ser chilena']);
+      expect(describeRequirements(local)).toEqual(['Tener al menos 18 años', 'Ser oriunda o residente de Temuco', 'Ser chilena']);
       expect(checkRegistrationRequirements(local, { age: 20, declaraNacionalidadChilena: true })).toEqual({
-        declaraOrigen: 'Este certamen es solo para candidatas oriundas de Temuco: marca la casilla para confirmarlo.',
+        declaraOrigen: 'Este certamen es solo para candidatas oriundas o residentes de Temuco: marca la casilla para confirmarlo.',
       });
       expect(checkRegistrationRequirements(local, { age: 20, declaraNacionalidadChilena: true, declaraOrigen: true })).toEqual({});
       expect(checkRegistrationRequirements(none, { age: 20 })).toEqual({});
