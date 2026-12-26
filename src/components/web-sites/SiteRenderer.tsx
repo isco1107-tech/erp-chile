@@ -1,10 +1,12 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
-import { isBlockEmpty, type WebSiteBlock } from '@/lib/web-sites/blocks';
+import { isBlockEmpty, isExitTransition, type SectionTransition, type WebSiteBlock } from '@/lib/web-sites/blocks';
 import { documentFromBlocks, findPage, homeOf, pageBlockAnchors, publishedPages, type SiteDocument } from '@/lib/web-sites/site';
 import { themeVariables, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { SITE_FONT_CLASSES } from './site-fonts';
 import type { RenderCtx, StoreRenderInfo } from './site/context';
+import CursorFx from './site/CursorFx';
 import { MobileActionBar, WhatsappFloat } from './site/FloatingActions';
+import IntroCurtain from './site/IntroCurtain';
 import MotionRuntime from './site/MotionRuntime';
 import { buildNavItems } from './site/nav';
 import { cx } from './site/parts';
@@ -12,7 +14,7 @@ import SectionFrame, { EmptyBlock } from './site/SectionFrame';
 import { renderSection } from './site/sections';
 import SiteFooter, { footerTone } from './site/SiteFooter';
 import SiteHeader, { Announcement } from './site/SiteHeader';
-import { PAGE_TRANSITION_CSS, SITE_CSS } from './site/site-css';
+import { pageTransitionCss, SITE_CSS } from './site/site-css';
 import { blockHeadingText, resolveAlign, sectionBleeds, sectionLook, toneVariables, type Tone } from './site/tone';
 
 /**
@@ -132,6 +134,7 @@ export default function SiteRenderer({
     h1BlockId: embedded || content ? null : (shown.find((block) => blockHeadingText(block))?.id ?? null),
     siteWidth: theme.width,
     titleEffect: theme.titleEffect,
+    headingEffects: theme.headingEffects,
     counters: theme.counters,
     store: preview && !commerce ? undefined : store,
     commerce,
@@ -157,6 +160,13 @@ export default function SiteRenderer({
     return next.image ? 'dark' : next.tone;
   });
 
+  // Una salida necesita algo que tape a la sección (la última, solo el pie); una entrada, algo antes.
+  const transitionOf = (block: WebSiteBlock, index: number): SectionTransition => {
+    const { transition } = block.style;
+    const possible = isExitTransition(transition) ? index < shown.length - 1 || doc.footer.enabled : index > 0;
+    return possible ? transition : 'none';
+  };
+
   return (
     <div
       className={cx('ws-root', SITE_FONT_CLASSES, rootClassName)}
@@ -169,11 +179,15 @@ export default function SiteRenderer({
       data-cascade={theme.cascade ? '' : undefined}
       data-hover={theme.hoverEffect}
       data-title-fx={theme.titleEffect}
+      data-btn-fx={theme.buttonEffect === 'none' ? undefined : theme.buttonEffect}
+      data-clip={embedded ? '' : undefined}
     >
       {withCss && <style>{SITE_CSS + extraCss}</style>}
-      {!preview && !embedded && theme.pageTransitions && <style>{PAGE_TRANSITION_CSS}</style>}
+      {!preview && !embedded && theme.pageTransitions && <style>{pageTransitionCss(theme.pageTransitionStyle)}</style>}
       {!preview && !embedded && theme.scrollProgress && <div aria-hidden="true" className="ws-scroll-progress" />}
-      {(theme.hoverEffect === 'tilt' || theme.hoverEffect === 'spotlight') && <MotionRuntime effect={theme.hoverEffect} />}
+      {(theme.hoverEffect === 'tilt' || theme.hoverEffect === 'spotlight' || theme.buttonEffect === 'magnetic') && <MotionRuntime effect={theme.hoverEffect} magnetic={theme.buttonEffect === 'magnetic'} />}
+      {!preview && !embedded && theme.cursorEffect !== 'none' && <CursorFx effect={theme.cursorEffect} />}
+      {!preview && !embedded && !content && theme.intro !== 'none' && page.id === homeOf(doc).id && <IntroCurtain intro={theme.intro} name={name} logoUrl={logoUrl} />}
       <div className={cx('@container flex flex-col', !preview && !embedded && 'min-h-dvh')}>
         {!preview && !embedded && (
           <a href={`#${mainId}`} className="ws-skip">
@@ -200,6 +214,7 @@ export default function SiteRenderer({
                     glow={block.type === 'hero' && (block.variant === 'center' || block.variant === 'full' || block.variant === 'card')}
                     underHeader={overlay && index === 0}
                     nextTone={nextTones[index]}
+                    transition={transitionOf(block, index)}
                     onSelect={selectable ? onSelectBlock : undefined}
                     selected={selectable && selectedBlockId === block.id}
                   >

@@ -39,9 +39,9 @@ describe('registro de diseños', () => {
     }
   });
 
-  it('ofrece muchos diseños: más de 135 en 34 tipos de sección', () => {
+  it('ofrece muchos diseños: más de 145 en 34 tipos de sección', () => {
     expect(BLOCK_TYPES).toHaveLength(34);
-    expect(totalLayouts()).toBeGreaterThanOrEqual(135);
+    expect(totalLayouts()).toBeGreaterThanOrEqual(145);
   });
 
   it('el diseño de fábrica es el primero y un sitio antiguo sin `variant` se ve igual que antes', () => {

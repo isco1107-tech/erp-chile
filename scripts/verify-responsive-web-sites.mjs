@@ -254,7 +254,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
     // comprobando que todo lo que queda en pantalla se vea.
     const moving = await page.evaluate(() => {
       const r = document.querySelector('.ws-root');
-      return Boolean(r && r.hasAttribute('data-motion') && (r.getAttribute('data-anim') !== 'none' || r.hasAttribute('data-cascade') || r.getAttribute('data-title-fx') !== 'none' || r.querySelector('[data-reveal]')));
+      return Boolean(r && r.hasAttribute('data-motion') && (r.getAttribute('data-anim') !== 'none' || r.hasAttribute('data-cascade') || r.getAttribute('data-title-fx') !== 'none' || r.querySelector('[data-reveal], [data-transition], .ws-hs, .ws-cine, .ws-mani, .ws-stack-card')));
     });
     const stillMedia = moving ? 'reduce' : 'no-preference';
     if (moving) await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -275,15 +275,14 @@ await Promise.all(Array.from({ length: workers }, async () => {
     if (await slideTab.count()) {
       await slideTab.scrollIntoViewIfNeeded();
       await slideTab.click();
-      // Con movimiento, las diapositivas se funden en 0,9 s.
-      await page.waitForTimeout(1200);
-      const ok = await page.evaluate(() => {
+      // Con movimiento, las diapositivas se funden en 0,9 s; con la máquina cargada, algo más.
+      const ok = await page.waitForFunction(() => {
         const slides = [...document.querySelectorAll('.ws-show-slide')];
         const second = slides[1];
         const first = slides[0];
         if (!second || !first) return false;
         return second.hasAttribute('data-active') && Number(getComputedStyle(second).opacity) > 0.9 && getComputedStyle(first).visibility === 'hidden';
-      });
+      }, undefined, { timeout: 5000 }).then(() => true, () => false);
       if (!ok) problems.push({ kind: 'vitrina', detail: 'Al tocar la segunda pestaña de la vitrina no se mostró su diapositiva' });
       const after = await page.evaluate(collectProblems, '.ws-root');
       for (const p of after) if (!problems.some((q) => q.detail === p.detail)) problems.push({ ...p, detail: `(con otra diapositiva) ${p.detail}` });
@@ -342,21 +341,37 @@ await Promise.all(Array.from({ length: workers }, async () => {
       await band.scrollIntoViewIfNeeded();
       const box = await band.boundingBox();
       if (!box) continue;
-      // Un punto de la cinta sin enlace debajo: sobre un enlace sí se pausa (para poder tocarlo).
-      const spot = await band.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        for (let x = r.left + 8; x < r.right - 8; x += 12) {
-          const y = r.top + r.height / 2;
-          if (!document.elementFromPoint(x, y)?.closest('a')) return { x, y };
-        }
-        return null;
-      });
-      if (!spot) continue;
-      await page.mouse.move(spot.x, spot.y);
+      // Un punto de la cinta sin enlace debajo: sobre un enlace sí se pausa (para poder tocarlo). Como la
+      // cinta avanza, un enlace puede llegar bajo el puntero entre medio: esa pausa es correcta y se prueba otro punto.
       const offset = () => band.evaluate((el) => new DOMMatrix(getComputedStyle(el.querySelector('.ws-marquee-track')).transform).m41);
-      const before = await offset();
-      await page.waitForTimeout(350);
-      if ((await offset()) === before) problems.push({ kind: 'cinta-quieta', detail: `La cinta ${i + 1} se detuvo con el mouse encima (sin apuntar a un enlace)` });
+      let stopped = false;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const spot = await band.evaluate((el, skip) => {
+          const r = el.getBoundingClientRect();
+          for (let x = r.left + 8 + skip * 40; x < r.right - 8; x += 12) {
+            const y = r.top + r.height / 2;
+            if (!document.elementFromPoint(x, y)?.closest('a')) return { x, y };
+          }
+          return null;
+        }, attempt);
+        if (!spot) break;
+        await page.mouse.move(spot.x, spot.y);
+        const before = await offset();
+        // Hasta 3 s: con la máquina cargada pueden pasar varios cientos de ms sin dibujar un cuadro.
+        // Una cinta detenida de verdad no avanza por más que se espere.
+        const onLink = () => band.evaluate((el) => el.matches(':has(a:hover)'));
+        stopped = true;
+        for (let wait = 0; stopped && wait < 10 && !(await onLink()); wait++) {
+          await page.waitForTimeout(300);
+          stopped = (await offset()) === before;
+        }
+        if (!stopped || !(await onLink())) break;
+        // Se retira el puntero para que la cinta siga antes de probar otro punto.
+        stopped = false;
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(300);
+      }
+      if (stopped) problems.push({ kind: 'cinta-quieta', detail: `La cinta ${i + 1} se detuvo con el mouse encima (sin apuntar a un enlace)` });
     }
     await page.mouse.move(0, 0);
     if (await marquees.count()) {
@@ -435,10 +450,32 @@ await Promise.all(Array.from({ length: workers }, async () => {
     // (las secciones y tarjetas terminan de aparecer; nada se queda transparente).
     if (moving) {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // «Recorrido horizontal»: con la fila fija, bajar hasta el final de la sección muestra la última tarjeta entera.
+      const rows = page.locator('.ws-hs');
+      for (let i = 0; i < (await rows.count()); i++) {
+        const row = rows.nth(i);
+        const pinned = await row.evaluate((el) => getComputedStyle(el.querySelector('.ws-hs-pin')).position === 'sticky');
+        if (!pinned) continue;
+        const reached = await page
+          .waitForFunction((n) => {
+            const el = document.querySelectorAll('.ws-hs')[n];
+            // Al saltar desde lejos la sección aún se está desplegando y su final se mide corto: se corrige hasta llegar.
+            const gap = el.getBoundingClientRect().bottom - window.innerHeight;
+            if (Math.abs(gap) > 8) {
+              window.scrollBy(0, gap);
+              return false;
+            }
+            const r = el.querySelector('.ws-hs-item:last-child').getBoundingClientRect();
+            return r.left >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
+          }, i, { timeout: 5000 })
+          .then(() => true, () => false);
+        if (!reached) problems.push({ kind: 'recorrido-incompleto', detail: `El recorrido horizontal ${i + 1} termina sin mostrar entera su última tarjeta` });
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(1200);
       const total = await page.evaluate(() => document.documentElement.scrollHeight);
       const faded = new Set();
+      const headingFx = await page.evaluate(() => Boolean(document.querySelector('main section h2 .ws-roll, main section h2 .ws-mask, main section h2 .ws-letter')));
       for (let y = 0; y < total; y += Math.round(device.height * 0.6)) {
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(120);
@@ -470,7 +507,8 @@ await Promise.all(Array.from({ length: workers }, async () => {
         });
         let found = await scan();
         if (found.length) {
-          await page.waitForTimeout(400);
+          // Un título de sección con efecto entra palabra por palabra cuando aparece: se le da tiempo de terminar.
+          await page.waitForTimeout(headingFx ? 2600 : 400);
           await frames();
           const again = new Set(await scan());
           found = found.filter((c) => again.has(c));

@@ -19,7 +19,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
   const tone = FOOTER_TONE[footer.style];
   const legend = footer.text || `© ${new Date().getFullYear()} ${name}`;
   const social = footer.showSocial && hasSocial(ctx);
-  const shell = cx('ws-bg border-t border-[color:var(--s-line)]', `ws-tone-${tone}`);
+  const shell = cx('ws-bg relative border-t border-[color:var(--s-line)]', `ws-tone-${tone}`);
 
   if (footer.layout === 'simple') {
     return (

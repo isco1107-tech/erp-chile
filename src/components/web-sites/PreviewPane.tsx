@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Monitor, Smartphone, Sparkles, Tablet } from 'lucide-react';
 import type { WebSiteTheme } from '@/lib/web-sites/theme';
 import type { SiteDocument } from '@/lib/web-sites/site';
@@ -212,7 +212,8 @@ export const PreviewPane = memo(function PreviewPane(props: PreviewPaneProps) {
         {guided ? (
           <div
             className={cn('mx-auto bg-white shadow-sm', device !== 'desktop' && 'border-x border-border', box.width === 0 && 'w-full')}
-            style={box.width > 0 ? { width: frameWidth, zoom: scale, minHeight: box.height / scale } : undefined}
+            // `--ws-vh`: el alto de «una pantalla» para los diseños que se quedan fijos es el de este marco, no el de la ventana.
+            style={box.width > 0 ? ({ width: frameWidth, zoom: scale, minHeight: box.height / scale, '--ws-vh': `${Math.round(box.height / scale)}px` } as CSSProperties) : undefined}
           >
             <SiteRenderer
               key={motion ? 'motion' : 'still'}

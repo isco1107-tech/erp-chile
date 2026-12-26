@@ -2,7 +2,10 @@ import { ExternalLink, MapPin } from 'lucide-react';
 import { embedFrom, mapEmbedUrl, mapLinkUrl, safeImageSrc, videoEmbed } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from '../context';
 import BeforeAfter from '../BeforeAfter';
+import type { CSSProperties } from 'react';
 import Carousel from '../Carousel';
+import Lightbox from '../Lightbox';
+import PinnedTrack from '../PinnedTrack';
 import { cx, hasPhoto, HeadingTag, Photo, RichText, SectionHeading } from '../parts';
 import SiteLink from '../SiteLink';
 import type { SectionProps } from './shared';
@@ -23,18 +26,93 @@ const TILT = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2'] as const;
 
 type GalleryImage = SectionProps<'gallery'>['block']['images'][number];
 
-export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) {
+/**
+ * Con «Ampliar las fotos al tocarlas», la galería va dentro del visor. En la
+ * vista previa con edición por clic no: ahí tocar una foto elige la sección.
+ */
+export function GallerySection(props: SectionProps<'gallery'>) {
+  const { block, ctx } = props;
+  if (!opensPhotos(props)) return <GalleryLayout {...props} />;
+  return (
+    <Lightbox images={block.images.filter((image) => safeImageSrc(image.url)).map((image) => ({ src: image.url, alt: image.alt, caption: image.caption }))}>
+      <GalleryLayout block={block} ctx={ctx} center={props.center} />
+    </Lightbox>
+  );
+}
+
+function opensPhotos({ block, ctx }: SectionProps<'gallery'>): boolean {
+  return block.lightbox && ctx.navigate && !ctx.placeholders && block.images.some((image) => safeImageSrc(image.url));
+}
+
+function GalleryLayout({ block, ctx, center }: SectionProps<'gallery'>) {
   const images = block.images.filter((image) => hasPhoto(ctx, image.url));
   const cols = block.columns;
-  const figure = (image: GalleryImage, className: string, imgClass: string) => (
+  const zoom = opensPhotos({ block, ctx, center });
+  /** La foto o, si se puede ampliar, la foto dentro de un botón (`data-lb`: su lugar en el visor). */
+  const shot = (image: GalleryImage, index: number, className: string) => {
+    const photo = <Photo ctx={ctx} src={image.url} alt={image.alt} className={className} />;
+    if (!zoom) return photo;
+    return (
+      <button type="button" className="ws-zoomable" data-lb={index} aria-label={`Ampliar ${image.alt || image.caption || `foto ${index + 1}`}`}>
+        {photo}
+      </button>
+    );
+  };
+  const figure = (image: GalleryImage, index: number, className: string, imgClass: string) => (
     <figure className={className}>
-      <Photo ctx={ctx} src={image.url} alt={image.alt} className={cx('w-full rounded-[var(--ws-radius)] object-cover', imgClass)} />
+      {shot(image, index, cx('w-full rounded-[var(--ws-radius)] object-cover', imgClass))}
       {image.caption && <figcaption className="ws-muted mt-2 text-sm">{image.caption}</figcaption>}
     </figure>
   );
   const heading = <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} />;
 
   switch (block.variant) {
+    case 'coverflow':
+      return (
+        <div>
+          {heading}
+          <Carousel label={block.heading || 'Galería de imágenes'} className="ws-cover" itemClassName="ws-cover-cell basis-full" controls="center">
+            {images.map((image, index) => (
+              <div key={index} className="ws-cover-item">
+                {figure(image, index, '', 'aspect-[4/5] shadow-2xl')}
+              </div>
+            ))}
+          </Carousel>
+        </div>
+      );
+    case 'drift': {
+      const count = Math.min(Number(cols), Math.max(1, images.length));
+      const columns = Array.from({ length: count }, (_, column) => images.map((image, index) => ({ image, index })).filter(({ index }) => index % count === column));
+      return (
+        <div>
+          {heading}
+          <div className="ws-drift" style={{ '--cols': count, '--cols-sm': Math.min(2, count) } as CSSProperties}>
+            {columns.map((column, position) => (
+              <ul key={position} className="ws-drift-col">
+                {column.map(({ image, index }) => (
+                  <li key={index} className="text-left">
+                    {figure(image, index, '', (position + index) % 2 === 0 ? 'aspect-[3/4]' : 'aspect-square')}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    case 'horizontal':
+      return (
+        <PinnedTrack label={block.heading || 'Galería de imágenes'} heading={block.heading ? <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} className="!mb-0" /> : null} count={images.length}>
+          {images.map((image, index) => (
+            <li key={index} className="ws-hs-item !w-auto">
+              <figure className="flex w-min flex-col text-left">
+                <span className="block w-max">{shot(image, index, 'ws-hs-shot')}</span>
+                {image.caption && <figcaption className="ws-muted mt-2 text-sm">{image.caption}</figcaption>}
+              </figure>
+            </li>
+          ))}
+        </PinnedTrack>
+      );
     case 'carousel':
       return (
         <div>
@@ -42,7 +120,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <Carousel label={block.heading || 'Galería de imágenes'} itemClassName={COLS.carousel[cols]}>
             {images.map((image, index) => (
               <div key={index} className="text-left">
-                {figure(image, '', 'aspect-[4/3]')}
+                {figure(image, index, '', 'aspect-[4/3]')}
               </div>
             ))}
           </Carousel>
@@ -55,7 +133,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <Carousel label={block.heading || 'Galería de imágenes'} itemClassName="basis-[62%] @2xl:basis-[calc((100%-2rem)/3)] @4xl:basis-[calc((100%-3rem)/4)]">
             {images.map((image, index) => (
               <div key={index} className="text-left">
-                {figure(image, '', 'aspect-[3/4]')}
+                {figure(image, index, '', 'aspect-[3/4]')}
               </div>
             ))}
           </Carousel>
@@ -68,7 +146,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <ul className={cx('columns-2 gap-3 @2xl:gap-4', COLS.masonry[cols])}>
             {images.map((image, index) => (
               <li key={index} className="mb-3 break-inside-avoid text-left @2xl:mb-4">
-                {figure(image, '', cx('h-auto', ctx.placeholders && (index % 3 === 0 ? 'aspect-[3/4]' : index % 3 === 1 ? 'aspect-square' : 'aspect-[4/3]')))}
+                {figure(image, index, '', cx('h-auto', ctx.placeholders && (index % 3 === 0 ? 'aspect-[3/4]' : index % 3 === 1 ? 'aspect-square' : 'aspect-[4/3]')))}
               </li>
             ))}
           </ul>
@@ -81,7 +159,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <ul className="grid grid-cols-2 gap-3 @2xl:grid-cols-4 @2xl:gap-4">
             {images.map((image, index) => (
               <li key={index} className={cx('text-left', index === 0 && 'col-span-2 row-span-2')}>
-                <Photo ctx={ctx} src={image.url} alt={image.alt} className="aspect-square h-full w-full rounded-[var(--ws-radius)] object-cover" />
+                {shot(image, index, 'aspect-square h-full w-full rounded-[var(--ws-radius)] object-cover')}
               </li>
             ))}
           </ul>
@@ -94,7 +172,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <ul className="grid auto-rows-[9rem] grid-flow-dense grid-cols-2 gap-3 @2xl:auto-rows-[12rem] @2xl:grid-cols-4 @2xl:gap-4">
             {images.map((image, index) => (
               <li key={index} className={BENTO[index % BENTO.length]}>
-                <Photo ctx={ctx} src={image.url} alt={image.alt} className="h-full w-full rounded-[var(--ws-radius)] object-cover" />
+                {shot(image, index, 'h-full w-full rounded-[var(--ws-radius)] object-cover')}
               </li>
             ))}
           </ul>
@@ -107,7 +185,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <ul className={cx('grid grid-cols-1 gap-8 px-2 @md:grid-cols-2 @2xl:gap-10', COLS.grid[cols])}>
             {images.map((image, index) => (
               <li key={index} className={cx('ws-polaroid mx-auto w-full max-w-sm', TILT[index % TILT.length])}>
-                <Photo ctx={ctx} src={image.url} alt={image.alt} className="aspect-square w-full object-cover" />
+                {shot(image, index, 'aspect-square w-full object-cover')}
                 <p className="px-1 py-3 text-center text-sm">{image.caption || ' '}</p>
               </li>
             ))}
@@ -121,7 +199,7 @@ export function GallerySection({ block, ctx, center }: SectionProps<'gallery'>) 
           <ul className={cx('grid grid-cols-2 gap-3 @2xl:gap-4', COLS.grid[cols])}>
             {images.map((image, index) => (
               <li key={index} className="text-left">
-                {figure(image, '', 'aspect-square @2xl:aspect-[4/3]')}
+                {figure(image, index, '', 'aspect-square @2xl:aspect-[4/3]')}
               </li>
             ))}
           </ul>
