@@ -923,7 +923,18 @@ a.pgs-partner:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--a
 .pgs-beam.is-left, .pgs-beam.is-right { opacity: 0.3; }
 
 /* ── Evento anfitrión: el festival o la fiesta de la que sale la reina (franja bajo la portada) ── */
-.pgs-host { position: relative; padding: clamp(2rem, 5vw, 3.2rem) 0; background: radial-gradient(80% 140% at 100% 0%, var(--night-3), var(--night-2) 70%); border-bottom: 1px solid var(--line-night); color: var(--on-night); }
+/* El evento del que es parte el certamen, también en la portada. */
+.pgs-hero-host { display: inline-flex; align-items: center; gap: 0.85rem; max-width: 100%; margin: 1.4rem 0 0; color: var(--on-night); text-align: left; text-decoration: none; }
+.pgs-hero-host-mark { flex: none; width: 2.6rem; height: 2.6rem; color: var(--a-bright); transition: transform 0.9s var(--ease); }
+.pgs-hero-host:hover .pgs-hero-host-mark { transform: rotate(90deg); }
+.pgs-hero-host > span { display: grid; gap: 0.15rem; min-width: 0; }
+.pgs-hero-host-lead { font-size: 0.8rem; line-height: 1.3; color: var(--on-night-dim); }
+.pgs-hero-host-name { font-size: 1.02rem; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.pgs-hero-host-go { display: inline-block; width: 0.85em; height: 0.85em; margin-left: 0.4em; vertical-align: -0.05em; color: var(--a-bright); transform: rotate(-45deg); transition: transform 0.4s var(--ease); }
+.pgs-hero-host:hover .pgs-hero-host-go { transform: rotate(-45deg) translateX(0.2em); }
+.pgs-host-name a { color: inherit; text-decoration: none; }
+.pgs-host-name a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.pgs-host { position: relative; scroll-margin-top: 5rem; padding: clamp(2rem, 5vw, 3.2rem) 0; background: radial-gradient(80% 140% at 100% 0%, var(--night-3), var(--night-2) 70%); border-bottom: 1px solid var(--line-night); color: var(--on-night); }
 .pgs-host-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.6rem clamp(2rem, 6vw, 5rem); }
 .pgs-host-body { flex: 1 1 22rem; max-width: 46rem; }
 .pgs-host-kicker { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--a); }

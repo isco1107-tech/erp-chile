@@ -13,7 +13,7 @@
 const FLASH_ZONES = '.pgs-hero, #gala, #resultados, .pgs-footer';
 const BURST = '.pgs-btn.is-gold, .pgs-card, .pgs-audience button';
 /** Donde un flash taparía algo que se está leyendo o por tocar. */
-const READING = 'h1, h2, h3, p, a, button, li, dl, form, .pgs-top, .pgs-dialog, .pgs-menu, .pgs-count';
+const READING = 'h1, h2, h3, p, a, button, li, dl, form, .pgs-top, .pgs-dialog, .pgs-menu, .pgs-count, .pgs-fest-star';
 const MAX_SPARKS = 150;
 
 interface Mote { x: number; y: number; depth: number; size: number; phase: number; speed: number; tint: number }

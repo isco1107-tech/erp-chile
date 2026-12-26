@@ -662,14 +662,17 @@ export async function deleteAsset(companyId: string, assetId: string): Promise<{
     );
   if (usedHere) throw new WebSiteError('Esta imagen se usa en el sitio. Quítala de las secciones (y despublica o vuelve a publicar) antes de eliminarla.');
   await prisma.webSiteAsset.deleteMany({ where: { id: assetId, companyId } });
-  const others = await prisma.webSiteAsset.count({ where: { url: asset.url, companyId } });
-  return { urlToDelete: others === 0 ? asset.url : null };
+  return { urlToDelete: (await unusedAssetUrls(companyId, [asset.url]))[0] ?? null };
 }
 
-/** De estas URL, las que ninguna fila de biblioteca usa (las que sí se pueden borrar del almacenamiento). */
+/** De estas URL, las que ninguna biblioteca ni la foto de la directora de un certamen usa (las que sí se pueden borrar del almacenamiento). */
 export async function unusedAssetUrls(companyId: string, urls: string[]): Promise<string[]> {
   if (urls.length === 0) return [];
-  const used = new Set((await prisma.webSiteAsset.findMany({ where: { companyId, url: { in: urls } }, select: { url: true } })).map((row) => row.url));
+  const [assets, directors] = await Promise.all([
+    prisma.webSiteAsset.findMany({ where: { companyId, url: { in: urls } }, select: { url: true } }),
+    prisma.project.findMany({ where: { companyId, directorPhotoUrl: { in: urls } }, select: { directorPhotoUrl: true } }),
+  ]);
+  const used = new Set([...assets.map((row) => row.url), ...directors.map((row) => row.directorPhotoUrl)]);
   return urls.filter((url) => !used.has(url));
 }
 

@@ -2744,6 +2744,9 @@ model Project {
   /// (no se valida contra ningún registro); el Instagram y la foto de la
   /// postulante se vuelven obligatorios en el formulario público.
   requireChileanNationality  Boolean                     @default(false)
+  /// Comuna o ciudad de la que debe ser oriunda la postulante («Temuco»); se
+  /// declara con una casilla. `null` = no se exige.
+  requiredOriginComuna       String?
   requireCandidateInstagram  Boolean                     @default(true)
   requireCandidatePhoto      Boolean                     @default(false)
   /// «Ficha ampliada»: el formulario público pide dirección, fecha de nacimiento,

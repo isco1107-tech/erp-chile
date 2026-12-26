@@ -92,6 +92,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     instagram: typeof body.instagram === 'string' ? body.instagram : undefined,
     photoUrl: text(body.photoUrl),
     declaraNacionalidadChilena: body.declaraNacionalidadChilena === true ? true : undefined,
+    declaraOrigen: body.declaraOrigen === true ? true : undefined,
     // Comuna por la que participa: que sea de la lista del certamen lo revisa el servicio.
     participationComuna: text(body.participationComuna),
     guardianName: text(body.guardianName),

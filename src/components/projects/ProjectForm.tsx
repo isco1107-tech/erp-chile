@@ -51,6 +51,7 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
     instagramHandle: formatInstagramHandlesForForm(editingProject?.instagramHandle),
     minCandidateAge: editingProject?.minCandidateAge ?? 18,
     requireChileanNationality: editingProject?.requireChileanNationality ?? false,
+    requiredOriginComuna: editingProject?.requiredOriginComuna ?? null,
     requireCandidateInstagram: editingProject?.requireCandidateInstagram ?? true,
     requireCandidatePhoto: editingProject?.requireCandidatePhoto ?? false,
     candidateFullProfile: editingProject?.candidateFullProfile ?? false,
@@ -83,6 +84,7 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
       instagramHandle: form.instagramHandle,
       minCandidateAge: form.minCandidateAge,
       requireChileanNationality: form.requireChileanNationality,
+      requiredOriginComuna: form.requiredOriginComuna,
       requireCandidateInstagram: form.requireCandidateInstagram,
       requireCandidatePhoto: form.requireCandidatePhoto,
       candidateFullProfile: form.candidateFullProfile,
@@ -255,6 +257,7 @@ export default function ProjectForm({ editingProject }: ProjectFormProps) {
             value={{
               minCandidateAge: form.minCandidateAge,
               requireChileanNationality: form.requireChileanNationality,
+              requiredOriginComuna: form.requiredOriginComuna,
               requireCandidateInstagram: form.requireCandidateInstagram,
               requireCandidatePhoto: form.requireCandidatePhoto,
               candidateFullProfile: form.candidateFullProfile,

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { FESTIVAL_RIBBONS, FESTIVAL_STAR } from '@/lib/events/festival-art';
+import { FESTIVAL_BLOOM, FESTIVAL_RIBBONS, FESTIVAL_STAR, FESTIVAL_STAR_BAND } from '@/lib/events/festival-art';
 import { FESTIVAL_COLORS } from '@/lib/events/pageant-look';
 import { derivePaletteTokens, type PageantPalette } from '@/lib/events/pageant-palette';
 import type { PageantTitle } from '@/lib/events/pageant-site';
@@ -17,11 +17,11 @@ const HEIGHT = 630;
 function sharePaint(palette: PageantPalette | null) {
   const c = FESTIVAL_COLORS;
   if (!palette) {
-    return { night: c.night, halo: c.violet, halo2: c.cobalt, halo3: c.magenta, accent: c.accent, spark: c.spark, ribbon: [c.cobalt, c.cyan, c.violet, c.magenta, c.spark], neon: ['#f3ecff', '#c39bff', '#ff8fc4'] };
+    return { night: c.night, halo: c.violet, halo2: c.cobalt, halo3: c.magenta, accent: c.accent, spark: c.spark, ribbon: [c.cobalt, c.cyan, c.violet, c.magenta, c.spark], neon: ['#ffffff', '#dcd6ff', '#f6cdec'], aura: [c.cobalt, c.violet, c.magenta] };
   }
   const t = derivePaletteTokens(palette).main;
   const [glow, glow2, glow3] = [t['--glow-rgb'], t['--glow-2-rgb'], t['--glow-3-rgb']].map((rgb) => `rgb(${rgb})`) as [string, string, string];
-  return { night: t['--night'], halo: glow, halo2: glow2, halo3: glow3, accent: t['--a'], spark: t['--a'], ribbon: [glow3, glow2, glow, t['--a-mid'], t['--a']], neon: [t['--a-bright'], t['--a'], glow] };
+  return { night: t['--night'], halo: glow, halo2: glow2, halo3: glow3, accent: t['--a'], spark: t['--a'], ribbon: [glow3, glow2, glow, t['--a-mid'], t['--a']], neon: ['#ffffff', t['--a-bright'], t['--a']], aura: [glow3, glow, t['--a-mid']] };
 }
 
 const stops = (colors: readonly string[]) => colors.map((color, i) => `<stop offset="${(i / (colors.length - 1)).toFixed(2)}" stop-color="${color}"/>`).join('');
@@ -34,9 +34,10 @@ export function festivalShareArt(palette: PageantPalette | null, withStar: boole
     ({ strands, body }, i) =>
       `<g stroke="url(#light)" stroke-width="1.6" fill="none" opacity="${i ? 0.55 : 0.95}"><path d="${body}" fill="url(#light)" stroke="none" opacity=".24"/>${strands.map((d) => `<path d="${d}" opacity=".45"/>`).join('')}</g>`
   ).join('');
-  const { outer, middle, inner } = FESTIVAL_STAR;
-  const star = `<g transform="translate(925 300) scale(2.2)" fill="none"><path d="${outer}" fill="${p.night}" fill-opacity=".55"/><g stroke="url(#neon)"><path d="${outer}" stroke-width="22" opacity=".07"/><path d="${outer}" stroke-width="14" opacity=".12"/><path d="${outer}" stroke-width="9" opacity=".2"/><path d="${outer}" stroke-width="4.6"/><path d="${middle}" stroke-width=".9" opacity=".7"/><path d="${inner}" stroke-width="2.8"/></g><path d="${outer}" stroke="#fff" stroke-width="1.1" opacity=".85"/><path d="M-26 14-32-14-15 2 0-24 15 2 32-14 26 14ZM-26 20H26" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><defs>${halo('h1', p.halo, 0.62)}${halo('h2', p.halo2, 0.5)}${halo('h3', p.halo3, 0.42)}<linearGradient id="light" x1="0" y1="0" x2="1600" y2="0" gradientUnits="userSpaceOnUse">${stops(p.ribbon)}</linearGradient><linearGradient id="neon" x1="-90" y1="-100" x2="90" y2="100" gradientUnits="userSpaceOnUse">${stops(p.neon)}</linearGradient></defs>${withStar ? `<rect width="${WIDTH}" height="${HEIGHT}" fill="${p.night}"/>` : ''}<ellipse cx="925" cy="300" rx="470" ry="400" fill="url(#h1)"/><ellipse cx="0" cy="680" rx="560" ry="330" fill="url(#h2)"/><ellipse cx="1240" cy="-10" rx="360" ry="280" fill="url(#h3)"/><g transform="translate(0 -20) scale(.75)">${ribbons}</g>${withStar ? star : ''}</svg>`;
+  const { shape, outer, inner } = FESTIVAL_STAR;
+  const bloom = FESTIVAL_BLOOM.map(({ width, opacity }) => `<path d="${outer}" stroke-width="${width}" opacity="${opacity}"/>`).join('');
+  const star = `<g transform="translate(925 305) scale(2.3)" fill="none" stroke-miterlimit="6"><g stroke="url(#aura)" stroke-linejoin="round">${bloom}</g><path d="${shape}" fill="${p.night}" fill-opacity=".72"/><g stroke="url(#neon)" stroke-width="${FESTIVAL_STAR_BAND}"><path d="${outer}"/><path d="${inner}"/></g><path d="M-20.8 11.2-25.6-11.2-12 1.6 0-19.2 12 1.6 25.6-11.2 20.8 11.2ZM-20.8 16H20.8" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><defs>${halo('h1', p.halo, 0.62)}${halo('h2', p.halo2, 0.5)}${halo('h3', p.halo3, 0.42)}<linearGradient id="light" x1="0" y1="0" x2="1600" y2="0" gradientUnits="userSpaceOnUse">${stops(p.ribbon)}</linearGradient><linearGradient id="neon" x1="-90" y1="-100" x2="90" y2="100" gradientUnits="userSpaceOnUse">${stops(p.neon)}</linearGradient><linearGradient id="aura" x1="-90" y1="-70" x2="90" y2="80" gradientUnits="userSpaceOnUse">${stops(p.aura)}</linearGradient></defs>${withStar ? `<rect width="${WIDTH}" height="${HEIGHT}" fill="${p.night}"/>` : ''}<ellipse cx="925" cy="300" rx="470" ry="400" fill="url(#h1)"/><ellipse cx="0" cy="680" rx="560" ry="330" fill="url(#h2)"/><ellipse cx="1240" cy="-10" rx="360" ry="280" fill="url(#h3)"/><g transform="translate(0 -20) scale(.75)">${ribbons}</g>${withStar ? star : ''}</svg>`;
 }
 
 /** Ancho aproximado de una mayúscula de Poppins ExtraBold, en em (con holgura para la M y la W). */

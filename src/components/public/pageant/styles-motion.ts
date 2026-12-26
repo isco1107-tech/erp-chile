@@ -1,5 +1,5 @@
-import { festivalStarPath } from '@/lib/events/festival-art';
-import { PAGEANT_MOTION_ATTRIBUTE, starIris } from '@/lib/events/pageant-motion';
+import { FESTIVAL_STAR } from '@/lib/events/festival-art';
+import { PAGEANT_MOTION_ATTRIBUTE, STAR_IRIS_OPEN, starIris } from '@/lib/events/pageant-motion';
 import { withFontAdjust } from './styles';
 
 /**
@@ -28,7 +28,7 @@ const PHOTO = ':is(.pgs-director-photo, .pgs-hof-photo > img, .pgs-winner-photo 
 /** Tarjetas que reciben la luz del puntero. */
 const LIT = ':is(.pgs-steps > li, .pgs-includes > li, .pgs-package, .pgs-callout, .pgs-lead)';
 
-const STAR_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104 -104 208 208'%3E%3Cpath d='${festivalStarPath(100, 44)}' fill='%23fff'/%3E%3C/svg%3E")`;
+const STAR_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104 -104 208 208'%3E%3Cpath d='${FESTIVAL_STAR.shape}' fill='%23fff'/%3E%3C/svg%3E")`;
 
 const cascade = (selector: string, step: number, start = 0) =>
   Array.from({ length: 7 }, (_, i) => `${selector} > :nth-child(${i === 6 ? 'n + 7' : i + 1}) { animation-delay: ${start + i * step}ms; }`).join('\n  ');
@@ -60,7 +60,7 @@ export const PAGEANT_MOTION_STYLES = withFontAdjust(`
   ${S} :is(.pgs-title-main, .pgs-title-edition):has(.pgs-letter) { animation: none; opacity: 1; transform: none; perspective: 50rem; }
   /* El degradado pasa a cada letra: con el fondo recortado en la línea completa, el navegador encima las letras que se mueven. */
   ${S} .pgs-title-main:has(.pgs-letter) { background: none; color: #fff; }
-  ${S} .pgs-title-main .pgs-letter { padding: 0.16em 0; margin: -0.16em 0; background: linear-gradient(178deg, #fff 38%, #dcdcf0 56%, #9ba0cc 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  ${S} .pgs-title-main .pgs-letter { padding: 0.16em 0.07em; margin: -0.16em -0.07em; background: linear-gradient(178deg, #fff 38%, #dcdcf0 56%, #9ba0cc 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   ${S} .pgs-letter { animation: pgs-show-letter 1s calc(0.35s + min(var(--i), 22) * 0.06s) var(--ease) backwards; }
   @keyframes pgs-show-letter { from { opacity: 0; transform: translateY(0.6em) rotateX(-88deg) scale(0.9); } }
   /* Con los focos en movimiento, la cinta de luz se queda quieta (se funde con el fondo en una sola capa) y el velo va detrás de ellos: cada capa del ancho de la pantalla cuesta en todos los cuadros. */
@@ -107,7 +107,7 @@ export const PAGEANT_MOTION_STYLES = withFontAdjust(`
   /* Fotos: se abren en forma de estrella; la corona cae al final. */
   ${M} [data-reveal]:not([data-in]) ${PHOTO} { opacity: 0; }
   ${M} [data-reveal][data-in] ${PHOTO} { animation: pgs-show-iris 1.5s 0.1s cubic-bezier(0.6, 0, 0.2, 1) backwards; }
-  @keyframes pgs-show-iris { from { clip-path: ${starIris(0, -60)}; } 55% { clip-path: ${starIris(46, -18)}; } to { clip-path: ${starIris(126)}; } }
+  @keyframes pgs-show-iris { from { clip-path: ${starIris(0, -60)}; } 55% { clip-path: ${starIris(46, -18)}; } to { clip-path: ${starIris(STAR_IRIS_OPEN)}; } }
   ${M} [data-reveal]:not([data-in]) :is(.pgs-hof-crown, .pgs-winner-crown) { opacity: 0; }
   ${M} [data-reveal][data-in] :is(.pgs-hof-crown, .pgs-winner-crown) { animation: pgs-show-crown 1.3s 0.9s var(--ease) backwards; }
 

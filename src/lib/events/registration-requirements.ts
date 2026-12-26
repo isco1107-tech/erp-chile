@@ -9,6 +9,8 @@ export interface RegistrationRequirements {
   minAge: number;
   /** Debe declarar ser chilena (casilla; no se contrasta con ningún registro). */
   chileanNationality: boolean;
+  /** Comuna de la que debe declarar ser oriunda (casilla); `null` = no se exige. */
+  originComuna: string | null;
   /** Debe escribir su usuario de Instagram. */
   instagram: boolean;
   /** Debe subir una foto suya. */
@@ -33,6 +35,7 @@ export interface RegistrationRequirements {
 export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
   minAge: 18,
   chileanNationality: false,
+  originComuna: null,
   instagram: true,
   photo: false,
   fullProfile: false,
@@ -44,6 +47,7 @@ export const DEFAULT_REGISTRATION_REQUIREMENTS: RegistrationRequirements = {
 export function requirementsFromProject(project: {
   minCandidateAge: number;
   requireChileanNationality: boolean;
+  requiredOriginComuna: string | null;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
@@ -53,6 +57,7 @@ export function requirementsFromProject(project: {
   return {
     minAge: project.minCandidateAge,
     chileanNationality: project.requireChileanNationality,
+    originComuna: project.requiredOriginComuna?.trim() || null,
     instagram: project.requireCandidateInstagram,
     photo: project.requireCandidatePhoto,
     fullProfile: project.candidateFullProfile,
@@ -71,6 +76,7 @@ export function formatHeightMeters(cm: number): string {
 export function describeRequirements(requirements: RegistrationRequirements): string[] {
   const items = [`Tener al menos ${requirements.minAge} años`];
   if (requirements.minHeightCm) items.push(`Medir al menos ${formatHeightMeters(requirements.minHeightCm)}`);
+  if (requirements.originComuna) items.push(`Ser oriunda de ${requirements.originComuna}`);
   if (requirements.chileanNationality) items.push('Ser chilena');
   if (requirements.instagram) items.push('Tener una cuenta de Instagram');
   if (requirements.photo) items.push('Subir una foto tuya al inscribirte');
@@ -83,6 +89,7 @@ export interface RegistrationAnswers {
   instagram?: string | null;
   photoUrl?: string | null;
   declaraNacionalidadChilena?: boolean | null;
+  declaraOrigen?: boolean | null;
   participationComuna?: string | null;
 }
 
@@ -98,6 +105,9 @@ export function checkRegistrationRequirements(requirements: RegistrationRequirem
   }
   if (requirements.minHeightCm && typeof answers.heightCm === 'number' && answers.heightCm < requirements.minHeightCm) {
     problems.heightCm = `Este certamen pide medir al menos ${formatHeightMeters(requirements.minHeightCm)} (${requirements.minHeightCm} cm).`;
+  }
+  if (requirements.originComuna && answers.declaraOrigen !== true) {
+    problems.declaraOrigen = `Este certamen es solo para candidatas oriundas de ${requirements.originComuna}: marca la casilla para confirmarlo.`;
   }
   if (requirements.chileanNationality && answers.declaraNacionalidadChilena !== true) {
     problems.declaraNacionalidadChilena = 'Este certamen es solo para candidatas chilenas: marca la casilla para confirmarlo.';

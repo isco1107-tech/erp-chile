@@ -3,9 +3,9 @@ import { festivalShareArt } from '@/components/public/pageant/festival-share-ima
 import { PageantPage } from '@/components/public/pageant/PageantPage';
 import { PAGEANT_FESTIVAL_STYLES } from '@/components/public/pageant/styles-festival';
 import { formatCurrency } from '@/lib/chile/tax';
-import { FESTIVAL_RIBBONS, festivalStarPath } from '@/lib/events/festival-art';
+import { FESTIVAL_RIBBONS, FESTIVAL_STAR, FESTIVAL_STAR_BAND, festivalStarVertices } from '@/lib/events/festival-art';
 import { applyDraftToSite, pageantEditorDraftSchema } from '@/lib/events/pageant-editor-draft';
-import { EMPTY_HOST_EVENT, hostEventDates, hostEventProblem, hostEventView } from '@/lib/events/pageant-host-event';
+import { EMPTY_HOST_EVENT, hostEventDates, hostEventLink, hostEventProblem, hostEventView } from '@/lib/events/pageant-host-event';
 import { applyLookToStudioTheme, changePageantLook, FESTIVAL_COLORS } from '@/lib/events/pageant-look';
 import { contrastRatio, paletteAfterNewCover, type PageantPalette } from '@/lib/events/pageant-palette';
 import { buildPageantView } from '@/lib/events/pageant-site';
@@ -115,9 +115,27 @@ describe('hoja y dibujo del estilo «Festival»', () => {
   });
 
   it('la estrella tiene ocho puntas y las cintas no traen números rotos', () => {
-    const points = festivalStarPath(100).slice(1, -1).split('L').map((point) => point.split(' ').map(Number));
-    expect(points.filter(([x, y]) => Math.abs(Math.hypot(x!, y!) - 100) < 0.1)).toHaveLength(8);
+    const corners = festivalStarVertices(100);
+    expect(corners.filter(([x, y]) => Math.abs(Math.max(Math.abs(x), Math.abs(y)) - 100) < 0.01)).toHaveLength(8);
     for (const { strands, body } of FESTIVAL_RIBBONS) for (const d of [...strands, body]) expect(d).not.toMatch(/NaN|undefined/);
+  });
+
+  it('todos los bordes de la estrella son rectos o a 45°, y sus dos franjas tienen el mismo grosor', () => {
+    const read = (path: string) => path.slice(1, -1).split('L').map((point) => point.split(' ').map(Number) as [number, number]);
+    for (const path of [FESTIVAL_STAR.shape, FESTIVAL_STAR.outer, FESTIVAL_STAR.inner, ...FESTIVAL_STAR.edges]) {
+      const points = read(path);
+      points.forEach(([x, y], i) => {
+        const [nextX, nextY] = points[(i + 1) % points.length]!;
+        const [dx, dy] = [Math.abs(nextX - x), Math.abs(nextY - y)];
+        expect(Math.min(dx, dy, Math.abs(dx - dy))).toBeLessThan(0.03);
+      });
+    }
+    // La esquina recta de cada contorno, de afuera hacia adentro: franja, canal angosto, franja.
+    const [a, b, c, d] = FESTIVAL_STAR.edges.map((edge) => read(edge)[2]![0]);
+    expect(a! - b!).toBeCloseTo(FESTIVAL_STAR_BAND, 0);
+    expect(c! - d!).toBeCloseTo(FESTIVAL_STAR_BAND, 0);
+    expect(b! - c!).toBeGreaterThan(2);
+    expect(b! - c!).toBeLessThan(FESTIVAL_STAR_BAND);
   });
 
   it('la imagen para compartir usa los colores propios y no dibuja la estrella sobre una foto', () => {
@@ -160,6 +178,24 @@ describe('evento anfitrión', () => {
       expect(html).toContain('href="https://festival.test');
     }
     expect(hostEventView({ ...HOST, href: 'javascript:alert(1)' }, NOW)?.href ?? '').not.toMatch(/^javascript/i);
+  });
+
+  it('la portada dice de qué evento es parte, con el artículo que corresponde, y deja de decirlo cuando termina', () => {
+    expect(['Primer Festival Temuco 2027', 'Festival de Prueba'].map(hostEventLink)).toEqual(['parte del', 'parte del']);
+    expect(hostEventLink('Fiesta de la Vendimia')).toBe('parte de la');
+    expect(hostEventLink('Temuco Suena')).toBe('parte de');
+    expect(hostEventLink('Festivales del Sur')).toBe('parte de');
+    const design = { options: { look: 'festival' }, hostEvent: HOST };
+    const html = render(withDesign(design));
+    // La línea de la portada y el nombre de la franja abren la página del evento; sin enlace, la portada baja a la franja.
+    expect(html).toMatch(/class="pgs-hero-host[^>]*href="https:\/\/festival\.test[^>]*target="_blank" rel="noopener noreferrer"/);
+    expect(html).toMatch(/id="pgs-host-name"[^>]*><a href="https:\/\/festival\.test/);
+    const unlinked = render(withDesign({ ...design, hostEvent: { ...HOST, href: '' } }));
+    expect(unlinked).toMatch(/class="pgs-hero-host[^>]*href="#evento-anfitrion"/);
+    expect(unlinked).not.toMatch(/id="pgs-host-name"[^>]*><a/);
+    expect(html).toContain('id="evento-anfitrion"');
+    expect(render(withDesign({ ...design, hostEvent: EMPTY_HOST_EVENT }))).not.toMatch(/class="pgs-hero-host|evento-anfitrion"/);
+    expect(render(withDesign({ ...design, hostEvent: { ...HOST, startsOn: '2020-02-05', endsOn: '2020-02-06' } }))).not.toContain('class="pgs-hero-host');
   });
 
   it('avisa en palabras simples qué falta, y el servidor lo exige al guardar', () => {

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { FESTIVAL_RIBBONS as RIBBONS, FESTIVAL_STAR as STAR } from '@/lib/events/festival-art';
+import { useEffect, useRef, type SVGProps } from 'react';
+import { FESTIVAL_BLOOM, FESTIVAL_RIBBONS as RIBBONS, FESTIVAL_STAR as STAR, FESTIVAL_STAR_BAND as BAND } from '@/lib/events/festival-art';
 import type { HostEventView } from '@/lib/events/pageant-host-event';
 import { Arrow, Calendar, Pin, Tiara } from './icons';
 import { CountUp, StageLights, Words } from './motion/StageEffects';
@@ -17,13 +17,43 @@ import { CountUp, StageLights, Words } from './motion/StageEffects';
  * un `filter` (ver `tests/pageant-styles-perf.test.ts`).
  */
 
-/** Estrella chica: de línea como marca de la barra superior y el pie, y rellena en la cinta (de línea no se leería). */
+/** Estrella chica: de dos franjas como marca de la barra superior y el pie, y rellena en la cinta (de línea no se leería). */
 export function StarMark({ className, filled = false }: { className?: string; filled?: boolean }) {
   return (
-    <svg className={className} viewBox="-108 -108 216 216" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="9" strokeLinejoin="miter" aria-hidden="true">
-      <path d={STAR.outer} />
-      {!filled && <path d={STAR.mark} />}
+    <svg className={className} viewBox="-104 -104 208 208" fill="none" aria-hidden="true">
+      {filled ? <path d={STAR.shape} fill="currentColor" /> : <StarBands stroke="currentColor" />}
     </svg>
+  );
+}
+
+/** Las dos franjas de la estrella, del mismo grosor. */
+function StarBands({ line, ...stroke }: { line?: string } & Pick<SVGProps<SVGGElement>, 'stroke' | 'strokeWidth' | 'opacity'>) {
+  return (
+    <g strokeWidth={BAND} strokeLinejoin="miter" strokeMiterlimit="6" {...stroke}>
+      <path className={line} pathLength={line ? 100 : undefined} d={STAR.outer} />
+      <path className={line && `${line} is-inner`} pathLength={line ? 100 : undefined} d={STAR.inner} />
+    </g>
+  );
+}
+
+/** En la portada: de qué evento es parte el certamen. Abre la página del evento; si no tiene, baja a la franja con la fecha y el recinto. */
+export function HeroHostEvent({ host }: { host: HostEventView }) {
+  return (
+    <a
+      data-pageant-item="inicio.host"
+      className="pgs-hero-host pgs-rise"
+      style={{ animationDelay: '0.73s' }}
+      {...(host.href ? { href: host.href, target: '_blank', rel: 'noopener noreferrer' } : { href: '#evento-anfitrion' })}
+    >
+      <StarMark className="pgs-hero-host-mark" />
+      <span>
+        <span className="pgs-hero-host-lead">Es {host.link}</span>
+        <span className="pgs-hero-host-name">
+          {host.name}
+          {host.href && <Arrow className="pgs-hero-host-go" />}
+        </span>
+      </span>
+    </a>
   );
 }
 
@@ -88,60 +118,74 @@ function useTilt(enabled: boolean) {
   return ref;
 }
 
-/** La estrella protagonista: neón de dos contornos, ecos que se abren como ondas de sonido y la corona al centro. */
+/**
+ * La estrella protagonista: dos franjas de neón iguales, el resplandor de color
+ * alrededor, una luz que las recorre sin parar, ecos que se abren como ondas de
+ * sonido y la corona en el centro, que la estrella deja vacío.
+ */
 export function FestivalStar({ still = false }: { still?: boolean }) {
   const ref = useTilt(!still);
   return (
     <div ref={ref} className="pgs-fest-star" aria-hidden="true">
       <span className="pgs-fest-glow" />
       {[1, 2, 3].map((echo) => (
-        <svg key={echo} className={`pgs-fest-echo is-${echo}`} viewBox="-108 -108 216 216" fill="none">
-          <path d={STAR.outer} />
+        <svg key={echo} className={`pgs-fest-echo is-${echo}`} viewBox="-104 -104 208 208" fill="none">
+          <path d={STAR.shape} />
         </svg>
       ))}
-      <svg className="pgs-fest-neon" viewBox="-116 -116 232 232" fill="none" strokeLinejoin="miter" strokeMiterlimit="6">
+      <svg className="pgs-fest-bloom" viewBox="-104 -104 208 208" fill="none" strokeLinejoin="round">
         <defs>
-          <linearGradient id="pgs-fest-neon" x1="-90" y1="-100" x2="90" y2="100" gradientUnits="userSpaceOnUse">
+          <linearGradient id="pgs-fest-aura" x1="-90" y1="-70" x2="90" y2="80" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="var(--aura-1)" />
+            <stop offset="0.5" stopColor="var(--aura-2)" />
+            <stop offset="1" stopColor="var(--aura-3)" />
+          </linearGradient>
+        </defs>
+        <g stroke="url(#pgs-fest-aura)">
+          {FESTIVAL_BLOOM.map(({ width, opacity }) => (
+            <path key={width} d={STAR.outer} strokeWidth={width} opacity={opacity} />
+          ))}
+        </g>
+      </svg>
+      <svg className="pgs-fest-neon" viewBox="-104 -104 208 208" fill="none">
+        <defs>
+          <linearGradient id="pgs-fest-neon" x1="-80" y1="-100" x2="80" y2="100" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--neon-1)" />
-            <stop offset="0.45" stopColor="var(--neon-2)" />
+            <stop offset="0.5" stopColor="var(--neon-2)" />
             <stop offset="1" stopColor="var(--neon-3)" />
           </linearGradient>
-          <radialGradient id="pgs-fest-core">
-            <stop offset="0" stopColor="rgb(var(--glow-rgb))" stopOpacity="0.75" />
-            <stop offset="1" stopColor="rgb(var(--night-rgb))" stopOpacity="0.5" />
+          <radialGradient id="pgs-fest-core" cx="0" cy="0" r="62" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="rgb(var(--glow-rgb))" stopOpacity="0.5" />
+            <stop offset="1" stopColor="rgb(var(--night-rgb))" stopOpacity="0.2" />
           </radialGradient>
         </defs>
-        <path d={STAR.outer} fill="rgb(var(--night-rgb))" opacity="0.5" />
-        <path d={STAR.inner} fill="url(#pgs-fest-core)" />
-        <g stroke="url(#pgs-fest-neon)">
-          <g className="pgs-fest-bloom">
-            <path d={STAR.outer} strokeWidth="24" opacity="0.06" />
-            <path d={STAR.outer} strokeWidth="17" opacity="0.1" />
-            <path d={STAR.outer} strokeWidth="11" opacity="0.18" />
-            <path d={STAR.inner} strokeWidth="11" opacity="0.12" />
-          </g>
-          <path className="pgs-fest-line" pathLength="100" d={STAR.outer} strokeWidth="4.6" />
-          <path className="pgs-fest-line is-thin" pathLength="100" d={STAR.middle} strokeWidth="0.9" opacity="0.7" />
-          <path className="pgs-fest-line is-inner" pathLength="100" d={STAR.inner} strokeWidth="2.6" />
-        </g>
-        {/* El filamento: una línea blanca fina dentro del tubo es lo que hace leer el trazo como luz. */}
-        <path className="pgs-fest-line" pathLength="100" d={STAR.outer} stroke="#fff" strokeWidth="1.1" opacity="0.85" />
+        <path d={STAR.shape} fill="rgb(var(--night-rgb))" opacity="0.72" />
+        <path d={STAR.shape} fill="url(#pgs-fest-core)" />
+        <StarBands line="pgs-fest-line" stroke="url(#pgs-fest-neon)" />
       </svg>
+      <span className="pgs-fest-shine" />
       <Tiara className="pgs-fest-tiara" />
     </div>
   );
 }
 
-/** Franja «En el marco de…»: el evento del que nace el certamen, su fecha y los días que faltan. */
+/** Franja «Este certamen es parte de…»: el evento del que nace el certamen, su fecha y los días que faltan. */
 export function HostEventBand({ host, editKey, show = false }: { host: HostEventView; editKey?: { 'data-edit-key'?: string }; show?: boolean }) {
   const counting = host.phase === 'upcoming';
+  const name = show ? <Words text={host.name} /> : host.name;
   return (
-    <section className="pgs-host" aria-labelledby="pgs-host-name" {...editKey}>
+    <section id="evento-anfitrion" className="pgs-host" aria-labelledby="pgs-host-name" {...editKey}>
       <div className="pgs-wrap pgs-host-row" data-reveal={show ? '' : undefined}>
         <div className="pgs-host-body">
-          <p className="pgs-host-kicker">En el marco de</p>
+          <p className="pgs-host-kicker">Este certamen es {host.link}</p>
           <p id="pgs-host-name" className="pgs-host-name">
-            {show ? <Words text={host.name} /> : host.name}
+            {host.href ? (
+              <a href={host.href} target="_blank" rel="noopener noreferrer">
+                {name}
+              </a>
+            ) : (
+              name
+            )}
           </p>
           {(host.dates || host.venue) && (
             <p className="pgs-host-meta">

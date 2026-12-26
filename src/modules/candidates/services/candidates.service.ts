@@ -693,6 +693,8 @@ export interface RegistrationSettings {
   registrationClosesAt: Date | null;
   minCandidateAge: number;
   requireChileanNationality: boolean;
+  /** Comuna de la que debe ser oriunda la postulante (`null` = no se exige). */
+  requiredOriginComuna: string | null;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
   candidateFullProfile: boolean;
@@ -730,6 +732,7 @@ export async function getRegistrationSettings(companyId: string, projectId: stri
       registrationClosesAt: true,
       minCandidateAge: true,
       requireChileanNationality: true,
+      requiredOriginComuna: true,
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
       candidateFullProfile: true,
@@ -770,6 +773,7 @@ export async function updateRegistrationSettings(
       registrationClosesAt: data.registrationClosesAt ?? null,
       minCandidateAge: data.minCandidateAge,
       requireChileanNationality: data.requireChileanNationality,
+      requiredOriginComuna: data.requiredOriginComuna,
       requireCandidateInstagram: data.requireCandidateInstagram,
       requireCandidatePhoto: data.requireCandidatePhoto,
       candidateFullProfile: data.candidateFullProfile,
@@ -966,6 +970,7 @@ export async function submitCandidateRegistration(
       registrationClosesAt: true,
       minCandidateAge: true,
       requireChileanNationality: true,
+      requiredOriginComuna: true,
       requireCandidateInstagram: true,
       requireCandidatePhoto: true,
       candidateFullProfile: true,
@@ -1004,6 +1009,7 @@ export async function submitCandidateRegistration(
     instagram: data.instagram,
     photoUrl: data.photoUrl,
     declaraNacionalidadChilena: data.declaraNacionalidadChilena,
+    declaraOrigen: data.declaraOrigen,
     participationComuna: data.participationComuna,
   });
   const firstUnmet = Object.values(unmet)[0];

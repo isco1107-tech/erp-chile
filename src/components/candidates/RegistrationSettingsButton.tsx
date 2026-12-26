@@ -64,6 +64,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
       registrationClosesAt: settings.registrationClosesAt,
       minCandidateAge: settings.minCandidateAge,
       requireChileanNationality: settings.requireChileanNationality,
+      requiredOriginComuna: settings.requiredOriginComuna,
       requireCandidateInstagram: settings.requireCandidateInstagram,
       requireCandidatePhoto: settings.requireCandidatePhoto,
       candidateFullProfile: settings.candidateFullProfile,
@@ -158,6 +159,7 @@ export default function RegistrationSettingsButton({ projectId }: { projectId: s
                 value={{
                   minCandidateAge: settings.minCandidateAge,
                   requireChileanNationality: settings.requireChileanNationality,
+                  requiredOriginComuna: settings.requiredOriginComuna,
                   requireCandidateInstagram: settings.requireCandidateInstagram,
                   requireCandidatePhoto: settings.requireCandidatePhoto,
                   candidateFullProfile: settings.candidateFullProfile,
