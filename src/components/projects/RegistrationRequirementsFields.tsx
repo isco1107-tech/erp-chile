@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 export interface RequirementsValue {
   minCandidateAge: number;
   requireChileanNationality: boolean;
-  /** Comuna de la que debe ser oriunda; `null` = no se exige. */
+  /** Comuna de la que debe ser oriunda o residente; `null` = no se exige. */
   requiredOriginComuna: string | null;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;
@@ -16,7 +16,7 @@ export interface RequirementsValue {
 }
 
 /**
- * "Qué se le pide a la postulante" (edad mínima, de dónde es oriunda, ser
+ * "Qué se le pide a la postulante" (edad mínima, de dónde es oriunda o residente, ser
  * chilena, Instagram, foto). Las usan el formulario de creación/edición del certamen y
  * la configuración de la convocatoria: lo marcado acá es lo que exige el
  * formulario público de inscripción y lo que se publica como requisitos.
@@ -68,7 +68,7 @@ export default function RegistrationRequirementsFields({
         {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
       </div>
       <div className="max-w-72">
-        <Label htmlFor={`${idPrefix}-origin`}>Oriunda de</Label>
+        <Label htmlFor={`${idPrefix}-origin`}>Oriunda o residente de</Label>
         <Input
           id={`${idPrefix}-origin`}
           maxLength={80}
@@ -78,7 +78,7 @@ export default function RegistrationRequirementsFields({
           aria-describedby={`${idPrefix}-origin-hint`}
         />
         <p id={`${idPrefix}-origin-hint`} className="mt-1 text-xs text-muted-foreground">
-          Comuna o ciudad de origen, por ejemplo Temuco. La postulante lo declara con una casilla. Vacío = no se exige.
+          Comuna o ciudad, por ejemplo Temuco. La postulante lo declara con una casilla y el formulario ya no le pregunta su comuna: queda esta en su ficha. Vacío = no se exige.
         </p>
       </div>
       {checkbox('requireChileanNationality', 'Ser chilena', 'La postulante debe declararlo con una casilla al inscribirse.')}

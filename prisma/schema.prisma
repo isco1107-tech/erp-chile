@@ -2744,8 +2744,8 @@ model Project {
   /// (no se valida contra ningún registro); el Instagram y la foto de la
   /// postulante se vuelven obligatorios en el formulario público.
   requireChileanNationality  Boolean                     @default(false)
-  /// Comuna o ciudad de la que debe ser oriunda la postulante («Temuco»); se
-  /// declara con una casilla. `null` = no se exige.
+  /// Comuna o ciudad de la que debe ser oriunda o residente la postulante
+  /// («Temuco»); se declara con una casilla. `null` = no se exige.
   requiredOriginComuna       String?
   requireCandidateInstagram  Boolean                     @default(true)
   requireCandidatePhoto      Boolean                     @default(false)
@@ -3415,7 +3415,8 @@ model Candidate {
   /// desde el panel interno, que no pasan por auto-inscripción.
   folio                   String?
   // ── Campos del formulario público de postulación (Sección 5 del módulo) ──
-  /// Comuna donde vive (texto libre).
+  /// Comuna donde vive (texto libre); si el certamen exige ser oriunda o
+  /// residente de una (`Project.requiredOriginComuna`), esa misma.
   comuna                  String?
   /// Comuna por la que participa, una de `Project.participationComunas` al
   /// postular. Distinta de `comuna` (donde vive). `null` si el certamen no lo

@@ -693,7 +693,7 @@ export interface RegistrationSettings {
   registrationClosesAt: Date | null;
   minCandidateAge: number;
   requireChileanNationality: boolean;
-  /** Comuna de la que debe ser oriunda la postulante (`null` = no se exige). */
+  /** Comuna de la que debe ser oriunda o residente la postulante (`null` = no se exige). */
   requiredOriginComuna: string | null;
   requireCandidateInstagram: boolean;
   requireCandidatePhoto: boolean;

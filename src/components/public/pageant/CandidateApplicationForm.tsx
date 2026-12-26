@@ -12,7 +12,7 @@ import { Arrow, Check } from './icons';
  * Formulario de inscripción de candidatas: solo los 8 datos de la
  * convocatoria (nombre, RUT, edad, comuna, teléfono, correo, Instagram y por
  * qué quiere participar) más lo que el certamen exija (declarar de dónde es
- * oriunda y ser chilena, Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
+ * oriunda o residente y ser chilena, Instagram, foto). Con la «ficha ampliada» del certamen (`requirements.fullProfile`)
  * pide en cambio dirección, fecha de nacimiento, medidas, calzado, hobbies y
  * actividad (sin edad, comuna ni motivación). Si el certamen tiene comunas de
  * participación (`requirements.participationComunas`), en ambos casos pide elegir
@@ -196,7 +196,7 @@ export function CandidateApplicationForm({
           hobbies: values.hobbies,
           ocupacion: values.ocupacion,
         }
-      : { ...shared, age: ageNumber ?? undefined, comuna: values.comuna, email: values.email, motivacion: values.motivacion };
+      : { ...shared, age: ageNumber ?? undefined, comuna: requirements.originComuna ?? values.comuna, email: values.email, motivacion: values.motivacion };
     const parsed = fullProfile ? candidateFullProfileRegistrationSchema.safeParse(payload) : candidateSelfRegistrationSchema.safeParse(payload);
     const next: Record<string, string> = {};
     if (!parsed.success) {
@@ -324,9 +324,12 @@ export function CandidateApplicationForm({
           <input id="insc-direccion" value={values.direccion} onChange={(e) => set('direccion', e.target.value)} autoComplete="street-address" placeholder="Calle, número y comuna" required {...described('direccion')} />
         </Field>
       ) : (
-        <Field id="insc-comuna" label="Comuna donde vives" error={errors.comuna}>
-          <input id="insc-comuna" value={values.comuna} onChange={(e) => set('comuna', e.target.value)} autoComplete="address-level2" required {...described('comuna')} />
-        </Field>
+        // Si el certamen es solo de una comuna, la casilla de más abajo ya lo declara: no se pregunta dos veces.
+        !requirements.originComuna && (
+          <Field id="insc-comuna" label="Comuna donde vives" error={errors.comuna}>
+            <input id="insc-comuna" value={values.comuna} onChange={(e) => set('comuna', e.target.value)} autoComplete="address-level2" required {...described('comuna')} />
+          </Field>
+        )
       )}
       {askParticipation && (
         <Field id="insc-participationComuna" label="¿En qué comuna participarás?" error={errors.participationComuna}>
@@ -411,7 +414,7 @@ export function CandidateApplicationForm({
       )}
       {requirements.originComuna && (
         <Declaration id="insc-declaraOrigen" checked={fromOrigin} onChange={declare('declaraOrigen', setFromOrigin)} error={errors.declaraOrigen}>
-          Declaro ser oriunda de {requirements.originComuna}.
+          Declaro ser oriunda o residente de {requirements.originComuna}.
         </Declaration>
       )}
       {requirements.chileanNationality && (
