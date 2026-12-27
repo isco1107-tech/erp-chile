@@ -159,14 +159,16 @@ export interface WebSiteFixture {
 const CR_FIXTURE = buildCrSite({
   logo: IMG.logo,
   logoBadge: IMG.square,
-  director: IMG.wide,
+  director: IMG.tall,
   directorClose: IMG.wide,
   winnerTemuco: IMG.tall,
   winnerLoncoche: IMG.tall,
-  missUniverse: IMG.wide,
   spring: IMG.wide,
-  logoTile: IMG.square,
-  springWide: IMG.wide,
+  runway: IMG.wide,
+  runwaySide: IMG.wide,
+  crown: IMG.wide,
+  crownStage: IMG.wide,
+  petals: IMG.wide,
   municipality: IMG.logo,
   photos: [],
 });
@@ -244,9 +246,22 @@ export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
       return [`estilo-${id}`, { name: 'Estilo completo con nombre largo', theme: parseTheme({ ...kitTheme(kit), animation: 'none' }), document: { ...doc, header: { ...doc.header, layout: 'split', style: 'floating', ctaLabel: 'Agenda una demo', ctaHref: '#x' }, footer: { ...doc.footer, layout: 'centered' } } }];
     })
   ),
-  // Un sitio real armado con estos diseños: CR Producciones (portada «Vitrina», cinta de titulares, filas deslizables).
+  // La familia «Gala» completa, con su tipografía de título (Bodoni) y sus franjas oscuras de la marca.
+  'estilo-gala': {
+    name: 'Academia y Producciones Temuco/Longuimay',
+    theme: parseTheme(kitTheme(THEME_KITS.find((entry) => entry.id === 'gala')!)),
+    document: documentFromBlocks(
+      ([['hero', 'gala'], ['marquee', 'sash'], ['features', 'acts'], ['team', 'runway'], ['split', 'poster'], ['quote', 'cinema'], ['features', 'headlines'], ['steps', 'stairs'], ['timeline', 'reel'], ['cta', 'finale']] as [BlockType, string][]).map(([type, variant], i) => stress(type, variant, i))
+    ),
+  },
+  // Un sitio real armado con la familia «Gala»: CR Producciones, con cada una de sus páginas.
   'sitio-cr': { name: 'CR Producciones', theme: CR_FIXTURE.theme, document: CR_FIXTURE.document },
-  'sitio-cr-certamenes': { name: 'CR Producciones', theme: CR_FIXTURE.theme, document: CR_FIXTURE.document, pageId: 'certamenes' },
+  ...Object.fromEntries(
+    ['academia', 'certamenes', 'nosotros', 'contacto'].map((pageId) => [
+      `sitio-cr-${pageId}`,
+      { name: 'CR Producciones', theme: CR_FIXTURE.theme, document: CR_FIXTURE.document, pageId },
+    ]),
+  ),
   // Sitios por rubro tal como los arma el asistente (con su encabezado y su pie).
   ...Object.fromEntries(
     ['restaurant', 'tech', 'creative', 'home-services'].map((id) => {
