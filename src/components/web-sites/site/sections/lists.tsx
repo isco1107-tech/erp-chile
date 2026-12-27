@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from 'react';
 import { safeImageSrc, whatsappHref } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from '../context';
 import Carousel from '../Carousel';
+import { ActsScene, HeadlinesList, RunwayScene, StairsScene } from '../gala/scenes';
 import { SiteIconView } from '../icons';
 import { CheckRow, cx, Fit, hasPhoto, HeadingTag, Photo, SectionHeading } from '../parts';
 import SiteLink from '../SiteLink';
@@ -60,6 +61,10 @@ export function FeaturesSection({ block, ctx, center }: SectionProps<'features'>
   const linked = (item: FeatureItem) => Boolean(resolveIn(ctx, item.href));
 
   switch (block.variant) {
+    case 'acts':
+      return <ActsScene block={block} ctx={ctx} center={center} />;
+    case 'headlines':
+      return <HeadlinesList block={block} ctx={ctx} center={center} />;
     case 'list':
       return (
         <div className={cx(center && 'mx-auto', 'max-w-4xl')}>
@@ -388,6 +393,7 @@ function StepNumber({ n, className }: { n: number; className?: string }) {
 
 export function StepsSection({ block, ctx, center }: SectionProps<'steps'>) {
   const items = block.items.filter((item) => item.title || item.text);
+  if (block.variant === 'stairs') return <StairsScene block={block} ctx={ctx} center={center} />;
   const heading = <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} intro={block.intro} />;
   const cols = STEP_COLS[items.length] ?? '@3xl:grid-cols-3 @5xl:grid-cols-4';
 
@@ -662,6 +668,8 @@ export function TeamSection({ block, ctx, center }: SectionProps<'team'>) {
   );
 
   switch (block.variant) {
+    case 'runway':
+      return <RunwayScene block={block} ctx={ctx} center={center} />;
     case 'cards':
       return (
         <div>

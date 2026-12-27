@@ -12,12 +12,12 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** Imagen remota del almacenamiento del cliente: solo https, sin `next/image`. */
-export function Img({ src, alt, className, eager = false, movable }: { src: string | null | undefined; alt: string; className?: string; eager?: boolean; movable?: string }) {
+/** Imagen remota del almacenamiento del cliente: solo https, sin `next/image`. `priority`: la foto grande con la que abre la página, que se pide antes que lo demás. */
+export function Img({ src, alt, className, eager = false, priority = false, movable }: { src: string | null | undefined; alt: string; className?: string; eager?: boolean; priority?: boolean; movable?: string }) {
   const safe = safeImageSrc(src);
   if (!safe) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img data-pageant-item={movable} src={safe} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className={className} />;
+  return <img data-pageant-item={movable} src={safe} alt={alt} loading={eager || priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" className={className} />;
 }
 
 /** ¿Hay foto para pintar? En las miniaturas de diseños, un marcador cuenta como foto. */
@@ -26,8 +26,8 @@ export function hasPhoto(ctx: RenderCtx, src: string | null | undefined): boolea
 }
 
 /** Foto de una sección; en las miniaturas de diseños, sin foto se dibuja un marcador del mismo tamaño. */
-export function Photo({ ctx, src, alt, className, eager = false }: { ctx: RenderCtx; src: string | null | undefined; alt: string; className?: string; eager?: boolean }) {
-  if (safeImageSrc(src)) return <Img src={src} alt={alt} className={className} eager={eager}
+export function Photo({ ctx, src, alt, className, eager = false, priority = false }: { ctx: RenderCtx; src: string | null | undefined; alt: string; className?: string; eager?: boolean; priority?: boolean }) {
+  if (safeImageSrc(src)) return <Img src={src} alt={alt} className={className} eager={eager} priority={priority}
     movable={ctx.pageantBlockId && pageantNamedItem('block.photo', ctx.pageantBlockId + ':' + src)} />;
   if (!ctx.placeholders) return null;
   return (
@@ -153,10 +153,12 @@ interface HeadingProps {
   eyebrow?: string;
   title?: string;
   intro?: string;
-  /** Tamaño del título: las secciones de contenido usan `md`; una frase destacada, `lg`. */
-  size?: 'md' | 'lg';
+  /** Tamaño del título: las secciones de contenido usan `md`; una frase destacada, `lg`; una escena de borde a borde, `xl`. */
+  size?: 'md' | 'lg' | 'xl';
   className?: string;
 }
+
+const HEADING_SIZE = { md: 'ws-t-2', lg: 'ws-t-lg', xl: 'ws-t-scene' } as const;
 
 /** Encabezado de sección: sobretítulo, título (h1 si es el principal de la página, si no h2) y bajada. */
 export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, size = 'md', className }: HeadingProps) {
@@ -168,7 +170,9 @@ export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, si
       {eyebrow && <p data-pageant-item={movable('eyebrow')} className="ws-eyebrow mb-3">{eyebrow}</p>}
       {title && (
         <Fit>
-          <Tag data-pageant-item={movable('title')} className={cx('ws-h', size === 'lg' ? 'ws-t-lg' : 'ws-t-2')}>{title}</Tag>
+          <Tag data-pageant-item={movable('title')} className={cx('ws-h', HEADING_SIZE[size])} style={size === 'xl' ? giantTitle(title) : undefined}>
+            {title}
+          </Tag>
         </Fit>
       )}
       {intro && <p data-pageant-item={movable('intro')} className="ws-muted mt-4 text-lg leading-relaxed">{intro}</p>}
@@ -184,6 +188,17 @@ export function SectionHeading({ ctx, blockId, center, eyebrow, title, intro, si
  */
 export function Fit({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx('ws-fit', className)}>{children}</div>;
+}
+
+/**
+ * Medida de un título gigante (`ws-t-giant` y `ws-t-scene`, en `cqi` de su
+ * columna): lo más grande que puede ir sin partir su palabra más larga ni
+ * pasarse de unas cuatro líneas cuando el texto es largo.
+ */
+export function giantTitle(text: string): CSSProperties {
+  const longest = Math.max(1, ...text.split(/\s+/).map((word) => Array.from(word).length));
+  const size = Math.min(160 / longest, 800 / Math.max(1, Array.from(text).length));
+  return { '--ws-word': Math.round(size * 10) / 10 } as CSSProperties;
 }
 
 /**

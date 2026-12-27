@@ -1,10 +1,11 @@
 import { MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Whatsapp } from '@/components/public/pageant/icons';
 import type { SiteDocument } from '@/lib/web-sites/site';
 import { mapLinkUrl, whatsappHref } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from './context';
 import { cx } from './parts';
-import SiteLink from './SiteLink';
+import SiteLink, { NEW_TAB_NOTICE } from './SiteLink';
 
 /**
  * Botón flotante de WhatsApp y barra de acciones del celular. Ambos son
@@ -65,8 +66,8 @@ export function WhatsappFloat({ ctx }: { ctx: RenderCtx }) {
     // Con barra de acciones en el celular, el botón se muestra solo en pantallas anchas para no duplicar WhatsApp.
     <div className={cx('sticky bottom-4 z-40 h-0', hasActionBar(ctx) && 'hidden @2xl:block')}>
       <div className="absolute right-4 bottom-0">
-        <SiteLink ctx={ctx} link={link} ariaLabel={button.label ? undefined : 'Escribir por WhatsApp'} className="ws-wa">
-          <MessageCircle className="size-7" aria-hidden="true" />
+        <SiteLink ctx={ctx} link={link} ariaLabel={button.label ? undefined : `Escribir por WhatsApp ${NEW_TAB_NOTICE}`} className="ws-wa">
+          <Whatsapp className="-m-1 size-9" />
           {button.label && <span className="pr-3">{button.label}</span>}
         </SiteLink>
       </div>

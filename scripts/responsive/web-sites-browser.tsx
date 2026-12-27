@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import AetherBadge from '@/components/shared/AetherBadge';
 import SiteRenderer from '@/components/web-sites/SiteRenderer';
 import { WEB_SITE_FIXTURES } from './web-sites-fixtures';
 
@@ -17,5 +18,11 @@ window.mountWebSite = (name: string) => {
   if (!fixture) throw new Error(`No existe el caso "${name}"`);
   const host = document.getElementById('root');
   if (!host) throw new Error('Falta #root');
-  createRoot(host).render(<SiteRenderer name={fixture.name} logoUrl="https://img.test/logo.svg" theme={fixture.theme} document={fixture.document} pageId={fixture.pageId} slug="pruebas" mode="public" />);
+  // La etiqueta de la plataforma va después del sitio, como en `src/app/layout.tsx`: flota sobre lo que ve quien visita.
+  createRoot(host).render(
+    <>
+      <SiteRenderer name={fixture.name} logoUrl="https://img.test/logo.svg" theme={fixture.theme} document={fixture.document} pageId={fixture.pageId} slug="pruebas" mode="public" />
+      <AetherBadge />
+    </>
+  );
 };

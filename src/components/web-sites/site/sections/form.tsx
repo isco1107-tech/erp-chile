@@ -15,11 +15,11 @@ function Highlights({ items, center }: { items: string[]; center?: boolean }) {
   return (
     <ul className={cx('grid gap-3', center && 'mx-auto w-fit max-w-full text-left')}>
       {items.map((item, index) => (
-        <li key={index} className="flex items-start gap-3">
-          <span className="ws-icon-tile mt-0.5 size-7 shrink-0 rounded-full">
+        <li key={index} className="flex items-center gap-3">
+          <span className="ws-icon-tile shrink-0">
             <Check className="size-4" aria-hidden="true" />
           </span>
-          <span className="min-w-0 pt-0.5">{item}</span>
+          <span className="min-w-0">{item}</span>
         </li>
       ))}
     </ul>

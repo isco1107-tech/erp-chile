@@ -1,17 +1,19 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import sharp from 'sharp';
 
 /**
- * Imágenes del sitio de CR Producciones. Se reutilizan SOLO archivos que la
+ * Imágenes del sitio de CR Producciones. Las FOTOS son solo archivos que la
  * propia productora ya publicó en sus sitios hechos con Aether (misma empresa,
  * misma carpeta de almacenamiento): nada se inventa ni se trae de terceros.
  * `scripts/crear-sitio-cr-producciones.ts` comprueba que la empresa de la ruta
- * sea la empresa elegida antes de copiarlos a la biblioteca del sitio.
+ * sea la empresa elegida antes de copiarlos a la biblioteca del sitio. Las
+ * ILUSTRACIONES (`CR_ART`) se hicieron para este sitio y no muestran a nadie.
  *
- * El procesamiento es puro (bytes → bytes) para poder probarlo: recortes a la
- * proporción en que el sitio muestra cada foto (las secciones usan
- * `object-cover`, así que la cara queda donde la deja el recorte, no al azar),
- * el logo sin márgenes, la versión redonda para fondos claros y la imagen
- * para compartir en redes (1200 × 630).
+ * El procesamiento es puro (bytes → bytes) para poder probarlo: tamaño y
+ * recortes a la proporción en que el sitio muestra cada foto (las secciones
+ * usan `object-cover`, así que la cara queda donde la deja el recorte, no al
+ * azar), el logo sin márgenes y la versión redonda para fondos claros.
  */
 
 const STORE = 'https://lfpkt2hogjqn2yov.public.blob.vercel-storage.com';
@@ -28,16 +30,31 @@ export const CR_SOURCES = {
   winnerTemuco: source('pageant-winners', 'cmunjgbgt000604i8ojkywuzg-1790775389706-0e61af39.png'),
   /** Victoria Jimenez, Miss Universo Loncoche 2026 (missuniversotemuco.com). */
   winnerLoncoche: source('pageant-winners', 'cmunjgbgt000604i8ojkywuzg-1790775426147-a9104c90.png'),
-  /** Logo de Miss Universe Temuco, blanco sin fondo (portada del certamen). */
-  missUniverse: source('pageant-covers', 'cmunjgbgt000604i8ojkywuzg-1791228637186.png'),
   /** Afiche horizontal de la Fiesta de Primavera·Verano Temuco (portada del certamen). */
   spring: source('pageant-covers', 'cmwmx2t4ma9f5a42a6b99-1795814089846.png'),
   /** Logo de la Ilustre Municipalidad de Temuco, coorganizadora de la fiesta (fiestaprimaveraverano.online, 501 × 326, sin fondo). */
   municipality: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795059153060-40912f95.webp'),
 } as const;
 
+/**
+ * Ilustraciones 3D propias (`scripts/lib/cr-producciones-arte/`, su origen en
+ * `LEEME.md`): la pasarela, las coronas y la imagen para compartir en redes
+ * (1200 × 630). Sin personas y ya listas para subir.
+ */
+export const CR_ART = {
+  runway: 'pasarela.jpg',
+  runwaySide: 'pasarela-lado.jpg',
+  star: 'pasarela-estrella.jpg',
+  crown: 'corona.jpg',
+  crownStage: 'corona-escenario.jpg',
+  petals: 'corona-petalos.jpg',
+  share: 'compartir.jpg',
+} as const;
+
+const ART_FOLDER = 'scripts/lib/cr-producciones-arte';
+
 /** Negro cálido del tema del sitio. */
-const WARM_BLACK = '#17130d';
+const WARM_BLACK = '#120d08';
 
 export interface ProcessedImage {
   bytes: Buffer;
@@ -55,6 +72,14 @@ async function done(pipeline: Pipeline, type: ProcessedImage['type']): Promise<P
     type === 'image/png' ? pipeline.png({ compressionLevel: 9, palette: true, quality: 95, dither: 1 }) : pipeline.jpeg({ quality: 82, mozjpeg: true });
   const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
   return { bytes: data, type, width: info.width, height: info.height };
+}
+
+/** Una ilustración de la carpeta de arte, tal cual (se corre desde la raíz del repo, como el script). */
+export async function artwork(name: keyof typeof CR_ART): Promise<ProcessedImage> {
+  const bytes = await readFile(resolve(process.cwd(), ART_FOLDER, CR_ART[name]));
+  const { width, height, format } = await sharp(bytes).metadata();
+  if (format !== 'jpeg' || !width || !height) throw new Error(`${CR_ART[name]} no es un JPG`);
+  return { bytes, type: 'image/jpeg', width, height };
 }
 
 /** Recorte en fracciones del ancho y el alto, ajustado para no salirse de la foto. */
@@ -77,19 +102,13 @@ async function extract(input: Buffer, box: Box): Promise<Pipeline> {
   return sharp(input).rotate().extract({ left, top, width, height });
 }
 
-/**
- * Recortes de la foto de la directora (1066 × 1600, vertical). Portada y
- * certámenes la muestran 4:3 y la página «Nosotros» un plano más cerca, ambas
- * con la cara y el trofeo en el tercio superior.
- */
-const DIRECTOR_WIDE: Box = { left: 0, top: 0.094, width: 1, height: 0.5 };
-const DIRECTOR_CLOSE: Box = { left: 0.125, top: 0.094, width: 0.75, height: 0.375 };
-/** Mitad derecha de la imagen para compartir: 600 × 630 a tamaño real. */
-const DIRECTOR_SHARE: Box = { left: 0.219, top: 0.075, width: 0.563, height: 0.394 };
-
-export async function directorWide(photo: Buffer): Promise<ProcessedImage> {
-  return done(await extract(photo, DIRECTOR_WIDE), 'image/jpeg');
+/** La foto de la directora (1066 × 1600) completa: los afiches y los arcos muestran el vestido y el escenario enteros. */
+export async function directorFull(photo: Buffer): Promise<ProcessedImage> {
+  return done(sharp(photo).rotate().flatten({ background: WARM_BLACK }).resize({ height: 1600, withoutEnlargement: true }), 'image/jpeg');
 }
+
+/** Un plano más cerca de la misma foto, en 4:3, con la cara y el reconocimiento en el tercio superior. */
+const DIRECTOR_CLOSE: Box = { left: 0.125, top: 0.094, width: 0.75, height: 0.375 };
 
 export async function directorClose(photo: Buffer): Promise<ProcessedImage> {
   return done(await extract(photo, DIRECTOR_CLOSE), 'image/jpeg');
@@ -114,39 +133,9 @@ export async function portrait(photo: Buffer): Promise<ProcessedImage> {
   return done(sharp(photo).rotate().flatten({ background: WARM_BLACK }).resize({ height: 900, withoutEnlargement: true }), 'image/jpeg');
 }
 
-/** Un logo claro centrado sobre negro cálido, en 4:3 (las secciones con foto lo recortan a esa proporción). */
-export async function logoOnDark(logo: Buffer, width = 1600, height = 1200): Promise<ProcessedImage> {
-  const mark = await sharp(logo)
-    .ensureAlpha()
-    .trim()
-    .resize({ width: Math.round(width * 0.62), height: Math.round(height * 0.62), fit: 'inside' })
-    .png()
-    .toBuffer();
-  return done(sharp({ create: { width, height, channels: 3, background: WARM_BLACK } }).composite([{ input: mark, gravity: 'center' }]), 'image/jpeg');
-}
-
-/** Lleva una imagen a 4:3 sin cortarla: el espacio que falta se rellena con la misma imagen desenfocada. */
-export async function fitWithBlur(image: Buffer, width = 1536, height = 1152): Promise<ProcessedImage> {
-  const back = await sharp(image).resize({ width, height, fit: 'cover' }).blur(40).modulate({ brightness: 0.8 }).png().toBuffer();
-  const front = await sharp(image).resize({ width, height, fit: 'inside' }).png().toBuffer();
-  return done(sharp(back).composite([{ input: front, gravity: 'center' }]), 'image/jpeg');
-}
-
-/** Imagen para compartir (1200 × 630): el logo sobre negro cálido a la izquierda y la directora a la derecha. */
-export async function shareImage(logo: Buffer, photo: Buffer): Promise<ProcessedImage> {
-  const mark = await sharp(logo).ensureAlpha().trim().resize({ width: 420, height: 460, fit: 'inside' }).png().toBuffer();
-  const right = await (await extract(photo, DIRECTOR_SHARE)).resize({ width: 600, height: 630, fit: 'cover' }).png().toBuffer();
-  const left = await sharp({ create: { width: 600, height: 630, channels: 3, background: WARM_BLACK } })
-    .composite([{ input: mark, gravity: 'center' }])
-    .png()
-    .toBuffer();
-  return done(
-    sharp({ create: { width: 1200, height: 630, channels: 3, background: WARM_BLACK } }).composite([
-      { input: left, left: 0, top: 0 },
-      { input: right, left: 600, top: 0 },
-    ]),
-    'image/jpeg',
-  );
+/** El afiche de la fiesta completo, en su propia proporción: el diseño lo muestra entero y sin relleno. */
+export async function wholePoster(poster: Buffer): Promise<ProcessedImage> {
+  return done(sharp(poster).flatten({ background: WARM_BLACK }).resize({ width: 1536, withoutEnlargement: true }), 'image/jpeg');
 }
 
 /**

@@ -3,16 +3,11 @@
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { BackgroundVideoSource } from '@/lib/web-sites/urls';
-import { prefersReducedMotion, useOffscreen } from './use-offscreen';
+import { prefersReducedMotion, useOffscreen, wantsSavedData } from './use-offscreen';
 
 /** Proporción del reproductor de YouTube/Vimeo; se agranda un poco para que sus bordes no se vean. */
 const PLAYER_RATIO = 16 / 9;
 const PLAYER_BLEED = 1.18;
-
-function wantsSavedData(): boolean {
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return Boolean(connection?.saveData);
-}
 
 /**
  * Video de fondo de una sección: mudo, en bucle y sin controles, detrás del

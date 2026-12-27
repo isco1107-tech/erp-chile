@@ -10,6 +10,10 @@ import {
   BUTTON_STYLE_INFO,
   CARD_STYLES,
   CARD_STYLE_INFO,
+  DARK_TONES,
+  DARK_TONE_INFO,
+  darkColor,
+  brightOn,
   HEADING_WEIGHTS,
   HEADING_WEIGHT_INFO,
   HOVER_EFFECTS,
@@ -33,6 +37,7 @@ import {
   type SiteAnimation,
   type SiteButtonStyle,
   type SiteCardStyle,
+  type SiteDarkTone,
   type SiteFont,
   type SiteHeadingWeight,
   type SiteHeadingFont,
@@ -261,6 +266,20 @@ function CardSample({ variant, theme }: { variant: SiteCardStyle; theme: WebSite
   );
 }
 
+/** Franja oscura en miniatura: su fondo, un título claro y el acento tal como quedará encima. */
+function DarkToneSample({ tone, theme }: { tone: SiteDarkTone; theme: WebSiteTheme }) {
+  const background = darkColor({ darkTone: tone, primary: theme.primary });
+  const accent = tone === 'brand' ? brightOn(theme.accent, background) : theme.accent;
+  return (
+    <span className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-md border border-border p-2" style={{ backgroundColor: background, color: readableOn(background) }}>
+      <span className="text-sm leading-none" style={fontFamily(headingFontOf(theme))}>
+        Título
+      </span>
+      <span className="block h-2.5 w-12 rounded-full" style={{ backgroundColor: accent }} />
+    </span>
+  );
+}
+
 /** Página en miniatura con un estilo completo: sus colores, su letra y su botón. */
 function KitThumb({ kit }: { kit: ThemeKit }) {
   const theme = { ...DEFAULT_KIT_BASE, ...kitTheme(kit) } as WebSiteTheme;
@@ -358,6 +377,15 @@ export function ThemePanel({ theme, onChange, disabled }: ThemePanelProps) {
             <ColorField key={field.key} label={field.label} hint={field.hint} value={theme[field.key]} disabled={disabled} onChange={(hex) => onChange({ [field.key]: hex })} />
           ))}
         </div>
+        <ChoiceGroup<SiteDarkTone>
+          label="Franjas oscuras"
+          hint="El color de las secciones con fondo oscuro y del velo que va sobre las fotos."
+          value={theme.darkTone}
+          disabled={disabled}
+          columns={2}
+          onChange={(darkTone) => onChange({ darkTone })}
+          options={DARK_TONES.map((tone) => ({ value: tone, label: DARK_TONE_INFO[tone].label, description: DARK_TONE_INFO[tone].description, preview: <DarkToneSample tone={tone} theme={theme} /> }))}
+        />
       </Section>
 
       <Section title="Combinaciones de tipografía" description="Un tipo de letra para los títulos y otro para el texto, que se ven bien juntos. Si dudas, elige “Moderna”.">

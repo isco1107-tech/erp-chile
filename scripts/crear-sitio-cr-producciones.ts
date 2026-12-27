@@ -25,10 +25,15 @@ import { assertScriptCanRun } from './lib/guard-production';
 /**
  * Crea el sitio web de CR Producciones con el módulo «Sitios web»: cinco
  * páginas (Inicio, Academia con la ficha de inscripción que llega a
- * Academia → Inscripciones, Certámenes, Nosotros y Contacto), tema negro y
- * oro, y las fotos que la productora ya publicó en sus sitios de Aether. El
- * contenido vive en `scripts/lib/cr-producciones-sitio.ts` y las fotos en
- * `scripts/lib/cr-producciones-imagenes.ts`.
+ * Academia → Inscripciones, Certámenes, Nosotros y Contacto), estilo «Gala»
+ * en negro y oro, las fotos que la productora ya publicó en sus sitios de
+ * Aether y las ilustraciones 3D hechas para este sitio. El contenido vive en
+ * `scripts/lib/cr-producciones-sitio.ts` y las imágenes en
+ * `scripts/lib/cr-producciones-imagenes.ts` (y `cr-producciones-arte/`).
+ *
+ * El sitio usa los diseños de la familia «Gala»: publicar este contenido exige
+ * que esa versión del código YA esté desplegada. Con una anterior, un diseño
+ * que no existe vuelve al de fábrica al guardar.
  *
  * Usa los mismos servicios que el panel (crear, biblioteca de imágenes,
  * guardar, ajustes y publicar), así que pasa por las mismas reglas: imágenes
@@ -49,8 +54,9 @@ import { assertScriptCanRun } from './lib/guard-production';
  * escribir guarda en `respaldo-sitio-cr-producciones-<fecha>.json` (carpeta
  * actual) el borrador, el tema y los ajustes anteriores; conserva nombre,
  * dirección, cliente e indexación; reutiliza las imágenes de la biblioteca
- * por nombre de archivo y solo sube las que faltan. Si algo falla, devuelve
- * el borrador y el tema anteriores y borra lo que alcanzó a subir.
+ * por nombre de archivo (una imagen que cambia necesita un nombre nuevo) y
+ * solo sube las que faltan. Si algo falla, devuelve el borrador y el tema
+ * anteriores y borra lo que alcanzó a subir.
  *
  * Uso (correr con `--conditions=react-server`: los servicios son solo de servidor):
  *   npx tsx --conditions=react-server scripts/crear-sitio-cr-producciones.ts
@@ -104,26 +110,28 @@ type PreparedPhoto = PreparedFile & { caption: string };
 async function prepareFiles(
   photoFolder: string | null,
 ): Promise<{ slots: Record<Slot, PreparedFile>; municipality: PreparedFile | null; photos: PreparedPhoto[] }> {
-  const [director, logo, winnerTemuco, winnerLoncoche, missUniverse, spring] = await Promise.all([
+  const [director, logo, winnerTemuco, winnerLoncoche, spring] = await Promise.all([
     download(images.CR_SOURCES.director),
     download(images.CR_SOURCES.logo),
     download(images.CR_SOURCES.winnerTemuco),
     download(images.CR_SOURCES.winnerLoncoche),
-    download(images.CR_SOURCES.missUniverse),
     download(images.CR_SOURCES.spring),
   ]);
   const slots: Record<Slot, PreparedFile> = {
     logo: { fileName: 'cr-producciones-logo.png', alt: CR_ALTS.logo, image: await images.trimmedLogo(logo) },
     logoBadge: { fileName: 'cr-producciones-logo-circulo.png', alt: CR_ALTS.logoBadge, image: await images.logoBadge(logo) },
-    director: { fileName: 'carolina-riffo.jpg', alt: CR_ALTS.director, image: await images.directorWide(director) },
+    director: { fileName: 'carolina-riffo-mejor-directora-2026.jpg', alt: CR_ALTS.director, image: await images.directorFull(director) },
     directorClose: { fileName: 'carolina-riffo-cerca.jpg', alt: CR_ALTS.directorClose, image: await images.directorClose(director) },
     winnerTemuco: { fileName: 'krishna-sandoval-miss-universo-temuco-2026.jpg', alt: CR_ALTS.winnerTemuco, image: await images.portrait(winnerTemuco) },
     winnerLoncoche: { fileName: 'victoria-jimenez-miss-universo-loncoche-2026.jpg', alt: CR_ALTS.winnerLoncoche, image: await images.portrait(winnerLoncoche) },
-    missUniverse: { fileName: 'miss-universe-temuco.jpg', alt: CR_ALTS.missUniverse, image: await images.logoOnDark(missUniverse) },
-    spring: { fileName: 'fiesta-primavera-verano-temuco.jpg', alt: CR_ALTS.spring, image: await images.fitWithBlur(spring) },
-    logoTile: { fileName: 'cr-producciones-logo-cuadrado.jpg', alt: CR_ALTS.logoTile, image: await images.logoOnDark(logo, 1200, 1200) },
-    springWide: { fileName: 'fiesta-primavera-verano-temuco-ancho.jpg', alt: CR_ALTS.springWide, image: await images.fitWithBlur(spring, 1920, 1080) },
-    og: { fileName: 'cr-producciones-compartir.jpg', alt: 'CR Producciones', image: await images.shareImage(logo, director) },
+    spring: { fileName: 'fiesta-primavera-verano-afiche.jpg', alt: CR_ALTS.spring, image: await images.wholePoster(spring) },
+    runway: { fileName: 'ilustracion-pasarela-de-luz.jpg', alt: CR_ALTS.runway, image: await images.artwork('runway') },
+    runwaySide: { fileName: 'ilustracion-pasarela-de-lado.jpg', alt: CR_ALTS.runwaySide, image: await images.artwork('runwaySide') },
+    star: { fileName: 'ilustracion-pasarela-de-estrellas.jpg', alt: CR_ALTS.star, image: await images.artwork('star') },
+    crown: { fileName: 'ilustracion-corona-de-cerca.jpg', alt: CR_ALTS.crown, image: await images.artwork('crown') },
+    crownStage: { fileName: 'ilustracion-corona-en-escenario.jpg', alt: CR_ALTS.crownStage, image: await images.artwork('crownStage') },
+    petals: { fileName: 'ilustracion-corona-entre-petalos.jpg', alt: CR_ALTS.petals, image: await images.artwork('petals') },
+    og: { fileName: 'cr-producciones-compartir-corona.jpg', alt: 'CR Producciones', image: await images.artwork('share') },
     favicon: { fileName: 'cr-producciones-icono.png', alt: 'CR Producciones', image: await images.logoBadge(logo, 192) },
   };
   // El logo de la municipalidad (coorganizadora de la fiesta) es opcional: si ya no está publicado, la sección «Organizan» no aparece.
@@ -154,10 +162,13 @@ function siteImages(
     directorClose: urls.directorClose,
     winnerTemuco: urls.winnerTemuco,
     winnerLoncoche: urls.winnerLoncoche,
-    missUniverse: urls.missUniverse,
     spring: urls.spring,
-    logoTile: urls.logoTile,
-    springWide: urls.springWide,
+    runway: urls.runway,
+    runwaySide: urls.runwaySide,
+    star: urls.star,
+    crown: urls.crown,
+    crownStage: urls.crownStage,
+    petals: urls.petals,
     ...(municipality ? { municipality } : {}),
     photos,
   };

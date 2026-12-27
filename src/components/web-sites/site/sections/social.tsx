@@ -1,8 +1,8 @@
 import { Plus, Quote as QuoteIcon } from 'lucide-react';
-import { Fragment } from 'react';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from '../context';
 import Carousel from '../Carousel';
+import { CinemaQuote } from '../gala/scenes';
 import Marquee from '../Marquee';
 import { cx, Fit, hasPhoto, HeadingTag, Img, Photo, RichText, SectionHeading, Stars } from '../parts';
 import SiteLink from '../SiteLink';
@@ -184,6 +184,8 @@ export function QuoteSection({ block, ctx, center }: SectionProps<'quote'>) {
     ) : null;
 
   switch (block.variant) {
+    case 'cinema':
+      return <CinemaQuote block={block} ctx={ctx} center={center} />;
     case 'card':
       return (
         <figure className={cx('ws-card relative mx-auto max-w-4xl overflow-hidden px-7 py-12 @2xl:px-16 @2xl:py-16', center ? 'text-center' : 'text-left')}>
@@ -231,17 +233,25 @@ export function QuoteSection({ block, ctx, center }: SectionProps<'quote'>) {
 
 type LogoItem = SectionProps<'logos'>['block']['items'][number];
 
+/** Con menos de cuatro logos en una sección centrada, las tarjetas quedan bajo su título y no cargadas a la izquierda. */
+const FEW_LOGOS: Record<number, string> = {
+  1: 'mx-auto max-w-xs',
+  2: 'mx-auto max-w-2xl @2xs:grid-cols-2',
+  3: 'mx-auto max-w-4xl @2xs:grid-cols-2 @md:grid-cols-3',
+};
+
 export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
   const items = block.items.filter((item) => hasPhoto(ctx, item.imageUrl));
-  const logo = (item: LogoItem, className: string, key?: number) => {
+  const logo = (item: LogoItem, className: string, named = false) => {
     const link = resolveIn(ctx, item.href);
-    const image = <Photo ctx={ctx} src={item.imageUrl} alt={item.alt} className={cx('ws-logo w-auto object-contain', className)} />;
+    // Con el nombre escrito debajo, el logo no lo repite (salvo que sea un enlace: ahí es su nombre).
+    const image = <Photo ctx={ctx} src={item.imageUrl} alt={named && !link ? '' : item.alt} className={cx('ws-logo w-auto object-contain', className)} />;
     return link ? (
-      <SiteLink key={key} ctx={ctx} link={link} className="ws-logo-link block">
+      <SiteLink ctx={ctx} link={link} className="ws-logo-link block">
         {image}
       </SiteLink>
     ) : (
-      <Fragment key={key}>{image}</Fragment>
+      image
     );
   };
   const heading = block.heading ? <h2 className={cx('ws-eyebrow mb-8', center && 'text-center', ctx.h1BlockId === block.id && 'sr-only')}>{block.heading}</h2> : null;
@@ -250,7 +260,7 @@ export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
   const backdrop = block.backdrop === 'card' ? null : `ws-backdrop-${block.backdrop}`;
   const sponsorCard = (item: LogoItem, className?: string) => (
     <div className={cx('ws-card flex h-full flex-col items-center justify-center gap-3 p-5 text-center @2xl:p-6', backdrop, className)}>
-      <span className="flex h-16 w-full items-center justify-center @2xl:h-20">{logo(item, 'ws-logo-color h-full max-h-16 max-w-full @2xl:max-h-20')}</span>
+      <span className="flex h-16 w-full items-center justify-center @2xl:h-20">{logo(item, 'ws-logo-color h-full max-h-16 max-w-full @2xl:max-h-20', Boolean(item.alt.trim()))}</span>
       {item.alt.trim() && <span className="ws-h block w-full min-w-0 text-sm leading-snug [overflow-wrap:anywhere] @2xl:text-base">{item.alt}</span>}
     </div>
   );
@@ -260,7 +270,7 @@ export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
       return (
         <div>
           {heading}
-          <ul className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-4 @2xl:gap-5">
+          <ul className={cx('grid grid-cols-1 gap-3 @2xl:gap-5', (center && FEW_LOGOS[items.length]) || '@2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-4')}>
             {items.map((item, index) => (
               <li key={index} className="min-w-0">
                 {sponsorCard(item)}

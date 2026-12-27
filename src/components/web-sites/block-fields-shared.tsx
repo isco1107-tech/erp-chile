@@ -53,6 +53,19 @@ export function MotionPreferenceTip() {
   );
 }
 
+/**
+ * Consejo de los diseños que se mueven al bajar (Actos, Pasarela, Recorrido,
+ * De cine, Gran final y la portada Gala): la vista previa los muestra quietos
+ * y completos, así que hay que decir cómo verlos en movimiento.
+ */
+export function SceneTip({ children }: { children: ReactNode }) {
+  return (
+    <Tip>
+      {children} Aquí se ve quieto y completo; para verlo moverse, usa «Ver con movimiento» sobre la vista previa.
+    </Tip>
+  );
+}
+
 /** Aviso amable que no bloquea (ámbar). */
 export function Notice({ children }: { children: ReactNode }) {
   return (

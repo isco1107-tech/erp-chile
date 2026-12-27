@@ -411,7 +411,8 @@ describe('encabezado y pie', () => {
     const doc: SiteDocument = { ...base, footer: { ...base.footer, layout, about: 'Pastelería familiar.' } };
     const html = render([], 'public', DEFAULT_THEME, doc);
     expect(html).toContain('Pastelería familiar.');
-    if (layout === 'big') expect(html).toMatch(/aria-hidden="true" class="ws-h mt-10[^"]*" style="font-size:clamp\(/);
+    // El nombre gigante se detiene con el ancho de su columna: en una pantalla ancha no debe saltar a otra línea.
+    if (layout === 'big') expect(html).toMatch(/aria-hidden="true" class="ws-h mt-10[^"]*" style="font-size:clamp\(1\.5rem, min\(\d+cqi, calc\(var\(--ws-max\) \* 0\.\d+\)\), 12rem\)/);
   });
 
   it('un diseño de encabezado o pie desconocido cae al de fábrica', () => {

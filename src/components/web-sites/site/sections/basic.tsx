@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FONT_STACKS, headingFitFactor, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { safeImageSrc } from '@/lib/web-sites/urls';
+import { ArchesHero, GalaHero, ManifestoText, PosterHero, PosterSplit } from '../gala/scenes';
 import HeroShowcase, { type ShowcaseSlide } from '../HeroShowcase';
 import { cx, Fit, hasPhoto, heroTitleClass, Photo, RichText, SectionHeading, HeadingTag, TitleText } from '../parts';
 import type { SectionLook } from '../tone';
@@ -139,7 +140,7 @@ function Showcase({ block, ctx }: SectionProps<'hero'>) {
   return <HeroShowcase slides={slides} label={block.title || 'Destacados'} />;
 }
 
-export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { look: SectionLook }) {
+export function HeroSection({ block, ctx, center, theme }: SectionProps<'hero'> & { look: SectionLook; theme: WebSiteTheme }) {
   const Tag = ctx.h1BlockId === block.id ? 'h1' : 'h2';
   const variant = block.variant;
   const editorial = variant === 'editorial';
@@ -235,6 +236,12 @@ export function HeroSection({ block, ctx, center }: SectionProps<'hero'> & { loo
       );
     case 'showcase':
       return <Showcase block={block} ctx={ctx} center={false} />;
+    case 'gala':
+      return <GalaHero block={block} ctx={ctx} center={center} theme={theme} />;
+    case 'arches':
+      return <ArchesHero block={block} ctx={ctx} center={center} />;
+    case 'poster':
+      return <PosterHero block={block} ctx={ctx} center={false} />;
     case 'gradient':
     case 'center':
       return text;
@@ -302,6 +309,12 @@ export function TextSection({ block, ctx, center, theme }: SectionProps<'text'> 
           <RichText ctx={ctx} text={block.body} />
         </div>
       );
+    case 'manifesto':
+      return (
+        <div style={style}>
+          <ManifestoText block={block} ctx={ctx} center={center} />
+        </div>
+      );
     case 'standard':
       return (
         <div className={cx('max-w-3xl', center && 'mx-auto')} style={style}>
@@ -321,11 +334,17 @@ export function SplitSection({ block, ctx, center }: SectionProps<'split'>) {
   const left = block.imageSide === 'left';
   const copy = (
     <>
-      <SectionHeading ctx={ctx} blockId={block.id} center={false} eyebrow={block.eyebrow} title={block.heading} className="mb-6 @2xl:mb-6" />
+      <SectionHeading ctx={ctx} blockId={block.id} center={false} eyebrow={block.eyebrow} title={block.heading} size={block.variant === 'poster' ? 'xl' : 'md'} className="mb-6 @2xl:mb-6" />
       <RichText ctx={ctx} text={block.body} className="ws-muted" />
       <ActionButtons ctx={ctx} center={false} primary={{ label: block.buttonLabel, href: block.buttonHref }} />
     </>
   );
+  if (block.variant === 'poster')
+    return (
+      <PosterSplit block={block} ctx={ctx}>
+        {copy}
+      </PosterSplit>
+    );
   if (!photo) return <div className={cx('max-w-3xl', center && 'mx-auto')}>{copy}</div>;
 
   switch (block.variant) {

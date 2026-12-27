@@ -83,6 +83,9 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'gradient', label: 'Degradado', description: 'Fondo de colores de tu marca con brillo suave.' },
       { value: 'stacked', label: 'Foto abajo', description: 'Texto centrado y una foto grande debajo, como las apps.', photos: true },
       { value: 'showcase', label: 'Vitrina', description: 'Fotos a pantalla completa que pasan solas, como la portada de un canal de TV.', photos: true },
+      { value: 'gala', label: 'Gala', description: 'Un escenario con telón, focos y una corona de oro en 3D que se teje sola. Trae su propio fondo: no usa foto.' },
+      { value: 'arches', label: 'Arcos', description: 'Título al centro y hasta cuatro retratos en arcos iluminados: reinas, candidatas o equipo.', photos: true },
+      { value: 'poster', label: 'Afiche', description: 'Una foto grande que se funde con el fondo y el título encima, como un afiche de cine.', photos: true },
     ],
   },
   text: {
@@ -93,6 +96,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'sidebar', label: 'Título al costado', description: 'Título a la izquierda y el texto a la derecha.' },
       { value: 'lead', label: 'Destacado', description: 'Texto grande y centrado para una idea importante.' },
       { value: 'card', label: 'En tarjeta', description: 'El texto dentro de un recuadro que resalta.' },
+      { value: 'manifesto', label: 'Manifiesto', description: 'Un párrafo a tamaño de portada que se enciende palabra por palabra al bajar. Lo que va en negrita toma el color de acento.' },
     ],
   },
   split: {
@@ -103,6 +107,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'framed', label: 'Con marco', description: 'La foto con un bloque de color desplazado detrás.', photos: true },
       { value: 'circle', label: 'Foto redonda', description: 'Foto circular; ideal para presentar a una persona.', photos: true },
       { value: 'wide', label: 'Foto grande', description: 'La foto ocupa más espacio que el texto.', photos: true },
+      { value: 'poster', label: 'Afiche', description: 'La foto se funde con el fondo y el texto se apoya encima, como un afiche de cine.', photos: true },
     ],
   },
   image: {
@@ -139,6 +144,8 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'minimal', label: 'Minimalista', description: 'Solo una línea arriba de cada idea; muy limpia.' },
       { value: 'overlay', label: 'Sobre foto', description: 'El título va encima de la foto de cada tarjeta.', photos: true },
       { value: 'carousel', label: 'Carrusel', description: 'Tarjetas que se deslizan de lado.' },
+      { value: 'acts', label: 'Actos', description: 'Cada servicio ocupa la pantalla y el siguiente se desliza encima, como los actos de una función.', photos: true },
+      { value: 'headlines', label: 'Titulares', description: 'Filas anchas con letra de revista y una flecha: ideal para notas de prensa.' },
     ],
   },
   stats: {
@@ -157,6 +164,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'horizontal', label: 'Horizontal', description: 'Los pasos en una fila, de izquierda a derecha.' },
       { value: 'cards', label: 'Tarjetas', description: 'Cada paso en su tarjeta con el número grande.' },
       { value: 'timeline', label: 'Zigzag', description: 'Pasos alternados a cada lado de una línea central.' },
+      { value: 'stairs', label: 'Escalera', description: 'Peldaños de luz que suben hacia el último paso, con números gigantes.' },
     ],
   },
   pricing: {
@@ -174,6 +182,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'cards', label: 'Tarjetas', description: 'Cada persona en su tarjeta con foto arriba.', photos: true },
       { value: 'portrait', label: 'Retratos', description: 'Fotos verticales grandes con el nombre encima.', photos: true },
       { value: 'list', label: 'Lista', description: 'Foto a un lado y una descripción más larga al otro.' },
+      { value: 'runway', label: 'Pasarela', description: 'Cada persona avanza hacia la pantalla por una pasarela iluminada mientras se baja.', photos: true },
     ],
   },
   testimonials: {
@@ -194,6 +203,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'card', label: 'En tarjeta', description: 'La frase dentro de un recuadro con color.' },
       { value: 'bar', label: 'Con barra', description: 'Alineada a la izquierda con una barra de color.' },
       { value: 'photo', label: 'Con foto', description: 'La foto de quien la dice al lado de la frase.', photos: true },
+      { value: 'cinema', label: 'De cine', description: 'La frase en gigante y sus palabras se encienden al bajar.', photos: true },
     ],
   },
   logos: {
@@ -250,6 +260,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'minimal', label: 'Minimalista', description: 'Solo texto y botón, sin fondo.' },
       { value: 'banner', label: 'Barra', description: 'Mensaje a la izquierda y botón a la derecha.' },
       { value: 'gradient', label: 'Degradado', description: 'Recuadro con un degradado de tus colores.' },
+      { value: 'finale', label: 'Gran final', description: 'Focos, una corona de oro que se dibuja y el llamado en grande para cerrar la página.' },
     ],
   },
   video: {
@@ -303,6 +314,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'vertical', label: 'Vertical', description: 'Hitos uno bajo otro, a un lado de la línea.' },
       { value: 'horizontal', label: 'Horizontal', description: 'Hitos en una fila que se desliza.' },
       { value: 'cards', label: 'Tarjetas', description: 'Cada hito en una tarjeta con su fecha grande.' },
+      { value: 'reel', label: 'Recorrido', description: 'Los hitos pasan de lado mientras se baja, con la fecha en gigante.' },
     ],
   },
   comparison: {
@@ -332,6 +344,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'scroll', label: 'En movimiento', description: 'Una cinta que desfila de lado a lado.' },
       { value: 'big', label: 'Gigante', description: 'Letras enormes que desfilan lentamente.' },
       { value: 'static', label: 'Quieta', description: 'Las frases quietas, separadas por un adorno.' },
+      { value: 'sash', label: 'Bandas cruzadas', description: 'Dos bandas de satín que se cruzan y desfilan, como las de una reina.' },
     ],
   },
   tabs: {

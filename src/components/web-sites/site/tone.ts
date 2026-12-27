@@ -1,5 +1,5 @@
 import type { WebSiteBlock } from '@/lib/web-sites/blocks';
-import { contrastRatio, type WebSiteTheme } from '@/lib/web-sites/theme';
+import { brightOn, contrastRatio, darkColor, isDarkBackground, readableOn, velvetColor, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { backgroundVideoSource, safeImageSrc, type BackgroundVideoSource } from '@/lib/web-sites/urls';
 
 /**
@@ -12,8 +12,7 @@ import { backgroundVideoSource, safeImageSrc, type BackgroundVideoSource } from 
 
 export type Tone = 'default' | 'muted' | 'primary' | 'accent' | 'dark';
 
-/** Fondo oscuro fijo del tono "oscuro" y de las fotos con velo. */
-export const DARK_BG = '#0f1420';
+/** Texto sobre las franjas oscuras de color «Azul noche». */
 export const DARK_FG = '#f3f4f6';
 
 /** Contraste mínimo (WCAG, elementos gráficos y texto grande) para usar el color de acento como botón. */
@@ -30,10 +29,35 @@ export function toneVariables(theme: WebSiteTheme): Record<string, string> {
   const primaryOnAccent = contrastRatio(theme.primary, theme.accent) >= MIN_ACCENT_CONTRAST;
   const onPage = accentOn(theme.background);
   const onPrimary = accentOn(theme.primary);
-  const onDark = accentOn(DARK_BG);
+  const dark = darkColor(theme);
+  if (theme.darkTone === 'brand') {
+    // Oscuro de la marca: el texto toma el color de la página y el acento se enciende (el de fondo claro ahí se vería opaco).
+    const mark = brightOn(theme.accent, dark);
+    const nightPrimary = contrastRatio(theme.primary, '#ffffff') >= 9;
+    const markOnPrimary = nightPrimary ? brightOn(theme.accent, theme.primary) : null;
+    return {
+      ...baseTone(onPage, onPrimary, primaryOnAccent),
+      ...(markOnPrimary ? { '--ws-mark-primary': markOnPrimary, '--ws-btn-primary': markOnPrimary, '--ws-btn-primary-fg': readableOn(markOnPrimary) } : {}),
+      '--ws-dark': dark,
+      '--ws-on-dark': isDarkBackground(theme) ? theme.text : theme.background,
+      '--ws-mark-dark': mark,
+      '--ws-btn-dark': mark,
+      '--ws-btn-dark-fg': readableOn(mark),
+    };
+  }
+  const onDark = accentOn(dark);
   return {
-    '--ws-dark': DARK_BG,
+    ...baseTone(onPage, onPrimary, primaryOnAccent),
+    '--ws-dark': dark,
     '--ws-on-dark': DARK_FG,
+    '--ws-mark-dark': onDark ? 'var(--ws-accent)' : 'var(--ws-on-dark)',
+    '--ws-btn-dark': onDark ? 'var(--ws-accent)' : 'var(--ws-on-dark)',
+    '--ws-btn-dark-fg': onDark ? 'var(--ws-on-accent)' : 'var(--ws-dark)',
+  };
+}
+
+function baseTone(onPage: boolean, onPrimary: boolean, primaryOnAccent: boolean): Record<string, string> {
+  return {
     '--ws-mark-default': onPage ? 'var(--ws-accent)' : 'var(--ws-text)',
     '--ws-btn-default': onPage ? 'var(--ws-accent)' : 'var(--ws-text)',
     '--ws-btn-default-fg': onPage ? 'var(--ws-on-accent)' : 'var(--ws-bg)',
@@ -42,11 +66,38 @@ export function toneVariables(theme: WebSiteTheme): Record<string, string> {
     '--ws-btn-primary-fg': onPrimary ? 'var(--ws-on-accent)' : 'var(--ws-primary)',
     '--ws-btn-accent': primaryOnAccent ? 'var(--ws-primary)' : 'var(--ws-on-accent)',
     '--ws-btn-accent-fg': primaryOnAccent ? 'var(--ws-on-primary)' : 'var(--ws-accent)',
-    '--ws-mark-dark': onDark ? 'var(--ws-accent)' : 'var(--ws-on-dark)',
-    '--ws-btn-dark': onDark ? 'var(--ws-accent)' : 'var(--ws-on-dark)',
-    '--ws-btn-dark-fg': onDark ? 'var(--ws-on-accent)' : 'var(--ws-dark)',
   };
 }
+
+/** Colores de la portada «Gala» (`HeroGala`): el piso oscuro, el neón y el terciopelo del telón. */
+export function stageColors(theme: WebSiteTheme): { background: string; accent: string; velvet: string } {
+  const background = darkColor(theme);
+  return { background, accent: brightOn(theme.accent, background), velvet: velvetColor(theme.accent) };
+}
+
+/**
+ * Diseños que arman su propia escena de borde a borde (la familia «Gala»):
+ * ponen ellos el espaciado y, mientras no se elija otro fondo, van sobre
+ * oscuro. `bleed: false` = usa el margen y el espaciado normales.
+ */
+const SCENES: Partial<Record<WebSiteBlock['type'], Record<string, { bleed: boolean; dark: boolean }>>> = {
+  hero: { gala: { bleed: true, dark: true }, arches: { bleed: true, dark: true }, poster: { bleed: true, dark: true } },
+  text: { manifesto: { bleed: false, dark: false } },
+  split: { poster: { bleed: true, dark: false } },
+  features: { acts: { bleed: true, dark: true } },
+  team: { runway: { bleed: true, dark: true } },
+  quote: { cinema: { bleed: false, dark: true } },
+  timeline: { reel: { bleed: true, dark: false } },
+  cta: { finale: { bleed: true, dark: true } },
+  marquee: { sash: { bleed: true, dark: true } },
+};
+const sceneOf = (block: WebSiteBlock) => SCENES[block.type]?.[block.variant];
+
+/** ¿El diseño trae su propia puesta en escena? Entonces no usa la aparición al bajar del tema (salvo que se elija una para esa sección). */
+export const isScene = (block: WebSiteBlock) => Boolean(sceneOf(block));
+
+/** ¿Es un diseño de la familia «Gala»? Además de las escenas, los dos que van en una franja normal. Decide si la página lleva su hoja de estilos. */
+export const isGala = (block: WebSiteBlock) => isScene(block) || (block.type === 'features' && block.variant === 'headlines') || (block.type === 'steps' && block.variant === 'stairs');
 
 /** Efecto de fondo sobre el color de la franja: degradado de marca (sobre el principal) o tinte suave (sobre el de la página). */
 export type SectionFx = 'gradient' | 'soft' | null;
@@ -77,6 +128,8 @@ export function sectionLook(block: WebSiteBlock): SectionLook {
   const background = block.style.background;
   const chosen: Tone = background === 'image' || background === 'gradient' || background === 'video' ? 'primary' : background === 'soft' ? 'default' : background;
   const fx: SectionFx = background === 'gradient' ? 'gradient' : background === 'soft' ? 'soft' : null;
+  // La «Gala» pinta su propio escenario: ningún fondo elegido se vería detrás.
+  if (block.type === 'hero' && block.variant === 'gala') return { tone: 'dark', image: null, overlay, fx: null };
   if (background === 'video') {
     const video = backgroundVideoSource(block.style.backgroundVideo);
     // Sin video válido queda como una franja oscura (con la imagen de espera si la hay): «qué falta» lo avisa.
@@ -84,6 +137,7 @@ export function sectionLook(block: WebSiteBlock): SectionLook {
   }
   const photo = styleImage(block);
   if (photo) return { tone: 'dark', image: photo, overlay, fx: null };
+  if (sceneOf(block)?.dark && chosen === 'default' && !fx) return { tone: 'dark', image: null, overlay, fx };
 
   if (block.type === 'hero') {
     if (block.variant === 'center' || block.variant === 'full' || block.variant === 'card') {
@@ -117,6 +171,7 @@ export function spacingClass(block: WebSiteBlock): string {
     case 'lg':
       return 'ws-sp-lg';
     case 'auto':
+      if (sceneOf(block)) return sceneOf(block)?.bleed ? 'ws-sp-none' : 'ws-sp-lg';
       if (block.type === 'hero') return block.variant === 'minimal' ? 'ws-sp-md' : block.variant === 'showcase' ? 'ws-sp-none' : 'ws-sp-hero';
       if (block.type === 'divider') return 'ws-sp-none';
       if (block.type === 'marquee') return block.variant === 'big' ? 'ws-sp-sm' : 'ws-sp-xs';
@@ -124,9 +179,9 @@ export function spacingClass(block: WebSiteBlock): string {
   }
 }
 
-/** ¿El contenido va de borde a borde, sin el margen lateral? (Imagen «a todo el ancho» y la portada «Vitrina».) */
+/** ¿El contenido va de borde a borde, sin el margen lateral? (Imagen «a todo el ancho», la portada «Vitrina» y las escenas.) */
 export function sectionBleeds(block: WebSiteBlock): boolean {
-  return (block.type === 'image' && block.size === 'full') || (block.type === 'hero' && block.variant === 'showcase');
+  return Boolean(sceneOf(block)?.bleed) || (block.type === 'image' && block.size === 'full') || (block.type === 'hero' && block.variant === 'showcase');
 }
 
 export type Alignment = 'left' | 'center';
@@ -136,7 +191,7 @@ export function resolveAlign(block: WebSiteBlock): Alignment {
   if (block.style.align !== 'auto') return block.style.align;
   switch (block.type) {
     case 'hero':
-      return block.variant === 'center' || block.variant === 'full' || block.variant === 'card' || block.variant === 'gradient' || block.variant === 'stacked' ? 'center' : 'left';
+      return block.variant === 'center' || block.variant === 'full' || block.variant === 'card' || block.variant === 'gradient' || block.variant === 'stacked' || block.variant === 'gala' || block.variant === 'arches' ? 'center' : 'left';
     case 'cta':
       return block.variant === 'split' || block.variant === 'banner' ? 'left' : 'center';
     case 'text':
@@ -144,7 +199,7 @@ export function resolveAlign(block: WebSiteBlock): Alignment {
     case 'stats':
       return block.variant === 'side' ? 'left' : 'center';
     case 'steps':
-      return 'center';
+      return block.variant === 'stairs' ? 'left' : 'center';
     case 'quote':
       return block.variant === 'bar' || block.variant === 'photo' ? 'left' : 'center';
     case 'faq':

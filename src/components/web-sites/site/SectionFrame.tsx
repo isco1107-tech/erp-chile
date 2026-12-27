@@ -7,7 +7,7 @@ import PetalField from './PetalField';
 import { BLOCK_INFO, type SectionShape, type WebSiteBlock } from '@/lib/web-sites/blocks';
 import type { RenderCtx } from './context';
 import { cx, Img } from './parts';
-import { spacingClass, type Alignment, type SectionLook, type Tone } from './tone';
+import { isScene, spacingClass, type Alignment, type SectionLook, type Tone } from './tone';
 
 /** Borde inferior con forma: el área rellena es la sección siguiente (viewBox 1200×120). */
 function shapePath(shape: Exclude<SectionShape, 'none'>): string {
@@ -73,7 +73,7 @@ export default function SectionFrame({ ctx, block, anchor, look, align, bleed = 
       data-block-id={block.id}
       data-ws-type={block.type}
       data-ws-variant={block.variant}
-      data-reveal={reveal === 'auto' ? undefined : reveal}
+      data-reveal={reveal === 'auto' ? (isScene(block) ? 'none' : undefined) : reveal}
       className={cx('ws-section ws-bg', `ws-tone-${look.tone}`, spacingClass(block), underHeader && 'ws-under-header', shaped && 'ws-has-shape', onSelect && 'group/sec isolate cursor-pointer')}
       onClick={onSelect ? () => onSelect(block.id) : undefined}
     >

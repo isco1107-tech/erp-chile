@@ -46,6 +46,12 @@ function Required() {
   );
 }
 
+/** La confirmación reemplaza a un formulario mucho más alto: sin esto, en el celular la pantalla quedaba en el pie y no se veía. */
+function bringToView(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: 'center' });
+  node?.focus({ preventScroll: true });
+}
+
 export default function SiteForm({ slug, preview, formId, fields, submitLabel, successTitle, successText, consentCheckbox, steps = false }: SiteFormProps) {
   const uid = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -165,7 +171,7 @@ export default function SiteForm({ slug, preview, formId, fields, submitLabel, s
 
   if (status === 'sent') {
     return (
-      <div role="status" className="ws-form-done">
+      <div ref={bringToView} role="status" tabIndex={-1} className="ws-form-done">
         <span className="ws-icon-tile size-11 shrink-0 rounded-full" aria-hidden="true">
           <Check className="size-5" />
         </span>

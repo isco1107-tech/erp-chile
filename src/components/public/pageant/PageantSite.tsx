@@ -27,7 +27,7 @@ import type { WebSiteBlock } from '@/lib/web-sites/blocks';
 import { pageantLogoView } from '@/lib/events/pageant-logo';
 import { DEFAULT_PAGEANT_OPTIONS, PAGEANT_SECTION_INFO, overrideOr, sectionSettings, sectionToneClasses, type LayoutItem, type PageantSectionId } from '@/lib/events/pageant-layout';
 import SiteRenderer from '@/components/web-sites/SiteRenderer';
-import { SITE_CSS } from '@/components/web-sites/site/site-css';
+import { siteCssFor } from '@/components/web-sites/site/site-css';
 import type { PublicPageantCandidate, PublicPageantSite } from '@/modules/projects/services/public-site.service';
 import { Arrow, Calendar, Check, Chevron, Close, Crown, Diamond, Instagram, Mail, Pin, Plus, Ticket, Tiara, Whatsapp } from './icons';
 import { PAGEANT_FONT_CLASSES } from './fonts';
@@ -1580,7 +1580,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       {/* Colores de la portada: después de la hoja base (y de un acento prediseñado), solo con colores #rrggbb validados. */}
       {paletteCss && <style>{paletteCss}</style>}
       {/* Hoja de las secciones del estudio visual: una vez para todos sus tramos. */}
-      {!omitStudioStyles && (hasStudio || Object.keys(overlays).length > 0) && <style>{SITE_CSS}</style>}
+      {!omitStudioStyles && (hasStudio || Object.keys(overlays).length > 0) && <style>{siteCssFor(site.creative?.blocks ?? [])}</style>}
       <a className="pgs-skip" href={startsWithHero ? '#pgs-tras-portada' : '#contenido'}>
         Saltar al contenido
       </a>

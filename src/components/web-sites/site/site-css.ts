@@ -1,3 +1,7 @@
+import type { WebSiteBlock } from '@/lib/web-sites/blocks';
+import { GALA_CSS } from './gala/gala-css';
+import { isGala } from './tone';
+
 /**
  * CSS estático del renderizador de sitios. Va en un <style> con contenido
  * CONSTANTE: nada del usuario entra acá (los colores y medidas del tema llegan
@@ -12,7 +16,7 @@
  * Sin comillas, `>` ni `&` a propósito: React pinta el texto de un <style> tal
  * cual y así el contenido es idéntico en servidor y navegador.
  */
-export const SITE_CSS = `
+export const SITE_BASE_CSS = `
 .ws-root{font-family:var(--ws-font);background-color:var(--ws-bg);color:var(--ws-text);font-feature-settings:normal;line-height:1.65;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .ws-root :focus-visible{outline:2px solid var(--s-mark,var(--ws-accent));outline-offset:3px}
 
@@ -237,7 +241,7 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 .ws-navlink[aria-current=page]{font-weight:700;box-shadow:inset 0 -2px 0 var(--s-mark)}
 .ws-skip{position:absolute;left:.75rem;top:-4rem;z-index:60;padding:.6rem 1rem;border-radius:.5rem;font-weight:600;background-color:var(--ws-primary);color:var(--ws-on-primary);transition:top .15s ease}
 .ws-skip:focus{top:.75rem}
-.ws-wa{display:inline-flex;align-items:center;gap:.6rem;padding:.9rem;border-radius:999px;font-weight:600;color:#fff;background-color:#128c7e;box-shadow:0 10px 30px -10px rgb(0 0 0 / .55);transition:transform .15s ease,background-color .15s ease}
+.ws-wa{display:inline-flex;align-items:center;gap:.6rem;padding:.9rem;border-radius:999px;font-weight:600;color:#fff;background-color:#0f8073;box-shadow:0 10px 30px -10px rgb(0 0 0 / .55);transition:transform .15s ease,background-color .15s ease}
 .ws-wa:hover{background-color:#0e7468;transform:translateY(-2px)}
 
 @keyframes ws-fade{from{opacity:0}to{opacity:1}}
@@ -350,6 +354,12 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 @media (prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.ws-canvas-motion[data-motion=fade],.ws-canvas-motion[data-motion=rise],.ws-canvas-motion[data-motion=zoom]{animation-timeline:view();animation-range:entry 0% entry 70%;animation-delay:0s}}}
 @media print{.ws-canvas-motion{animation:none!important}}
 `;
+
+/** La hoja completa: la de arriba más la familia «Gala». */
+export const SITE_CSS = SITE_BASE_CSS + GALA_CSS;
+
+/** La hoja que necesitan estas secciones: la parte «Gala», casi la mitad, solo viaja si alguna la usa. */
+export const siteCssFor = (blocks: WebSiteBlock[]): string => (blocks.some(isGala) ? SITE_CSS : SITE_BASE_CSS);
 
 /**
  * Fundido entre páginas del mismo sitio (View Transitions entre documentos).

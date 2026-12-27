@@ -426,9 +426,10 @@ export const GESTION_SECTIONS: ManualSection[] = [
         title: 'Cambiar el diseño de una sección',
         permission: 'websites:write',
         steps: [
-          'En la pestaña Contenido abre una sección: arriba aparece "Diseño: …" con todos los diseños de ese tipo (en total hay más de 130), dibujados con tu propio contenido y tus colores.',
+          'En la pestaña Contenido abre una sección: arriba aparece "Diseño: …" con todos los diseños de ese tipo (en total hay más de 150), dibujados con tu propio contenido y tus colores.',
           'Toca otro diseño para cambiarlo: tus textos y fotos se mantienen. Si el diseño necesita fotos, súbelas en los campos de la sección; "Qué le falta" te avisa cuando un diseño con fotos quedó sin ellas.',
           'Más abajo, en "Fondo, movimiento y espacio", elige el fondo (igual que la página, suave, color principal, acento, oscuro, foto, video, degradado o tinte suave), la textura del fondo (entre ellas "Aurora en movimiento", "Burbujas de luz" y "Grano de película"), el "Movimiento del fondo" de una foto o video, la forma del borde de abajo (ola, curva, diagonal, zigzag…), "Cómo aparece al bajar", el espacio, el ancho y la alineación.',
+          'Para certámenes, academias de modelaje o premiaciones hay diseños de escenario: portadas "Gala" (telón, focos y una corona en 3D), "Arcos" y "Afiche"; "Actos" y "Titulares" en Servicios o beneficios; "Pasarela" en Equipo; "Escalera" en Cómo funciona; "De cine" en Frase destacada; "Manifiesto" en Texto; "Recorrido" en Línea de tiempo; "Bandas cruzadas" en Cinta de frases; y "Gran final" en Llamado a la acción. Combínalos con el estilo completo "Gala".',
         ],
       },
       {
@@ -437,7 +438,7 @@ export const GESTION_SECTIONS: ManualSection[] = [
         permission: 'websites:write',
         steps: [
           'En la pestaña Diseño, "Estilos completos" cambia todo de un clic (colores, tipografías, botones, tarjetas, espacio y animación) sin tocar tus textos ni fotos.',
-          'Después ajusta lo que quieras: "Paletas listas" o "Colores personalizados" (el sistema avisa si el texto no se lee bien sobre el fondo), "Combinaciones de tipografía" o "Tipografías por separado", "Estilo de los botones", "Tarjetas", "Títulos y bordes", "Espacio y ancho" y "Animación al bajar" (el movimiento se explica en "Animaciones y videos de fondo").',
+          'Después ajusta lo que quieras: "Paletas listas" o "Colores personalizados" (el sistema avisa si el texto no se lee bien sobre el fondo), "Franjas oscuras" (Azul noche o De tu marca), "Combinaciones de tipografía" o "Tipografías por separado", "Estilo de los botones", "Tarjetas", "Títulos y bordes", "Espacio y ancho" y "Animación al bajar" (el movimiento se explica en "Animaciones y videos de fondo").',
           'En la pestaña Encabezado y pie elige el diseño del encabezado (Clásico, Centrado, Mínimo o Dividido) y su estilo (Claro, Color principal, Transparente, Oscuro o Flotante), y el del pie (Simple, En columnas, Centrado o Nombre gigante).',
         ],
       },

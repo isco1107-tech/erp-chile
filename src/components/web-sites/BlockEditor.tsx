@@ -41,7 +41,7 @@ import {
   TabsFields,
   TimelineFields,
 } from './BlockEditorExtra';
-import { ButtonFields, Notice, Optional, PHOTO_TIP, Tip, type FieldsProps } from './block-fields-shared';
+import { ButtonFields, Notice, Optional, PHOTO_TIP, SceneTip, Tip, type FieldsProps } from './block-fields-shared';
 import { ContactFormDestination, FormFields } from './FormBlockFields';
 import { ChoiceGroup, SwitchRow, TextField } from './fields';
 import { FontSelect } from './FontSelect';
@@ -149,12 +149,42 @@ const COLUMN_OPTIONS = [
 // Portada
 // ---------------------------------------------------------------------------
 
+type HeroVariant = BlockOf<'hero'>['variant'];
+
+const HEROES_WITHOUT_PHOTO: readonly HeroVariant[] = ['minimal', 'gradient', 'gala'];
+/** La foto va a un lado, abajo o enmarcada (en el resto es el fondo de la portada). */
+const HEROES_WITH_FRAMED_PHOTO: readonly HeroVariant[] = ['split', 'split-left', 'collage', 'editorial', 'stacked', 'showcase', 'arches', 'poster'];
+
+/** Textos de las fotos extra (`images`), según el diseño que las usa. */
+const EXTRA_PHOTOS: Partial<Record<HeroVariant, { title: string; noun: string; add: string; tip: string }>> = {
+  collage: {
+    title: 'Fotos extra del collage',
+    noun: 'foto',
+    add: 'Agregar foto al collage',
+    tip: 'El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.',
+  },
+  showcase: {
+    title: 'Más diapositivas',
+    noun: 'diapositiva',
+    add: 'Agregar diapositiva',
+    tip: 'La primera diapositiva usa el título, la frase y los botones de arriba. Cada diapositiva extra lleva su foto, su titular y, si quieres, una etiqueta y un botón. Pasan solas cada pocos segundos y se pueden pausar.',
+  },
+  arches: {
+    title: 'Más retratos',
+    noun: 'retrato',
+    add: 'Agregar retrato',
+    tip: 'Cada retrato va en su propio arco, con su nombre debajo. Con dos retratos extra, la foto principal queda al centro, como en un podio; con dos retratos y sin foto principal, quedan a cada lado del título.',
+  },
+};
+
 function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps<BlockOf<'hero'>>) {
   const set = (patch: Partial<BlockOf<'hero'>>) => onChange({ ...block, ...patch });
-  const usesImage = block.variant !== 'minimal' && block.variant !== 'gradient';
-  const sideImage =
-    block.variant === 'split' || block.variant === 'split-left' || block.variant === 'collage' || block.variant === 'editorial' || block.variant === 'stacked' || block.variant === 'showcase';
+  const usesImage = !HEROES_WITHOUT_PHOTO.includes(block.variant);
+  const sideImage = HEROES_WITH_FRAMED_PHOTO.includes(block.variant);
+  const extraPhotos = EXTRA_PHOTOS[block.variant];
   const showcase = block.variant === 'showcase';
+  const arches = block.variant === 'arches';
+  const portrait = arches || block.variant === 'poster';
   return (
     <div className="space-y-5">
       <TextField
@@ -190,33 +220,33 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
             label={sideImage ? 'Foto principal' : 'Foto de fondo'}
             value={block.imageUrl}
             onChange={(imageUrl) => set({ imageUrl })}
-            hint={`Horizontal y luminosa se ve mejor. ${PHOTO_TIP}`}
+            hint={`${portrait ? 'Vertical, con la persona al centro y aire sobre la cabeza.' : 'Horizontal y luminosa se ve mejor.'} ${PHOTO_TIP}`}
           />
-          {!block.imageUrl && block.variant !== 'center' ? <Notice>Esta portada se ve mucho mejor con una foto. Sin ella queda vacía.</Notice> : null}
+          {!block.imageUrl && block.variant !== 'center' && !(arches && block.images.some((image) => image.url)) ? (
+            <Notice>Esta portada se ve mucho mejor con una foto. Sin ella queda vacía.</Notice>
+          ) : null}
         </div>
+      ) : block.variant === 'gala' ? (
+        <SceneTip>La Gala dibuja su propio escenario con los colores de tu marca: el telón se abre y una corona se teje en 3D. No lleva foto.</SceneTip>
       ) : (
         <Tip>Este diseño de portada no lleva foto. Si quieres una imagen, elige otro diseño arriba.</Tip>
       )}
-      {block.variant === 'collage' || showcase ? (
+      {extraPhotos ? (
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            {showcase ? 'Más diapositivas' : 'Fotos extra del collage'} ({block.images.length}/{MAX_HERO_IMAGES})
+            {extraPhotos.title} ({block.images.length}/{MAX_HERO_IMAGES})
           </p>
-          <Tip>
-            {showcase
-              ? 'La primera diapositiva usa el título, la frase y los botones de arriba. Cada diapositiva extra lleva su foto, su titular y, si quieres, una etiqueta y un botón. Pasan solas cada pocos segundos y se pueden pausar.'
-              : 'El collage combina la foto principal con hasta tres más. Usa fotos con colores parecidos para que el conjunto se vea ordenado.'}
-          </Tip>
+          <Tip>{extraPhotos.tip}</Tip>
           <ListEditor
-            idPrefix={`${block.id}-${showcase ? 'slides' : 'collage'}`}
-            noun={showcase ? 'diapositiva' : 'foto'}
+            idPrefix={`${block.id}-${block.variant}`}
+            noun={extraPhotos.noun}
             items={block.images}
             max={MAX_HERO_IMAGES}
             disabled={disabled}
-            addLabel={showcase ? 'Agregar diapositiva' : 'Agregar foto al collage'}
+            addLabel={extraPhotos.add}
             createItem={() => heroImageSchema.parse({})}
             onChange={(images) => set({ images })}
-            summary={(image) => (showcase ? image.caption || image.alt : image.alt)}
+            summary={(image) => (showcase || arches ? image.caption || image.alt : image.alt)}
             renderItem={(image, update) => (
               <>
                 <ImagePicker
@@ -233,6 +263,13 @@ function HeroFields({ block, disabled, onChange, document, pageId }: FieldsProps
                   placeholder="Ej.: Equipo trabajando en terreno"
                   warning={image.url && !image.alt.trim() ? 'Falta la descripción de la foto.' : null}
                 />
+                {arches ? (
+                  <>
+                    <TextField label="Nombre bajo el retrato (opcional)" value={image.caption} onChange={(caption) => update({ caption })} max={120} disabled={disabled} placeholder="Ej.: Camila Rojas" />
+                    <TextField label="Línea bajo el nombre (opcional)" value={image.eyebrow} onChange={(eyebrow) => update({ eyebrow })} max={40} disabled={disabled} placeholder="Ej.: Reina 2026" />
+                    <LinkField label="Al tocarlo lleva a… (opcional)" value={image.href} onChange={(href) => update({ href })} document={document} pageId={pageId} disabled={disabled} />
+                  </>
+                ) : null}
                 {showcase ? (
                   <>
                     <TextField
@@ -550,6 +587,8 @@ function FeaturesFields({ block, disabled, onChange, document, pageId }: FieldsP
         rows={2}
         placeholder="Ej.: Todo lo que necesitas para tu hogar, en un solo lugar."
       />
+      {block.variant === 'acts' ? <SceneTip>Cada acto ocupa la pantalla y el siguiente se desliza encima. Lo ideal: de 3 a 5, con una foto vertical grande y un texto corto.</SceneTip> : null}
+      {block.variant === 'headlines' ? <Tip>Para notas de prensa: el título es el titular, la descripción es el medio y la fecha, y el enlace lleva a la nota.</Tip> : null}
       {block.variant === 'cards' || block.variant === 'icons' || block.variant === 'numbered' || block.variant === 'minimal' || block.variant === 'overlay' ? (
         <ChoiceGroup
           label="Tarjetas por fila"
@@ -661,6 +700,7 @@ function CtaFields({ block, disabled, onChange, document, pageId }: FieldsProps<
           labelPlaceholder="Ej.: Ver precios"
         />
       </Optional>
+      {block.variant === 'finale' ? <SceneTip>Los focos se mueven, la corona se dibuja al llegar y cae confeti dorado. Un título de 3 a 6 palabras es lo que más luce. Con una foto o un video de fondo, esa imagen reemplaza a la corona y el texto baja.</SceneTip> : null}
       {block.variant === 'split' ? (
         <div className="space-y-2">
           <ImagePicker

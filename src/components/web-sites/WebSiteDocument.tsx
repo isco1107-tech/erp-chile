@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { findPageBySlug, publishedPages, type SitePage } from '@/lib/web-sites/site';
-import { safeHref, safeImageSrc } from '@/lib/web-sites/urls';
+import { safeHref, safeImageSrc, SOCIAL_NETWORKS, socialHref } from '@/lib/web-sites/urls';
 import type { PublicWebSite } from '@/modules/web-sites/services/web-sites.service';
 import SiteRenderer from './SiteRenderer';
 
@@ -25,8 +25,8 @@ export function findPublicPage(site: PublicWebSite, pageSlug?: string): SitePage
 
 /**
  * Datos de negocio local para buscadores, SOLO con lo que el sitio publicado
- * ya muestra: el primer bloque de contacto visible de las páginas publicadas.
- * Sin datos de contacto no se emite nada.
+ * ya muestra: el primer bloque de contacto visible de las páginas publicadas,
+ * su descripción y las redes del pie. Sin datos de contacto no se emite nada.
  */
 export function localBusinessJsonLd(site: PublicWebSite, siteUrl?: string): Record<string, unknown> | null {
   if (site.mode !== 'GUIDED') return null;
@@ -39,12 +39,17 @@ export function localBusinessJsonLd(site: PublicWebSite, siteUrl?: string): Reco
   const address = contact.address.trim();
   if (!telephone && !email && !address) return null;
   const logo = safeImageSrc(site.logoUrl);
+  const image = safeImageSrc(site.ogImageUrl);
+  const profiles = SOCIAL_NETWORKS.flatMap((network) => socialHref(network, site.document.social[network]) ?? []);
   return {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: site.name,
+    ...(site.description ? { description: site.description } : {}),
     ...(siteUrl ? { url: siteUrl } : {}),
     ...(logo ? { logo } : {}),
+    ...(image ? { image } : {}),
+    ...(profiles.length > 0 ? { sameAs: profiles } : {}),
     ...(telephone ? { telephone } : {}),
     ...(email ? { email } : {}),
     ...(address ? { address: { '@type': 'PostalAddress', streetAddress: address } } : {}),
@@ -114,6 +119,7 @@ export function webSiteMetadata(site: PublicWebSite, canonical: string, page?: S
       title,
       description,
       url: canonical,
+      siteName: site.name,
       type: 'website',
       ...(site.ogImageUrl ? { images: [{ url: site.ogImageUrl }] } : {}),
     },

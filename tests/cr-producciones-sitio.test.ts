@@ -1,12 +1,15 @@
 import { parsePhotoManifest } from '../scripts/lib/cr-producciones-fotos';
-import { buildCrSite, CR_ALTS, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
+import { artwork, CR_ART } from '../scripts/lib/cr-producciones-imagenes';
+import { buildCrSite, CR_ALTS, CR_CONTACT, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
+import { sniffImageType } from '@/lib/security/file-signature';
 import { blockImageUrls, blockTexts } from '@/lib/web-sites/blocks';
 import { DESTINATION_INFO, formProblems } from '@/lib/web-sites/forms';
 import { evaluateReadiness } from '@/lib/web-sites/readiness';
-import { allBlocks, findPage, pageAnchors, parsePageLink } from '@/lib/web-sites/site';
+import { allBlocks, findPage, pageAnchors, pageBlockAnchors, parsePageLink } from '@/lib/web-sites/site';
 import { siteForms } from '@/lib/web-sites/site-forms';
 import { isSampleText } from '@/lib/web-sites/templates';
-import { themeProblems } from '@/lib/web-sites/theme';
+import { activeKit, themeProblems } from '@/lib/web-sites/theme';
+import { layoutsOf } from '@/lib/web-sites/variants';
 
 const FOLDER = 'https://ejemplo.public.blob.vercel-storage.com/web-sites/empresa/sitio';
 const IMAGES: CrImages = {
@@ -16,10 +19,13 @@ const IMAGES: CrImages = {
   directorClose: `${FOLDER}/directora-cerca.jpg`,
   winnerTemuco: `${FOLDER}/miss-temuco.jpg`,
   winnerLoncoche: `${FOLDER}/miss-loncoche.jpg`,
-  missUniverse: `${FOLDER}/miss-universe-temuco.jpg`,
   spring: `${FOLDER}/fiesta-primavera.jpg`,
-  logoTile: `${FOLDER}/logo-cuadrado.jpg`,
-  springWide: `${FOLDER}/fiesta-primavera-ancho.jpg`,
+  runway: `${FOLDER}/pasarela.jpg`,
+  runwaySide: `${FOLDER}/pasarela-lado.jpg`,
+  star: `${FOLDER}/pasarela-estrella.jpg`,
+  crown: `${FOLDER}/corona.jpg`,
+  crownStage: `${FOLDER}/corona-escenario.jpg`,
+  petals: `${FOLDER}/corona-petalos.jpg`,
   photos: [],
 };
 
@@ -42,16 +48,30 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     expect(report.score).toBe(100);
   });
 
-  it('negro cálido y oro, con colores legibles', () => {
+  it('estilo «Gala»: Bodoni, negro cálido y oro, con colores legibles', () => {
     expect(theme).toBe(CR_THEME);
-    expect(theme.primary).toBe('#17130d');
+    expect(activeKit(theme)?.id).toBe('gala');
+    expect(theme.headingFont).toBe('bodoni');
+    expect(theme.darkTone).toBe('brand');
     expect(themeProblems(theme)).toEqual([]);
   });
 
   it('con todo el movimiento del motor: cascada, títulos por palabra, brillo, cifras que cuentan y progreso', () => {
     expect(theme).toMatchObject({ cascade: true, titleEffect: 'words', hoverEffect: 'glow', counters: true, scrollProgress: true, pageTransitions: true });
-    const reveals = allBlocks(document).map((block) => block.style?.reveal).filter(Boolean);
-    expect(new Set(reveals).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('cada diseño que usa existe en el motor (uno desconocido volvería al de fábrica sin avisar)', () => {
+    for (const block of allBlocks(document)) expect(layoutsOf(block.type).map((option) => option.value)).toContain(block.variant);
+    expect(document.pages[0]?.blocks.map((block) => `${block.type}/${block.variant}`)).toEqual([
+      'hero/gala',
+      'marquee/sash',
+      'features/acts',
+      'team/runway',
+      'split/poster',
+      'quote/cinema',
+      'features/headlines',
+      'cta/finale',
+    ]);
   });
 
   it('«Organizan» muestra a la productora y a la municipalidad solo si el logo de esta existe', () => {
@@ -129,6 +149,29 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     }
   });
 
+  it('la convocatoria de Miss Temuco 2027 está a la vista y lleva a postular, sin inventar una fecha de cierre', () => {
+    const pageants = findPage(document, 'certamenes');
+    const [cover, call, steps] = pageants?.blocks ?? [];
+    expect(cover?.type === 'hero' && cover.ctaHref).toBe(CR_CONTACT.missTemucoSite);
+    expect(call).toMatchObject({ type: 'split', variant: 'poster', heading: 'Miss Temuco 2027', buttonHref: CR_CONTACT.missTemucoSite, imageUrl: IMAGES.star });
+    expect(steps?.type === 'steps' && steps.intro).toContain('Miss Temuco 2027');
+
+    // Desde Inicio, la portada y su acto llevan a esa sección, donde están los requisitos.
+    const anchor = pageants && call && pageBlockAnchors(pageants).get(call.id);
+    expect(anchor).toBeTruthy();
+    const home = document.pages[0]?.blocks ?? [];
+    const hero = home.find((block) => block.type === 'hero');
+    const acts = home.find((block) => block.type === 'features' && block.variant === 'acts');
+    for (const href of [
+      hero?.type === 'hero' ? hero.secondaryHref : '',
+      acts?.type === 'features' ? (acts.items.find((item) => item.title === 'Miss Temuco 2027')?.href ?? '') : '',
+    ])
+      expect(parsePageLink(href)).toMatchObject({ pageId: 'certamenes', anchor });
+
+    // La convocatoria no publica su cierre: las únicas fechas son las del festival.
+    expect(JSON.stringify(document)).not.toMatch(/hasta el \d|\bplazo\b|cierra el/i);
+  });
+
   it('usa solo las imágenes subidas al sitio, cada una con su descripción', () => {
     const own = new Set(Object.values(IMAGES).filter((value) => typeof value === 'string'));
     const used = allBlocks(document).flatMap(blockImageUrls).filter(Boolean);
@@ -136,6 +179,27 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     for (const url of used) expect(own.has(url)).toBe(true);
     for (const block of allBlocks(document))
       if (block.type === 'split') expect(Object.values(CR_ALTS)).toContain(block.alt);
+  });
+
+  it('las ilustraciones 3D se presentan como ilustraciones, nunca como fotos', () => {
+    for (const slot of ['runway', 'runwaySide', 'star', 'crown', 'crownStage', 'petals'] as const) expect(CR_ALTS[slot]).toMatch(/^Ilustración /);
+    for (const slot of ['director', 'directorClose', 'winnerTemuco', 'winnerLoncoche'] as const) expect(CR_ALTS[slot]).not.toMatch(/ilustración/i);
+  });
+
+  it('cada persona aparece solo en su foto: la de una reina nunca ilustra a otra', () => {
+    const people = [
+      ['Krishna Sandoval', IMAGES.winnerTemuco],
+      ['Victoria Jiménez', IMAGES.winnerLoncoche],
+      ['Carolina Riffo', IMAGES.director],
+    ] as const;
+    const pairs = allBlocks(document).flatMap((block): Array<[string, string]> => {
+      if (block.type === 'team') return block.items.map((member) => [member.name, member.photoUrl]);
+      if (block.type === 'quote') return [[block.author, block.photoUrl]];
+      if (block.type === 'hero') return block.images.map((image) => [image.caption, image.url]);
+      return [];
+    });
+    expect(pairs.length).toBeGreaterThanOrEqual(6);
+    for (const pair of pairs) expect(people).toContainEqual(pair);
   });
 
   it('no habla de auspicios: ni secciones, ni botones, ni textos', () => {
@@ -153,22 +217,30 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     }
   });
 
-  it('la portada es una vitrina de canal: dice quién es y cada diapositiva lleva foto, descripción, titular y destino', () => {
+  it('la portada «Gala» dice quién es y qué hace en su primer texto', () => {
     const hero = document.pages[0]?.blocks.find((block) => block.type === 'hero');
     expect(hero?.type).toBe('hero');
     if (hero?.type !== 'hero') return;
-    expect(hero.variant).toBe('showcase');
+    expect(hero.variant).toBe('gala');
     expect(hero.eyebrow).toContain('CR Producciones');
-    expect(hero.subtitle).toMatch(/^CR Producciones /);
-    expect(hero.imageUrl).toBe(IMAGES.director);
-    expect(hero.images.map((image) => image.url)).toEqual([IMAGES.winnerTemuco, IMAGES.winnerLoncoche, IMAGES.springWide]);
-    for (const slide of hero.images) {
-      expect(Object.values(CR_ALTS)).toContain(slide.alt);
-      expect(slide.caption.length).toBeGreaterThan(10);
-      expect(slide.buttonLabel && slide.href).toBeTruthy();
-    }
-    // Ninguna sección de la portada anima su entrada sobre las diapositivas (ya se funden solas).
-    expect(hero.style.reveal).toBe('none');
+    expect(hero.subtitle).toMatch(/^CR Producciones es academia de modelaje y productora de /);
+  });
+
+  it('cada página abre con su propia portada, con un solo título principal', () => {
+    const heroes = document.pages.map((page) => page.blocks[0]);
+    expect(heroes.every((block) => block?.type === 'hero')).toBe(true);
+    const titles = heroes.map((block) => (block?.type === 'hero' ? block.title : ''));
+    expect(new Set(titles).size).toBe(document.pages.length);
+  });
+
+  it('la historia de la fiesta va en orden y termina hoy, con quienes la organizan', () => {
+    const history = allBlocks(document).find((block) => block.id === 'certamenes-historia');
+    expect(history?.type).toBe('timeline');
+    if (history?.type !== 'timeline') return;
+    const years = history.items.map((item) => Number(/\d{4}/.exec(item.date)?.[0] ?? (item.date === 'Años 50' ? 1950 : 2026)));
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+    expect(history.items.at(-1)?.date).toBe('Hoy');
+    expect(history.items.at(-1)?.text).toContain('Ilustre Municipalidad de Temuco');
   });
 
   it('la cinta de titulares solo cuenta hechos publicados, cada uno corto para leerse al pasar', () => {
@@ -181,8 +253,9 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
   });
 
   it('la cita de prensa va palabra por palabra, con quién la dijo y dónde', () => {
-    const quote = allBlocks(document).find((block) => block.type === 'testimonials');
-    expect(quote?.type === 'testimonials' && quote.items).toEqual([{ ...CR_QUOTE, photoUrl: IMAGES.winnerTemuco, rating: 0 }]);
+    const quotes = allBlocks(document).filter((block) => block.type === 'quote');
+    expect(quotes).toHaveLength(2);
+    for (const quote of quotes) expect(quote).toMatchObject({ ...CR_QUOTE, photoUrl: IMAGES.winnerTemuco });
     expect(CR_PRESS[0]?.source).toContain('10 de mayo de 2026');
   });
 
@@ -222,6 +295,16 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
       ]),
     ).toThrow(/repetido/);
     expect(() => parsePhotoManifest([])).toThrow(/ninguna foto/);
+  });
+
+  it('las ilustraciones están en el repo, listas para subir y livianas', async () => {
+    for (const name of Object.keys(CR_ART) as Array<keyof typeof CR_ART>) {
+      const image = await artwork(name);
+      expect(sniffImageType(new Uint8Array(image.bytes))).toBe('image/jpeg');
+      expect(image.bytes.byteLength).toBeLessThan(330 * 1024);
+      if (name === 'share') expect([image.width, image.height]).toEqual([1200, 630]);
+      else expect(image.width).toBeGreaterThanOrEqual(1200);
+    }
   });
 
   it('sin textos de ejemplo', () => {

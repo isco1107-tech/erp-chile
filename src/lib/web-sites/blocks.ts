@@ -166,7 +166,7 @@ const ICON_OPTIONS = ['', ...SITE_ICONS] as const;
 // Las etiquetas y descripciones de cada diseño viven en `variants.ts`.
 // ---------------------------------------------------------------------------
 
-export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked', 'showcase'] as const;
+export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked', 'showcase', 'gala', 'arches', 'poster'] as const;
 export const galleryImageSchema = z.object({ url: link, alt: text(160), caption: text(120) });
 /**
  * Foto extra de la portada. En el collage solo se usan foto y descripción; en
@@ -191,7 +191,7 @@ export const heroBlockSchema = z.object({
   variant: choice(HERO_VARIANTS, 'center'),
 });
 
-export const TEXT_VARIANTS = ['standard', 'columns', 'sidebar', 'lead', 'card'] as const;
+export const TEXT_VARIANTS = ['standard', 'columns', 'sidebar', 'lead', 'card', 'manifesto'] as const;
 export const textBlockSchema = z.object({
   ...base,
   type: z.literal('text'),
@@ -202,7 +202,7 @@ export const textBlockSchema = z.object({
 });
 
 export const SPLIT_SIDES = ['left', 'right'] as const;
-export const SPLIT_VARIANTS = ['standard', 'overlap', 'framed', 'circle', 'wide'] as const;
+export const SPLIT_VARIANTS = ['standard', 'overlap', 'framed', 'circle', 'wide', 'poster'] as const;
 export const splitBlockSchema = z.object({
   ...base,
   type: z.literal('split'),
@@ -239,7 +239,7 @@ export const galleryBlockSchema = z.object({
   columns: choice(COLUMN_OPTIONS, '3'),
 });
 
-export const FEATURE_VARIANTS = ['cards', 'icons', 'list', 'bento', 'zigzag', 'numbered', 'minimal', 'overlay', 'carousel'] as const;
+export const FEATURE_VARIANTS = ['cards', 'icons', 'list', 'bento', 'zigzag', 'numbered', 'minimal', 'overlay', 'carousel', 'acts', 'headlines'] as const;
 export const featureItemSchema = z.object({ title: text(80), text: text(400), imageUrl: link, icon: choice(ICON_OPTIONS, ''), href: link });
 export const featuresBlockSchema = z.object({
   ...base,
@@ -262,7 +262,7 @@ export const statsBlockSchema = z.object({
   variant: choice(STATS_VARIANTS, 'plain'),
 });
 
-export const STEPS_VARIANTS = ['vertical', 'horizontal', 'cards', 'timeline'] as const;
+export const STEPS_VARIANTS = ['vertical', 'horizontal', 'cards', 'timeline', 'stairs'] as const;
 export const stepItemSchema = z.object({ title: text(80), text: text(400) });
 export const stepsBlockSchema = z.object({
   ...base,
@@ -295,7 +295,7 @@ export const pricingBlockSchema = z.object({
   variant: choice(PRICING_VARIANTS, 'cards'),
 });
 
-export const TEAM_VARIANTS = ['circles', 'cards', 'portrait', 'list'] as const;
+export const TEAM_VARIANTS = ['circles', 'cards', 'portrait', 'list', 'runway'] as const;
 export const teamMemberSchema = z.object({ name: text(80), role: text(80), photoUrl: link, bio: text(300) });
 export const teamBlockSchema = z.object({
   ...base,
@@ -322,7 +322,7 @@ export const testimonialsBlockSchema = z.object({
   variant: choice(TESTIMONIAL_VARIANTS, 'cards'),
 });
 
-export const QUOTE_VARIANTS = ['plain', 'card', 'bar', 'photo'] as const;
+export const QUOTE_VARIANTS = ['plain', 'card', 'bar', 'photo', 'cinema'] as const;
 export const quoteBlockSchema = z.object({
   ...base,
   type: z.literal('quote'),
@@ -425,7 +425,7 @@ export const faqBlockSchema = z.object({
   variant: choice(FAQ_VARIANTS, 'accordion'),
 });
 
-export const CTA_VARIANTS = ['card', 'band', 'split', 'minimal', 'banner', 'gradient'] as const;
+export const CTA_VARIANTS = ['card', 'band', 'split', 'minimal', 'banner', 'gradient', 'finale'] as const;
 export const ctaBlockSchema = z.object({
   ...base,
   type: z.literal('cta'),
@@ -514,7 +514,7 @@ export const dividerBlockSchema = z.object({
 
 // --- Secciones de la segunda generación -----------------------------------
 
-export const TIMELINE_VARIANTS = ['alternating', 'vertical', 'horizontal', 'cards'] as const;
+export const TIMELINE_VARIANTS = ['alternating', 'vertical', 'horizontal', 'cards', 'reel'] as const;
 export const timelineItemSchema = z.object({
   /** Año o fecha tal como se quiere mostrar ("1998", "Marzo 2024"). */
   date: text(40),
@@ -585,7 +585,7 @@ export const linksBlockSchema = z.object({
   variant: choice(LINKS_VARIANTS, 'stack'),
 });
 
-export const MARQUEE_VARIANTS = ['scroll', 'big', 'static'] as const;
+export const MARQUEE_VARIANTS = ['scroll', 'big', 'static', 'sash'] as const;
 export const MARQUEE_SPEEDS = ['slow', 'normal', 'fast'] as const;
 export const marqueeItemSchema = z.object({ text: text(60) });
 export const marqueeBlockSchema = z.object({
