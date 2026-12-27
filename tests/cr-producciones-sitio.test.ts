@@ -1,5 +1,5 @@
 import { parsePhotoManifest } from '../scripts/lib/cr-producciones-fotos';
-import { artwork, CR_ART } from '../scripts/lib/cr-producciones-imagenes';
+import { artUrl, artwork, CR_ART } from '../scripts/lib/cr-producciones-imagenes';
 import { buildCrSite, CR_ALTS, CR_CONTACT, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
 import { sniffImageType } from '@/lib/security/file-signature';
 import { blockImageUrls, blockTexts } from '@/lib/web-sites/blocks';
@@ -9,6 +9,7 @@ import { allBlocks, findPage, pageAnchors, pageBlockAnchors, parsePageLink } fro
 import { siteForms } from '@/lib/web-sites/site-forms';
 import { isSampleText } from '@/lib/web-sites/templates';
 import { activeKit, themeProblems } from '@/lib/web-sites/theme';
+import { isPlatformImage } from '@/lib/web-sites/urls';
 import { layoutsOf } from '@/lib/web-sites/variants';
 
 const FOLDER = 'https://ejemplo.public.blob.vercel-storage.com/web-sites/empresa/sitio';
@@ -19,13 +20,13 @@ const IMAGES: CrImages = {
   directorClose: `${FOLDER}/directora-cerca.jpg`,
   winnerTemuco: `${FOLDER}/miss-temuco.jpg`,
   winnerLoncoche: `${FOLDER}/miss-loncoche.jpg`,
-  spring: `${FOLDER}/fiesta-primavera.jpg`,
-  runway: `${FOLDER}/pasarela.jpg`,
-  runwaySide: `${FOLDER}/pasarela-lado.jpg`,
-  star: `${FOLDER}/pasarela-estrella.jpg`,
-  crown: `${FOLDER}/corona.jpg`,
-  crownStage: `${FOLDER}/corona-escenario.jpg`,
-  petals: `${FOLDER}/corona-petalos.jpg`,
+  spring: artUrl('spring'),
+  runway: artUrl('runway'),
+  runwaySide: artUrl('runwaySide'),
+  star: artUrl('star'),
+  crown: artUrl('crown'),
+  crownStage: artUrl('crownStage'),
+  petals: artUrl('petals'),
   photos: [],
 };
 
@@ -297,9 +298,10 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     expect(() => parsePhotoManifest([])).toThrow(/ninguna foto/);
   });
 
-  it('las ilustraciones están en el repo, listas para subir y livianas', async () => {
+  it('las ilustraciones y el afiche viajan con el código, livianos y con una ruta que el sitio acepta', async () => {
     for (const name of Object.keys(CR_ART) as Array<keyof typeof CR_ART>) {
       const image = await artwork(name);
+      expect(isPlatformImage(image.url ?? '')).toBe(true);
       expect(sniffImageType(new Uint8Array(image.bytes))).toBe('image/jpeg');
       expect(image.bytes.byteLength).toBeLessThan(330 * 1024);
       if (name === 'share') expect([image.width, image.height]).toEqual([1200, 630]);

@@ -18,7 +18,7 @@ import { allBlocks, documentFromBlocks, homeOf, normalizeSiteDocument, parseSite
 import { findIndustry, industryDocument } from '@/lib/web-sites/industries';
 import { starterDocument, starterHtml } from '@/lib/web-sites/templates';
 import { NEW_SITE_THEME, parseTheme, type WebSiteTheme } from '@/lib/web-sites/theme';
-import { slugify } from '@/lib/web-sites/urls';
+import { isPlatformImage, slugify } from '@/lib/web-sites/urls';
 import { assignDefaultDomain } from '@/lib/hosting/default-domain.service';
 import type { CreateWebSiteInput, SaveWebSiteContentInput, WebSiteSettingsInput } from '../schema';
 
@@ -140,16 +140,20 @@ function hasPendingChanges(site: {
   );
 }
 
+/** Carpeta de las portadas de certámenes: un sitio puede mostrarlas, pero el archivo es del certamen. */
+const PAGEANT_COVERS = 'pageant-covers/';
+
 /**
  * Toda imagen debe ser de nuestro almacenamiento Y de esta empresa: nada de
  * rastreadores ni hotlinks, y tampoco archivos de otro cliente que comparten el
  * mismo bucket. Se aceptan la biblioteca de sitios, el logo de la empresa
- * (`branding/`) y las fotos de producto (`products/`).
+ * (`branding/`), las fotos de producto (`products/`), las portadas de sus
+ * certámenes (`pageant-covers/`) y las que viajan con el código (`isPlatformImage`).
  */
 function assertOwnImages(companyId: string, urls: string[]): void {
-  const prefixes = [`web-sites/${companyId}/`, `branding/${companyId}/`, `products/${companyId}/`];
+  const prefixes = [`web-sites/${companyId}/`, `branding/${companyId}/`, `products/${companyId}/`, `${PAGEANT_COVERS}${companyId}/`];
   for (const url of urls) {
-    if (!url) continue;
+    if (!url || isPlatformImage(url)) continue;
     if (!isAllowedBlobUrl(url) || !prefixes.some((prefix) => blobPathnameStartsWith(url, prefix))) {
       throw new WebSiteError('Una imagen no viene de la biblioteca del sitio. Súbela desde "Imágenes" y elígela ahí.');
     }
@@ -666,7 +670,9 @@ export async function deleteAsset(companyId: string, assetId: string): Promise<{
 }
 
 /** De estas URL, las que ninguna biblioteca ni la foto de la directora de un certamen usa (las que sí se pueden borrar del almacenamiento). */
-export async function unusedAssetUrls(companyId: string, urls: string[]): Promise<string[]> {
+export async function unusedAssetUrls(companyId: string, candidates: string[]): Promise<string[]> {
+  // Quitar de una biblioteca una imagen del código o la portada de un certamen nunca borra el archivo.
+  const urls = candidates.filter((url) => !isPlatformImage(url) && !blobPathnameStartsWith(url, PAGEANT_COVERS));
   if (urls.length === 0) return [];
   const [assets, directors] = await Promise.all([
     prisma.webSiteAsset.findMany({ where: { companyId, url: { in: urls } }, select: { url: true } }),

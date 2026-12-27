@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join } from 'node:path';
 import sharp from 'sharp';
 
 /**
@@ -30,16 +30,16 @@ export const CR_SOURCES = {
   winnerTemuco: source('pageant-winners', 'cmunjgbgt000604i8ojkywuzg-1790775389706-0e61af39.png'),
   /** Victoria Jimenez, Miss Universo Loncoche 2026 (missuniversotemuco.com). */
   winnerLoncoche: source('pageant-winners', 'cmunjgbgt000604i8ojkywuzg-1790775426147-a9104c90.png'),
-  /** Afiche horizontal de la Fiesta de Primavera·Verano Temuco (portada del certamen). */
-  spring: source('pageant-covers', 'cmwmx2t4ma9f5a42a6b99-1795814089846.png'),
   /** Logo de la Ilustre Municipalidad de Temuco, coorganizadora de la fiesta (fiestaprimaveraverano.online, 501 × 326, sin fondo). */
   municipality: source('pageant-site', 'cmwmx2t4ma9f5a42a6b99-1795059153060-40912f95.webp'),
 } as const;
 
 /**
- * Ilustraciones 3D propias (`scripts/lib/cr-producciones-arte/`, su origen en
- * `LEEME.md`): la pasarela, las coronas y la imagen para compartir en redes
- * (1200 × 630). Sin personas y ya listas para subir.
+ * Ilustraciones 3D propias (la pasarela, las coronas y la imagen para compartir
+ * en redes, 1200 × 630) y el afiche de la fiesta; su origen está en
+ * `scripts/lib/cr-producciones-arte/LEEME.md`. Sin personas. No se suben:
+ * viajan con el código en `public/` y el sitio las pide por su ruta
+ * (`isPlatformImage`), así que deben estar desplegadas antes de publicar.
  */
 export const CR_ART = {
   runway: 'pasarela.jpg',
@@ -48,10 +48,11 @@ export const CR_ART = {
   crown: 'corona.jpg',
   crownStage: 'corona-escenario.jpg',
   petals: 'corona-petalos.jpg',
+  spring: 'fiesta-primavera-verano.jpg',
   share: 'compartir.jpg',
 } as const;
 
-const ART_FOLDER = 'scripts/lib/cr-producciones-arte';
+export const artUrl = (name: keyof typeof CR_ART): string => `/branding/sitios/cr-producciones/${CR_ART[name]}`;
 
 /** Negro cálido del tema del sitio. */
 const WARM_BLACK = '#120d08';
@@ -61,6 +62,8 @@ export interface ProcessedImage {
   type: 'image/png' | 'image/jpeg';
   width: number;
   height: number;
+  /** Su dirección pública, si viaja con el código (no hay que subirla). */
+  url?: string;
 }
 
 /** La cadena de `sharp` (sus tipos se declaran con `export =`, sin el espacio de nombres en la importación por defecto). */
@@ -74,12 +77,13 @@ async function done(pipeline: Pipeline, type: ProcessedImage['type']): Promise<P
   return { bytes: data, type, width: info.width, height: info.height };
 }
 
-/** Una ilustración de la carpeta de arte, tal cual (se corre desde la raíz del repo, como el script). */
+/** Una imagen que viaja con el código, tal cual (se corre desde la raíz del repo, como el script). */
 export async function artwork(name: keyof typeof CR_ART): Promise<ProcessedImage> {
-  const bytes = await readFile(resolve(process.cwd(), ART_FOLDER, CR_ART[name]));
+  const url = artUrl(name);
+  const bytes = await readFile(join(process.cwd(), 'public', url));
   const { width, height, format } = await sharp(bytes).metadata();
   if (format !== 'jpeg' || !width || !height) throw new Error(`${CR_ART[name]} no es un JPG`);
-  return { bytes, type: 'image/jpeg', width, height };
+  return { bytes, type: 'image/jpeg', width, height, url };
 }
 
 /** Recorte en fracciones del ancho y el alto, ajustado para no salirse de la foto. */
@@ -131,11 +135,6 @@ export async function logoBadge(logo: Buffer, size = 512): Promise<ProcessedImag
 /** Retrato (ganadoras) a JPG, sin transparencia y a lo más 900 px de alto. */
 export async function portrait(photo: Buffer): Promise<ProcessedImage> {
   return done(sharp(photo).rotate().flatten({ background: WARM_BLACK }).resize({ height: 900, withoutEnlargement: true }), 'image/jpeg');
-}
-
-/** El afiche de la fiesta completo, en su propia proporción: el diseño lo muestra entero y sin relleno. */
-export async function wholePoster(poster: Buffer): Promise<ProcessedImage> {
-  return done(sharp(poster).flatten({ background: WARM_BLACK }).resize({ width: 1536, withoutEnlargement: true }), 'image/jpeg');
 }
 
 /**

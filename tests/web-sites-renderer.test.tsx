@@ -487,6 +487,14 @@ describe('datos estructurados y metadatos por página', () => {
     expect(webSiteMetadata(base, 'https://x.cl', findPublicPage(base)).openGraph).toMatchObject({ siteName: 'Taller Sur' });
   });
 
+  it('una imagen que viaja con el código sale con la dirección completa del sitio para buscadores y redes', () => {
+    const path = '/branding/sitios/cr-producciones/compartir.jpg';
+    const own = { ...base, logoUrl: path, ogImageUrl: path };
+    expect(localBusinessJsonLd(own, 'https://taller.cl')).toMatchObject({ logo: `https://taller.cl${path}`, image: `https://taller.cl${path}` });
+    expect(webSiteMetadata(own, 'https://taller.cl/servicios').openGraph).toMatchObject({ images: [{ url: `https://taller.cl${path}` }] });
+    expect(webSiteMetadata({ ...base, ogImageUrl: 'no es una imagen' }, 'https://taller.cl').openGraph).not.toHaveProperty('images');
+  });
+
   it('no emite datos si no hay contacto publicado (bloque oculto, sin datos o HTML propio)', () => {
     const hidden = parseSiteDocument([block('contact', { email: 'x@y.cl', hidden: true })]);
     expect(localBusinessJsonLd({ ...base, document: hidden })).toBeNull();

@@ -147,6 +147,11 @@ const nextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
+        // Imágenes de los sitios web que viajan con el código: una que cambia estrena nombre.
+        source: '/branding/sitios/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         source: '/downloads/:path*',
         headers: [
           { key: 'Content-Disposition', value: 'attachment' },

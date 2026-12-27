@@ -23,6 +23,12 @@ export function findPublicPage(site: PublicWebSite, pageSlug?: string): SitePage
   return findPageBySlug(site.document, pageSlug ?? '');
 }
 
+/** Dirección completa de una imagen: buscadores y redes no resuelven la ruta de una que viaja con el código (`isPlatformImage`). */
+function absoluteImage(raw: string | null, base: string | undefined): string | null {
+  const src = safeImageSrc(raw);
+  return src && base ? new URL(src, base).toString() : src;
+}
+
 /**
  * Datos de negocio local para buscadores, SOLO con lo que el sitio publicado
  * ya muestra: el primer bloque de contacto visible de las páginas publicadas,
@@ -38,8 +44,8 @@ export function localBusinessJsonLd(site: PublicWebSite, siteUrl?: string): Reco
   const email = contact.email && safeHref(`mailto:${contact.email}`)?.startsWith('mailto:') ? contact.email : '';
   const address = contact.address.trim();
   if (!telephone && !email && !address) return null;
-  const logo = safeImageSrc(site.logoUrl);
-  const image = safeImageSrc(site.ogImageUrl);
+  const logo = absoluteImage(site.logoUrl, siteUrl);
+  const image = absoluteImage(site.ogImageUrl, siteUrl);
   const profiles = SOCIAL_NETWORKS.flatMap((network) => socialHref(network, site.document.social[network]) ?? []);
   return {
     '@context': 'https://schema.org',
@@ -108,6 +114,7 @@ export function webSiteMetadata(site: PublicWebSite, canonical: string, page?: S
   const isHome = !page || page.slug === '';
   const title = isHome ? page?.seoTitle || site.title : page.seoTitle || `${page.title} · ${site.title}`;
   const description = (!isHome && page.seoDescription) || site.description || undefined;
+  const shareImage = absoluteImage(site.ogImageUrl, canonical);
   return {
     title,
     description,
@@ -121,8 +128,8 @@ export function webSiteMetadata(site: PublicWebSite, canonical: string, page?: S
       url: canonical,
       siteName: site.name,
       type: 'website',
-      ...(site.ogImageUrl ? { images: [{ url: site.ogImageUrl }] } : {}),
+      ...(shareImage ? { images: [{ url: shareImage }] } : {}),
     },
-    twitter: { card: site.ogImageUrl ? 'summary_large_image' : 'summary', title, description },
+    twitter: { card: shareImage ? 'summary_large_image' : 'summary', title, description },
   };
 }
