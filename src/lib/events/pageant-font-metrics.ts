@@ -57,6 +57,7 @@ export const PAGEANT_FONT_METRICS: Record<PageantFontKey, PageantFontMetric> = {
   abril: { xHeight: 0.476, text: 0.4627, caps: 0.533, digits: 0.5247, bold: { text: 0.4627, caps: 0.533, digits: 0.5247 } },
   caveat: { xHeight: 0.4, text: 0.3385, caps: 0.4333, digits: 0.4124, bold: { text: 0.344, caps: 0.4391, digits: 0.4122 } },
   dancing: { xHeight: 0.332, text: 0.3577, caps: 0.4897, digits: 0.4892, bold: { text: 0.3672, caps: 0.5205, digits: 0.5182 } },
+  bodoni: { xHeight: 0.46, text: 0.4637, caps: 0.5588, digits: 0.5022, bold: { text: 0.4913, caps: 0.5844, digits: 0.5441 } },
 };
 
 /** Cormorant Garamond en cursiva real (frase principal, palabras destacadas): más angosta que la recta. */

@@ -4,6 +4,7 @@ import { comparisonMark } from '@/lib/web-sites/blocks';
 import { dayHoursText, DAY_NAMES, groupWeek, hasDefinedHours, isDayDefined } from '@/lib/web-sites/hours';
 import { resolveIn, type RenderCtx } from '../context';
 import Carousel from '../Carousel';
+import { ReelScene, SashScene } from '../gala/scenes';
 import HoursStatusBadge from '../HoursStatus';
 import Marquee from '../Marquee';
 import { cx, hasPhoto, Photo, RichText, SectionHeading } from '../parts';
@@ -37,6 +38,8 @@ export function TimelineSection({ block, ctx, center }: SectionProps<'timeline'>
   const heading = <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} intro={block.intro} />;
 
   switch (block.variant) {
+    case 'reel':
+      return <ReelScene block={block} ctx={ctx} center={center} />;
     case 'vertical':
       return (
         <div className="mx-auto max-w-3xl">
@@ -228,6 +231,7 @@ export function MarqueeSection({ block }: SectionProps<'marquee'>) {
       </p>
     );
   }
+  if (block.variant === 'sash') return <SashScene items={items.map((item) => item.text)} seconds={MARQUEE_SECONDS[block.speed]} />;
   const big = block.variant === 'big';
   // Ancho estimado de un grupo con la letra más grande que puede tocar (texto 1,5 rem o título 7,25 rem): se repite hasta cubrir 2560 px.
   // El ancho real depende de la tipografía (una angosta mide menos que la estimación), así que se cubre con holgura.

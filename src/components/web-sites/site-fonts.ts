@@ -2,6 +2,7 @@ import {
   Abril_Fatface,
   Anton,
   Bebas_Neue,
+  Bodoni_Moda,
   Caveat,
   Cinzel,
   Cormorant_Garamond,
@@ -84,6 +85,8 @@ const cinzel = Cinzel({ subsets: ['latin'], display: 'swap', preload: false, var
 const abril = Abril_Fatface({ subsets: ['latin'], display: 'swap', preload: false, weight: '400', variable: '--wsf-abril' });
 const caveat = Caveat({ subsets: ['latin'], display: 'swap', preload: false, variable: '--wsf-caveat' });
 const dancing = Dancing_Script({ subsets: ['latin'], display: 'swap', preload: false, variable: '--wsf-dancing' });
+// Con el eje de tamaño óptico: en grande, los trazos finos de un titular de revista; en chico, se engruesan y se leen.
+const bodoni = Bodoni_Moda({ subsets: ['latin'], display: 'swap', preload: false, axes: ['opsz'], variable: '--wsf-bodoni' });
 
 /** Clases que definen las variables `--wsf-*`: van en el contenedor raíz del sitio. */
 export const SITE_FONT_CLASSES = [
@@ -120,4 +123,5 @@ export const SITE_FONT_CLASSES = [
   abril.variable,
   caveat.variable,
   dancing.variable,
+  bodoni.variable,
 ].join(' ');

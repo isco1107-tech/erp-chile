@@ -1,4 +1,5 @@
 import { pageLink, homeOf } from '@/lib/web-sites/site';
+import { whatsappHref } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from './context';
 import { hasSocial, SocialLinks } from './SiteHeader';
 import { cx, Img } from './parts';
@@ -66,6 +67,8 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
     );
   }
 
+  // En el celular el botón de WhatsApp queda pegado abajo a la derecha: taparía el final del nombre gigante.
+  const floating = ctx.doc.whatsapp.enabled && Boolean(whatsappHref(ctx.doc.whatsapp.number, ctx.doc.whatsapp.message));
   const columns = footer.columns.map((column) => ({ ...column, links: column.links.flatMap((entry) => { const link = resolveIn(ctx, entry.href); return entry.label && link ? [{ entry, link }] : []; }) })).filter((column) => column.links.length > 0);
   const menu = footer.showMenu ? items.filter((item) => item.label && (item.link || item.children.length > 0)) : [];
   return (
@@ -81,7 +84,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
             {social && <SocialLinks ctx={ctx} className="mt-4 -ml-2" />}
           </div>
           {columns.map((column) => (
-            <nav key={column.id} aria-label={column.title || 'Enlaces'} className="min-w-[10rem] grow">
+            <nav key={column.id} aria-label={column.title || 'Enlaces'} className="min-w-[10rem] grow basis-40">
               {column.title && <h2 className="ws-h mb-4 text-sm tracking-wider uppercase">{column.title}</h2>}
               <ul className="space-y-2.5 text-sm">
                 {column.links.map(({ entry, link }) => (
@@ -95,7 +98,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
             </nav>
           ))}
           {menu.length > 0 && (
-            <nav aria-label="Menú del sitio" className="min-w-[10rem] grow">
+            <nav aria-label="Menú del sitio" className="min-w-[10rem] grow basis-40">
               <h2 className="ws-h mb-4 text-sm tracking-wider uppercase">Menú</h2>
               <ul className="space-y-2.5 text-sm">
                 {menu.map((item) => (
@@ -115,7 +118,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
         </div>
         <p className="ws-muted mt-12 border-t border-[color:var(--s-line)] pt-6 text-sm">{legend}</p>
         {footer.layout === 'big' && (
-          <p aria-hidden="true" className="ws-h mt-10 leading-[0.9] tracking-tight" style={{ fontSize: `clamp(1.5rem, ${Math.round(130 / Math.max(6, Math.min(40, name.length)))}cqi, 12rem)` }}>
+          <p aria-hidden="true" className={cx('ws-h mt-10 leading-[0.9] tracking-tight', floating && 'mb-16 @3xl:mb-0')} style={{ fontSize: `clamp(1.5rem, ${Math.round(130 / Math.max(6, Math.min(40, name.length)))}cqi, 12rem)` }}>
             {name}
           </p>
         )}

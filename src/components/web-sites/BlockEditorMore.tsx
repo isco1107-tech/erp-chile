@@ -35,7 +35,7 @@ import { ListEditor } from './ListEditor';
 import { ProductImportDialog } from './ProductImportDialog';
 import { SwitchRow, TextField, ChoiceGroup } from './fields';
 import { VariantSketch } from './block-sketches';
-import { ButtonFields, countLines, MotionPreferenceTip, Notice, Optional, PHOTO_TIP, Tip, type FieldsProps } from './block-fields-shared';
+import { ButtonFields, countLines, MotionPreferenceTip, Notice, Optional, PHOTO_TIP, SceneTip, Tip, type FieldsProps } from './block-fields-shared';
 
 const COLUMN_OPTIONS = [
   { value: '2' as const, label: '2 columnas', description: 'Fichas grandes.', preview: <VariantSketch id="cols:2" /> },
@@ -187,6 +187,7 @@ export function TeamFields({ block, disabled, onChange }: FieldsProps<BlockOf<'t
     <div className="space-y-4">
       <HeadingIntro block={block} disabled={disabled} onChange={(patch) => onChange({ ...block, ...patch })} headingPlaceholder="Ej.: Quiénes somos" introPlaceholder="Ej.: Un equipo pequeño, con muchas ganas de ayudarte." />
       <Tip>Poner cara genera confianza. Usa fotos parecidas entre sí (mismo encuadre y fondo) y una línea sobre cada persona. {PHOTO_TIP}</Tip>
+      {block.variant === 'runway' ? <SceneTip>Cada persona avanza por la pasarela mientras se baja. Lo ideal: de 2 a 6, con fotos verticales.</SceneTip> : null}
       <div className="space-y-2">
         <p className="text-sm font-medium">
           Personas ({block.items.length}/{MAX_LIST_ITEMS})
@@ -226,7 +227,8 @@ export function QuoteFields({ block, disabled, onChange }: FieldsProps<BlockOf<'
         <TextField label="Quién lo dice (opcional)" value={block.author} onChange={(author) => set({ author })} max={80} disabled={disabled} placeholder="Ej.: Pedro Muñoz" />
         <TextField label="Cargo o descripción (opcional)" value={block.role} onChange={(role) => set({ role })} max={80} disabled={disabled} placeholder="Ej.: Chef y dueño" />
       </div>
-      {block.variant === 'photo' ? <ImagePicker label="Foto de quien lo dice" value={block.photoUrl} onChange={(photoUrl) => set({ photoUrl })} hint={`Cuadrada y con la cara centrada se ve mejor. ${PHOTO_TIP}`} /> : null}
+      {block.variant === 'cinema' ? <SceneTip>Las palabras se encienden una a una al bajar. Hasta unas 20 palabras se ve mejor.</SceneTip> : null}
+      {block.variant === 'photo' || block.variant === 'cinema' ? <ImagePicker label="Foto de quien lo dice" value={block.photoUrl} onChange={(photoUrl) => set({ photoUrl })} hint={`Cuadrada y con la cara centrada se ve mejor. ${PHOTO_TIP}`} /> : null}
     </div>
   );
 }

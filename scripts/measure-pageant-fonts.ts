@@ -58,6 +58,7 @@ const GOOGLE_FAMILY: Record<PageantFontKey, string> = {
   abril: 'Abril Fatface',
   caveat: 'Caveat',
   dancing: 'Dancing Script',
+  bodoni: 'Bodoni Moda',
 };
 
 /** Texto corrido y títulos (minúsculas con algunas mayúsculas y tildes). */

@@ -5,6 +5,7 @@ import { whatsappHref } from '@/lib/web-sites/urls';
 import SiteForm from '../../SiteForm';
 import { resolveIn, type RenderCtx } from '../context';
 import Countdown from '../Countdown';
+import { FinaleScene } from '../gala/scenes';
 import { SiteIconView } from '../icons';
 import { cx, Fit, hasPhoto, Photo, SectionHeading } from '../parts';
 import SiteLink from '../SiteLink';
@@ -39,6 +40,8 @@ export function CtaSection({ block, ctx, center, tone }: SectionProps<'cta'> & {
   const glow = <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_80%_at_100%_0%,color-mix(in_srgb,var(--s-fg)_16%,transparent),transparent_70%)]" />;
 
   switch (block.variant) {
+    case 'finale':
+      return <FinaleScene block={block} ctx={ctx} center={center} />;
     case 'band':
       return content;
     case 'minimal':

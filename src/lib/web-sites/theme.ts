@@ -53,6 +53,7 @@ export const FONT_OPTIONS = [
   'abril',
   'caveat',
   'dancing',
+  'bodoni',
 ] as const;
 export type SiteFont = (typeof FONT_OPTIONS)[number];
 export const fontOverrideSchema = z.enum(FONT_OPTIONS).optional().catch(undefined);
@@ -114,6 +115,7 @@ export const FONT_STACKS: Record<SiteFont, FontInfo> = {
   abril: { label: 'Abril Fatface', description: 'Serifa gruesa de revista; moda y gastronomía.', css: 'var(--wsf-abril), Georgia, ui-serif, serif', headingOnly: true },
   caveat: { label: 'Caveat', description: 'Escrita a mano; cercana y artesanal.', css: 'var(--wsf-caveat), "Comic Sans MS", cursive', headingOnly: true },
   dancing: { label: 'Dancing Script', description: 'Caligrafía alegre; repostería, matrimonios, floristas.', css: 'var(--wsf-dancing), cursive', headingOnly: true },
+  bodoni: { label: 'Bodoni Moda', description: 'La serifa de las revistas de moda; pasarelas, certámenes, galas.', css: 'var(--wsf-bodoni), "Bodoni MT", Didot, Georgia, ui-serif, serif', headingOnly: true },
 };
 
 /** Tipografía de títulos: `same` = la misma del texto. */
@@ -216,6 +218,14 @@ export const HOVER_EFFECT_INFO: Record<SiteHoverEffect, { label: string; descrip
   none: { label: 'Quietas', description: 'Las tarjetas no reaccionan al mouse.' },
 };
 
+/** De qué color son las franjas oscuras (y el velo de las fotos): azul noche o el color principal llevado a casi negro. */
+export const DARK_TONES = ['night', 'brand'] as const;
+export type SiteDarkTone = (typeof DARK_TONES)[number];
+export const DARK_TONE_INFO: Record<SiteDarkTone, { label: string; description: string }> = {
+  night: { label: 'Azul noche', description: 'Neutro; combina con cualquier marca.' },
+  brand: { label: 'De tu marca', description: 'Tu color principal casi negro, con el acento más encendido encima.' },
+};
+
 const hex = z.string().regex(HEX_COLOR_RE, 'Color inválido');
 const pick = <const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) => z.enum(values).default(fallback);
 
@@ -245,6 +255,7 @@ export const themeSchema = z.object({
   pageTransitions: z.boolean().default(false),
   cardStyle: pick(CARD_STYLES, 'bordered'),
   headingWeight: pick(HEADING_WEIGHTS, 'bold'),
+  darkTone: pick(DARK_TONES, 'night'),
   /**
    * Heredados del primer formato (un sitio = una página). El encabezado y el
    * pie ahora viven en el documento del sitio (`site.ts`); estos valores solo
@@ -341,6 +352,7 @@ export const THEME_PALETTES: ThemePalette[] = [
   { id: 'aurora', label: 'Aurora', mood: 'Oscuro, tecnología, inteligencia artificial', colors: { primary: '#0b1026', accent: '#2dd4bf', background: '#0a0f1f', text: '#e6f7f5' } },
   { id: 'crimson-dark', label: 'Carmesí nocturno', mood: 'Oscuro, discotecas, tatuajes', colors: { primary: '#120809', accent: '#f43f5e', background: '#140a0c', text: '#fbe9ec' } },
   { id: 'mint-dark', label: 'Menta nocturna', mood: 'Oscuro, fintech, apps', colors: { primary: '#03201c', accent: '#34d399', background: '#04231f', text: '#e2fbf3' } },
+  { id: 'gala', label: 'Gala', mood: 'Marfil, negro cálido y oro: certámenes, pasarelas, premios', colors: { primary: '#120d08', accent: '#94691c', background: '#fbf6ec', text: '#1d1810' } },
 ];
 
 export interface FontPairing {
@@ -376,6 +388,7 @@ export const FONT_PAIRINGS: FontPairing[] = [
   { id: 'sweet', label: 'Dulce', font: 'quicksand', headingFont: 'dancing' },
   { id: 'press', label: 'Prensa', font: 'merriweather', headingFont: 'same' },
   { id: 'notary', label: 'Notarial', font: 'libre-baskerville', headingFont: 'same' },
+  { id: 'runway', label: 'Pasarela', font: 'figtree', headingFont: 'bodoni' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -392,6 +405,8 @@ export interface ThemeKit {
   style: Pick<WebSiteTheme, 'font' | 'headingFont' | 'buttonStyle' | 'radius' | 'cardStyle' | 'headingWeight' | 'headingCase' | 'spacing' | 'animation' | 'width'>;
   /** Movimiento que trae el estilo (títulos, tarjetas, cifras…). No cuenta para reconocer el estilo activo. */
   motion?: Partial<ThemeMotion>;
+  /** Color de las franjas oscuras (por omisión, azul noche). Tampoco cuenta para reconocerlo. */
+  darkTone?: SiteDarkTone;
 }
 
 /**
@@ -422,11 +437,12 @@ export const THEME_KITS: ThemeKit[] = [
   { id: 'press', label: 'Prensa', description: 'Para leer mucho y bien. Blogs, medios, abogados, escritores.', palette: 'slate', style: { font: 'merriweather', headingFont: 'same', buttonStyle: 'solid', radius: 'none', cardStyle: 'bordered', headingWeight: 'black', headingCase: 'normal', spacing: 'normal', animation: 'none', width: 'narrow' }, motion: { cascade: false, titleEffect: 'none', hoverEffect: 'none', counters: false, scrollProgress: true } },
   { id: 'spring-fest', label: 'Fiesta de primavera', description: 'Verde bosque, rosado y destellos dorados. Fiestas de primavera, reinas, carros alegóricos.', palette: 'primavera', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' }, motion: { titleEffect: 'marker' } },
   { id: 'spring-copihue', label: 'Primavera copihue', description: 'Vino de copihue, dorado y rosado. La fiesta de primavera con menos verde: galas, reinas y carros alegóricos.', palette: 'copihue', style: { font: 'raleway', headingFont: 'playfair', buttonStyle: 'pill', radius: 'round', cardStyle: 'shadow', headingWeight: 'bold', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'normal' } },
+  { id: 'gala', label: 'Gala', description: 'Marfil, negro cálido y oro con serifa de revista de moda. Certámenes, academias de modelaje, premios.', palette: 'gala', style: { font: 'figtree', headingFont: 'bodoni', buttonStyle: 'solid', radius: 'none', cardStyle: 'bordered', headingWeight: 'light', headingCase: 'normal', spacing: 'airy', animation: 'rise', width: 'wide' }, motion: { hoverEffect: 'glow', scrollProgress: true }, darkTone: 'brand' },
 ];
 
 /** Tema que deja un estilo completo (los colores salen de su paleta). */
 export function kitTheme(kit: ThemeKit): Partial<WebSiteTheme> {
-  return { ...kitLook(kit), ...KIT_MOTION_BASE, ...kit.motion };
+  return { ...kitLook(kit), darkTone: kit.darkTone ?? 'night', ...KIT_MOTION_BASE, ...kit.motion };
 }
 
 /** Lo que reconoce un estilo: colores y estilo, sin el movimiento (un sitio antiguo sigue viendo su estilo marcado). */
@@ -489,6 +505,49 @@ export function isDarkBackground(theme: Pick<WebSiteTheme, 'background'>): boole
   return readableOn(theme.background) === '#ffffff';
 }
 
+/** Fondo oscuro fijo: el del tono «Azul noche» y el que usan los sitios de siempre. */
+export const NIGHT_COLOR = '#0f1420';
+
+type Rgb = [number, number, number];
+const rgbOf = (color: string): Rgb => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) as Rgb;
+const hexOf = (rgb: Rgb): string => `#${rgb.map((value) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0')).join('')}`;
+
+/** Fondo de las franjas oscuras: azul noche o, con «De tu marca», el color principal bajado hasta casi negro. */
+export function darkColor(theme: Pick<WebSiteTheme, 'darkTone' | 'primary'>): string {
+  if (theme.darkTone !== 'brand') return NIGHT_COLOR;
+  let rgb = rgbOf(theme.primary);
+  while (luminance(hexOf(rgb)) > 0.012) rgb = rgb.map((value) => value * 0.92) as Rgb;
+  return hexOf(rgb);
+}
+
+/** El mismo color encendido: sube su brillo, lo aclara un poco (un dorado oscuro queda champaña y no naranjo) y sigue aclarando si aún no destaca sobre el fondo. */
+export function brightOn(color: string, background: string, minimum = 6.5): string {
+  let rgb = rgbOf(color);
+  const peak = Math.max(...rgb, 1);
+  rgb = rgb.map((value) => value * Math.max(1, 226 / peak)).map((value) => value + (255 - value) * 0.28) as Rgb;
+  while (contrastRatio(hexOf(rgb), background) < minimum && Math.min(...rgb) < 250) rgb = rgb.map((value) => value + (255 - value) * 0.1 + 0.5) as Rgb;
+  return hexOf(rgb);
+}
+
+/** Terciopelo del telón de la portada «Gala»: vino para una marca dorada o cálida; del tono de la marca para el resto. */
+export function velvetColor(accent: string): string {
+  const [r, g, b] = rgbOf(accent).map((value) => value / 255) as Rgb;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const spread = max - min;
+  const sector = spread === 0 ? 0 : max === r ? ((g - b) / spread + 6) % 6 : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+  const hue = sector * 60;
+  const saturation = max === 0 ? 0 : Math.min(0.82, (spread / max) * 1.1);
+  const target = hue > 15 && hue < 75 ? 343 : hue;
+  const lightness = 0.3;
+  const chroma = saturation * (1 - Math.abs(2 * lightness - 1));
+  const channelAt = (shift: number) => {
+    const k = (shift + target / 30) % 12;
+    return (lightness - (chroma / 2) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255;
+  };
+  return hexOf([channelAt(0), channelAt(8), channelAt(4)]);
+}
+
 const SPACING_PX: Record<SiteSpacing, { y: number; yLarge: number }> = {
   compact: { y: 40, yLarge: 56 },
   normal: { y: 56, yLarge: 80 },
@@ -543,6 +602,7 @@ const WIDE_FONTS: Partial<Record<SiteFont, number>> = {
   oswald: 1.15,
   'instrument-serif': 1.12,
   cormorant: 1.08,
+  bodoni: 0.98,
 };
 
 export function headingFitFactor(font: SiteFont, uppercase: boolean, weight: WebSiteTheme['headingWeight'] = 'bold'): number {

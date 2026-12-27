@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from '../context';
 import Carousel from '../Carousel';
+import { CinemaQuote } from '../gala/scenes';
 import Marquee from '../Marquee';
 import { cx, Fit, hasPhoto, HeadingTag, Img, Photo, RichText, SectionHeading, Stars } from '../parts';
 import SiteLink from '../SiteLink';
@@ -184,6 +185,8 @@ export function QuoteSection({ block, ctx, center }: SectionProps<'quote'>) {
     ) : null;
 
   switch (block.variant) {
+    case 'cinema':
+      return <CinemaQuote block={block} ctx={ctx} center={center} />;
     case 'card':
       return (
         <figure className={cx('ws-card relative mx-auto max-w-4xl overflow-hidden px-7 py-12 @2xl:px-16 @2xl:py-16', center ? 'text-center' : 'text-left')}>
@@ -231,6 +234,13 @@ export function QuoteSection({ block, ctx, center }: SectionProps<'quote'>) {
 
 type LogoItem = SectionProps<'logos'>['block']['items'][number];
 
+/** Con menos de cuatro logos en una sección centrada, las tarjetas quedan bajo su título y no cargadas a la izquierda. */
+const FEW_LOGOS: Record<number, string> = {
+  1: 'mx-auto max-w-xs',
+  2: 'mx-auto max-w-2xl @2xs:grid-cols-2',
+  3: 'mx-auto max-w-4xl @2xs:grid-cols-2 @md:grid-cols-3',
+};
+
 export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
   const items = block.items.filter((item) => hasPhoto(ctx, item.imageUrl));
   const logo = (item: LogoItem, className: string, key?: number) => {
@@ -260,7 +270,7 @@ export function LogosSection({ block, ctx, center }: SectionProps<'logos'>) {
       return (
         <div>
           {heading}
-          <ul className="grid grid-cols-1 gap-3 @2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-4 @2xl:gap-5">
+          <ul className={cx('grid grid-cols-1 gap-3 @2xl:gap-5', (center && FEW_LOGOS[items.length]) || '@2xs:grid-cols-2 @md:grid-cols-3 @3xl:grid-cols-4')}>
             {items.map((item, index) => (
               <li key={index} className="min-w-0">
                 {sponsorCard(item)}

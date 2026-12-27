@@ -1,3 +1,5 @@
+import { GALA_CSS } from './gala/gala-css';
+
 /**
  * CSS estático del renderizador de sitios. Va en un <style> con contenido
  * CONSTANTE: nada del usuario entra acá (los colores y medidas del tema llegan
@@ -349,7 +351,7 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 }
 @media (prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.ws-canvas-motion[data-motion=fade],.ws-canvas-motion[data-motion=rise],.ws-canvas-motion[data-motion=zoom]{animation-timeline:view();animation-range:entry 0% entry 70%;animation-delay:0s}}}
 @media print{.ws-canvas-motion{animation:none!important}}
-`;
+${GALA_CSS}`;
 
 /**
  * Fundido entre páginas del mismo sitio (View Transitions entre documentos).

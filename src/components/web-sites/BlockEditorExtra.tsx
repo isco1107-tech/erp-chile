@@ -29,7 +29,7 @@ import { DAY_NAMES, dayHoursText } from '@/lib/web-sites/hours';
 import { embedFrom, EMBED_PROVIDER_LABELS } from '@/lib/web-sites/urls';
 import { cn } from '@/lib/utils';
 import { VariantSketch } from './block-sketches';
-import { ButtonFields, MotionPreferenceTip, Notice, PHOTO_TIP, Tip, type FieldsProps } from './block-fields-shared';
+import { ButtonFields, MotionPreferenceTip, Notice, PHOTO_TIP, SceneTip, Tip, type FieldsProps } from './block-fields-shared';
 import { ChoiceGroup, SwitchRow, TextField } from './fields';
 import { IconPicker } from './IconPicker';
 import { ImagePicker } from './ImagePicker';
@@ -79,6 +79,7 @@ export function TimelineFields({ block, disabled, onChange }: FieldsProps<BlockO
     <div className="space-y-4">
       <HeadingIntro heading={block.heading} intro={block.intro} disabled={disabled} onChange={set} headingPlaceholder="Ej.: Nuestra historia" introPlaceholder="Ej.: Más de veinte años creciendo junto a nuestros clientes." />
       <Tip>Entre 4 y 8 hitos, en orden. La fecha puede ser un año (“1998”), un mes (“Marzo 2024”) o “Hoy”.</Tip>
+      {block.variant === 'reel' ? <SceneTip>Los hitos pasan de lado mientras se baja. Con foto en la mitad de ellos o más se ve mejor.</SceneTip> : null}
       <div className="space-y-2">
         <p className="text-sm font-medium">
           Hitos ({block.items.length}/{MAX_TIMELINE_ITEMS})

@@ -30,3 +30,9 @@ export function useOffscreen(ref: RefObject<HTMLElement | null>, onChange?: (vis
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/** ¿El navegador pide ahorrar datos? (Entonces no se descarga ni un video de fondo ni la escena 3D.) */
+export function wantsSavedData(): boolean {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return Boolean(connection?.saveData);
+}

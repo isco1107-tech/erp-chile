@@ -14,7 +14,7 @@ import { FaqSection, LogosSection, QuoteSection, TestimonialsSection } from './s
 export function renderSection(block: WebSiteBlock, ctx: RenderCtx, center: boolean, look: SectionLook, theme: WebSiteTheme) {
   switch (block.type) {
     case 'hero':
-      return <HeroSection block={block} ctx={ctx} center={center} look={look} />;
+      return <HeroSection block={block} ctx={ctx} center={center} look={look} theme={theme} />;
     case 'text':
       return <TextSection block={block} ctx={ctx} center={center} theme={theme} />;
     case 'split':

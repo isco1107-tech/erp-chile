@@ -123,17 +123,24 @@ const FAMILIES = {
   abril: 'Abril Fatface',
   caveat: 'Caveat',
   dancing: 'Dancing Script',
+  bodoni: 'Bodoni Moda',
 };
+/** Familias con eje óptico: se piden igual que en `site-fonts.ts` (los trazos finos cambian con el tamaño). */
+const AXES = { 'Bodoni Moda': 'opsz,wght@6..96,400..900' };
 const SINGLE_WEIGHT = new Set(['Bebas Neue', 'Instrument Serif', 'Anton', 'Abril Fatface', 'DM Serif Display']);
 async function loadFonts() {
   const cssPath = path.join(out, 'fonts', 'fonts.css');
-  if (fs.existsSync(cssPath)) return fs.readFileSync(cssPath, 'utf8');
+  if (fs.existsSync(cssPath)) {
+    // Lo guardado sirve mientras tenga todas las familias (una tipografía nueva obliga a bajarlas de nuevo).
+    const saved = fs.readFileSync(cssPath, 'utf8');
+    if (Object.values(FAMILIES).every((family) => saved.includes(`'${family}'`))) return saved;
+  }
   const ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
   let result = '';
   let n = 0;
   const seen = new Map();
   for (const family of Object.values(FAMILIES)) {
-    const spec = SINGLE_WEIGHT.has(family) ? family : `${family}:wght@400;500;700`;
+    const spec = SINGLE_WEIGHT.has(family) ? family : `${family}:${AXES[family] ?? 'wght@400;500;700'}`;
     let css = '';
     try {
       css = execFileSync('curl', ['-sS', '-m', '30', '-A', ua, `https://fonts.googleapis.com/css2?family=${encodeURIComponent(spec).replace(/%20/g, '+')}&display=swap`], { encoding: 'utf8' });
@@ -355,8 +362,13 @@ await Promise.all(Array.from({ length: workers }, async () => {
       await page.mouse.move(spot.x, spot.y);
       const offset = () => band.evaluate((el) => new DOMMatrix(getComputedStyle(el.querySelector('.ws-marquee-track')).transform).m41);
       const before = await offset();
-      await page.waitForTimeout(350);
-      if ((await offset()) === before) problems.push({ kind: 'cinta-quieta', detail: `La cinta ${i + 1} se detuvo con el mouse encima (sin apuntar a un enlace)` });
+      // Se espera a que avance (hasta 2,5 s): con la corona 3D en pantalla, sin tarjeta de video un cuadro puede tardar más de un tercio de segundo.
+      let moved = false;
+      for (let t = 0; t < 10 && !moved; t++) {
+        await page.waitForTimeout(250);
+        moved = (await offset()) !== before;
+      }
+      if (!moved) problems.push({ kind: 'cinta-quieta', detail: `La cinta ${i + 1} se detuvo con el mouse encima (sin apuntar a un enlace)` });
     }
     await page.mouse.move(0, 0);
     if (await marquees.count()) {
@@ -451,7 +463,8 @@ await Promise.all(Array.from({ length: workers }, async () => {
           const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
           const inView = (r) => r.top >= -1 && r.bottom <= window.innerHeight + 1;
           return [...document.querySelectorAll('main section [class]')]
-            .filter((el) => !el.closest('[aria-hidden="true"], [hidden], .ws-marquee'))
+            // Donde los elementos se turnan (la «Pasarela») es normal que uno no se vea: se revisa aparte.
+            .filter((el) => !el.closest('[aria-hidden="true"], [hidden], .ws-marquee, [data-takes-turns]'))
             .filter((el) => {
               if (el.getBoundingClientRect().height <= 0 || !inView(el.getBoundingClientRect()) || !(el.textContent ?? '').trim()) return false;
               // Opacidad efectiva (la del elemento por la de sus contenedores) y qué contenedores están a medio aparecer.
@@ -478,6 +491,38 @@ await Promise.all(Array.from({ length: workers }, async () => {
         found.forEach((c) => faded.add(c));
       }
       if (faded.size) problems.push({ kind: 'movimiento-invisible', detail: `Con movimiento, quedó invisible en pantalla: ${[...faded].slice(0, 5).join(', ')}` });
+
+      // Escenas fijas (Actos, Pasarela, Recorrido): con el movimiento encendido el diseño es otro, así que se mide de nuevo.
+      // En los que se turnan, cada uno tiene que llegar a verse entero (a lo ancho) y sin transparencia en algún punto del recorrido.
+      const wider = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (wider > 1) problems.push({ kind: 'desborda', detail: `Con movimiento, la página es ${wider}px más ancha que la pantalla` });
+      const casts = page.locator('[data-takes-turns]');
+      for (let i = 0; i < (await casts.count()); i++) {
+        const cast = casts.nth(i);
+        const stage = await cast.evaluate((el) => {
+          const box = (el.closest('[data-ready]') ?? el).getBoundingClientRect();
+          return { top: box.top + window.scrollY, height: box.height, members: el.children.length };
+        });
+        const best = Array.from({ length: stage.members }, () => 0);
+        for (let y = stage.top - device.height * 0.2; y < stage.top + stage.height; y += device.height * 0.12) {
+          await page.evaluate((top) => window.scrollTo(0, top), y);
+          await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const seen = await cast.evaluate((el) =>
+            [...el.children].map((member) => {
+              const vw = document.documentElement.clientWidth;
+              const boxes = [...member.querySelectorAll('h3, p')].map((node) => node.getBoundingClientRect());
+              const inside = boxes.every((r) => r.left >= -1 && r.right <= vw + 1) && boxes.some((r) => r.top < window.innerHeight && r.bottom > 0);
+              return inside ? Number(getComputedStyle(member).opacity) : 0;
+            })
+          );
+          seen.forEach((opacity, n) => {
+            best[n] = Math.max(best[n], opacity);
+          });
+        }
+        best.forEach((opacity, n) => {
+          if (opacity < 0.95) problems.push({ kind: 'turno-perdido', detail: `En la escena por turnos, el elemento ${n + 1} nunca llega a verse completo (máximo ${Math.round(opacity * 100)} %)` });
+        });
+      }
       await page.emulateMedia({ reducedMotion: 'reduce' });
     }
 
