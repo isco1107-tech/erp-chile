@@ -55,8 +55,8 @@ export default async function PoliticaPrivacidadPage({ searchParams }: { searchP
       eyebrow={info?.projectName ?? 'Postulación al certamen'}
       title="Política de privacidad"
       lastUpdated="2 de octubre de 2026"
-      backHref="/"
-      backLabel="Volver al inicio"
+      backHref={info?.pageantPath ? `${info.pageantPath}#postula` : '/'}
+      backLabel={info?.pageantPath ? `Volver a ${info.projectName}` : 'Volver al inicio'}
     >
       <p>
         Esta política explica qué datos personales recopila la organización de {certamen} (en adelante,

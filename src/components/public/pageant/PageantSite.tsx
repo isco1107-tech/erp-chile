@@ -34,11 +34,10 @@ import { PAGEANT_FONT_CLASSES } from './fonts';
 import { SITE_FONT_CLASSES } from '@/components/web-sites/site-fonts';
 import { pageantPaletteCss } from '@/lib/events/pageant-palette';
 import { PAGEANT_TYPOGRAPHY_CLASS, pageantTypographyCss } from '@/lib/events/pageant-typography';
-import { DEFAULT_FOOTER_PARTNERS_TITLE } from '@/lib/events/pageant-partners';
 import { FitText } from './FitText';
 import { HallOfFame } from './HallOfFame';
 import { startReveal } from './reveal';
-import { AboutHeading, AboutProse, HeadingText, HeroSky, Kicker, pad } from './parts';
+import { AboutHeading, AboutProse, FooterPartnersBand, HeadingText, HeroSky, Kicker, pad } from './parts';
 import { SponsorLeadForm } from './SponsorLeadForm';
 import { CandidateApplicationForm } from './CandidateApplicationForm';
 import { WhatsappFloat } from './WhatsappFloat';
@@ -46,6 +45,21 @@ import { FestivalBackdrop, FestivalLogo, FestivalStar, HeroHostEvent, HostEventB
 import { PAGEANT_SITE_STYLES } from './styles';
 import { PAGEANT_FESTIVAL_STYLES } from './styles-festival';
 import { PAGEANT_MOTION_STYLES } from './styles-motion';
+import { PAGEANT_CONVOCATORIA_STYLES } from './styles-convocatoria';
+import {
+  ConvocatoriaAbout,
+  ConvocatoriaApply,
+  ConvocatoriaCover,
+  ConvocatoriaDirector,
+  ConvocatoriaFaq,
+  ConvocatoriaFestival,
+  ConvocatoriaFooter,
+  ConvocatoriaProcess,
+  ConvocatoriaRequirements,
+  convocatoriaQuestions,
+  liveHost,
+  type ConvocatoriaContext,
+} from './convocatoria/ConvocatoriaSections';
 import { canCut, centerOf, goToSection, portraitCut, starCut, type StagePoint } from './motion/stage-cut';
 import { CountUp, Letters, ScrollThread, StageLights, Stardust, usePointerLight } from './motion/StageEffects';
 
@@ -265,8 +279,6 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   ) : (
     <BrandMark className="pgs-brand-mark" />
   );
-  // Movimiento «Espectáculo»: nunca dentro de los editores, donde movería lo que se está seleccionando.
-  const show = options.motion === 'show' && !isEditing && !layerEditor;
   const galaCountdown = useCountdown(site.results || !options.countdown ? null : site.galaDate);
   const closeCountdown = useCountdown(site.registration?.closesAt ?? null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -303,18 +315,52 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   };
   // Sin selector, la vista es la única cara que existe; un sitio sin ninguna de las dos (solo gala, entradas…) se muestra como siempre.
   const isSponsorView = showAudienceSwitch ? audience === 'sponsor' : hasSponsorSide && !hasCandidateSide;
+  // Página de convocatoria: primero los requisitos y el formulario. La cara de sponsors se ve como siempre.
+  const convocatoria = options.focus === 'convocatoria' && !isSponsorView;
+  // Movimiento «Espectáculo»: nunca dentro de los editores, donde movería lo que se está seleccionando, ni en la convocatoria.
+  const show = options.motion === 'show' && !isEditing && !layerEditor && !convocatoria;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  /** El foco va al título de la sección a la que se llegó (un título no abre el teclado del teléfono). */
+  const focusSection = useCallback((id: string) => {
+    const target = document.getElementById(id);
+    const heading = target?.matches('[data-focus-target]') ? target : target?.querySelector<HTMLElement>('[data-focus-target]');
+    heading?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    // Enlace directo (`#postula`): se vuelve a calzar cuando la portada ya tiene su tamaño y sus fuentes.
+    const id = window.location.hash.slice(1);
+    if (!convocatoria || !id || !document.getElementById(id)) return;
+    const settle = () => {
+      document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      return window.scrollY;
+    };
+    const frame = window.requestAnimationFrame(() => {
+      const placed = settle();
+      focusSection(id);
+      void document.fonts?.ready.then(() => Math.abs(window.scrollY - placed) < 4 && settle());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [convocatoria, focusSection]);
   const whatsappFloat = site.whatsapp
     ? { href: whatsappMessageUrl(site.whatsapp.href, whatsappGreeting(isSponsorView ? 'sponsor' : 'candidata', site.name)), label: isSponsorView ? 'Escríbenos por WhatsApp para ser sponsor' : 'Escríbenos por WhatsApp para ser candidata' }
     : null;
-  useReveal(rootRef, !isEditing);
+  // En la convocatoria nada entra al bajar: el destino de cada enlace se ve apenas se llega.
+  useReveal(rootRef, !isEditing && !convocatoria);
   useOffscreenPause(rootRef);
   usePointerLight(rootRef, show);
   /** Con el movimiento completo, ir a otra sección es un cambio de escena: el telón de estrella se abre donde se tocó. */
   const onStageClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!show || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]:not(.pgs-skip)') : null;
     const id = link?.getAttribute('href')?.slice(1);
-    if (!link || !id || !document.getElementById(id) || !canCut()) return;
+    if (!link || !id || !document.getElementById(id)) return;
+    if (convocatoria) {
+      // El enlace se deja tal cual (la dirección y «Atrás» siguen funcionando); después se enfoca el título.
+      setMenuOpen(false);
+      window.setTimeout(() => focusSection(id), 0);
+      return;
+    }
+    if (!show || !canCut()) return;
     event.preventDefault();
     // Con el teclado no hay un punto tocado: se abre desde el enlace.
     const from: StagePoint = event.detail === 0 ? centerOf(link) : { x: event.clientX, y: event.clientY };
@@ -375,31 +421,33 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
 
   // Cuándo existe cada sección propia (sin su dato no se dibuja, esté donde esté en el orden).
   const candidateSide = !isSponsorView;
+  const host = convocatoria ? liveHost(view) : null;
   const available: Record<ContentSection, boolean> = {
     resultados: candidateSide && Boolean(winner),
     certamen: Boolean(site.description) || view.highlights.length > 0 || Boolean(layerEditor?.renderNativeText),
     // Salón de la fama: prueba de trayectoria para la candidata (a quién puede llegar a ser) y para la marca (dónde se asocia).
     ganadoras: site.pastWinners.length > 0,
-    // Con la convocatoria abierta, "Así es el proceso" de la inscripción reemplaza al recorrido general.
-    camino: candidateSide && !site.registration && !site.registrationNotice,
+    // Con la convocatoria abierta, "Así es el proceso" de la inscripción reemplaza al recorrido general;
+    // en la página de convocatoria son los tres pasos de la postulación, en su propia sección.
+    camino: candidateSide && (convocatoria && site.registration ? true : !site.registration && !site.registrationNotice),
     postula: candidateSide && (Boolean(site.registration) || Boolean(site.registrationNotice)),
     candidatas: site.candidates.length > 0,
     votacion: candidateSide && Boolean(site.voteRanking && site.voteRanking.length > 0),
-    gala: hasGala,
+    gala: hasGala || Boolean(host),
     auspicios: hasSponsorSection && (isSponsorView || !showAudienceSwitch),
     director: Boolean(director),
-    preguntas: candidateSide && view.faq.length > 0,
+    preguntas: candidateSide && (convocatoria ? convocatoriaQuestions(site, view) : view.faq).length > 0,
   };
   const isShown = (id: PageantSectionId) => (id === 'inicio' || available[id]) && !conf(id).hidden;
   const defaultLabel: Record<ContentSection, string> = {
     resultados: 'Resultados',
     certamen: 'El certamen',
     ganadoras: 'Ganadoras',
-    camino: 'El camino',
-    postula: 'Inscripción',
+    camino: convocatoria && site.registration ? 'Proceso' : 'El camino',
+    postula: convocatoria ? 'Postular' : 'Inscripción',
     candidatas: 'Candidatas',
     votacion: 'Votación',
-    gala: 'La gala',
+    gala: convocatoria && !hasGala ? 'Festival' : 'La gala',
     auspicios: showAudienceSwitch ? 'Paquetes' : 'Auspicios',
     director: directorCopy(site.director?.title ?? null).label,
     preguntas: 'Preguntas',
@@ -409,8 +457,22 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   const sections = items.flatMap((item) =>
     item.kind === 'section' && item.id !== 'inicio' ? [{ id: item.id, label: conf(item.id).navLabel ?? defaultLabel[item.id] }] : []
   );
-  const numberOf = (id: string) => (options.numbers ? pad(sections.findIndex((s) => s.id === id) + 1) : undefined);
+  const numberOf = (id: string) => (options.numbers && !convocatoria ? pad(sections.findIndex((s) => s.id === id) + 1) : undefined);
   const navItems = sections.filter((s) => !['camino', 'preguntas'].includes(s.id)).slice(0, 6);
+  // En la convocatoria el proceso tiene su propio ancla (`#proceso`): `#camino` es el recorrido general.
+  const anchorOf = (id: PageantSectionId) => (convocatoria && site.registration && id === 'camino' ? 'proceso' : id);
+  const requirementsShown = convocatoria && Boolean(site.registration) && items.some((item) => item.kind === 'section' && item.id === 'inicio');
+  const requirementsLink = requirementsShown ? [{ href: '#requisitos', label: 'Requisitos' }] : [];
+  /** Barra de la convocatoria abierta: requisitos, proceso y preguntas; sin convocatoria abierta, las secciones que haya. */
+  const headerLinks = !convocatoria
+    ? navItems.map((item) => ({ href: `#${item.id}`, label: item.label }))
+    : [
+        ...requirementsLink,
+        ...sections
+          .filter((s) => (site.registration ? ['camino', 'preguntas'] : ['certamen', 'director', 'preguntas']).includes(s.id))
+          .map((s) => ({ href: `#${anchorOf(s.id)}`, label: s.label })),
+      ];
+  const convocatoriaMenu = [...requirementsLink, ...sections.map((s) => ({ href: `#${anchorOf(s.id)}`, label: s.label }))];
   const footer = design?.footer;
   const footerMenu = footer?.showMenu !== false && navItems.length > 0 ? sections : [];
   const footerLinks = footer?.links.flatMap((link) => {
@@ -424,7 +486,7 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
   if (showFooterContact && view.host && hostHandle && !footerInstagram.some(({ handle }) => handle.toLowerCase() === hostHandle.toLowerCase())) {
     footerInstagram.push({ handle: hostHandle, label: `Instagram ${view.host.link.replace('parte ', '')} ${view.host.name}` });
   }
-  const active = useScrollSpy(sections.map((s) => s.id));
+  const active = useScrollSpy([...requirementsLink.map(() => 'requisitos'), ...sections.map((s) => anchorOf(s.id))]);
   const heroShown = items.some((item) => item.kind === 'section' && item.id === 'inicio');
   const startsWithHero = items[0]?.kind === 'section' && items[0].id === 'inicio';
 
@@ -458,7 +520,15 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     );
   };
 
-  const primaryCta = showAudienceSwitch
+  const primaryCta = convocatoria
+    ? site.registration
+      ? { href: '#postula', label: 'Postular' }
+      : site.tickets
+        ? { href: site.tickets.href, label: 'Entradas' }
+        : site.voting
+          ? { href: site.voting.href, label: 'Votar' }
+          : null
+    : showAudienceSwitch
     ? null
     : site.registration
     ? { href: '#postula', label: 'Inscríbete' }
@@ -481,7 +551,11 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     if (!menuOpen) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = overflow;
@@ -1424,6 +1498,32 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     ),
   };
 
+  // ── Página de convocatoria: las mismas secciones con su propia composición ──
+  const ctx: ConvocatoriaContext = { site, view, conf, editKey, overlays, nativeText, isEditing, nativeEditing: Boolean(layerEditor?.renderNativeText) };
+  const convocatoriaRenderers: Partial<Record<PageantSectionId, () => ReactNode>> = !convocatoria
+    ? {}
+    : {
+        inicio: () => (
+          <>
+            <ConvocatoriaCover
+              ctx={ctx}
+              cover={showCover && site.coverImageUrl ? { url: site.coverImageUrl, focus: options.coverFocus } : null}
+              logoSymbol={logo.symbol}
+              festival={festival}
+              taglineEditable={taglineEditable}
+            />
+            <div id="pgs-tras-portada" tabIndex={-1} />
+            <ConvocatoriaRequirements ctx={ctx} />
+          </>
+        ),
+        ...(site.registration ? { camino: () => <ConvocatoriaProcess ctx={ctx} /> } : {}),
+        certamen: () => <ConvocatoriaAbout ctx={ctx} />,
+        director: () => director && <ConvocatoriaDirector ctx={ctx} director={director} />,
+        postula: () => <ConvocatoriaApply ctx={ctx} />,
+        preguntas: () => <ConvocatoriaFaq ctx={ctx} />,
+        gala: () => <ConvocatoriaFestival ctx={ctx} />,
+      };
+
   // ── Recorrido del orden: las secciones del estudio seguidas van en un solo tramo ──
   const body: ReactNode[] = [];
   let run: WebSiteBlock[] = [];
@@ -1462,17 +1562,19 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
     flushRun();
     slot = pageantSlotAfter(item.id);
     body.push(<Fragment key={item.id}>
-      {renderers[item.id]()}
+      {(convocatoriaRenderers[item.id] ?? renderers[item.id])()}
       {layerEditor && <div data-pageant-insertion={slot}>{layerEditor.renderInsertion({ slot })}</div>}
     </Fragment>);
   }
   flushRun();
 
   return (
-    <div ref={rootRef} className={`pgs ${PAGEANT_FONT_CLASSES}${typographyCss || festival ? ` ${SITE_FONT_CLASSES}` : ''}${typographyCss ? ` ${PAGEANT_TYPOGRAPHY_CLASS}` : ''}`} data-look={festival ? 'festival' : undefined} data-accent={site.accent} data-palette={paletteCss ? 'custom' : undefined} data-show={show ? '' : undefined} onClick={onStageClick}>
+    <div ref={rootRef} className={`pgs ${PAGEANT_FONT_CLASSES}${typographyCss || festival ? ` ${SITE_FONT_CLASSES}` : ''}${typographyCss ? ` ${PAGEANT_TYPOGRAPHY_CLASS}` : ''}`} data-look={festival ? 'festival' : undefined} data-accent={site.accent} data-palette={paletteCss ? 'custom' : undefined} data-show={show ? '' : undefined} data-focus={convocatoria ? 'convocatoria' : undefined} onClick={onStageClick}>
       <style>{PAGEANT_SITE_STYLES}</style>
       {festival && <style>{PAGEANT_FESTIVAL_STYLES}</style>}
       {show && <style>{PAGEANT_MOTION_STYLES}</style>}
+      {/* La composición de la convocatoria: después del estilo del sitio y antes de la letra y los colores elegidos. */}
+      {convocatoria && <style>{PAGEANT_CONVOCATORIA_STYLES}</style>}
       {/* Tipografía elegida por bloque: después de la hoja base y solo con claves de la lista cerrada. */}
       {typographyCss && <style>{typographyCss}</style>}
       {/* Colores de la portada: después de la hoja base (y de un acento prediseñado), solo con colores #rrggbb validados. */}
@@ -1499,17 +1601,17 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
             {title.main}
           </span>
         </a>
-        {navItems.length > 0 && (
+        {headerLinks.length > 0 && (
           <nav className="pgs-nav" aria-label="Secciones">
-            {navItems.map((item) => (
-              <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? 'true' : undefined}>
+            {headerLinks.map((item) => (
+              <a key={item.href} href={item.href} aria-current={active === item.href.slice(1) ? 'true' : undefined}>
                 {item.label}
               </a>
             ))}
           </nav>
         )}
         <div className="pgs-top-actions">
-          {showAudienceSwitch && (
+          {showAudienceSwitch && !convocatoria && (
             <div className="pgs-audience" role="group" aria-label="¿Qué te interesa?">
               <button type="button" aria-pressed={isSponsorView} className={isSponsorView ? 'is-active' : ''} onClick={(event) => switchAudience('sponsor', event.currentTarget)}>
                 <span className="pgs-lg">Ser sponsor</span>
@@ -1526,8 +1628,8 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
               <span>{primaryCta.label}</span>
             </a>
           )}
-          {navItems.length > 0 && (
-            <button type="button" className={`pgs-burger${menuOpen ? ' is-open' : ''}`} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="pgs-menu" onClick={toggleMenu}>
+          {(convocatoria ? convocatoriaMenu : navItems).length > 0 && (
+            <button ref={menuButtonRef} type="button" className={`pgs-burger${menuOpen ? ' is-open' : ''}`} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="pgs-menu" onClick={toggleMenu}>
               <span />
               <span />
             </button>
@@ -1537,16 +1639,27 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       {menuOpen && (
         <nav id="pgs-menu" className="pgs-menu" aria-label="Menú">
           <ol>
-            {sections.map((item, i) => (
-              <li key={item.id} style={{ animationDelay: `${0.05 + i * 0.05}s` }}>
-                <a href={`#${item.id}`} onClick={() => !(show && canCut()) && setMenuOpen(false)}>
-                  <span className="pgs-menu-index">{pad(i + 1)}</span>
-                  {item.label}
-                </a>
-              </li>
-            ))}
+            {convocatoria
+              ? convocatoriaMenu.map((item) => (
+                  <li key={item.href}>
+                    <a href={item.href}>{item.label}</a>
+                  </li>
+                ))
+              : sections.map((item, i) => (
+                  <li key={item.id} style={{ animationDelay: `${0.05 + i * 0.05}s` }}>
+                    <a href={`#${item.id}`} onClick={() => !(show && canCut()) && setMenuOpen(false)}>
+                      <span className="pgs-menu-index">{pad(i + 1)}</span>
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
           </ol>
           <div className="pgs-menu-foot">
+            {convocatoria && showAudienceSwitch && (
+              <button type="button" onClick={(event) => switchAudience('sponsor', event.currentTarget)}>
+                Ser sponsor
+              </button>
+            )}
             {site.whatsapp && (
               <a href={site.whatsapp.href} target="_blank" rel="noopener noreferrer">
                 <Whatsapp className="pgs-inline-icon" />
@@ -1590,105 +1703,94 @@ export function PageantSite({ site, view, editing, layerEditor, layout: orderedI
       )}
 
       {/* ── Pie ────────────────────────────────────────────────────────── */}
-      <footer className="pgs-footer" {...(isEditing ? { 'data-edit-key': 'footer' } : {})}>
-        {overlays.footer}
-        {footerInstagram.map(({ handle, label }) => (
-          <a key={handle} className="pgs-follow" href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer" data-reveal>
-            <span className="pgs-follow-label">
-              <Instagram className="pgs-inline-icon" />
-              {label}
-            </span>
-            <FitText className="pgs-follow-handle">@{handle}</FitText>
-          </a>
-        ))}
-        <div className="pgs-wrap pgs-footer-grid">
-          <div className="pgs-footer-brand">
-            {logo.full ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="pgs-footer-logo" src={logo.full} alt={site.name} loading="lazy" decoding="async" />
-            ) : (
-              brandMark
-            )}
-            {/* El logo completo ya trae el nombre: solo se escribe debajo un título distinto. */}
-            {!(logo.full && (!footer?.title || footer.title === site.name)) && (
-              <p data-pageant-item="footer.title" className="pgs-footer-name">
-                {footer?.title || <>{shortName}{title.edition && <span className="pgs-footer-edition">{title.edition}</span>}</>}
-              </p>
-            )}
-            {footer?.description && <p data-pageant-item="footer.description" className="pgs-muted pgs-footer-description">{footer.description}</p>}
-          </div>
-          {(footerMenu.length > 0 || footerLinks.length > 0) && (
-            <nav className="pgs-footer-nav" aria-label="Enlaces del pie de página">
-              {footerMenu.map((item) => (
-                <a key={item.id} href={`#${item.id}`}>
-                  {item.label}
-                </a>
-              ))}
-              {footerLinks.map((link) => (
-                <a key={link.id} href={link.href} target={link.newTab ? '_blank' : undefined} rel={link.newTab ? 'noopener noreferrer' : undefined}>
-                  {link.label}
-                </a>
-              ))}
-            </nav>
-          )}
-          {(showFooterContact || site.registration) && (
-            <div className="pgs-footer-contact">
-              {showFooterContact && site.whatsapp && (
-                <a href={site.whatsapp.href} target="_blank" rel="noopener noreferrer">
-                  <Whatsapp className="pgs-inline-icon" />
-                  {site.whatsapp.label}
-                </a>
-              )}
-              {showFooterContact && site.contactEmail && (
-                <a href={`mailto:${site.contactEmail}`}>
-                  <Mail className="pgs-inline-icon" />
-                  {site.contactEmail}
-                </a>
-              )}
-              {footerInstagram.map(({ handle }) => (
-                <a key={handle} href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer">
-                  <Instagram className="pgs-inline-icon" />@{handle}
-                </a>
-              ))}
-              {site.registration && <a href={site.registration.href}>Postula al certamen</a>}
-            </div>
-          )}
-        </div>
-        {site.footerPartners.items.length > 0 && (
-          <div className="pgs-wrap pgs-partners" data-reveal>
-            <p className="pgs-partners-title">{site.footerPartners.title ?? DEFAULT_FOOTER_PARTNERS_TITLE}</p>
-            <ul className="pgs-partners-list">
-              {site.footerPartners.items.map((partner) => {
+      {convocatoria ? (
+        <ConvocatoriaFooter
+          ctx={ctx}
+          brandMark={brandMark}
+          logoFull={logo.full}
+          menu={footer?.showMenu !== false ? convocatoriaMenu : []}
+          links={footerLinks}
+          onSponsor={showAudienceSwitch ? (from) => switchAudience('sponsor', from) : null}
+        />
+      ) : (
+        <footer className="pgs-footer" {...(isEditing ? { 'data-edit-key': 'footer' } : {})}>
+          {overlays.footer}
+          {footerInstagram.map(({ handle, label }) => (
+            <a key={handle} className="pgs-follow" href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer" data-reveal>
+              <span className="pgs-follow-label">
+                <Instagram className="pgs-inline-icon" />
+                {label}
+              </span>
+              <FitText className="pgs-follow-handle">@{handle}</FitText>
+            </a>
+          ))}
+          <div className="pgs-wrap pgs-footer-grid">
+            <div className="pgs-footer-brand">
+              {logo.full ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                const logo = <img src={partner.logoUrl} alt={partner.name} loading="lazy" decoding="async" />;
-                return (
-                  <li key={partner.id}>
-                    {partner.href ? (
-                      <a className="pgs-partner" href={partner.href} target="_blank" rel="noopener noreferrer" title={partner.name}>
-                        {logo}
-                      </a>
-                    ) : (
-                      <span className="pgs-partner" title={partner.name}>
-                        {logo}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                <img className="pgs-footer-logo" src={logo.full} alt={site.name} loading="lazy" decoding="async" />
+              ) : (
+                brandMark
+              )}
+              {/* El logo completo ya trae el nombre: solo se escribe debajo un título distinto. */}
+              {!(logo.full && (!footer?.title || footer.title === site.name)) && (
+                <p data-pageant-item="footer.title" className="pgs-footer-name">
+                  {footer?.title || <>{shortName}{title.edition && <span className="pgs-footer-edition">{title.edition}</span>}</>}
+                </p>
+              )}
+              {footer?.description && <p data-pageant-item="footer.description" className="pgs-muted pgs-footer-description">{footer.description}</p>}
+            </div>
+            {(footerMenu.length > 0 || footerLinks.length > 0) && (
+              <nav className="pgs-footer-nav" aria-label="Enlaces del pie de página">
+                {footerMenu.map((item) => (
+                  <a key={item.id} href={`#${item.id}`}>
+                    {item.label}
+                  </a>
+                ))}
+                {footerLinks.map((link) => (
+                  <a key={link.id} href={link.href} target={link.newTab ? '_blank' : undefined} rel={link.newTab ? 'noopener noreferrer' : undefined}>
+                    {link.label}
+                  </a>
+                ))}
+              </nav>
+            )}
+            {(showFooterContact || site.registration) && (
+              <div className="pgs-footer-contact">
+                {showFooterContact && site.whatsapp && (
+                  <a href={site.whatsapp.href} target="_blank" rel="noopener noreferrer">
+                    <Whatsapp className="pgs-inline-icon" />
+                    {site.whatsapp.label}
+                  </a>
+                )}
+                {showFooterContact && site.contactEmail && (
+                  <a href={`mailto:${site.contactEmail}`}>
+                    <Mail className="pgs-inline-icon" />
+                    {site.contactEmail}
+                  </a>
+                )}
+                {footerInstagram.map(({ handle }) => (
+                  <a key={handle} href={`https://instagram.com/${handle}`} target="_blank" rel="noopener noreferrer">
+                    <Instagram className="pgs-inline-icon" />@{handle}
+                  </a>
+                ))}
+                {site.registration && <a href={site.registration.href}>Postula al certamen</a>}
+              </div>
+            )}
           </div>
-        )}
-        <div className="pgs-wrap pgs-footer-legal">
-          <p>
-            {footer?.copyright || <>© {title.edition ?? ''} {shortName}</>}
-          </p>
-          <p>
-            <a href="/politica-privacidad">Privacidad</a>
-          </p>
-        </div>
-      </footer>
+          <FooterPartnersBand partners={site.footerPartners} reveal />
+          <div className="pgs-wrap pgs-footer-legal">
+            <p>
+              {footer?.copyright || <>© {title.edition ?? ''} {shortName}</>}
+            </p>
+            <p>
+              <a href="/politica-privacidad">Privacidad</a>
+            </p>
+          </div>
+        </footer>
+      )}
 
-      {options.whatsappFloat && whatsappFloat && <WhatsappFloat href={whatsappFloat.href} label={whatsappFloat.label} />}
+      {/* En la convocatoria la ayuda por WhatsApp va dentro de la inscripción y el pie: nada flota sobre el formulario. */}
+      {options.whatsappFloat && whatsappFloat && !convocatoria && <WhatsappFloat href={whatsappFloat.href} label={whatsappFloat.label} />}
 
       {selected !== null && site.candidates[selected] && (
         <CandidateDialog candidates={site.candidates} index={selected} voting={site.voting} onNavigate={setSelected} onClose={closeCandidate} />

@@ -177,16 +177,32 @@ for (const name of fixtures) {
     });
     await page.waitForTimeout(100);
     const problems = await page.evaluate(collectProblems, '.pgs');
-    // Formulario de inscripción con la «ficha ampliada»: se revisa vacío y con TODOS sus errores a la vista
-    // (los mensajes de error alargan cada campo y es donde se desborda un formulario).
-    if (name === 'fichaAmpliada') {
+    // Formulario de inscripción con la «ficha ampliada» y en la página de convocatoria: se revisa vacío y con TODOS sus
+    // errores a la vista (los mensajes de error alargan cada campo y es donde se desborda un formulario).
+    const formFields = {
+      fichaAmpliada: ['direccion', 'birthDate', 'heightCm', 'waistCm', 'hipsCm', 'shoeSize', 'hobbies', 'ocupacion', 'email', 'phone', 'instagram', 'photoUrl'],
+      convocatoria: ['fullName', 'rut', 'age', 'phone', 'email', 'instagram', 'photoUrl', 'motivacion', 'declaraOrigen', 'declaraNacionalidadChilena', 'aceptaTratamientoDatos'],
+      convocatoriaEstres: ['fullName', 'rut', 'age', 'participationComuna', 'phone', 'email', 'instagram', 'photoUrl', 'motivacion', 'declaraOrigen', 'declaraNacionalidadChilena', 'aceptaTratamientoDatos'],
+    }[name];
+    if (formFields) {
       const form = page.locator('.pgs-form');
       if (!(await form.count())) problems.push({ kind: 'formulario', detail: 'No se dibujó el formulario de inscripción' });
       else {
-        const fields = await page.evaluate(() => ['direccion', 'birthDate', 'heightCm', 'waistCm', 'hipsCm', 'shoeSize', 'hobbies', 'ocupacion', 'email', 'phone', 'instagram', 'photoUrl'].filter((id) => !document.getElementById(`insc-${id}`)));
-        if (fields.length) problems.push({ kind: 'formulario', detail: `Faltan campos de la ficha ampliada: ${fields.join(', ')}` });
+        const missing = await page.evaluate((ids) => ids.filter((id) => !document.getElementById(`insc-${id}`)), formFields);
+        if (missing.length) problems.push({ kind: 'formulario', detail: `Faltan campos en el formulario: ${missing.join(', ')}` });
         await page.locator('.pgs-form button[type=submit]').click();
         await page.waitForTimeout(250);
+        // La convocatoria resume los errores arriba: su título tiene que quedar a la vista, no bajo la barra fija.
+        if (name !== 'fichaAmpliada') {
+          const hidden = await page.evaluate(() => {
+            const title = document.getElementById('insc-errores');
+            if (!title) return 'no hay resumen de errores';
+            const box = title.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
+            return hit && title.contains(hit) ? null : `el título del resumen de errores queda tapado o fuera de la pantalla (a ${Math.round(box.top)}px)`;
+          });
+          if (hidden) problems.push({ kind: 'formulario', detail: hidden });
+        }
         const withErrors = await page.evaluate(collectProblems, '.pgs');
         const shown = await page.locator('.pgs-field-error').count();
         if (shown < 10) problems.push({ kind: 'formulario', detail: `Al enviar vacío debían verse al menos 10 errores y se ven ${shown}` });
@@ -318,8 +334,47 @@ if (!only || only === 'normal') {
     await check('al abrir una pregunta frecuente');
   }
   await ctx.close();
-  for (const f of interactionFailures) console.log(`✗ [interacción] ${f}`);
 }
+
+// 3a-bis) La página de convocatoria promete llegar al primer campo de un toque: se mide desde la portada en dos
+// teléfonos chicos, sin teclado abierto (el foco queda en el título), y al abrir una pregunta nada puede desaparecer.
+if (!only || only.split(',').includes('convocatoria')) {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1, locale: 'es-CL', reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.setContent(wrapper(), { waitUntil: 'load' });
+    await page.addScriptTag({ content: browserScript });
+    await page.evaluate(() => window.mountPageant('convocatoria'));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
+    await page.locator('#inicio a[href="#postula"]').first().click();
+    await page.waitForTimeout(900);
+    const jump = await page.evaluate(() => {
+      const label = document.querySelector('label[for="insc-fullName"]');
+      const field = document.getElementById('insc-fullName');
+      return label && field ? { top: label.getBoundingClientRect().top, bottom: field.getBoundingClientRect().bottom, height: innerHeight, focused: document.activeElement?.tagName } : null;
+    });
+    const at = `convocatoria ${viewport.width}×${viewport.height}`;
+    if (!jump) interactionFailures.push(`${at}: no está el campo «Nombre completo»`);
+    else {
+      if (jump.top < 0 || jump.bottom > jump.height) interactionFailures.push(`${at}: «Quiero postular» no deja a la vista «Nombre completo» (va de ${Math.round(jump.top)} a ${Math.round(jump.bottom)}px)`);
+      if (jump.focused === 'INPUT' || jump.focused === 'TEXTAREA') interactionFailures.push(`${at}: el salto abrió el teclado (foco en un campo)`);
+    }
+    const question = page.locator('#preguntas details summary').first();
+    if (!(await question.count())) interactionFailures.push(`${at}: no hay preguntas frecuentes`);
+    else {
+      await question.click();
+      await page.waitForTimeout(400);
+      const answer = await page.evaluate(() => {
+        const open = document.querySelector('#preguntas details[open]');
+        return open ? Number(getComputedStyle(open).opacity) : 0;
+      });
+      if (answer < 0.9) interactionFailures.push(`${at}: al abrir una pregunta no se ve la respuesta`);
+    }
+    await ctx.close();
+  }
+}
+for (const f of interactionFailures) console.log(`✗ [interacción] ${f}`);
 
 // 3b) Fluidez (solo con --perf): la portada tiene capas animadas enormes; si alguien vuelve a poner un blur o una mezcla
 // sobre ellas, el sitio "tirita" en equipos modestos. Se mide con la CPU frenada (x4 escritorio, x6 teléfono) y
@@ -420,7 +475,7 @@ if (args.has('warnings')) {
   for (const [k, n] of [...bySel].sort((a, b) => b[1] - a[1]).slice(0, 40)) console.log(`  ${n}× ${k}`);
 }
 if (interactionFailures.length) {
-  console.log(`✗ ${interactionFailures.length} interacción(es) dejan contenido invisible. No publicar hasta corregirlo.`);
+  console.log(`✗ ${interactionFailures.length} interacción(es) fallan (contenido invisible o salto al formulario). No publicar hasta corregirlo.`);
   process.exit(1);
 }
 if (perfFailures.length) {

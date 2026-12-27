@@ -1,5 +1,7 @@
 import { formatInstagramHandlesForForm, formatWhatsappNumber, pageantContact, type PageantContact } from '@/lib/events/pageant-contact';
 import { parsePageantPalette, type PageantPalette } from '@/lib/events/pageant-palette';
+import { parsePageantSiteDesign } from '@/lib/events/pageant-site-design';
+import type { PageantFocus } from '@/lib/events/pageant-convocatoria';
 import crypto from 'crypto';
 import { applicationPhotoPrefix, checkRegistrationRequirements, requirementsFromProject, type RegistrationRequirements } from '@/lib/events/registration-requirements';
 import { blobPathnameStartsWith } from '@/lib/security/blob-url';
@@ -819,6 +821,8 @@ export interface RegistrationProjectInfo {
   benefits: string[];
   /** Lugar y horario de las clases, si la organización lo escribió. */
   classesNote: string | null;
+  /** Enfoque del micrositio: con «convocatoria», la inscripción usa esa presentación también acá. */
+  pageFocus: PageantFocus;
 }
 
 /**
@@ -856,6 +860,7 @@ export async function getRegistrationProjectByToken(token: string): Promise<Regi
     maxCandidates: project.maxCandidates,
     benefits: project.registrationBenefits,
     classesNote: project.registrationClassesNote,
+    pageFocus: parsePageantSiteDesign(project.publicSiteDesign)?.options?.focus ?? 'certamen',
   };
 }
 
@@ -873,6 +878,8 @@ export interface RegistrationPrivacyInfo {
   companyAddress: string | null;
   /** Token del formulario público de derechos de la empresa, si lo activó. */
   privacyPortalToken: string | null;
+  /** Micrositio publicado del certamen (`/certamen/{slug}`), para volver desde la política. */
+  pageantPath: string | null;
 }
 
 export async function getRegistrationPrivacyInfo(token: string): Promise<RegistrationPrivacyInfo | null> {
@@ -881,6 +888,8 @@ export async function getRegistrationPrivacyInfo(token: string): Promise<Registr
     select: {
       name: true,
       publicContactEmail: true,
+      publicSlug: true,
+      publicSiteEnabled: true,
       company: { select: { businessName: true, rut: true, status: true, address: true, comuna: true, ciudad: true, settings: { select: { privacyPortalToken: true } } } },
     },
   });
@@ -898,6 +907,7 @@ export async function getRegistrationPrivacyInfo(token: string): Promise<Registr
     companyRut: publishIdentity ? company.rut : null,
     companyAddress: publishIdentity ? address || null : null,
     privacyPortalToken: operational ? (company.settings?.privacyPortalToken ?? null) : null,
+    pageantPath: operational && project.publicSiteEnabled && project.publicSlug ? `/certamen/${project.publicSlug}` : null,
   };
 }
 

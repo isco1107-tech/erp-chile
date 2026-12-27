@@ -11,6 +11,7 @@
  * Cada cifra, etapa o pregunta sale de algo configurado en el proyecto.
  */
 
+import { convocatoriaState, type ConvocatoriaState } from './pageant-convocatoria';
 import { hostEventView, type HostEventView, type PageantHostEvent } from './pageant-host-event';
 import { formatHeightMeters, type RegistrationRequirements } from '@/lib/events/registration-requirements';
 
@@ -72,6 +73,12 @@ export function galaDateParts(iso: string): GalaDateParts {
   const time = `${part(parts, 'hour')}:${part(parts, 'minute')}`;
   const capitalized = weekday.charAt(0).toLocaleUpperCase('es-CL') + weekday.slice(1);
   return { weekday: capitalized, day, month, year, time, long: `${capitalized} ${day} de ${month} de ${year} · ${time} h`, short: `${day} de ${month}` };
+}
+
+/** «sábado 30 de enero» (hora de Chile): el plazo dicho en palabras. */
+export function deadlineLabel(iso: string): string {
+  const parts = galaDateParts(iso);
+  return `${parts.weekday.toLocaleLowerCase('es-CL')} ${parts.day} de ${parts.month}`;
 }
 
 /** "19 de octubre" (hora de Chile). */
@@ -207,12 +214,15 @@ function requirementsSentence(registration: { minAge: number; requirements?: Reg
   return `Debes ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}` : parts[0]}.`;
 }
 
+/** La pregunta automática de la inscripción: la página de convocatoria la reemplaza por las suyas. */
+export const APPLY_QUESTION = '¿Cómo postulo al certamen?';
+
 /** Preguntas frecuentes armadas solo con lo que el certamen tiene habilitado. */
 export function pageantFaq(input: FaqInput): PageantFaq[] {
   const faq: PageantFaq[] = [];
   if (input.registration) {
     faq.push({
-      q: '¿Cómo postulo al certamen?',
+      q: APPLY_QUESTION,
       a: `Completa el formulario de inscripción de este sitio con tus datos de contacto y cuéntanos por qué quieres participar. ${requirementsSentence(input.registration)} Al enviarlo recibes tu folio al instante y la organización te avisa por llamado, correo o WhatsApp el resultado de tu preselección.${input.registration.closesAt ? ` Las postulaciones cierran el ${shortDate(input.registration.closesAt)}.` : ''}`,
     });
   }
@@ -288,6 +298,7 @@ export interface PageantViewSource {
   sponsorLeadForm: boolean;
   packages: unknown[];
   creative?: { hostEvent?: PageantHostEvent };
+  registrationNotice?: { state: 'soon' | 'closed'; opensAtLabel: string | null } | null;
 }
 
 export interface PageantView {
@@ -302,6 +313,8 @@ export interface PageantView {
   siteUrl: string;
   /** Evento del que nace el certamen, con los días que faltan; `null` si no se ha escrito. */
   host: HostEventView | null;
+  /** Estado de la convocatoria y, si hay fecha de cierre, el plazo en palabras («sábado 30 de enero»). */
+  call: { state: ConvocatoriaState; deadline: string | null };
 }
 
 /** Todo lo derivado del micrositio, calculado una vez en el servidor con el mismo `now`. */
@@ -340,6 +353,13 @@ export function buildPageantView(
     mapsUrl: venueMapsUrl(site.venueName, site.venueAddress),
     siteUrl,
     host: hostEventView(site.creative?.hostEvent, now),
+    call: {
+      state: convocatoriaState(
+        { registrationOpen: Boolean(site.registration), notice: site.registrationNotice?.state ?? null, hasResults: Boolean(site.results?.length), galaDate: site.galaDate },
+        now
+      ),
+      deadline: site.registration?.closesAt ? deadlineLabel(site.registration.closesAt) : null,
+    },
   };
 }
 

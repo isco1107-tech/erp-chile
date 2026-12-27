@@ -12,6 +12,8 @@ import { PAGEANT_SITE_STYLES } from '@/components/public/pageant/styles';
 import { pageantPaletteCss, type PageantPalette } from '@/lib/events/pageant-palette';
 import { startReveal } from '@/components/public/pageant/reveal';
 import { CandidateApplicationForm } from '@/components/public/pageant/CandidateApplicationForm';
+import { CONVOCATORIA_FORM_STYLES } from '@/components/public/pageant/styles-convocatoria';
+import { requirementSummary } from '@/lib/events/pageant-convocatoria';
 import { WhatsappFloat } from '@/components/public/pageant/WhatsappFloat';
 import { REGISTRATION_STYLES } from './registration-styles';
 
@@ -24,7 +26,8 @@ import { REGISTRATION_STYLES } from './registration-styles';
  *
  * Todo lo visible sale del certamen (nombre, cupo, beneficios, contacto):
  * nada fijo de la plataforma. El token aleatorio del link es la
- * autenticación de la página.
+ * autenticación de la página. Si el micrositio está en modo «convocatoria»,
+ * el formulario usa la misma presentación que allá.
  */
 
 function useCountdown(target: Date | null) {
@@ -139,6 +142,7 @@ export default function CandidateRegistrationClient({ token }: { token: string }
   const gala = project.galaDate ? galaDateParts(new Date(project.galaDate).toISOString()) : null;
   const closesLabel = project.registrationClosesAt ? shortDate(new Date(project.registrationClosesAt).toISOString()) : null;
   const steps = registrationProcess({ name: project.projectName, maxCandidates: project.maxCandidates });
+  const convocatoria = project.pageFocus === 'convocatoria';
 
   return (
     <RegistrationShell accent={accent} palette={palette}>
@@ -308,19 +312,36 @@ export default function CandidateRegistrationClient({ token }: { token: string }
             )}
 
             {/* ── Formulario ───────────────────────────────────────────── */}
-            <div id="inscripcion" className="pgs-lead" data-reveal>
-              <div className="pgs-lead-intro">
-                <p className="pgs-eyebrow is-ink">Postula ahora</p>
-                <h2 className="pgs-h3 is-ink">
-                  Formulario de <em>inscripción</em>
+            {convocatoria ? (
+              <div id="inscripcion" className="cand-conv">
+                <style>{CONVOCATORIA_FORM_STYLES}</style>
+                <h2 className="pgs-h2">
+                  Tu <em>postulación</em>
                 </h2>
-                <p>
-                  Completa tus datos y espera el llamado, correo o WhatsApp de la organización con el resultado de tu preselección
-                  {project.maxCandidates ? ` (solo ${project.maxCandidates} candidatas)` : ''}.
-                </p>
+                <p className="pgs-conv-apply-reqs">{requirementSummary(project.requirements).join(' · ')}</p>
+                <CandidateApplicationForm variant="convocatoria" token={token} requirements={project.requirements} privacyHref={privacyHref} />
+                {hasContact && (
+                  <div className="pgs-conv-help">
+                    <p>¿Necesitas ayuda? Escríbenos, sin enviar tu RUT ni tus fotos por chat.</p>
+                    <ContactLinks contact={contact} />
+                  </div>
+                )}
               </div>
-              <CandidateApplicationForm token={token} requirements={project.requirements} privacyHref={privacyHref} />
-            </div>
+            ) : (
+              <div id="inscripcion" className="pgs-lead" data-reveal>
+                <div className="pgs-lead-intro">
+                  <p className="pgs-eyebrow is-ink">Postula ahora</p>
+                  <h2 className="pgs-h3 is-ink">
+                    Formulario de <em>inscripción</em>
+                  </h2>
+                  <p>
+                    Completa tus datos y espera el llamado, correo o WhatsApp de la organización con el resultado de tu preselección
+                    {project.maxCandidates ? ` (solo ${project.maxCandidates} candidatas)` : ''}.
+                  </p>
+                </div>
+                <CandidateApplicationForm token={token} requirements={project.requirements} privacyHref={privacyHref} />
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -378,7 +399,8 @@ export default function CandidateRegistrationClient({ token }: { token: string }
         </div>
       </footer>
 
-      {whatsappFloat}
+      {/* En la convocatoria la ayuda va bajo el formulario: un botón flotante lo taparía en el teléfono. */}
+      {!convocatoria && whatsappFloat}
     </RegistrationShell>
   );
 }
