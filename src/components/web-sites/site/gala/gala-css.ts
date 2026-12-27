@@ -15,7 +15,7 @@ export const GALA_CSS = `
 /* Ningún párrafo termina con una palabra sola; lo que ya se balancea (los títulos) sigue igual. */
 :where(.ws-root) p{text-wrap:pretty}
 .ws-t-giant{padding-bottom:.06em;font-size:clamp(1.5rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-giant,15cqi)),8.5rem);line-height:1}
-.ws-t-scene{font-size:clamp(1.5rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-scene,10.5cqi)),5.25rem);line-height:1.02}
+.ws-t-scene{font-size:clamp(1.15rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-scene,10.5cqi)),5.25rem);line-height:1.02}
 .ws-scene-head{position:relative;width:100%;max-width:var(--ws-max);margin-inline:auto;padding:clamp(4.5rem,9cqi,7.5rem) 1.25rem clamp(2rem,4cqi,3.5rem)}
 .ws-pin-run{display:none}
 .ws-beam{position:absolute;top:-14%;left:var(--x);width:64%;height:124%;margin-left:-32%;pointer-events:none;transform-origin:50% 0;transform:rotate(var(--a));background-image:conic-gradient(from 168deg at 50% 0,transparent,color-mix(in srgb,var(--s-mark) 30%,transparent) 12deg,transparent 24deg)}

@@ -14,6 +14,12 @@ export function footerTone(style: keyof typeof FOOTER_TONE): Tone {
   return FOOTER_TONE[style];
 }
 
+/** Nombre gigante del pie: crece con la pantalla y se detiene al llenar su columna (en una pantalla ancha seguía creciendo y saltaba a otra línea). */
+function giantNameSize(name: string): string {
+  const length = Math.max(6, Math.min(40, name.length));
+  return `clamp(1.5rem, min(${Math.round(130 / length)}cqi, calc(var(--ws-max) * ${(1.5 / length).toFixed(3)})), 12rem)`;
+}
+
 export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderCtx; name: string; logoUrl: string | null; items: NavItem[] }) {
   const footer = ctx.doc.footer;
   if (!footer.enabled) return null;
@@ -118,7 +124,7 @@ export default function SiteFooter({ ctx, name, logoUrl, items }: { ctx: RenderC
         </div>
         <p className="ws-muted mt-12 border-t border-[color:var(--s-line)] pt-6 text-sm">{legend}</p>
         {footer.layout === 'big' && (
-          <p aria-hidden="true" className={cx('ws-h mt-10 leading-[0.9] tracking-tight', floating && 'mb-16 @3xl:mb-0')} style={{ fontSize: `clamp(1.5rem, ${Math.round(130 / Math.max(6, Math.min(40, name.length)))}cqi, 12rem)` }}>
+          <p aria-hidden="true" className={cx('ws-h mt-10 leading-[0.9] tracking-tight', floating && 'mb-16 @3xl:mb-0')} style={{ fontSize: giantNameSize(name) }}>
             {name}
           </p>
         )}
