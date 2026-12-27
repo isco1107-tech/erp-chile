@@ -391,6 +391,7 @@ export function DesignPanel({ api }: { api: PanelApi }) {
   const design = values.publicSiteDesign;
   const setOption = (patch: Partial<PageantSiteDesign['options']>) => api.changeDesign((current) => ({ ...current, options: { ...current.options, ...patch } }), true);
   const festival = design.options.look === 'festival';
+  const convocatoria = design.options.focus === 'convocatoria';
   return (
     <div className="space-y-5">
       <SiteLookPicker values={values} onChange={(patch) => api.changeValues(patch, true)} disabled={readOnly} />
@@ -432,12 +433,12 @@ export function DesignPanel({ api }: { api: PanelApi }) {
         ownColors={festival}
       />
 
-      <Group title="Piezas del sitio">
-        <SwitchRow label="Numeración de secciones (01, 02…)" checked={design.options.numbers} disabled={readOnly} onChange={(numbers) => setOption({ numbers })} />
-        <SwitchRow label="Botón flotante de WhatsApp" checked={design.options.whatsappFloat} disabled={readOnly} onChange={(whatsappFloat) => setOption({ whatsappFloat })} />
-        <SwitchRow label="Cinta animada bajo la portada" checked={design.options.ribbon} disabled={readOnly} onChange={(ribbon) => setOption({ ribbon })} />
-        <SwitchRow label="Cuenta regresiva de la portada" checked={design.options.countdown} disabled={readOnly} onChange={(countdown) => setOption({ countdown })} />
-        <SwitchRow label="Datos clave de la portada" checked={design.options.pills} disabled={readOnly} onChange={(pills) => setOption({ pills })} />
+      <Group title="Piezas del sitio" hint={convocatoria ? 'Con el enfoque «Convocatoria» estas piezas no se muestran.' : undefined}>
+        <SwitchRow label="Numeración de secciones (01, 02…)" checked={design.options.numbers} disabled={readOnly || convocatoria} onChange={(numbers) => setOption({ numbers })} />
+        <SwitchRow label="Botón flotante de WhatsApp" checked={design.options.whatsappFloat} disabled={readOnly || convocatoria} onChange={(whatsappFloat) => setOption({ whatsappFloat })} />
+        <SwitchRow label="Cinta animada bajo la portada" checked={design.options.ribbon} disabled={readOnly || convocatoria} onChange={(ribbon) => setOption({ ribbon })} />
+        <SwitchRow label="Cuenta regresiva de la portada" checked={design.options.countdown} disabled={readOnly || convocatoria} onChange={(countdown) => setOption({ countdown })} />
+        <SwitchRow label="Datos clave de la portada" checked={design.options.pills} disabled={readOnly || convocatoria} onChange={(pills) => setOption({ pills })} />
       </Group>
 
       <TypographyPicker look={design.options.look} value={values.publicTypography} onChange={(publicTypography) => api.changeValues({ publicTypography }, true)} disabled={readOnly} texts={{ name: api.projectName, tagline: values.publicTagline, description: values.publicDescription }} />

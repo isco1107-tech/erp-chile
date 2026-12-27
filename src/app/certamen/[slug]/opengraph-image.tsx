@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { FESTIVAL_SHARE_LOGO, festivalShareImage } from '@/components/public/pageant/festival-share-image';
+import { convocatoriaQuestion } from '@/lib/events/pageant-convocatoria';
 import { hostEventView } from '@/lib/events/pageant-host-event';
 import { pageantLogoView } from '@/lib/events/pageant-logo';
 import { pageantLogoPng } from '@/lib/events/pageant-logo-image';
@@ -40,7 +41,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
   const accent = palette ? { a: palette['--a'], mid: palette['--a-mid'] } : (ACCENTS[site?.accent ?? 'gold'] ?? ACCENTS.gold);
   const night = palette ? { c1: palette['--night-3'], c2: palette['--night-2'], c3: palette['--night'], rgb: palette['--night-rgb'] } : { c1: '#111841', c2: '#0c1130', c3: '#070a1c', rgb: '7, 10, 28' };
   const gala = site?.galaDate ? galaDateParts(site.galaDate) : null;
-  const meta = [gala ? `${gala.day} de ${gala.month} · ${gala.time} h` : null, site?.venueName ?? null].filter(Boolean).join('   ·   ');
+  const meta = callQuestion(site) ?? [gala ? `${gala.day} de ${gala.month} · ${gala.time} h` : null, site?.venueName ?? null].filter(Boolean).join('   ·   ');
   // Todo el texto de la imagen va en el recorte de la fuente: si falta un carácter, se mezclaría con la de respaldo.
   const allText = [title.lead.toUpperCase(), title.main, title.edition ?? '', meta].join('');
   const [font, cover] = await Promise.all([fetchGoogleFontSubset('Italiana', allText), fetchImageAsDataUrl(site?.coverImageUrl ?? null)]);
@@ -85,17 +86,28 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
   );
 }
 
+/**
+ * Con el enfoque de convocatoria y las postulaciones abiertas, la tarjeta que se
+ * comparte invita a postular con la misma pregunta de la portada (no habla de
+ * fechas ni de «abiertas»: las redes la guardan en caché después del cierre).
+ */
+function callQuestion(site: PublicPageantSite | null): string | null {
+  if (!site?.registration || site.galaDate || site.creative?.options?.focus !== 'convocatoria') return null;
+  return convocatoriaQuestion(site.registration.requirements.originComuna);
+}
+
 /** El estilo «Festival» comparte su propia portada: la estrella o la foto, y de qué evento sale la reina. */
 async function festivalImage(site: PublicPageantSite, title: PageantTitle) {
   const gala = site.galaDate ? galaDateParts(site.galaDate) : null;
   const host = hostEventView(site.creative?.hostEvent, new Date());
-  const withHost = !gala && host && host.phase !== 'past' ? host : null;
+  const question = callQuestion(site);
+  const withHost = !gala && !question && host && host.phase !== 'past' ? host : null;
   const kicker = withHost ? `Es ${withHost.link}` : '';
   const meta = gala
     ? [`${gala.day} de ${gala.month} · ${gala.time} h`, site.venueName].filter(Boolean).join(' · ')
     : withHost
       ? [withHost.name, withHost.dates].filter(Boolean).join(' · ')
-      : (site.tagline ?? '');
+      : (question ?? site.tagline ?? '');
   const text = `${title.lead} ${title.main} ${kicker}`.toUpperCase() + (title.edition ?? '') + meta;
   const [font, cover, logo] = await Promise.all([
     fetchGoogleFontSubset('Poppins', text, { weight: 700 }),

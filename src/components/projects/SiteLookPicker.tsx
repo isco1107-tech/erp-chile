@@ -14,6 +14,14 @@ import {
   type PageantLookPaint,
 } from '@/lib/events/pageant-look';
 import { PAGEANT_MOTION_INFO, PAGEANT_MOTIONS, type PageantMotion } from '@/lib/events/pageant-motion';
+import {
+  PAGEANT_COVER_FOCUS_INFO,
+  PAGEANT_COVER_FOCUSES,
+  PAGEANT_FOCUS_INFO,
+  PAGEANT_FOCUSES,
+  type PageantCoverFocus,
+  type PageantFocus,
+} from '@/lib/events/pageant-convocatoria';
 import type { PageantSiteDesign } from '@/lib/events/pageant-site-design';
 import type { SiteFormValues } from './site-editor/site-draft';
 
@@ -68,7 +76,10 @@ export function SiteLookPicker({
   disabled: boolean;
 }) {
   const design = values.publicSiteDesign;
-  const { look, heroVisual, motion } = design.options;
+  const { look, heroVisual, motion, focus, coverFocus } = design.options;
+  const convocatoria = focus === 'convocatoria';
+  // La foto de portada solo se ve con «Gala» o, en «Festival», si es la protagonista.
+  const coverShown = Boolean(values.coverImageUrl) && (look !== 'festival' || heroVisual === 'cover');
   // Colores y letra que tenía cada estilo mientras esta pantalla sigue abierta.
   const kept = useRef<Partial<Record<PageantLook, PageantLookPaint>>>({});
   const setOptions = (options: Partial<PageantSiteDesign['options']>): PageantSiteDesign => ({ ...design, options: { ...design.options, ...options } });
@@ -103,6 +114,15 @@ export function SiteLookPicker({
           return { value, ...PAGEANT_LOOK_INFO[value], preview: <Preview /> };
         })}
       />
+      <ChoiceGroup<PageantFocus>
+        label="Enfoque de la página"
+        hint="«Convocatoria» ordena la página para postular: requisitos, formulario y preguntas primero, sin animaciones. Puedes volver a «El certamen» cuando quieras."
+        value={focus}
+        columns={2}
+        disabled={disabled}
+        onChange={(next) => onChange({ publicSiteDesign: setOptions({ focus: next }) })}
+        options={PAGEANT_FOCUSES.map((value) => ({ value, ...PAGEANT_FOCUS_INFO[value] }))}
+      />
       {look === 'festival' && (
         <ChoiceGroup<PageantHeroVisual>
           label="Protagonista de la portada"
@@ -112,20 +132,35 @@ export function SiteLookPicker({
           disabled={disabled}
           onChange={(next) => onChange({ publicSiteDesign: setOptions({ heroVisual: next }) })}
           options={[
-            { value: 'star', label: 'Estrella con corona', description: 'Neón animado con cintas de luz.' },
-            { value: 'cover', label: 'Imagen de portada', description: 'Tu foto o afiche a pantalla completa.' },
+            { value: 'star', label: 'Estrella con corona', description: convocatoria ? 'Portada con el nombre y el símbolo.' : 'Neón animado con cintas de luz.' },
+            { value: 'cover', label: 'Imagen de portada', description: convocatoria ? 'Tu foto de campaña junto al nombre.' : 'Tu foto o afiche a pantalla completa.' },
           ]}
         />
       )}
-      <ChoiceGroup<PageantMotion>
-        label="Movimiento"
-        hint={motion === 'show' ? 'Al editar, el sitio se muestra quieto. Para ver el movimiento, guarda y abre la página. Quien pidió «reducir movimiento» en su equipo la ve quieta.' : undefined}
-        value={motion}
-        columns={2}
-        disabled={disabled}
-        onChange={(next) => onChange({ publicSiteDesign: setOptions({ motion: next }) })}
-        options={PAGEANT_MOTIONS.map((value) => ({ value, ...PAGEANT_MOTION_INFO[value] }))}
-      />
+      {convocatoria && coverShown && (
+        <ChoiceGroup<PageantCoverFocus>
+          label="Encuadre de la foto de portada"
+          hint="Qué parte se conserva cuando la foto se recorta: elige la que deje la cara con espacio."
+          value={coverFocus}
+          columns={4}
+          disabled={disabled}
+          onChange={(next) => onChange({ publicSiteDesign: setOptions({ coverFocus: next }) })}
+          options={PAGEANT_COVER_FOCUSES.map((value) => ({ value, label: PAGEANT_COVER_FOCUS_INFO[value].label }))}
+        />
+      )}
+      {convocatoria ? (
+        <p className="text-xs text-muted-foreground">La página de convocatoria no tiene animaciones: el movimiento se elige con el enfoque «El certamen».</p>
+      ) : (
+        <ChoiceGroup<PageantMotion>
+          label="Movimiento"
+          hint={motion === 'show' ? 'Al editar, el sitio se muestra quieto. Para ver el movimiento, guarda y abre la página. Quien pidió «reducir movimiento» en su equipo la ve quieta.' : undefined}
+          value={motion}
+          columns={2}
+          disabled={disabled}
+          onChange={(next) => onChange({ publicSiteDesign: setOptions({ motion: next }) })}
+          options={PAGEANT_MOTIONS.map((value) => ({ value, ...PAGEANT_MOTION_INFO[value] }))}
+        />
+      )}
     </section>
   );
 }

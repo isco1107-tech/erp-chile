@@ -15,6 +15,7 @@ import {
 import { PAGEANT_FONT_METRICS } from '@/lib/events/pageant-font-metrics';
 import { projectPublicSiteSchema } from '@/modules/projects/schema';
 import { PAGEANT_SITE_STYLES } from '@/components/public/pageant/styles';
+import { PAGEANT_CONVOCATORIA_STYLES } from '@/components/public/pageant/styles-convocatoria';
 
 describe('tipografía del micrositio del certamen', () => {
   it('sin elección no agrega estilos: el sitio se ve como siempre', () => {
@@ -55,11 +56,11 @@ describe('tipografía del micrositio del certamen', () => {
     expect(sneaky).toBe('');
   });
 
-  it('cada selector de bloque existe en la hoja base del sitio', () => {
+  it('cada selector de bloque existe en una hoja del sitio', () => {
     for (const block of PAGEANT_TEXT_BLOCKS) {
       for (const selector of block.selectors) {
         const firstClass = selector.match(/\.pgs-[a-z-]+/)?.[0];
-        expect(firstClass && PAGEANT_SITE_STYLES.includes(firstClass)).toBeTruthy();
+        expect(firstClass && (PAGEANT_SITE_STYLES + PAGEANT_CONVOCATORIA_STYLES).includes(firstClass)).toBeTruthy();
       }
     }
   });

@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { titleWords } from '@/lib/events/pageant-motion';
 import { headingSize, type PageantTitle } from '@/lib/events/pageant-site';
+import { DEFAULT_FOOTER_PARTNERS_TITLE, type FooterPartner } from '@/lib/events/pageant-partners';
 import { Words } from './motion/StageEffects';
 
 /**
@@ -174,6 +175,35 @@ export function AboutProse({ paragraphs, reveal = false, editable = false, movab
           {paragraph}
         </p>
       ))}
+    </div>
+  );
+}
+
+/** Franja estática con los logos de organizadores e instituciones (solo los cargados en «Sitio público»). */
+export function FooterPartnersBand({ partners, reveal = false }: { partners: { title: string | null; items: FooterPartner[] }; reveal?: boolean }) {
+  if (partners.items.length === 0) return null;
+  return (
+    <div className="pgs-wrap pgs-partners" data-reveal={reveal ? '' : undefined}>
+      <p className="pgs-partners-title">{partners.title ?? DEFAULT_FOOTER_PARTNERS_TITLE}</p>
+      <ul className="pgs-partners-list">
+        {partners.items.map((partner) => {
+          // eslint-disable-next-line @next/next/no-img-element
+          const logo = <img src={partner.logoUrl} alt={partner.name} loading="lazy" decoding="async" />;
+          return (
+            <li key={partner.id}>
+              {partner.href ? (
+                <a className="pgs-partner" href={partner.href} target="_blank" rel="noopener noreferrer" title={partner.name}>
+                  {logo}
+                </a>
+              ) : (
+                <span className="pgs-partner" title={partner.name}>
+                  {logo}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

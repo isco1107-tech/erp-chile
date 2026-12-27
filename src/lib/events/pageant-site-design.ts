@@ -7,7 +7,7 @@ import { safeHref, safeImageSrc } from '@/lib/web-sites/urls';
 import { pageantHostEventSchema } from './pageant-host-event';
 import { pageantLogoSchema } from './pageant-logo';
 import { compositionsFit, MAX_PAGEANT_COMPOSITIONS, pageantCompositionSchema } from './pageant-compositions';
-import { insertBlockAt, PAGEANT_SECTIONS, pageantLayoutSchema, pageantOptionsSchema, pageantSectionsSchema, resolveLayout, type LayoutItem, type PageantSectionId, type ResolvedLayout } from './pageant-layout';
+import { convocatoriaOrder, insertBlockAt, PAGEANT_SECTIONS, pageantLayoutSchema, pageantOptionsSchema, pageantSectionsSchema, resolveLayout, type LayoutItem, type PageantOptions, type PageantSectionId, type ResolvedLayout } from './pageant-layout';
 
 const footerLinkSchema = menuLinkSchema.superRefine(({ label, href }, ctx) => {
   if (!label && !href) return;
@@ -170,7 +170,15 @@ export function placePageantBlock(design: PageantSiteDesign, block: WebSiteBlock
   return { ...design, blocks, blockPlacements: { ...design.blockPlacements, [block.id]: slot } };
 }
 
-export function resolvePageantDesignLayout(design?: LayoutDesign & Pick<PageantSiteDesign, 'blocks' | 'enabled'>, enabled = design?.enabled): ResolvedLayout {
+type ResolvableDesign = LayoutDesign & Pick<PageantSiteDesign, 'blocks' | 'enabled'> & { options?: Pick<PageantOptions, 'focus'> };
+
+/** El orden que se dibuja y se edita: el guardado y, en la página de convocatoria, el de sus prioridades. */
+export function resolvePageantDesignLayout(design?: ResolvableDesign, enabled = design?.enabled): ResolvedLayout {
+  const resolved = resolveStoredLayout(design, enabled);
+  return design?.options?.focus === 'convocatoria' ? { ...resolved, items: convocatoriaOrder(resolved.items) } : resolved;
+}
+
+function resolveStoredLayout(design: ResolvableDesign | undefined, enabled: boolean | undefined): ResolvedLayout {
   const ids = design?.blocks.map(({ id }) => id) ?? [];
   if (!design || design.layout || !design.blockPlacements || enabled === false) {
     return resolveLayout({ layout: design?.layout, blockIds: ids, placement: design?.placement, enabled });
