@@ -44,6 +44,13 @@ describe('micrositio con diseño libre', () => {
     expect(html.match(/\.ws-root\{font-family/g)).toHaveLength(1);
   });
 
+  it('los estilos «Gala» viajan solo si una sección propia usa uno de sus diseños', () => {
+    const galaSheet = '@keyframes ws-gala-open';
+    const finale = { ...sampleBlock('cta', 'finale'), id: 'b2' };
+    expect(render(withDesign({ blocks: [textBlock('b1')] }))).not.toContain(galaSheet);
+    expect(render(withDesign({ blocks: [textBlock('b1'), finale] }))).toContain(galaSheet);
+  });
+
   it('la numeración y el menú siguen el orden y respetan los nombres propios', () => {
     // Orden completo (sin secciones que se sumen solas): la gala primero, luego el certamen.
     const layout: LayoutItem[] = (['inicio', 'gala', 'certamen', 'resultados', 'ganadoras', 'camino', 'postula', 'candidatas', 'votacion', 'auspicios', 'director', 'preguntas'] as const).map((id) => ({ kind: 'section' as const, id }));

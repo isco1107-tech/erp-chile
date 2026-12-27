@@ -15,10 +15,11 @@
  * algo desborda, se corta, parte una palabra o queda invisible. Además prueba
  * lo interactivo: pestañas, flechas del carrusel, comparador antes/después,
  * el formulario por pasos (no avanza sin lo obligatorio; completo, avanza),
- * preguntas y el menú del celular. Las fotos se sirven desde `https://img.test`
- * (imágenes generadas) y los iframes externos se responden vacíos: no usa red
- * de la app ni base de datos. Capturas y `report.html` quedan en
- * `.vercel/responsive-check-web-sites/`.
+ * que al enviar un formulario se vea su confirmación, preguntas y el menú del
+ * celular; y que la etiqueta de la plataforma no tape los botones de la portada.
+ * Las fotos se sirven desde `https://img.test` (imágenes generadas) y los
+ * iframes externos se responden vacíos: no usa red de la app ni base de datos.
+ * Capturas y `report.html` quedan en `.vercel/responsive-check-web-sites/`.
  */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -85,7 +86,8 @@ await esbuild.build({
 const browserScript = fs.readFileSync(browserBundle, 'utf8');
 
 // 2) Tailwind compilado solo con las clases que usa el renderizador (mismo motor que el build).
-const entryCss = `@import "tailwindcss" source(none);\n@source "${path.join(root, 'src/components/web-sites').replace(/\\/g, '/')}";\n`;
+const sources = ['src/components/web-sites', 'src/components/shared/AetherBadge.tsx'].map((source) => `@source "${path.join(root, source).replace(/\\/g, '/')}";`);
+const entryCss = `@import "tailwindcss" source(none);\n${sources.join('\n')}\n`;
 const tailwindCss = (await postcss([tailwind({ base: root })]).process(entryCss, { from: path.join(root, 'src/app/web-sites-check.css') })).css;
 
 // 3) Fuentes reales (subconjunto latino), una sola vez.
@@ -219,6 +221,22 @@ if (!fixtures.length || !devices.length) {
   process.exit(2);
 }
 
+/** Completa lo obligatorio de un formulario (o de uno de sus pasos) con datos válidos. */
+async function fillRequired(scope) {
+  for (const input of await scope.locator('input[required]:not([type=radio]):not([type=checkbox]), select[required], textarea[required]').all()) {
+    const type = await input.getAttribute('type');
+    const tag = await input.evaluate((el) => el.tagName);
+    if (tag === 'SELECT') await input.selectOption({ index: 1 });
+    else if (type === 'date') await input.fill('1995-05-04');
+    else if (type === 'email') await input.fill('ana@correo.cl');
+    else if (type === 'tel') await input.fill('+56 9 1234 5678');
+    else if ((await input.getAttribute('placeholder')) === '12.345.678-5') await input.fill('12.345.678-5');
+    else await input.fill('Ana Pérez');
+  }
+  for (const box of await scope.locator('input[type=checkbox][required]').all()) await box.check();
+  for (const radio of await scope.locator('input[type=radio][required]').all()) await radio.check().catch(() => undefined);
+}
+
 const results = [];
 const failures = [];
 // Independent browser contexts let cloud CI check the full matrix without sharing page state.
@@ -276,6 +294,14 @@ await Promise.all(Array.from({ length: workers }, async () => {
         .map((el) => el.className.toString().split(' ').slice(0, 2).join('.'))
     );
     if (hidden.length) problems.push({ kind: 'contenido-invisible', detail: `Quedó invisible: ${[...new Set(hidden)].slice(0, 5).join(', ')}` });
+
+    // La etiqueta «Hecho con Aether ERP» flota sobre todo sitio publicado: en una portada «Gala» no puede quedar encima de un botón.
+    const covered = await page.evaluate(() => {
+      const badge = document.querySelector('.aether-platform-badge')?.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll(':is(.ws-gala, .ws-poster-hero, .ws-arches) .ws-btn')];
+      return badge ? buttons.filter((el) => { const r = el.getBoundingClientRect(); return r.left < badge.right && r.right > badge.left && r.top < badge.bottom && r.bottom > badge.top; }).map((el) => el.textContent.trim()) : [];
+    });
+    if (covered.length) problems.push({ kind: 'boton-tapado', detail: `La etiqueta de la plataforma tapa «${covered.join('», «')}» al abrir la página` });
 
     // Portada «Vitrina»: tocar la segunda pestaña muestra su diapositiva (y la anterior se oculta), sin desbordes.
     const slideTab = page.locator('.ws-show-tab').nth(1);
@@ -402,19 +428,7 @@ await Promise.all(Array.from({ length: workers }, async () => {
       await stepped.getByRole('button', { name: 'Siguiente' }).click();
       await page.waitForTimeout(50);
       if (!/^Paso 1 /i.test(await label())) problems.push({ kind: 'formulario-pasos', detail: 'El formulario por pasos avanzó sin las respuestas obligatorias' });
-      const step = stepped.locator('div.grid:not([hidden])').first();
-      for (const input of await step.locator('input[required]:not([type=radio]):not([type=checkbox]), select[required], textarea[required]').all()) {
-        const type = await input.getAttribute('type');
-        const tag = await input.evaluate((el) => el.tagName);
-        if (tag === 'SELECT') await input.selectOption({ index: 1 });
-        else if (type === 'date') await input.fill('1995-05-04');
-        else if (type === 'email') await input.fill('ana@correo.cl');
-        else if (type === 'tel') await input.fill('+56 9 1234 5678');
-        else if ((await input.getAttribute('placeholder')) === '12.345.678-5') await input.fill('12.345.678-5');
-        else await input.fill('Ana Pérez');
-      }
-      for (const box of await step.locator('input[type=checkbox][required]').all()) await box.check();
-      for (const radio of await step.locator('input[type=radio][required]').all()) await radio.check().catch(() => undefined);
+      await fillRequired(stepped.locator('div.grid:not([hidden])').first());
       await stepped.getByRole('button', { name: 'Siguiente' }).click();
       await page.waitForTimeout(100);
       if (!/^Paso 2 /i.test(await label())) problems.push({ kind: 'formulario-pasos', detail: `El formulario por pasos no avanzó con las respuestas completas (${await label()})` });
@@ -529,6 +543,20 @@ await Promise.all(Array.from({ length: workers }, async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const shot = `shots/${name}__${device.id}.jpg`;
     await page.screenshot({ path: path.join(out, shot), fullPage: true, type: 'jpeg', quality: 50 });
+
+    // Enviar (con el servidor simulado): la confirmación reemplaza a un formulario mucho más alto y tiene que quedar a la vista, no más arriba de la pantalla.
+    const form = page.locator('form:not(:has(.ws-progress))').first();
+    if (await form.count()) {
+      await page.evaluate(() => {
+        window.fetch = async () => Response.json({ success: true });
+      });
+      await fillRequired(form);
+      await form.locator('button[type=submit]').click();
+      const done = page.locator('.ws-form-done').first();
+      await done.waitFor({ timeout: 5000 }).catch(() => undefined);
+      const shown = (await done.count()) && (await done.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight && el === document.activeElement; }));
+      if (!shown) problems.push({ kind: 'confirmacion-oculta', detail: 'Al enviar un formulario, su confirmación queda fuera de la pantalla' });
+    }
     results.push({ fixture: name, device, problems, shot });
     await context.close();
     if (results.length % 13 === 0) console.log(`${results.length}/${jobs.length} combinaciones revisadas`);

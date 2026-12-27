@@ -12,12 +12,12 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** Imagen remota del almacenamiento del cliente: solo https, sin `next/image`. */
-export function Img({ src, alt, className, eager = false, movable }: { src: string | null | undefined; alt: string; className?: string; eager?: boolean; movable?: string }) {
+/** Imagen remota del almacenamiento del cliente: solo https, sin `next/image`. `priority`: la foto grande con la que abre la página, que se pide antes que lo demás. */
+export function Img({ src, alt, className, eager = false, priority = false, movable }: { src: string | null | undefined; alt: string; className?: string; eager?: boolean; priority?: boolean; movable?: string }) {
   const safe = safeImageSrc(src);
   if (!safe) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img data-pageant-item={movable} src={safe} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className={className} />;
+  return <img data-pageant-item={movable} src={safe} alt={alt} loading={eager || priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" className={className} />;
 }
 
 /** ¿Hay foto para pintar? En las miniaturas de diseños, un marcador cuenta como foto. */
@@ -26,8 +26,8 @@ export function hasPhoto(ctx: RenderCtx, src: string | null | undefined): boolea
 }
 
 /** Foto de una sección; en las miniaturas de diseños, sin foto se dibuja un marcador del mismo tamaño. */
-export function Photo({ ctx, src, alt, className, eager = false }: { ctx: RenderCtx; src: string | null | undefined; alt: string; className?: string; eager?: boolean }) {
-  if (safeImageSrc(src)) return <Img src={src} alt={alt} className={className} eager={eager}
+export function Photo({ ctx, src, alt, className, eager = false, priority = false }: { ctx: RenderCtx; src: string | null | undefined; alt: string; className?: string; eager?: boolean; priority?: boolean }) {
+  if (safeImageSrc(src)) return <Img src={src} alt={alt} className={className} eager={eager} priority={priority}
     movable={ctx.pageantBlockId && pageantNamedItem('block.photo', ctx.pageantBlockId + ':' + src)} />;
   if (!ctx.placeholders) return null;
   return (

@@ -12,8 +12,8 @@ import SectionFrame, { EmptyBlock } from './site/SectionFrame';
 import { renderSection } from './site/sections';
 import SiteFooter, { footerTone } from './site/SiteFooter';
 import SiteHeader, { Announcement } from './site/SiteHeader';
-import { PAGE_TRANSITION_CSS, SITE_BASE_CSS, SITE_CSS } from './site/site-css';
-import { blockHeadingText, isGala, resolveAlign, sectionBleeds, sectionLook, toneVariables, type Tone } from './site/tone';
+import { PAGE_TRANSITION_CSS, siteCssFor } from './site/site-css';
+import { blockHeadingText, resolveAlign, sectionBleeds, sectionLook, toneVariables, type Tone } from './site/tone';
 
 /**
  * Pinta un sitio armado en modo guiado: encabezado con menú, las secciones de
@@ -69,7 +69,7 @@ export interface SiteRendererProps {
   commerce?: RenderCtx['commerce'];
   rootClassName?: string;
   extraCss?: string;
-  /** `false` cuando quien lo incrusta ya puso la hoja (`SITE_CSS`) una vez: el micrositio intercala varios tramos. */
+  /** `false` cuando quien lo incrusta ya puso la hoja (`siteCssFor`) una vez: el micrositio intercala varios tramos. */
   withCss?: boolean;
   /**
    * Solo vista previa: mostrar el movimiento (apariciones al bajar, títulos,
@@ -170,7 +170,7 @@ export default function SiteRenderer({
       data-hover={theme.hoverEffect}
       data-title-fx={theme.titleEffect}
     >
-      {withCss && <style>{(shown.some(isGala) ? SITE_CSS : SITE_BASE_CSS) + extraCss}</style>}
+      {withCss && <style>{siteCssFor(shown) + extraCss}</style>}
       {!preview && !embedded && theme.pageTransitions && <style>{PAGE_TRANSITION_CSS}</style>}
       {!preview && !embedded && theme.scrollProgress && <div aria-hidden="true" className="ws-scroll-progress" />}
       {(theme.hoverEffect === 'tilt' || theme.hoverEffect === 'spotlight') && <MotionRuntime effect={theme.hoverEffect} />}

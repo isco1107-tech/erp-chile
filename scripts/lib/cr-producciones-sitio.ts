@@ -792,7 +792,8 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
       showMenu: true,
     },
     social: { instagram: CR_CONTACT.instagram },
-    whatsapp: { enabled: true, number: CR_CONTACT.academyPhone, message: 'Hola, quiero información sobre CR Producciones', label: 'WhatsApp' },
+    // Solo el ícono: con texto al lado tapaba los botones de la portada en el celular.
+    whatsapp: { enabled: true, number: CR_CONTACT.academyPhone, message: 'Hola, quiero información sobre CR Producciones', label: '' },
   };
 
   return { document: siteDocumentSchema.parse(raw), theme: CR_THEME };

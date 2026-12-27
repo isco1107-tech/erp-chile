@@ -1,5 +1,5 @@
 import SiteRenderer from '@/components/web-sites/SiteRenderer';
-import { SITE_CSS } from '@/components/web-sites/site/site-css';
+import { siteCssFor } from '@/components/web-sites/site/site-css';
 import { pageantRelocatedCss, resolvePageantDesignLayout, type PageantInsertion } from '@/lib/events/pageant-site-design';
 import { applyLookToStudioTheme } from '@/lib/events/pageant-look';
 import { applyMotionToStudioTheme } from '@/lib/events/pageant-motion';
@@ -66,7 +66,7 @@ export function PageantPage({ site: source, view, editing, layerEditor }: {
   };
   return (
     <>
-      {withStudio && <style>{SITE_CSS}</style>}
+      {withStudio && <style>{siteCssFor(design?.blocks ?? [])}</style>}
       {design?.relocated && <style>{pageantRelocatedCss(layerEditor ? { ...design, enabled: true } : design)}</style>}
       {exterior(layout.leading, 'before')}
       <PageantSite site={site} view={view} editing={editing} layerEditor={layerEditor} layout={layout.items} overlays={overlays} omitStudioStyles />

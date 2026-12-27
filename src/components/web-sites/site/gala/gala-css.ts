@@ -14,6 +14,12 @@ export const GALA_CSS = `
 /* ── Familia «Gala» ── */
 /* Ningún párrafo termina con una palabra sola; lo que ya se balancea (los títulos) sigue igual. */
 :where(.ws-root) p{text-wrap:pretty}
+/* La etiqueta «Hecho con Aether ERP» la pone la plataforma, fija sobre el botón de WhatsApp. Aquí va en oscuro y, en una pantalla chica, donde tapaba los botones de la portada, cierra la página bajo el pie (que le presta su color). */
+.ws-root ~ .aether-platform-badge{border-color:rgb(255 255 255 / .18);background-color:rgb(15 12 9 / .82);color:rgb(255 255 255 / .86);opacity:1}
+@media (max-width:899px){
+.ws-root:has(~ .aether-platform-badge) footer{box-shadow:0 10rem var(--s-bg)}
+.ws-root ~ .aether-platform-badge{position:relative;right:auto;bottom:auto;width:fit-content;min-height:2.75rem;margin:0 auto 1.25rem}
+}
 .ws-t-giant{padding-bottom:.06em;font-size:clamp(1.5rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-giant,15cqi)),8.5rem);line-height:1}
 .ws-t-scene{font-size:clamp(1.15rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-scene,10.5cqi)),5.25rem);line-height:1.02}
 .ws-scene-head{position:relative;width:100%;max-width:var(--ws-max);margin-inline:auto;padding:clamp(4.5rem,9cqi,7.5rem) 1.25rem clamp(2rem,4cqi,3.5rem)}

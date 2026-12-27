@@ -141,7 +141,7 @@ interface PosterProps {
   src: string;
   alt: string;
   side: 'left' | 'right';
-  eager?: boolean;
+  priority?: boolean;
   className?: string;
   /** Queda fija mientras se baja (`Pinned`). */
   pin?: boolean;
@@ -151,14 +151,14 @@ interface PosterProps {
 }
 
 /** Afiche: la foto llena un costado y se funde con el color de la franja; el texto se apoya encima. */
-function Poster({ ctx, src, alt, side, eager = false, className, pin = false, layer, children }: PosterProps) {
+function Poster({ ctx, src, alt, side, priority = false, className, pin = false, layer, children }: PosterProps) {
   const photo = hasPhoto(ctx, src);
   return (
     <div className={cx('ws-poster', className)} data-side={side} data-photo={photo ? '' : undefined} data-pin={pin ? '' : undefined}>
       {photo && (
         <div className="ws-poster-media">
           <div className="ws-poster-clip">
-            <Photo ctx={ctx} src={src} alt={alt} eager={eager} className="ws-poster-img" />
+            <Photo ctx={ctx} src={src} alt={alt} priority={priority} className="ws-poster-img" />
           </div>
           <span aria-hidden="true" className="ws-poster-shade" />
         </div>
@@ -173,7 +173,7 @@ function Poster({ ctx, src, alt, side, eager = false, className, pin = false, la
 
 export function PosterHero({ block, ctx }: SectionProps<'hero'>) {
   return (
-    <Poster ctx={ctx} src={block.imageUrl} alt="" side="right" eager className="ws-poster-hero">
+    <Poster ctx={ctx} src={block.imageUrl} alt="" side="right" priority className="ws-poster-hero">
       <HeroWords block={block} ctx={ctx} center={false} />
     </Poster>
   );

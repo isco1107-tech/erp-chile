@@ -1,4 +1,6 @@
+import type { WebSiteBlock } from '@/lib/web-sites/blocks';
 import { GALA_CSS } from './gala/gala-css';
+import { isGala } from './tone';
 
 /**
  * CSS estático del renderizador de sitios. Va en un <style> con contenido
@@ -353,8 +355,11 @@ textarea.ws-field{resize:vertical;min-height:7rem}
 @media print{.ws-canvas-motion{animation:none!important}}
 `;
 
-/** La hoja completa: la de arriba más la familia «Gala» (que un sitio publicado solo descarga si usa alguno de sus diseños, `isGala`). */
+/** La hoja completa: la de arriba más la familia «Gala». */
 export const SITE_CSS = SITE_BASE_CSS + GALA_CSS;
+
+/** La hoja que necesitan estas secciones: la parte «Gala», casi la mitad, solo viaja si alguna la usa. */
+export const siteCssFor = (blocks: WebSiteBlock[]): string => (blocks.some(isGala) ? SITE_CSS : SITE_BASE_CSS);
 
 /**
  * Fundido entre páginas del mismo sitio (View Transitions entre documentos).

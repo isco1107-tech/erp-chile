@@ -281,6 +281,12 @@ describe('movimiento de la «Gala» (CSS)', () => {
     }
   });
 
+  it('en una pantalla chica la etiqueta de la plataforma deja de flotar: tapaba los botones de la portada', () => {
+    const small = still.slice(still.indexOf('@media (max-width:899px){'));
+    expect(small).toMatch(/\.ws-root ~ \.aether-platform-badge\{position:relative;[^}]*margin:/);
+    expect(still.slice(0, still.indexOf('@media (max-width:899px){'))).not.toMatch(/aether-platform-badge\{[^}]*position/);
+  });
+
   it('fuera de «sin reducir movimiento» no hay ninguna animación ni nada fijo', () => {
     expect(still).not.toMatch(/animation:(?!none)/);
     expect(still).not.toContain('position:sticky');
