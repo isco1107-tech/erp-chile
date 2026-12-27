@@ -43,6 +43,32 @@ export function TestimonialsSection({ block, ctx, center }: SectionProps<'testim
   const cols = items.length >= 3 ? '@2xl:grid-cols-2 @4xl:grid-cols-3' : items.length === 2 ? '@2xl:grid-cols-2' : 'mx-auto max-w-2xl';
 
   switch (block.variant) {
+    case 'wall': {
+      // Con pocas opiniones, dos filas repetirían lo mismo una sobre otra: va una sola.
+      const rows = items.length < 4 ? [items] : [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)];
+      return (
+        <div>
+          {heading}
+          <div className="space-y-4 @2xl:space-y-5">
+            {rows.map((row, position) => (
+              <Marquee
+                key={position}
+                // Una tarjeta mide al menos 17 rem más el espacio: con 10 por grupo se cubre una pantalla de 2560 px.
+                repeat={Math.ceil(10 / Math.max(1, row.length))}
+                seconds={Math.max(48, row.length * 12) + position * 9}
+                className={cx('-mx-5 @2xl:mx-0', position === 1 && 'ws-marquee-rev')}
+                groupClassName="items-stretch gap-4 pr-4 @2xl:gap-5 @2xl:pr-5"
+                items={row.map((item, index) => (
+                  <div key={index} className="w-[17rem] max-w-full shrink-0 @2xl:w-[23rem]">
+                    <TestimonialCard ctx={ctx} item={item} />
+                  </div>
+                ))}
+              />
+            ))}
+          </div>
+        </div>
+      );
+    }
     case 'quotes':
       return (
         <div>

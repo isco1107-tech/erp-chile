@@ -13,6 +13,7 @@ import { DESTINATION_INFO, type FormDestination, type FormDestinationAccess } fr
 import { sampleBlock } from '@/lib/web-sites/section-samples';
 import { htmlHints, sanitizeHtml, wrapHtmlDocument } from '@/lib/web-sites/html';
 import { evaluateReadiness, type ReadinessReport } from '@/lib/web-sites/readiness';
+import { applyMotionPreset, type MotionPreset } from '@/lib/web-sites/motion-director';
 import { allBlocks, findPage, homeOf, normalizeSiteDocument, pageBlockAnchors, siteDocumentSchema, type SiteDocument } from '@/lib/web-sites/site';
 import { storefrontDesign } from '@/lib/ecommerce/storefront-design';
 import { KIND_INFO } from '@/lib/web-sites/templates';
@@ -281,6 +282,17 @@ export default function WebSiteEditor({
     (patch: Partial<WebSiteTheme>) => {
       const previous = contentRef.current;
       commit({ ...previous, theme: { ...previous.theme, ...patch } }, 'theme');
+    },
+    [commit],
+  );
+
+  /** Una intensidad de movimiento cambia el tema y las secciones de todas las páginas: es UN paso para deshacer. */
+  const applyMotion = useCallback(
+    (preset: MotionPreset) => {
+      const previous = contentRef.current;
+      lastKind.current = null;
+      commit(applyMotionPreset(previous.document, previous.theme, preset), 'theme');
+      lastKind.current = null;
     },
     [commit],
   );
@@ -1091,7 +1103,7 @@ export default function WebSiteEditor({
               isGuided ? (
                 <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
                   <div className="min-w-0">
-                    <ThemePanel theme={theme} onChange={updateTheme} disabled={readOnly} />
+                    <ThemePanel theme={theme} onChange={updateTheme} onApplyMotion={applyMotion} disabled={readOnly} />
                   </div>
                   {preview}
                 </div>

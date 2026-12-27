@@ -1,6 +1,7 @@
 import { blockSchema, BLOCK_TYPES, type BlockType, type WebSiteBlock } from '@/lib/web-sites/blocks';
 import { industryDocument, findIndustry } from '@/lib/web-sites/industries';
 import { SAMPLE_WEEK } from '@/lib/web-sites/section-samples';
+import { applyMotionPreset, MOTION_PRESETS } from '@/lib/web-sites/motion-director';
 import { documentFromBlocks, type SiteDocument } from '@/lib/web-sites/site';
 import { kitTheme, parseTheme, THEME_KITS, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { layoutsOf } from '@/lib/web-sites/variants';
@@ -171,8 +172,8 @@ const CR_FIXTURE = buildCrSite({
   photos: [],
 });
 
-const STYLES = ['none', 'dots', 'grid', 'diagonal', 'rings'] as const;
-const SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps'] as const;
+const STYLES = ['none', 'dots', 'grid', 'stars', 'diagonal', 'waves', 'rings', 'beams', 'horizon', 'confetti', 'snow'] as const;
+const SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps', 'layers', 'clouds', 'drip', 'torn', 'peaks'] as const;
 const BACKGROUNDS = ['default', 'muted', 'primary', 'soft', 'dark', 'gradient', 'accent'] as const;
 
 function groupDocument(types: BlockType[]): SiteDocument {
@@ -229,11 +230,46 @@ function motionDocument(heroTitle?: string): SiteDocument {
 
 const motion = parseTheme({ font: 'inter', animation: 'rise', cascade: true, titleEffect: 'words', hoverEffect: 'tilt', counters: true, scrollProgress: true, pageTransitions: true });
 
+/**
+ * Lo más extravagante que se puede armar: los diseños que siguen al scroll
+ * (cine, relato, tarjetas apiladas, recorridos horizontales, manifiesto,
+ * paneles, abanico) con cada intensidad del «Director de movimiento» encima.
+ */
+const SCROLL_DESIGNS: [BlockType, string][] = [
+  ['hero', 'cinema'],
+  ['features', 'story'],
+  ['text', 'manifesto'],
+  ['features', 'horizontal'],
+  ['gallery', 'coverflow'],
+  ['features', 'stack'],
+  ['testimonials', 'wall'],
+  ['gallery', 'horizontal'],
+  ['features', 'panels'],
+  ['gallery', 'drift'],
+  ['cta', 'band'],
+];
+
+function directed(presetId: string, kitId: string, blocks: WebSiteBlock[]): Pick<WebSiteFixture, 'theme' | 'document'> {
+  const preset = MOTION_PRESETS.find((entry) => entry.id === presetId)!;
+  const kit = THEME_KITS.find((entry) => entry.id === kitId)!;
+  return applyMotionPreset(documentFromBlocks(blocks), parseTheme(kitTheme(kit)), preset);
+}
+
+const scrollBlocks = () =>
+  SCROLL_DESIGNS.map(([type, variant], i) => {
+    const block = styled(stress(type, variant, i), { background: BACKGROUNDS[i % BACKGROUNDS.length]! });
+    // Un manifiesto corto: el largo (texto quieto) ya va en «contenido».
+    if (block.type === 'text') return { ...block, body: `Creemos en hacer **bien** las cosas en Temuco/Longuimay. ${HUGE_WORD} no es una palabra: es una forma de trabajar.` } as WebSiteBlock;
+    return block.type === 'gallery' ? ({ ...block, lightbox: true } as WebSiteBlock) : block;
+  });
+
 export const WEB_SITE_FIXTURES: Record<string, WebSiteFixture> = {
   lienzo: { name: 'Estudio visual', theme: CREATIVE_FIXTURE.theme, document: documentFromBlocks(CREATIVE_FIXTURE.blocks) },
   movimiento: { name: `Sitio en movimiento ${HUGE_WORD}`, theme: motion, document: motionDocument() },
   'movimiento-subrayado': { name: 'Subrayado vivo', theme: { ...motion, titleEffect: 'marker', hoverEffect: 'spotlight', animation: 'pop' }, document: motionDocument(`Remodelaciones en Temuco/Longuimay ${HUGE_WORD}`) },
   'movimiento-degradado': { name: 'Título con degradado', theme: { ...motion, titleEffect: 'gradient', hoverEffect: 'glow', animation: 'slide', cascade: false }, document: motionDocument() },
+  extravagante: { name: `Festival ${HUGE_WORD}`, ...directed('extravagant', 'carnival', scrollBlocks()) },
+  cinematografico: { name: 'Productora', ...directed('cinematic', 'cinema', [...scrollBlocks().slice(1), stress('hero', 'wall', 3)].reverse()) },
   ...Object.fromEntries(Object.entries(GROUPS).map(([name, types]) => [name, { name: `Sitio de pruebas ${HUGE_WORD}`, theme: base, document: groupDocument(types) }])),
   // Estilos completos con letras anchas y extremos: lo que más cuesta acomodar.
   ...Object.fromEntries(

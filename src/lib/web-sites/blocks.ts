@@ -71,6 +71,8 @@ export const MAX_PRICE_ITEMS = 20;
 export const MAX_CATALOG_ITEMS = 24;
 export const MAX_SCHEDULE_ROWS = 40;
 export const MAX_HERO_IMAGES = 3;
+/** Fotos extra del «Muro en 3D»: es el único diseño de portada que muestra más de tres. */
+export const MAX_WALL_IMAGES = 8;
 export const MAX_TIMELINE_ITEMS = 16;
 export const MAX_COMPARISON_COLUMNS = 4;
 export const MAX_COMPARISON_ROWS = 20;
@@ -102,25 +104,42 @@ export type SectionAlign = (typeof SECTION_ALIGNS)[number];
  * `petals`, `aurora` y `orbs` se mueven (pétalos que caen; manchas de color que
  * flotan; burbujas de luz que suben): solo animan `transform`/`opacity` y se
  * pausan fuera de pantalla y con «reducir movimiento». `grain` es un grano de
- * película fijo.
+ * película fijo. `stars` (cielo que titila), `waves` (olas), `beams` (haces de
+ * luz), `horizon` (grilla retro en perspectiva), `confetti` y `snow` siguen la
+ * misma regla que la aurora.
  */
-export const SECTION_PATTERNS = ['none', 'dots', 'grid', 'diagonal', 'rings', 'petals', 'aurora', 'orbs', 'grain'] as const;
+export const SECTION_PATTERNS = ['none', 'dots', 'grid', 'diagonal', 'rings', 'petals', 'aurora', 'orbs', 'grain', 'stars', 'waves', 'beams', 'horizon', 'confetti', 'snow'] as const;
 export type SectionPattern = (typeof SECTION_PATTERNS)[number];
 /** Forma del borde inferior de la franja (se dibuja con el color de la sección siguiente). */
-export const SECTION_SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps'] as const;
+export const SECTION_SHAPES = ['none', 'wave', 'curve', 'slant', 'zigzag', 'triangle', 'steps', 'layers', 'clouds', 'drip', 'torn', 'peaks'] as const;
 export type SectionShape = (typeof SECTION_SHAPES)[number];
 /** Ancho del contenido de la franja: el del sitio, más angosto (lectura) o más ancho. */
 export const SECTION_WIDTHS = ['auto', 'narrow', 'wide'] as const;
 export type SectionWidth = (typeof SECTION_WIDTHS)[number];
 /**
  * Movimiento de la foto o el video de fondo: quieto, «parallax» (se desplaza
- * más lento que la página al bajar) o «acercamiento lento» (efecto Ken Burns).
+ * más lento que la página al bajar), «acercamiento lento» (efecto Ken Burns),
+ * «paneo» (recorre la foto de lado a lado) o «acercarse al bajar» (crece con el scroll).
  */
-export const SECTION_BG_MOTIONS = ['none', 'parallax', 'zoom'] as const;
+export const SECTION_BG_MOTIONS = ['none', 'parallax', 'zoom', 'pan', 'scroll-zoom'] as const;
 export type SectionBgMotion = (typeof SECTION_BG_MOTIONS)[number];
 /** Cómo aparece ESTA sección al bajar: la del tema (`auto`), ninguna o una propia. Misma lista que `ANIMATION_OPTIONS` del tema. */
-export const SECTION_REVEALS = ['auto', 'none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop'] as const;
+export const SECTION_REVEALS = ['auto', 'none', 'fade', 'rise', 'zoom', 'slide', 'flip', 'pop', 'right', 'drop', 'swing', 'unfold'] as const;
 export type SectionReveal = (typeof SECTION_REVEALS)[number];
+/**
+ * Transición entre secciones. Las de SALIDA (`cover`, `recede`, `fold`,
+ * `dissolve`) dejan la sección fija mientras la siguiente la tapa; las de
+ * ENTRADA (`curtain`, `blinds`, `wipe`) la descubren con paneles de color al
+ * llegar a ella. Siguen al scroll (sin JavaScript) y donde el navegador no las
+ * admite, o con «reducir movimiento», la página baja normal.
+ */
+export const SECTION_TRANSITIONS = ['none', 'cover', 'recede', 'fold', 'dissolve', 'curtain', 'blinds', 'wipe'] as const;
+export type SectionTransition = (typeof SECTION_TRANSITIONS)[number];
+const EXIT_TRANSITIONS: readonly SectionTransition[] = ['cover', 'recede', 'fold', 'dissolve'];
+/** ¿La transición ocurre al salir de la sección (queda fija y la siguiente la tapa)? */
+export function isExitTransition(transition: SectionTransition): boolean {
+  return EXIT_TRANSITIONS.includes(transition);
+}
 
 export const blockStyleSchema = z.object({
   canvas: canvasSchema.optional(),
@@ -138,6 +157,7 @@ export const blockStyleSchema = z.object({
   overlay: z.number().int().min(0).max(90).default(55).catch(55),
   bgMotion: choice(SECTION_BG_MOTIONS, 'none'),
   reveal: choice(SECTION_REVEALS, 'auto'),
+  transition: choice(SECTION_TRANSITIONS, 'none'),
   spacing: choice(SECTION_SPACINGS, 'auto'),
   align: choice(SECTION_ALIGNS, 'auto'),
   font: fontOverrideSchema,
@@ -166,7 +186,7 @@ const ICON_OPTIONS = ['', ...SITE_ICONS] as const;
 // Las etiquetas y descripciones de cada diseño viven en `variants.ts`.
 // ---------------------------------------------------------------------------
 
-export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked', 'showcase'] as const;
+export const HERO_VARIANTS = ['center', 'split', 'split-left', 'full', 'minimal', 'card', 'collage', 'editorial', 'gradient', 'stacked', 'showcase', 'cinema', 'wall'] as const;
 export const galleryImageSchema = z.object({ url: link, alt: text(160), caption: text(120) });
 /**
  * Foto extra de la portada. En el collage solo se usan foto y descripción; en
@@ -182,8 +202,8 @@ export const heroBlockSchema = z.object({
   title: text(120),
   subtitle: text(300),
   imageUrl: link,
-  /** Fotos extra del collage o diapositivas de la «Vitrina» (la principal es `imageUrl`). */
-  images: z.array(heroImageSchema).max(MAX_HERO_IMAGES).default([]),
+  /** Fotos extra del collage y del «Muro en 3D», o diapositivas de la «Vitrina» (la principal es `imageUrl`). */
+  images: z.array(heroImageSchema).max(MAX_WALL_IMAGES).default([]),
   ctaLabel: text(40),
   ctaHref: link,
   secondaryLabel: text(40),
@@ -191,7 +211,7 @@ export const heroBlockSchema = z.object({
   variant: choice(HERO_VARIANTS, 'center'),
 });
 
-export const TEXT_VARIANTS = ['standard', 'columns', 'sidebar', 'lead', 'card'] as const;
+export const TEXT_VARIANTS = ['standard', 'columns', 'sidebar', 'lead', 'card', 'manifesto'] as const;
 export const textBlockSchema = z.object({
   ...base,
   type: z.literal('text'),
@@ -229,17 +249,19 @@ export const imageBlockSchema = z.object({
   variant: choice(IMAGE_VARIANTS, 'shadow'),
 });
 
-export const GALLERY_VARIANTS = ['grid', 'masonry', 'carousel', 'featured', 'bento', 'strip', 'polaroid'] as const;
+export const GALLERY_VARIANTS = ['grid', 'masonry', 'carousel', 'featured', 'bento', 'strip', 'polaroid', 'coverflow', 'drift', 'horizontal'] as const;
 export const galleryBlockSchema = z.object({
   ...base,
   type: z.literal('gallery'),
   heading: text(120),
   images: z.array(galleryImageSchema).max(MAX_GALLERY_IMAGES).default([]),
   variant: choice(GALLERY_VARIANTS, 'grid'),
+  /** Tocar una foto la abre en grande, con flechas para pasar a las demás. */
+  lightbox: z.boolean().default(false),
   columns: choice(COLUMN_OPTIONS, '3'),
 });
 
-export const FEATURE_VARIANTS = ['cards', 'icons', 'list', 'bento', 'zigzag', 'numbered', 'minimal', 'overlay', 'carousel'] as const;
+export const FEATURE_VARIANTS = ['cards', 'icons', 'list', 'bento', 'zigzag', 'numbered', 'minimal', 'overlay', 'carousel', 'story', 'stack', 'panels', 'horizontal'] as const;
 export const featureItemSchema = z.object({ title: text(80), text: text(400), imageUrl: link, icon: choice(ICON_OPTIONS, ''), href: link });
 export const featuresBlockSchema = z.object({
   ...base,
@@ -306,7 +328,7 @@ export const teamBlockSchema = z.object({
   variant: choice(TEAM_VARIANTS, 'circles'),
 });
 
-export const TESTIMONIAL_VARIANTS = ['cards', 'quotes', 'carousel', 'masonry', 'spotlight', 'minimal'] as const;
+export const TESTIMONIAL_VARIANTS = ['cards', 'quotes', 'carousel', 'masonry', 'spotlight', 'minimal', 'wall'] as const;
 export const testimonialItemSchema = z.object({
   quote: text(500),
   author: text(80),

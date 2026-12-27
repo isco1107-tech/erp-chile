@@ -8,18 +8,50 @@ import { prefersReducedMotion } from './use-offscreen';
 export const HOVER_CARD_SELECTOR = '.ws-card-hover,.grid .ws-card';
 /** Grados máximos de la inclinación 3D. */
 const MAX_TILT = 7;
+/** Cuánto se acerca un botón magnético al mouse, en px. */
+const MAX_PULL = 7;
 
 /**
- * Efectos que siguen al mouse sobre las tarjetas («Inclinación 3D» y «Foco de
- * luz»). Un solo escuchador para todo el sitio (delegación), que solo escribe
+ * Efectos que siguen al mouse: sobre las tarjetas («Inclinación 3D» y «Foco de
+ * luz») y los botones «Magnéticos» (`--ws-bx`, `--ws-by`). Un solo escuchador para todo el sitio (delegación), que solo escribe
  * variables CSS en la tarjeta apuntada (`--ws-mx`, `--ws-my`, `--ws-rx`,
  * `--ws-ry`) una vez por cuadro; el CSS hace el resto con `transform` y un
  * degradado. Solo con mouse de verdad (no en pantallas táctiles) y nunca con
  * «reducir movimiento» para la inclinación. Se monta como hermano del sitio y
  * escucha a su raíz (`data-ws-root`) más cercana.
  */
-export default function MotionRuntime({ effect }: { effect: SiteHoverEffect }) {
+export default function MotionRuntime({ effect, magnetic = false }: { effect: SiteHoverEffect; magnetic?: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const root = magnetic ? anchor.current?.closest<HTMLElement>('[data-ws-root]') : null;
+    if (!root || typeof window.matchMedia !== 'function' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches || prefersReducedMotion()) return;
+    let current: HTMLElement | null = null;
+    const release = () => {
+      current?.style.removeProperty('--ws-bx');
+      current?.style.removeProperty('--ws-by');
+      current = null;
+    };
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      const button = event.target instanceof Element ? event.target.closest<HTMLElement>('.ws-btn') : null;
+      if (button !== current) release();
+      if (!button) return;
+      current = button;
+      const box = button.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) return;
+      const pull = (offset: number, size: number) => `${(Math.max(-0.5, Math.min(0.5, offset / size - 0.5)) * 2 * MAX_PULL).toFixed(1)}px`;
+      button.style.setProperty('--ws-bx', pull(event.clientX - box.left, box.width));
+      button.style.setProperty('--ws-by', pull(event.clientY - box.top, box.height));
+    };
+    root.addEventListener('pointermove', onMove, { passive: true });
+    root.addEventListener('pointerleave', release);
+    return () => {
+      root.removeEventListener('pointermove', onMove);
+      root.removeEventListener('pointerleave', release);
+      release();
+    };
+  }, [magnetic]);
 
   useEffect(() => {
     if (effect !== 'tilt' && effect !== 'spotlight') return;

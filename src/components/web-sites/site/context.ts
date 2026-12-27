@@ -38,6 +38,8 @@ export interface RenderCtx {
   placeholders?: boolean;
   /** Efecto del título de la portada (`theme.titleEffect`); sin él, el título va tal cual. */
   titleEffect?: SiteTitleEffect;
+  /** El efecto del título también corre en los títulos de sección (`theme.headingEffects`). */
+  headingEffects?: boolean;
   /** Las cifras de «Cifras» cuentan al aparecer (`theme.counters`). */
   counters?: boolean;
   /** Ancho del contenido del tema: el encabezado calcula con él si su menú cabe en una fila. */

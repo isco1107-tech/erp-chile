@@ -83,6 +83,8 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'gradient', label: 'Degradado', description: 'Fondo de colores de tu marca con brillo suave.' },
       { value: 'stacked', label: 'Foto abajo', description: 'Texto centrado y una foto grande debajo, como las apps.', photos: true },
       { value: 'showcase', label: 'Vitrina', description: 'Fotos a pantalla completa que pasan solas, como la portada de un canal de TV.', photos: true },
+      { value: 'cinema', label: 'Cine', description: 'La foto empieza enmarcada y crece hasta llenar la pantalla al bajar.', photos: true },
+      { value: 'wall', label: 'Muro en 3D', description: 'Tus fotos desfilan en un muro inclinado detrás del título.', photos: true },
     ],
   },
   text: {
@@ -93,6 +95,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'sidebar', label: 'Título al costado', description: 'Título a la izquierda y el texto a la derecha.' },
       { value: 'lead', label: 'Destacado', description: 'Texto grande y centrado para una idea importante.' },
       { value: 'card', label: 'En tarjeta', description: 'El texto dentro de un recuadro que resalta.' },
+      { value: 'manifesto', label: 'Manifiesto', description: 'Letra enorme que se ilumina palabra por palabra al bajar.' },
     ],
   },
   split: {
@@ -125,6 +128,9 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'bento', label: 'Mosaico', description: 'Cuadros de distintos tamaños, muy moderno.', photos: true },
       { value: 'strip', label: 'Tira', description: 'Fotos altas en una fila que se desliza.', photos: true },
       { value: 'polaroid', label: 'Polaroid', description: 'Fotos con marco blanco, levemente giradas.', photos: true },
+      { value: 'coverflow', label: 'Abanico 3D', description: 'La foto del centro de frente y las demás giradas a los lados.', photos: true },
+      { value: 'drift', label: 'Columnas flotantes', description: 'Columnas que se mueven a distinta velocidad al bajar.', photos: true },
+      { value: 'horizontal', label: 'Recorrido horizontal', description: 'Al bajar, las fotos pasan de lado, como en una exposición.', photos: true },
     ],
   },
   features: {
@@ -139,6 +145,10 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'minimal', label: 'Minimalista', description: 'Solo una línea arriba de cada idea; muy limpia.' },
       { value: 'overlay', label: 'Sobre foto', description: 'El título va encima de la foto de cada tarjeta.', photos: true },
       { value: 'carousel', label: 'Carrusel', description: 'Tarjetas que se deslizan de lado.' },
+      { value: 'story', label: 'Relato', description: 'La foto queda fija y cambia mientras bajas por cada idea.', photos: true },
+      { value: 'stack', label: 'Tarjetas apiladas', description: 'Cada tarjeta se monta sobre la anterior al bajar.' },
+      { value: 'panels', label: 'Paneles', description: 'Paneles altos con foto; el elegido se abre y los demás se angostan.', photos: true },
+      { value: 'horizontal', label: 'Recorrido horizontal', description: 'Al bajar, las tarjetas pasan de lado, una tras otra.' },
     ],
   },
   stats: {
@@ -185,6 +195,7 @@ export const BLOCK_LAYOUTS: LayoutRegistry = {
       { value: 'masonry', label: 'Muro', description: 'Muchas opiniones de distinto largo, como un muro.' },
       { value: 'spotlight', label: 'Destacado', description: 'Una opinión grande con la foto de quien la escribe.' },
       { value: 'minimal', label: 'Minimalista', description: 'Columnas limpias separadas por líneas.' },
+      { value: 'wall', label: 'Cinta de opiniones', description: 'Dos filas de tarjetas que desfilan solas en sentidos opuestos.' },
     ],
   },
   quote: {

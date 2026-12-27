@@ -359,6 +359,7 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
     steps: [
       header('Tu sitio sin código', 'Guiado por secciones con ejemplos, o con tu propio HTML.'),
       note('Nuevo sitio', 'Tres pasos: tipo de sitio, cómo armarlo y nombre. Te lo entregamos armado para ajustar.'),
+      note('Dale movimiento', 'En Diseño, "Intensidad del movimiento" anima todo el sitio con un clic, desde Sutil hasta Extravagante. Míralo con "Ver con movimiento" y ajusta la transición de cada sección.'),
       note('Qué le falta', 'Antes de publicar, la lista "Qué le falta" te dice lo obligatorio y lo recomendado.'),
       note('Formularios con destino', 'Contacto, cotización, inscripción o reserva: en cada formulario eliges a qué parte del ERP tributa (bandeja, CRM, academia o tareas) y ves dónde quedan los datos.'),
       note('Publica y organiza lo que llega', 'Publica en una dirección de la plataforma o en tu dominio; los envíos llegan a Mensajes y a la Bandeja de formularios, con filtros y descarga en Excel.'),

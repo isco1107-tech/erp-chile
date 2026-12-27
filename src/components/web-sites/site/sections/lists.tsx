@@ -1,10 +1,13 @@
 import CommerceCatalogSection from '@/components/store-builder/CommerceCatalogSection';
 import CountUp from '../CountUp';
 import { ArrowRight, Check } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { safeImageSrc, whatsappHref } from '@/lib/web-sites/urls';
 import { resolveIn, type RenderCtx } from '../context';
 import Carousel from '../Carousel';
+import Panels from '../Panels';
+import PinnedTrack from '../PinnedTrack';
+import StoryScroll from '../StoryScroll';
 import { SiteIconView } from '../icons';
 import { CheckRow, cx, Fit, hasPhoto, HeadingTag, Photo, SectionHeading } from '../parts';
 import SiteLink from '../SiteLink';
@@ -49,6 +52,13 @@ function bentoClass(index: number, count: number): string {
   return cx(md, wide);
 }
 
+/** Reparte los paneles en filas parejas de a lo más cinco: más angostos no se leerían. */
+function panelRows<T>(items: T[]): T[][] {
+  const rows = Math.max(1, Math.ceil(items.length / 5));
+  const size = Math.ceil(items.length / rows);
+  return Array.from({ length: rows }, (_, row) => items.slice(row * size, (row + 1) * size)).filter((row) => row.length > 0);
+}
+
 export function FeaturesSection({ block, ctx, center }: SectionProps<'features'>) {
   const items = block.items.filter((item) => item.title || item.text);
   const heading = <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} intro={block.intro} />;
@@ -58,8 +68,113 @@ export function FeaturesSection({ block, ctx, center }: SectionProps<'features'>
     </span>
   );
   const linked = (item: FeatureItem) => Boolean(resolveIn(ctx, item.href));
+  /** Foto de la idea o, sin foto, un recuadro con su ícono. */
+  const media = (item: FeatureItem, className: string) =>
+    hasPhoto(ctx, item.imageUrl) ? (
+      <Photo ctx={ctx} src={item.imageUrl} alt="" className={cx('w-full object-cover', className)} />
+    ) : (
+      <span className={cx('ws-icon-tile !flex !w-full', !className.includes('h-full') && '!h-auto', className)}>
+        <SiteIconView name={item.icon || 'sparkles'} className="size-14" />
+      </span>
+    );
+  const more = (item: FeatureItem) =>
+    linked(item) && (
+      <MaybeLink ctx={ctx} href={item.href} className="inline-block">
+        <MoreLabel />
+      </MaybeLink>
+    );
 
   switch (block.variant) {
+    case 'story':
+      return (
+        <div>
+          {heading}
+          <StoryScroll shots={items.map((item, index) => <Fragment key={index}>{media(item, 'h-full')}</Fragment>)}>
+            {items.map((item, index) => (
+              <Fragment key={index}>
+                <div className="ws-story-inline mb-6">{media(item, cx('aspect-[4/3]', ROUNDED))}</div>
+                <p className="ws-eyebrow mb-3">{String(index + 1).padStart(2, '0')}</p>
+                {item.title && (
+                  <Fit>
+                    <h3 className="ws-h ws-t-2">{item.title}</h3>
+                  </Fit>
+                )}
+                {item.text && <p className="ws-muted mt-4 text-lg leading-relaxed">{item.text}</p>}
+                {more(item)}
+              </Fragment>
+            ))}
+          </StoryScroll>
+        </div>
+      );
+    case 'stack':
+      return (
+        <div>
+          {heading}
+          <ul>
+            {items.map((item, index) => (
+              <li key={index} className={cx('ws-stack-card ws-card overflow-clip text-left', ROUNDED)} style={{ '--i': index } as CSSProperties}>
+                <div className="flex flex-col @3xl:min-h-[24rem] @3xl:flex-row">
+                  <div className="@3xl:relative @3xl:w-1/2 @3xl:shrink-0">{media(item, 'aspect-[16/10] !rounded-none @3xl:absolute @3xl:inset-0 @3xl:aspect-auto @3xl:!h-full')}</div>
+                  <div className="flex min-w-0 grow flex-col items-start justify-center p-6 @2xl:p-10">
+                    <p className="ws-eyebrow mb-3">{String(index + 1).padStart(2, '0')}</p>
+                    {item.title && (
+                      <Fit className="w-full">
+                        <h3 className="ws-h ws-t-2">{item.title}</h3>
+                      </Fit>
+                    )}
+                    {item.text && <p className="ws-muted mt-4 text-lg leading-relaxed">{item.text}</p>}
+                    {more(item)}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case 'panels':
+      return (
+        <div>
+          {heading}
+          {panelRows(items).map((row, position) => (
+            <Panels
+              key={position}
+              items={row.map((item) => ({
+                title: item.title || item.text,
+                media: hasPhoto(ctx, item.imageUrl) ? <Photo ctx={ctx} src={item.imageUrl} alt="" className="ws-panel-img" /> : null,
+                body: (
+                  <>
+                    {!hasPhoto(ctx, item.imageUrl) && icon(item, 'mb-4')}
+                    {item.title && (
+                      <Fit className="w-full">
+                        <h3 className="ws-h ws-t-2">{item.title}</h3>
+                      </Fit>
+                    )}
+                    {item.text && <p className="ws-muted mt-3 leading-relaxed">{item.text}</p>}
+                    {more(item)}
+                  </>
+                ),
+              }))}
+            />
+          ))}
+        </div>
+      );
+    case 'horizontal':
+      return (
+        <PinnedTrack label={block.heading || 'Servicios'} heading={block.heading || block.intro ? <SectionHeading ctx={ctx} blockId={block.id} center={center} title={block.heading} intro={block.intro} className="!mb-0" /> : null} count={items.length}>
+          {items.map((item, index) => (
+            <li key={index} className="ws-hs-item">
+              <MaybeLink ctx={ctx} href={item.href} className={cx('ws-card flex h-full flex-col overflow-hidden text-left', linked(item) && 'ws-card-hover')}>
+                {media(item, 'ws-hs-media aspect-[16/10] !rounded-none')}
+                <div className="p-6">
+                  {item.title && <h3 className="ws-h text-xl">{item.title}</h3>}
+                  {item.text && <p className="ws-muted mt-2 leading-relaxed">{item.text}</p>}
+                  {linked(item) && <MoreLabel />}
+                </div>
+              </MaybeLink>
+            </li>
+          ))}
+        </PinnedTrack>
+      );
     case 'list':
       return (
         <div className={cx(center && 'mx-auto', 'max-w-4xl')}>

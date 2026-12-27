@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties } from 'react';
 import { ChevronDown, Film, ImageIcon } from 'lucide-react';
-import { SECTION_BACKGROUNDS, type BlockStyle, type BlockType, type SectionAlign, type SectionBackground, type SectionBgMotion, type SectionPattern, type SectionReveal, type SectionShape, type SectionSpacing, type SectionWidth } from '@/lib/web-sites/blocks';
+import { SECTION_BACKGROUNDS, type BlockStyle, type BlockType, type SectionAlign, type SectionBackground, type SectionBgMotion, type SectionPattern, type SectionReveal, type SectionShape, type SectionSpacing, type SectionTransition, type SectionWidth } from '@/lib/web-sites/blocks';
 import { readableOn, type WebSiteTheme } from '@/lib/web-sites/theme';
 import { safeImageSrc } from '@/lib/web-sites/urls';
 import { cn } from '@/lib/utils';
@@ -105,6 +105,12 @@ const PATTERN_OPTIONS: { value: SectionPattern; label: string; description: stri
   { value: 'aurora', label: 'Aurora en movimiento', description: 'Manchas de luz de tus colores que se desplazan lento.' },
   { value: 'orbs', label: 'Burbujas de luz', description: 'Círculos suaves que flotan, con el color de acento.' },
   { value: 'grain', label: 'Grano de película', description: 'Un grano fino, como foto analógica. Quieto.' },
+  { value: 'stars', label: 'Cielo estrellado', description: 'Estrellas que titilan y una fugaz de vez en cuando. Luce en fondos oscuros.' },
+  { value: 'waves', label: 'Olas en movimiento', description: 'Tres olas que corren al pie de la sección.' },
+  { value: 'beams', label: 'Haces de luz', description: 'Focos que barren desde arriba, como en un escenario.' },
+  { value: 'horizon', label: 'Horizonte retro', description: 'Una grilla en perspectiva que avanza hacia ti, con su sol.' },
+  { value: 'confetti', label: 'Confeti', description: 'Papel picado que cae girando. Para celebrar.' },
+  { value: 'snow', label: 'Nieve', description: 'Copos suaves que caen lento.' },
 ];
 
 const PATTERN_PREVIEW: Record<SectionPattern, string> = {
@@ -117,12 +123,20 @@ const PATTERN_PREVIEW: Record<SectionPattern, string> = {
   aurora: 'bg-[radial-gradient(60%_80%_at_20%_30%,currentColor,transparent_70%),radial-gradient(50%_70%_at_85%_70%,currentColor,transparent_70%)] opacity-70',
   orbs: 'bg-[radial-gradient(circle_7px_at_25%_35%,currentColor_80%,transparent),radial-gradient(circle_10px_at_70%_60%,currentColor_80%,transparent),radial-gradient(circle_4px_at_50%_15%,currentColor_80%,transparent)]',
   grain: 'bg-[radial-gradient(currentColor_0.5px,transparent_1px)] bg-[length:3px_3px] opacity-80',
+  stars: 'bg-[radial-gradient(circle_1px_at_20%_30%,currentColor_90%,transparent),radial-gradient(circle_1.5px_at_70%_20%,currentColor_90%,transparent),radial-gradient(circle_1px_at_45%_75%,currentColor_90%,transparent),radial-gradient(circle_1.5px_at_90%_70%,currentColor_90%,transparent)] bg-[length:34px_26px]',
+  waves: 'bg-[radial-gradient(ellipse_26px_14px_at_25%_100%,currentColor_96%,transparent),radial-gradient(ellipse_26px_20px_at_75%_110%,currentColor_96%,transparent)] bg-[length:52px_100%]',
+  beams: 'bg-[conic-gradient(from_160deg_at_25%_-20%,transparent_0_8deg,currentColor_10deg_22deg,transparent_24deg),conic-gradient(from_175deg_at_70%_-20%,transparent_0_4deg,currentColor_6deg_20deg,transparent_22deg)]',
+  horizon: 'bg-[linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] bg-[length:14px_7px] top-1/2',
+  confetti: 'bg-[linear-gradient(60deg,transparent_40%,currentColor_41%_52%,transparent_53%),linear-gradient(-35deg,transparent_44%,currentColor_45%_54%,transparent_55%)] bg-[length:17px_13px,23px_19px]',
+  snow: 'bg-[radial-gradient(circle_2.5px_at_30%_40%,currentColor_60%,transparent),radial-gradient(circle_1.5px_at_75%_70%,currentColor_60%,transparent)] bg-[length:20px_18px]',
 };
 
 const BG_MOTION_OPTIONS: { value: SectionBgMotion; label: string; description: string }[] = [
   { value: 'none', label: 'Quieto', description: 'El fondo no se mueve.' },
   { value: 'parallax', label: 'Parallax', description: 'El fondo se desplaza más lento que el texto al bajar.' },
   { value: 'zoom', label: 'Acercamiento lento', description: 'La foto se acerca muy despacio, como en un documental.' },
+  { value: 'pan', label: 'Paneo lento', description: 'La foto se recorre de lado a lado, muy despacio.' },
+  { value: 'scroll-zoom', label: 'Acercar al bajar', description: 'La foto crece a medida que la persona baja.' },
 ];
 
 const REVEAL_OPTIONS: { value: SectionReveal; label: string; description: string }[] = [
@@ -134,7 +148,62 @@ const REVEAL_OPTIONS: { value: SectionReveal; label: string; description: string
   { value: 'slide', label: 'Deslizar', description: 'Entra desde un costado.' },
   { value: 'flip', label: 'Inclinar', description: 'Se endereza como una tarjeta que gira.' },
   { value: 'pop', label: 'Rebote', description: 'Aparece con un pequeño rebote.' },
+  { value: 'right', label: 'Desde la derecha', description: 'Entra desde el costado derecho.' },
+  { value: 'drop', label: 'Caer', description: 'Baja desde arriba y se asienta.' },
+  { value: 'swing', label: 'Puerta', description: 'Gira en 3D como una puerta que se abre.' },
+  { value: 'unfold', label: 'Desplegar', description: 'Se estira desde arriba, como un afiche.' },
 ];
+
+const TRANSITION_OPTIONS: { value: SectionTransition; label: string; description: string }[] = [
+  { value: 'none', label: 'Sin transición', description: 'Una sección después de la otra, como siempre.' },
+  { value: 'cover', label: 'Tapar', description: 'Se queda quieta y la siguiente sube y la tapa.' },
+  { value: 'recede', label: 'Alejarse', description: 'Se achica hacia el fondo mientras llega la siguiente.' },
+  { value: 'fold', label: 'Plegarse', description: 'Se inclina hacia atrás en 3D al salir.' },
+  { value: 'dissolve', label: 'Disolverse', description: 'Se desvanece bajo la siguiente.' },
+  { value: 'curtain', label: 'Telón', description: 'Entra tras un telón que se abre hacia los lados.' },
+  { value: 'blinds', label: 'Persianas', description: 'Entra tras franjas de color que se recogen una a una.' },
+  { value: 'wipe', label: 'Barrido', description: 'Dos paneles de color cruzan en diagonal y la destapan.' },
+];
+
+/** Dibujo de cada transición: la sección (oscura) y la que la reemplaza o el telón que la destapa. */
+function TransitionSketch({ value }: { value: SectionTransition }) {
+  const back = 'absolute inset-x-2 top-1.5 h-6 rounded-[3px] bg-foreground/45';
+  const front = 'absolute inset-x-1 bottom-0 h-5 rounded-t-[3px] border border-border bg-card shadow-sm';
+  return (
+    <span className="relative block h-12 overflow-hidden rounded-md border border-border bg-muted/50">
+      {value === 'none' ? (
+        <>
+          <span className="absolute inset-x-1 top-0 h-[22px] rounded-b-[3px] bg-foreground/45" />
+          <span className="absolute inset-x-1 bottom-0 h-[22px] rounded-t-[3px] border border-border bg-card" />
+        </>
+      ) : null}
+      {value === 'cover' ? <span className="absolute inset-x-1 top-1 h-9 rounded-[3px] bg-foreground/45" /> : null}
+      {value === 'recede' ? <span className={cn(back, 'inset-x-5')} /> : null}
+      {value === 'fold' ? <span className={cn(back, '[transform:perspective(60px)_rotateX(-28deg)]')} /> : null}
+      {value === 'dissolve' ? <span className={cn(back, 'bg-gradient-to-b from-foreground/40 to-transparent')} /> : null}
+      {value === 'cover' || value === 'recede' || value === 'fold' || value === 'dissolve' ? <span className={front} /> : null}
+      {value === 'curtain' ? (
+        <>
+          <span className="absolute inset-y-0 left-0 w-1/3 bg-primary/70" />
+          <span className="absolute inset-y-0 right-0 w-1/3 bg-primary/70" />
+        </>
+      ) : null}
+      {value === 'blinds' ? (
+        <span className="absolute inset-0 flex">
+          {['h-1/4', 'h-2/5', 'h-3/5', 'h-3/4', 'h-full'].map((height) => (
+            <span key={height} className={cn('block flex-1 self-center bg-primary/70', height)} />
+          ))}
+        </span>
+      ) : null}
+      {value === 'wipe' ? (
+        <>
+          <span className="absolute -inset-y-1 left-1/2 w-full -skew-x-12 bg-primary/40" />
+          <span className="absolute -inset-y-1 left-2/3 w-full -skew-x-12 bg-primary/80" />
+        </>
+      ) : null}
+    </span>
+  );
+}
 
 function OverlayField({ id, value, disabled, label, onChange }: { id: string; value: number; disabled: boolean; label: string; onChange: (value: number) => void }) {
   return (
@@ -168,6 +237,11 @@ const SHAPE_OPTIONS: { value: SectionShape; label: string; description: string }
   { value: 'zigzag', label: 'Zigzag', description: 'Dientes de sierra.' },
   { value: 'triangle', label: 'Punta', description: 'Un triángulo al centro.' },
   { value: 'steps', label: 'Escalones', description: 'Peldaños de un lado al otro.' },
+  { value: 'layers', label: 'Capas', description: 'Tres ondas superpuestas, con profundidad.' },
+  { value: 'clouds', label: 'Nubes', description: 'Bordes redondos y esponjosos.' },
+  { value: 'drip', label: 'Goteo', description: 'Como pintura que chorrea.' },
+  { value: 'torn', label: 'Papel rasgado', description: 'Un corte irregular, hecho a mano.' },
+  { value: 'peaks', label: 'Montañas', description: 'Una cordillera de punta a punta.' },
 ];
 
 const SHAPE_PATH: Record<SectionShape, string> = {
@@ -178,6 +252,11 @@ const SHAPE_PATH: Record<SectionShape, string> = {
   zigzag: 'M0,30 L0,22 L10,12 L20,22 L30,12 L40,22 L50,12 L60,22 L70,12 L80,22 L90,12 L100,22 L110,12 L120,22 L120,30 Z',
   triangle: 'M0,30 L60,4 L120,30 Z',
   steps: 'M0,30 L0,24 L30,24 L30,18 L60,18 L60,12 L90,12 L90,6 L120,6 L120,30 Z',
+  layers: 'M0,14 C30,28 50,4 76,14 S108,22 120,10 L120,15 C100,26 80,10 60,20 S20,26 0,18 Z M0,24 C30,14 50,30 80,22 S110,18 120,24 L120,30 L0,30 Z',
+  clouds: 'M0,30 L0,22 Q8,8 18,16 Q26,4 38,14 Q48,2 60,14 Q70,6 80,15 Q90,3 102,14 Q112,8 120,20 L120,30 Z',
+  drip: 'M0,30 L0,18 Q6,18 9,10 Q12,4 15,10 Q18,18 28,18 Q34,18 37,6 Q40,-2 43,6 Q46,18 60,18 Q68,18 71,11 Q74,6 77,11 Q80,18 90,18 Q96,18 99,5 Q102,-1 105,5 Q108,18 120,18 L120,30 Z',
+  torn: 'M0,30 L0,16 L8,11 L14,19 L23,13 L31,21 L38,10 L47,17 L55,12 L62,20 L70,14 L79,22 L86,11 L95,18 L103,13 L111,20 L120,14 L120,30 Z',
+  peaks: 'M0,30 L0,24 L16,9 L26,19 L44,3 L58,18 L68,11 L82,23 L98,5 L109,17 L120,9 L120,30 Z',
 };
 
 const WIDTH_OPTIONS: { value: SectionWidth; label: string; description: string }[] = [
@@ -327,6 +406,15 @@ export function SectionStyleFields({ style, onChange, disabled, type, theme }: S
           onChange={(next) => onChange({ reveal: next })}
           disabled={disabled}
           options={REVEAL_OPTIONS}
+        />
+
+        <ChoiceGroup
+          label="Transición con las otras secciones"
+          hint="«Tapar», «Alejarse», «Plegarse» y «Disolverse» ocurren al salir de esta sección; «Telón», «Persianas» y «Barrido», al llegar a ella. Úsalas en las dos o tres secciones más importantes. Se ven con «Ver con movimiento»."
+          value={style.transition}
+          onChange={(next) => onChange({ transition: next })}
+          disabled={disabled}
+          options={TRANSITION_OPTIONS.map((option) => ({ ...option, preview: <TransitionSketch value={option.value} /> }))}
         />
 
         <ChoiceGroup
