@@ -158,6 +158,22 @@ describe('secciones', () => {
     expect(html).toMatch(/aria-hidden="true"[^>]*>VJ</);
   });
 
+  it('en «Actos» y «Pasarela» el título queda fuera de lo que se fija: en una pantalla baja se cortaría', () => {
+    const people = [{ name: 'Krishna Sandoval', role: '', photoUrl: '', bio: '' }, { name: 'Victoria Jiménez', role: '', photoUrl: '', bio: '' }];
+    for (const block of [
+      section('team', { variant: 'runway', heading: 'Reinas 2026', intro: 'Coronadas en Temuco.', items: people }),
+      section('features', { variant: 'acts', heading: 'Reinas 2026', intro: 'Coronadas en Temuco.', items: [{ title: 'Academia', text: '', imageUrl: '', href: '' }] }),
+    ]) {
+      const html = render(block);
+      const pinned = html.indexOf('data-pin=""');
+      expect(pinned).toBeGreaterThan(0);
+      for (const text of ['Reinas 2026', 'Coronadas en Temuco.']) {
+        expect(html.indexOf(text)).toBeGreaterThan(0);
+        expect({ type: block.type, text, before: html.lastIndexOf(text) < pinned }).toEqual({ type: block.type, text, before: true });
+      }
+    }
+  });
+
   it('«De cine»: repartida en palabras, la frase se lee completa y con sus comillas', () => {
     const quote = 'Sigo con clases de pasarela, por ejemplo.';
     const html = render(section('quote', { variant: 'cinema', quote, author: 'Krishna Sandoval', role: 'Miss Universo Temuco 2026' }));

@@ -108,7 +108,11 @@ export function ArchesHero({ block, ctx, center }: SectionProps<'hero'>) {
                 <Archway ctx={ctx} src={image.url} alt={image.alt} name={image.caption || block.title} eager />
                 {(image.caption || image.eyebrow) && (
                   <span className="ws-fit mt-4 block text-center">
-                    {image.caption && <span className="ws-h ws-arches-name">{image.caption}</span>}
+                    {image.caption && (
+                      <span className="ws-h ws-arches-name" style={giantTitle(image.caption)}>
+                        {image.caption}
+                      </span>
+                    )}
                     {image.eyebrow && <span className="ws-muted mt-1 block text-sm">{image.eyebrow}</span>}
                   </span>
                 )}
@@ -272,34 +276,36 @@ const TUNNEL = [0, 1, 2, 3, 4, 5];
 export function RunwayScene({ block, ctx, center }: SectionProps<'team'>) {
   const items = block.items.filter((member) => member.name);
   return (
-    <Pinned className="ws-runway" style={vars({ '--n': items.length })}>
-      <div className="ws-runway-stage" data-pin="">
-        <div aria-hidden="true" className="ws-runway-set">
-          <span className="ws-runway-floor" />
-          <span className="ws-runway-rail" style={vars({ '--a': '52deg' })} />
-          <span className="ws-runway-rail" style={vars({ '--a': '-52deg' })} />
-          <span className="ws-runway-tunnel">
-            {TUNNEL.map((z) => (
-              <span key={z} className="ws-portal ws-runway-portal" style={vars({ '--z': z })} />
+    <div>
+      <SceneHead ctx={ctx} block={block} center={center} />
+      <Pinned className="ws-runway" style={vars({ '--n': items.length })}>
+        <div className="ws-runway-stage" data-pin="">
+          <div aria-hidden="true" className="ws-runway-set">
+            <span className="ws-runway-floor" />
+            <span className="ws-runway-rail" style={vars({ '--a': '52deg' })} />
+            <span className="ws-runway-rail" style={vars({ '--a': '-52deg' })} />
+            <span className="ws-runway-tunnel">
+              {TUNNEL.map((z) => (
+                <span key={z} className="ws-portal ws-runway-portal" style={vars({ '--z': z })} />
+              ))}
+            </span>
+          </div>
+          <ul className="ws-runway-cast" data-takes-turns="">
+            {items.map((member, index) => (
+              <li key={index} className="ws-runway-item" data-side={index % 2 === 0 ? 'right' : 'left'} style={vars({ '--i': index })}>
+                <Archway ctx={ctx} src={member.photoUrl} alt="" name={member.name} />
+                <div className="ws-runway-name">
+                  <Giant as="h3" text={member.name} />
+                  {member.role && <p className="mt-3 text-base font-semibold [color:var(--s-mark)] @2xl:text-lg">{member.role}</p>}
+                  {member.bio && <p className="ws-muted mt-3 leading-relaxed">{member.bio}</p>}
+                </div>
+              </li>
             ))}
-          </span>
+          </ul>
         </div>
-        <SceneHead ctx={ctx} block={block} center={center} className="ws-runway-head" />
-        <ul className="ws-runway-cast" data-takes-turns="">
-          {items.map((member, index) => (
-            <li key={index} className="ws-runway-item" data-side={index % 2 === 0 ? 'right' : 'left'} style={vars({ '--i': index })}>
-              <Archway ctx={ctx} src={member.photoUrl} alt="" name={member.name} />
-              <div className="ws-runway-name">
-                <Giant as="h3" text={member.name} />
-                {member.role && <p className="mt-3 text-base font-semibold [color:var(--s-mark)] @2xl:text-lg">{member.role}</p>}
-                {member.bio && <p className="ws-muted mt-3 leading-relaxed">{member.bio}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <span aria-hidden="true" className="ws-pin-run" />
-    </Pinned>
+        <span aria-hidden="true" className="ws-pin-run" />
+      </Pinned>
+    </div>
   );
 }
 

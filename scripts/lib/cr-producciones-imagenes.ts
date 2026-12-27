@@ -132,11 +132,9 @@ export async function portrait(photo: Buffer): Promise<ProcessedImage> {
   return done(sharp(photo).rotate().flatten({ background: WARM_BLACK }).resize({ height: 900, withoutEnlargement: true }), 'image/jpeg');
 }
 
-/** Lleva una imagen a 4:3 sin cortarla: el espacio que falta se rellena con la misma imagen desenfocada. */
-export async function fitWithBlur(image: Buffer, width = 1536, height = 1152): Promise<ProcessedImage> {
-  const back = await sharp(image).resize({ width, height, fit: 'cover' }).blur(40).modulate({ brightness: 0.8 }).png().toBuffer();
-  const front = await sharp(image).resize({ width, height, fit: 'inside' }).png().toBuffer();
-  return done(sharp(back).composite([{ input: front, gravity: 'center' }]), 'image/jpeg');
+/** El afiche de la fiesta completo, en su propia proporción: el diseño lo muestra entero y sin relleno. */
+export async function wholePoster(poster: Buffer): Promise<ProcessedImage> {
+  return done(sharp(poster).flatten({ background: WARM_BLACK }).resize({ width: 1536, withoutEnlargement: true }), 'image/jpeg');
 }
 
 /**

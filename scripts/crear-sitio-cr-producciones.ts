@@ -124,7 +124,7 @@ async function prepareFiles(
     directorClose: { fileName: 'carolina-riffo-cerca.jpg', alt: CR_ALTS.directorClose, image: await images.directorClose(director) },
     winnerTemuco: { fileName: 'krishna-sandoval-miss-universo-temuco-2026.jpg', alt: CR_ALTS.winnerTemuco, image: await images.portrait(winnerTemuco) },
     winnerLoncoche: { fileName: 'victoria-jimenez-miss-universo-loncoche-2026.jpg', alt: CR_ALTS.winnerLoncoche, image: await images.portrait(winnerLoncoche) },
-    spring: { fileName: 'fiesta-primavera-verano-temuco.jpg', alt: CR_ALTS.spring, image: await images.fitWithBlur(spring) },
+    spring: { fileName: 'fiesta-primavera-verano-afiche.jpg', alt: CR_ALTS.spring, image: await images.wholePoster(spring) },
     runway: { fileName: 'ilustracion-pasarela-de-luz.jpg', alt: CR_ALTS.runway, image: await images.artwork('runway') },
     runwaySide: { fileName: 'ilustracion-pasarela-de-lado.jpg', alt: CR_ALTS.runwaySide, image: await images.artwork('runwaySide') },
     crown: { fileName: 'ilustracion-corona-de-cerca.jpg', alt: CR_ALTS.crown, image: await images.artwork('crown') },
