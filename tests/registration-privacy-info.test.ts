@@ -43,3 +43,17 @@ describe('getRegistrationPrivacyInfo', () => {
     expect(await getRegistrationPrivacyInfo('x'.repeat(32))).toBeNull();
   });
 });
+
+describe('getRegistrationPrivacyInfo — volver al certamen', () => {
+  it('devuelve el micrositio publicado, y nada si no lo está o la empresa está suspendida', async () => {
+    const spy = jest.spyOn(prisma.project, 'findUnique');
+    const read = async (extra: Record<string, unknown>, company: Record<string, unknown> = {}) => {
+      spy.mockResolvedValueOnce({ ...project(company), publicSlug: 'miss-temuco-2027', publicSiteEnabled: true, ...extra } as never);
+      return (await getRegistrationPrivacyInfo('x'.repeat(32)))?.pageantPath;
+    };
+    expect(await read({})).toBe('/certamen/miss-temuco-2027');
+    expect(await read({ publicSiteEnabled: false })).toBeNull();
+    expect(await read({ publicSlug: null })).toBeNull();
+    expect(await read({}, { status: 'SUSPENDED' })).toBeNull();
+  });
+});

@@ -92,6 +92,52 @@ export function baseSite(overrides: Partial<PublicPageantSite> = {}): PublicPage
 
 const LONG_WORD = 'Superextraordinariamente';
 
+/** Convocatoria abierta como la de Miss Temuco 2027: desde los 18, chilena, oriunda o residente, foto e Instagram opcional. */
+const CONVOCATORIA_REGISTRATION: NonNullable<PublicPageantSite['registration']> = {
+  href: '/register/candidate/abc',
+  token: 'abc',
+  closesAt: null,
+  minAge: 18,
+  requirements: { minAge: 18, chileanNationality: true, originComuna: 'Temuco', instagram: false, photo: true, fullProfile: false, minHeightCm: null, participationComunas: [] },
+  maxCandidates: null,
+  benefits: [],
+  classesNote: null,
+};
+
+/** La página «Convocatoria» de Miss Temuco 2027 (sin gala, sin candidatas ni auspicios; el festival como tramo secundario). */
+function convocatoriaSite(overrides: Partial<PublicPageantSite> = {}): PublicPageantSite {
+  return baseSite({
+    name: 'Miss Temuco 2027',
+    slug: 'convocatoria',
+    organizer: 'CR Producciones',
+    tagline: 'La ganadora representará a la ciudad en Miss Universo Chile.',
+    description: 'Miss Temuco busca a la mujer que representará a la ciudad en Miss Universo Chile.\n\nLa convocatoria está a cargo de CR Producciones, bajo la dirección de Carolina Riffo.',
+    galaDate: null,
+    venueName: null,
+    venueAddress: null,
+    accent: 'violet',
+    instagramHandles: ['cr.producciones.modelaje'],
+    contactEmail: null,
+    candidates: [],
+    sponsorsByTier: [],
+    packages: [],
+    tickets: null,
+    voting: null,
+    registration: CONVOCATORIA_REGISTRATION,
+    voteRanking: null,
+    sponsorLeadForm: false,
+    sponsorNote: null,
+    pastWinners: [],
+    director: { name: 'Carolina Riffo', title: 'Directora', role: 'CEO de CR Producciones', bio: 'Directora de Miss Temuco y CEO de CR Producciones.', photoUrl: PHOTO, highlights: ['Mejor Directora Miss Universe Chile 2026'] },
+    creative: pageantSiteDesignSchema.parse({
+      options: { look: 'festival', motion: 'show', focus: 'convocatoria' },
+      hostEvent: { name: 'Primer Festival Temuco 2027', startsOn: '2027-02-05', endsOn: '2027-02-06', venue: 'Estadio Germán Becker, Temuco', href: 'https://primerfestivaltemuco.cl/' },
+      logo: TEST_LOGO,
+    }),
+    ...overrides,
+  });
+}
+
 /** La galería del certamen con fotos de prueba (`img.test/foto-N.svg`), para ver cómo luce con imágenes. */
 function withPhotos(design: ReturnType<typeof buildFiestaDesign>): ReturnType<typeof buildFiestaDesign> {
   return {
@@ -397,4 +443,30 @@ export const FIXTURES: Record<string, PublicPageantSite> = {
     typography: { display: 'unbounded', sans: 'montserrat' },
     creative: pageantSiteDesignSchema.parse({ options: { look: 'festival', motion: 'show', heroVisual: 'cover' } }),
   }),
+  // «Convocatoria»: la página que prioriza la postulación.
+  convocatoria: convocatoriaSite(),
+  // «Convocatoria» con textos incómodos, foto de portada encuadrada a la derecha, colores propios y una letra ancha.
+  convocatoriaEstres: convocatoriaSite({
+    name: 'Reina Internacional de la Solidaridad y el Turismo Sustentable de Sudamérica/Cono Sur 2027',
+    slug: 'convocatoria-estres',
+    organizer: 'Corporación Cultural y Deportiva Municipal de la Comuna de Pucón y Villarrica',
+    tagline: 'Una edición inolvidable con las mejores candidatas de todas las regiones del país, reunidas en una sola noche',
+    description: `${LOREM}\n\n${LOREM}`,
+    coverImageUrl: PHOTO,
+    palette: { base: '#4e2336', accent: '#f7cf6f', highlight: '#db3770', source: 'manual' },
+    typography: { display: 'unbounded', sans: 'montserrat' },
+    contactEmail: 'contacto.institucional.certamen.internacional@corporacionculturalmunicipal.example.cl',
+    instagramHandles: ['certamen_internacional_reina_solidaridad_turismo_sudamerica', 'otra_cuenta_oficial'],
+    registration: { ...CONVOCATORIA_REGISTRATION, closesAt: '2027-01-15T02:59:00.000Z', requirements: { ...CONVOCATORIA_REGISTRATION.requirements, originComuna: 'Teodoro Schmidt y Puerto Saavedra', instagram: true, participationComunas: ['Temuco', 'Teodoro Schmidt y Puerto Saavedra (Región de La Araucanía)'] }, benefits: ['Clases de pasarela con profesionales', 'Sesión de fotos'] },
+    director: { name: 'María de los Ángeles Fernández-Villanueva de la Barra', title: 'Directora', role: 'Directora ejecutiva y fundadora de la Corporación Internacional de Certámenes', bio: LOREM, photoUrl: PHOTO, highlights: ['Más de quince años produciendo certámenes internacionales en toda la región', 'Formadora de doscientas candidatas'] },
+    creative: pageantSiteDesignSchema.parse({
+      options: { look: 'festival', motion: 'show', focus: 'convocatoria', heroVisual: 'cover', coverFocus: 'right' },
+      hostEvent: { name: 'Quincuagésimo Festival Internacional de la Canción de Temuco/Longuimay', startsOn: '2027-02-05', endsOn: '2027-02-09', venue: 'Estadio Municipal Germán Riesco Errázuriz, sector Pueblo Nuevo', href: 'https://festival.test', instagram: '@festivalinternacional_longuima' },
+      // Encabezado propio largo (el tope son 60 caracteres): va sobre el nombre, junto al estado de las postulaciones.
+      sections: { inicio: { kicker: 'Temporada extraordinaria del cincuentenario en Longuimay' } },
+      logo: TEST_LOGO,
+    }),
+  }),
+  // «Convocatoria» con el plazo cerrado: sin formulario ni botón para postular, con el aviso y a quién escribir.
+  convocatoriaFueraDePlazo: convocatoriaSite({ slug: 'convocatoria-cerrada', registration: null, registrationNotice: { state: 'closed', opensAtLabel: null } }),
 };

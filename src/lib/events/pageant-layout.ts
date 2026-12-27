@@ -3,6 +3,7 @@ import { MAX_BLOCKS } from '@/lib/web-sites/blocks';
 import type { CreativePlacement } from '@/lib/web-sites/creative';
 import { pageantHeroVisualSchema, pageantLookSchema } from './pageant-look';
 import { pageantMotionSchema } from './pageant-motion';
+import { pageantCoverFocusSchema, pageantFocusSchema } from './pageant-convocatoria';
 
 /**
  * Diseño libre del micrositio del certamen: en qué orden van sus secciones
@@ -154,10 +155,14 @@ export const pageantOptionsSchema = z
     heroVisual: pageantHeroVisualSchema,
     /** Cuánto se mueve el sitio (ver `pageant-motion.ts`). */
     motion: pageantMotionSchema,
+    /** Qué prioriza la página: presentar el certamen o recibir postulaciones (ver `pageant-convocatoria.ts`). */
+    focus: pageantFocusSchema,
+    /** Punto de la foto de portada que no se recorta en la página de convocatoria. */
+    coverFocus: pageantCoverFocusSchema,
   })
-  .catch({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave' });
+  .catch({ numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave', focus: 'certamen', coverFocus: 'top' });
 export type PageantOptions = z.infer<typeof pageantOptionsSchema>;
-export const DEFAULT_PAGEANT_OPTIONS: PageantOptions = { numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave' };
+export const DEFAULT_PAGEANT_OPTIONS: PageantOptions = { numbers: true, ribbon: true, whatsappFloat: true, countdown: true, pills: true, look: 'gala', heroVisual: 'star', motion: 'suave', focus: 'certamen', coverFocus: 'top' };
 
 // ── Claves ──────────────────────────────────────────────────────────────────
 
@@ -187,6 +192,29 @@ export interface ResolvedLayout {
 }
 
 const DEFAULT_ORDER: LayoutItem[] = PAGEANT_SECTIONS.map((id) => ({ kind: 'section', id }));
+
+/** Orden de la página de convocatoria: requisitos y postulación antes que lo demás. */
+export const CONVOCATORIA_SECTION_ORDER: readonly PageantSectionId[] = ['inicio', 'resultados', 'certamen', 'camino', 'director', 'ganadoras', 'postula', 'candidatas', 'votacion', 'preguntas', 'gala', 'auspicios'];
+
+/**
+ * Las secciones propias en el orden de la convocatoria, cada una seguida de los
+ * bloques del estudio que tenía detrás. Si la persona ya movió las secciones
+ * propias (no están en el orden de fábrica), manda su orden.
+ */
+export function convocatoriaOrder(items: LayoutItem[]): LayoutItem[] {
+  const positions = items.flatMap((item) => (item.kind === 'section' ? [PAGEANT_SECTIONS.indexOf(item.id)] : []));
+  if (positions.some((position, index) => index > 0 && position < positions[index - 1]!)) return items;
+  const leading: LayoutItem[] = [];
+  const groups = new Map<PageantSectionId, LayoutItem[]>();
+  let current = leading;
+  for (const item of items) {
+    if (item.kind === 'section') {
+      current = [item];
+      groups.set(item.id, current);
+    } else current.push(item);
+  }
+  return [...leading, ...CONVOCATORIA_SECTION_ORDER.flatMap((id) => groups.get(id) ?? [])];
+}
 
 /**
  * El orden con el que se dibuja el sitio. Con `layout` guardado: ese orden,

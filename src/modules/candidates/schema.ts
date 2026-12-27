@@ -122,6 +122,9 @@ export type CandidateUpdateInput = z.infer<typeof candidateUpdateSchema>;
 /** Mayoría de edad en Chile: bajo esto se exigen los datos del apoderado. */
 export const MINOR_AGE = 18;
 
+/** Largo máximo de la motivación del formulario público (lo muestra su contador). */
+export const MOTIVATION_MAX_LENGTH = 2000;
+
 /** Teléfono del formulario público (estándar y ficha ampliada). */
 const publicPhoneField = z
   .string()
@@ -171,7 +174,7 @@ export const candidateSelfRegistrationSchema = z
     // Casillas "Declaro ser chilena" y "Declaro ser oriunda o residente de…": solo se exigen si el certamen lo pide.
     declaraNacionalidadChilena: z.boolean().optional(),
     declaraOrigen: z.boolean().optional(),
-    motivacion: z.string().trim().min(10, 'Cuéntanos por qué quieres participar').max(2000, 'Máximo 2000 caracteres'),
+    motivacion: z.string().trim().min(10, 'Cuéntanos por qué quieres participar').max(MOTIVATION_MAX_LENGTH, `Máximo ${MOTIVATION_MAX_LENGTH} caracteres`),
     // Solo se piden si declara ser menor de edad (el contrato de imagen lleva su firma).
     guardianName: z.string().trim().max(150, 'Máximo 150 caracteres').optional(),
     guardianRut: z.string().trim().max(12, 'Máximo 12 caracteres').optional(),
