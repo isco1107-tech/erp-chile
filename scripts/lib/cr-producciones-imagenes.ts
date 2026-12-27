@@ -44,6 +44,7 @@ export const CR_SOURCES = {
 export const CR_ART = {
   runway: 'pasarela.jpg',
   runwaySide: 'pasarela-lado.jpg',
+  star: 'pasarela-estrella.jpg',
   crown: 'corona.jpg',
   crownStage: 'corona-escenario.jpg',
   petals: 'corona-petalos.jpg',

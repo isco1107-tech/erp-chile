@@ -12,6 +12,8 @@
  */
 export const GALA_CSS = `
 /* ── Familia «Gala» ── */
+/* Ningún párrafo termina con una palabra sola; lo que ya se balancea (los títulos) sigue igual. */
+:where(.ws-root) p{text-wrap:pretty}
 .ws-t-giant{padding-bottom:.06em;font-size:clamp(1.5rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-giant,15cqi)),8.5rem);line-height:1}
 .ws-t-scene{font-size:clamp(1.5rem,min(calc(var(--ws-word,11) * var(--ws-fit,1) * 1cqi),var(--ws-scene,10.5cqi)),5.25rem);line-height:1.02}
 .ws-scene-head{position:relative;width:100%;max-width:var(--ws-max);margin-inline:auto;padding:clamp(4.5rem,9cqi,7.5rem) 1.25rem clamp(2rem,4cqi,3.5rem)}
@@ -109,6 +111,8 @@ export const GALA_CSS = `
 .ws-act-panel{justify-content:center}
 .ws-act-panel .ws-poster-media{height:auto}
 }
+/* En pantalla ancha y con la foto a la izquierda, el centro de una foto apaisada se corre hacia afuera: no queda bajo el título. */
+@container (min-width:62rem){.ws-act-panel[data-side=left] .ws-poster-img{object-position:70% 18%}}
 @keyframes ws-act-under{to{transform:scale(.93)}}
 @keyframes ws-act-dim{to{opacity:.62}}
 

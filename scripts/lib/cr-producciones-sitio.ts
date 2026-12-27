@@ -11,7 +11,11 @@ import { whatsappHref } from '../../src/lib/web-sites/urls';
  * lista «qué le falta» que usa el panel al publicar.
  *
  * Solo cuenta hechos publicados por la propia productora (nunca un dato
- * inventado), revisados el 6 de diciembre de 2026:
+ * inventado), revisados el 6 de diciembre de 2026 (Miss Temuco, el 27):
+ * - aetherp.online/certamen/miss-temuco-2027 (micrositio del certamen):
+ *   convocatoria abierta a cargo de CR Producciones, requisitos, proceso y
+ *   premio; parte del Primer Festival Temuco 2027 (5 y 6 de febrero, Estadio
+ *   Germán Becker). La página no publica fecha de cierre: aquí tampoco va.
  * - missuniversotemuco.com (micrositio del certamen, hecho con Aether):
  *   descripción de Miss Universo Temuco/Loncoche/Pucón, requisitos y proceso
  *   de postulación, ganadoras 2026 (Krishna Sandoval, Miss Universo Temuco;
@@ -47,16 +51,18 @@ export const CR_SITE = {
   name: 'CR Producciones',
   seoTitle: 'CR Producciones · Academia de modelaje y certámenes',
   seoDescription:
-    'Academia de modelaje y productora de Miss Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano Temuco. Inscríbete en línea.',
+    'Academia de modelaje y productora de Miss Temuco, Miss Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano. Inscríbete en línea.',
 } as const;
 
 /** Contactos publicados por la productora. */
 export const CR_CONTACT = {
   /** WhatsApp de la academia y de CR Producciones (crproducciones.online). */
   academyPhone: '+56 9 6593 1533',
-  /** WhatsApp de Miss Universo Temuco/Loncoche/Pucón (missuniversotemuco.com). */
+  /** WhatsApp de los certámenes (lo publican missuniversotemuco.com y la convocatoria de Miss Temuco 2027). */
   pageantPhone: '+56 9 8990 1046',
   instagram: 'https://www.instagram.com/cr.producciones.modelaje/',
+  /** La convocatoria de Miss Temuco 2027, en el micrositio del certamen. */
+  missTemucoSite: 'https://aetherp.online/certamen/miss-temuco-2027',
   missUniverseSite: 'https://missuniversotemuco.com/',
   missUniverseInstagram: 'https://www.instagram.com/missuniversetemuco/',
   springSite: 'https://fiestaprimaveraverano.online/',
@@ -111,12 +117,14 @@ export interface CrImages {
   winnerTemuco: string;
   /** Victoria Jiménez, Miss Universo Loncoche 2026. */
   winnerLoncoche: string;
-  /** Afiche de la Fiesta de Primavera·Verano Temuco, en 4:3. */
+  /** Afiche de la Fiesta de Primavera·Verano Temuco, completo. */
   spring: string;
   /** Ilustración 3D: una pasarela con marcos de luz dorada, de frente. */
   runway: string;
   /** Ilustración 3D: la misma pasarela, desde un costado. */
   runwaySide: string;
+  /** Ilustración 3D: una pasarela con marcos de luz plateada en forma de la estrella de Miss Temuco. */
+  star: string;
   /** Ilustración 3D: una corona de oro y brillantes, de cerca. */
   crown: string;
   /** Ilustración 3D: la corona de frente sobre un piso negro, con espacio abajo para el texto. */
@@ -164,6 +172,7 @@ export const CR_ALTS: Record<Exclude<keyof CrImages, 'photos' | 'municipality'>,
   spring: 'Logo de la Fiesta de Primavera·Verano Temuco',
   runway: 'Ilustración de una pasarela iluminada con marcos de luz dorada',
   runwaySide: 'Ilustración de una pasarela con marcos de luz dorada, vista desde un costado',
+  star: 'Ilustración de una pasarela con marcos de luz plateada en forma de la estrella de ocho puntas de Miss Temuco',
   crown: 'Ilustración de una corona de oro con brillantes, de cerca',
   crownStage: 'Ilustración de una corona de oro sobre un piso negro brillante',
   petals: 'Ilustración de una corona de oro entre pétalos de flores rosadas',
@@ -240,6 +249,7 @@ function page(id: string, title: string, slug: string, seoTitle: string, seoDesc
  */
 export function buildCrSite(images: CrImages, options: { academyGroups?: string[] } = {}): { document: SiteDocument; theme: WebSiteTheme } {
   const wsAcademy = whatsappHref(CR_CONTACT.academyPhone, 'Hola, quiero información sobre la academia de CR Producciones') ?? '';
+  const wsPageants = whatsappHref(CR_CONTACT.pageantPhone, 'Hola, quiero información sobre los certámenes de CR Producciones') ?? '';
 
   // El enlace a la ficha usa el ancla real de su sección (la misma regla del renderizador).
   const enrollForm = {
@@ -315,7 +325,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         {
           question: '¿Cómo postulo a un certamen?',
           answer:
-            'Cada certamen recibe sus postulaciones en su propio sitio: missuniversotemuco.com para Miss Universo Temuco/Loncoche/Pucón y fiestaprimaveraverano.online para la Fiesta de Primavera·Verano. Encuentras ambos en la página «Certámenes».',
+            'Cada certamen recibe sus postulaciones en su propio sitio. En la página «Certámenes» está el enlace de cada uno: Miss Temuco 2027, Miss Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano.',
         },
       ],
       style: { background: 'muted' },
@@ -339,8 +349,8 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
     PAGE.pageants,
     'Certámenes',
     'certamenes',
-    'Miss Universo Temuco y Fiesta de Primavera · CR Producciones',
-    'Miss Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano Temuco: los certámenes y eventos que produce CR Producciones.',
+    'Miss Temuco 2027 y certámenes · CR Producciones',
+    'Postula a Miss Temuco 2027 y conoce Miss Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano, los certámenes y eventos de CR Producciones.',
     [
       {
         // Tres arcos: la directora al centro y las dos reinas a sus costados.
@@ -350,16 +360,44 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         eyebrow: 'Certámenes y eventos',
         title: 'Escenarios para brillar',
         subtitle:
-          'Producimos Miss Universo Temuco/Loncoche/Pucón y, junto a la Ilustre Municipalidad de Temuco, la Fiesta de Primavera·Verano. Cada certamen recibe sus postulaciones en su propio sitio.',
+          'Producimos Miss Temuco, Miss Universo Temuco/Loncoche/Pucón y, junto a la Ilustre Municipalidad de Temuco, la Fiesta de Primavera·Verano.',
         images: [
           { url: images.winnerTemuco, alt: CR_ALTS.winnerTemuco, caption: 'Krishna Sandoval', eyebrow: 'Miss Universo Temuco 2026' },
           { url: images.director, alt: CR_ALTS.director, caption: 'Carolina Riffo', eyebrow: 'Mejor Directora 2026' },
           { url: images.winnerLoncoche, alt: CR_ALTS.winnerLoncoche, caption: 'Victoria Jiménez', eyebrow: 'Miss Universo Loncoche 2026' },
         ],
-        ctaLabel: 'Postular a Miss Universo',
-        ctaHref: CR_CONTACT.missUniverseSite,
+        ctaLabel: 'Postular a Miss Temuco 2027',
+        ctaHref: CR_CONTACT.missTemucoSite,
         secondaryLabel: 'Ver la Fiesta de Primavera',
         secondaryHref: '', // se completa abajo con el ancla de la fiesta
+      },
+      {
+        // La convocatoria abierta, con lo que publica su propia página: requisitos, festival y proceso.
+        id: 'miss-temuco',
+        type: 'split',
+        variant: 'poster',
+        imageSide: 'left',
+        eyebrow: 'Postulaciones abiertas',
+        heading: 'Miss Temuco 2027',
+        body:
+          'Temuco busca a su reina: quien gane la corona representará a la ciudad en Miss Universo Chile.\n\nEs parte del **Primer Festival Temuco 2027**, que se vive el 5 y 6 de febrero en el Estadio Germán Becker.\n\n**Para postular:** ser chilena, tener al menos 18 años, ser oriunda o residente de Temuco y subir una foto tuya al inscribirte.',
+        imageUrl: images.star,
+        alt: CR_ALTS.star,
+        buttonLabel: 'Postular a Miss Temuco',
+        buttonHref: CR_CONTACT.missTemucoSite,
+        style: { background: 'dark' },
+      },
+      {
+        id: 'proceso',
+        type: 'steps',
+        variant: 'stairs',
+        heading: 'Tu camino a la corona',
+        intro: 'Así se postula a Miss Temuco 2027.',
+        items: [
+          { title: 'Completa tu inscripción', text: 'Llena el formulario del certamen con tus datos y cuéntanos por qué quieres participar. Recibes tu folio al instante.' },
+          { title: 'Espera tu preselección', text: 'La organización revisa las postulaciones y te avisa por llamado, correo o WhatsApp si quedaste preseleccionada.' },
+          { title: 'Vive el certamen', text: 'Forma parte de Miss Temuco 2027, desde adentro.' },
+        ],
       },
       {
         id: 'miss-universo',
@@ -375,18 +413,6 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         buttonLabel: 'Postular en missuniversotemuco.com',
         buttonHref: CR_CONTACT.missUniverseSite,
         style: { background: 'dark' },
-      },
-      {
-        id: 'proceso',
-        type: 'steps',
-        variant: 'stairs',
-        heading: 'Tu camino a la corona',
-        intro: 'Así se postula a Miss Universo Temuco/Loncoche/Pucón.',
-        items: [
-          { title: 'Completa tu inscripción', text: 'Llena el formulario en missuniversotemuco.com con tus datos y cuéntanos por qué quieres participar.' },
-          { title: 'Espera tu preselección', text: 'La organización revisa las postulaciones y te avisa por llamado, correo o WhatsApp si quedaste preseleccionada.' },
-          { title: 'Vive el certamen', text: 'Forma parte del camino a la corona, desde adentro.' },
-        ],
       },
       {
         id: 'primavera',
@@ -441,16 +467,17 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         type: 'cta',
         variant: 'finale',
         title: 'Sé la próxima reina',
-        text: 'Cada certamen recibe sus postulaciones en su propio sitio. Elige el tuyo.',
-        buttonLabel: 'Miss Universo Temuco',
-        buttonHref: CR_CONTACT.missUniverseSite,
-        secondaryLabel: 'Fiesta de Primavera·Verano',
-        secondaryHref: CR_CONTACT.springSite,
+        text: 'La convocatoria de Miss Temuco 2027 está abierta. Ten a mano tu RUT y una foto tuya de frente.',
+        buttonLabel: 'Postular a Miss Temuco',
+        buttonHref: CR_CONTACT.missTemucoSite,
+        secondaryLabel: 'Preguntar por WhatsApp',
+        secondaryHref: wsPageants,
       },
     ],
   );
   const pageantAnchors = pageBlockAnchors(pageSchema.parse(pageantsPage));
   const springHref = pageantLink(pageantAnchors.get(`${PAGE.pageants}-primavera`) ?? '');
+  const missTemucoHref = pageantLink(pageantAnchors.get(`${PAGE.pageants}-miss-temuco`) ?? '');
   const missUniverseHref = pageantLink(pageantAnchors.get(`${PAGE.pageants}-miss-universo`) ?? '');
   (pageantsPage.blocks[0] as Record<string, unknown>).secondaryHref = springHref;
 
@@ -464,11 +491,11 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           variant: 'gala',
           eyebrow: 'CR Producciones · Temuco',
           title: 'Donde nacen las reinas',
-          subtitle: 'CR Producciones es academia de modelaje y productora de Miss Universo Temuco/Loncoche/Pucón y de la Fiesta de Primavera·Verano.',
+          subtitle: 'CR Producciones es academia de modelaje y productora de Miss\u00a0Temuco, Miss\u00a0Universo Temuco/Loncoche/Pucón y la Fiesta de Primavera·Verano.',
           ctaLabel: 'Inscríbete en la academia',
           ctaHref: enrollHref,
-          secondaryLabel: 'Ver los certámenes',
-          secondaryHref: pageLink(PAGE.pageants),
+          secondaryLabel: 'Postula a Miss Temuco 2027',
+          secondaryHref: missTemucoHref,
         },
         {
           // Banda de reina, con los titulares: solo hechos publicados.
@@ -477,20 +504,22 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           variant: 'sash',
           speed: 'normal',
           items: [
-            { text: 'Krishna Sandoval · Miss Universo Temuco 2026' },
-            { text: 'Victoria Jiménez · Miss Universo Loncoche 2026' },
-            { text: 'Carolina Riffo · Mejor Directora Miss Universe Chile 2026' },
-            { text: 'Dos finalistas en Miss Universo Chile 2026' },
-            { text: 'Vuelve la Fiesta de Primavera·Verano Temuco' },
-            { text: 'Academia de modelaje · Inscripción en línea' },
-          ],
+            'Miss Temuco 2027 · Postulaciones abiertas',
+            'Krishna Sandoval · Miss Universo Temuco 2026',
+            'Victoria Jiménez · Miss Universo Loncoche 2026',
+            'Carolina Riffo · Mejor Directora Miss Universe Chile 2026',
+            'Dos finalistas en Miss Universo Chile 2026',
+            'Vuelve la Fiesta de Primavera·Verano Temuco',
+            'Academia de modelaje · Inscripción en línea',
+            // Si la frase se parte en dos líneas, el punto medio cierra la primera (nunca abre la segunda).
+          ].map((text) => ({ text: text.replace(' · ', '\u00a0· ') })),
         },
         {
-          // Las tres cosas que hace la productora, cada una en su afiche a pantalla completa.
+          // Lo que hace la productora, cada cosa en su afiche a pantalla completa y con su propia luz.
           id: 'actos',
           type: 'features',
           variant: 'acts',
-          heading: 'Una función en tres actos',
+          heading: 'Una función en cuatro actos',
           intro: 'Preparamos a quienes suben a la pasarela y producimos los escenarios donde brillan.',
           items: [
             {
@@ -498,6 +527,12 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
               title: 'Academia',
               text: 'Clases de pasarela con el equipo de Carolina Riffo. Te inscribes en línea y te llamamos para confirmar tu grupo.',
               href: pageLink(PAGE.academy),
+            },
+            {
+              imageUrl: images.star,
+              title: 'Miss Temuco 2027',
+              text: 'Postulaciones abiertas. La ganadora representará a Temuco en Miss Universo Chile.',
+              href: missTemucoHref,
             },
             {
               imageUrl: images.winnerLoncoche,
@@ -604,7 +639,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             variant: 'manifesto',
             heading: 'Quiénes somos',
             body:
-              'En la academia enseñamos **pasarela**. Como productora, hacemos **Miss Universo Temuco/Loncoche/Pucón** y, junto a la Ilustre Municipalidad de Temuco y los locales de avenida Alemania, recuperamos la **Fiesta de Primavera·Verano**.',
+              'En la academia enseñamos **pasarela**. Como productora, hacemos **Miss Temuco**, **Miss Universo Temuco/Loncoche/Pucón** y, junto a la Ilustre Municipalidad de Temuco y los locales de avenida Alemania, recuperamos la **Fiesta de Primavera·Verano**.',
             style: { spacing: 'lg' },
           },
           {
@@ -641,6 +676,12 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
                 title: 'La fiesta vuelve a Temuco',
                 text: 'Junto a la Ilustre Municipalidad de Temuco y los locales de avenida Alemania recuperamos la Fiesta de Primavera·Verano.',
                 imageUrl: images.spring,
+              },
+              {
+                date: '2027',
+                title: 'Miss Temuco 2027',
+                text: 'La convocatoria está abierta. El certamen es parte del Primer Festival Temuco 2027, el 5 y 6 de febrero en el Estadio Germán Becker.',
+                imageUrl: images.star,
               },
             ],
             style: { background: 'muted' },
@@ -681,7 +722,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             type: 'contact',
             variant: 'split',
             heading: 'Escríbenos',
-            text: `Academia e información general: WhatsApp ${nb(CR_CONTACT.academyPhone)}. Miss Universo Temuco/Loncoche/Pucón: WhatsApp ${nb(CR_CONTACT.pageantPhone)}.`,
+            text: `Academia e información general: WhatsApp ${nb(CR_CONTACT.academyPhone)}. Certámenes: WhatsApp ${nb(CR_CONTACT.pageantPhone)}.`,
             phone: CR_CONTACT.academyPhone,
             whatsapp: CR_CONTACT.academyPhone,
             showForm: true,
@@ -697,13 +738,15 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
             text: 'Las novedades de la academia y de cada certamen, en sus cuentas y sitios.',
             showSocial: false,
             items: [
+              { label: 'Convocatoria de Miss Temuco 2027', href: CR_CONTACT.missTemucoSite, icon: 'globe' },
               { label: 'Instagram de CR Producciones', href: CR_CONTACT.instagram, icon: 'camera' },
               { label: 'Instagram de Miss Universo Temuco', href: CR_CONTACT.missUniverseInstagram, icon: 'camera' },
               { label: 'Instagram de la Fiesta de Primavera', href: CR_CONTACT.springInstagram, icon: 'camera' },
               { label: 'Sitio de Miss Universo Temuco', href: CR_CONTACT.missUniverseSite, icon: 'globe' },
               { label: 'Sitio de la Fiesta de Primavera·Verano', href: CR_CONTACT.springSite, icon: 'globe' },
               // Sin el número: el bloque de contacto de arriba ya lo muestra, y en 280 px no cabe en una línea.
-              { label: 'WhatsApp de certámenes', href: whatsappHref(CR_CONTACT.pageantPhone) ?? '', icon: 'phone' },
+              { label: 'WhatsApp de la academia', href: wsAcademy, icon: 'phone' },
+              { label: 'WhatsApp de certámenes', href: wsPageants, icon: 'phone' },
             ],
             style: { background: 'muted' },
           },
@@ -731,6 +774,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
           id: 'certamenes',
           title: 'Certámenes',
           links: [
+            { id: 'miss-temuco', label: 'Miss Temuco 2027', href: CR_CONTACT.missTemucoSite, newTab: true },
             { id: 'miss-universo', label: 'Miss Universo Temuco', href: CR_CONTACT.missUniverseSite, newTab: true },
             { id: 'primavera', label: 'Fiesta de Primavera·Verano', href: CR_CONTACT.springSite, newTab: true },
           ],

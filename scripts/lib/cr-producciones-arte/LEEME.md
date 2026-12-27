@@ -6,9 +6,10 @@ Imágenes propias, hechas para este sitio con Blender (Cycles). No muestran pers
 | --- | --- | --- |
 | `pasarela.jpg` | Pasarela con marcos de luz, de frente | Inicio (acto I), portada de Academia |
 | `pasarela-lado.jpg` | La misma pasarela, desde un costado | Portada de Contacto |
+| `pasarela-estrella.jpg` | La pasarela con la estrella de Miss Temuco (la de `src/lib/events/festival-art.ts`) y el público de un estadio | Inicio (acto II), Certámenes (Miss Temuco 2027), Nosotros |
 | `corona.jpg` | Corona de cerca | Certámenes (Miss Universo) |
-| `corona-petalos.jpg` | Corona entre pétalos, con los colores del afiche de la fiesta | Inicio (acto III), Certámenes (Fiesta de Primavera) |
-| `corona-escenario.jpg` | Corona sobre piso brillante | Cierre de Inicio y Certámenes |
+| `corona-petalos.jpg` | Corona entre pétalos, con los colores del afiche de la fiesta | Inicio (acto IV), Certámenes (Fiesta de Primavera) |
+| `corona-escenario.jpg` | Corona sobre piso brillante | Cierre de Inicio |
 | `compartir.jpg` | `corona-escenario.jpg` con el nombre de la productora (1200 × 630) | Vista previa al compartir el enlace |
 
 La corona es la misma de la portada «Gala»: su geometría sale de `src/components/web-sites/site/gala/tiara.ts`.
@@ -23,6 +24,7 @@ python corona.py "$PWD/corona.png" 1500 1300 110 macro2
 FLORES=1 python corona.py "$PWD/petalos.png" 1300 1130 72 flor
 python corona.py "$PWD/escenario.png" 1760 1100 64 final 0 -0.085
 python pasarela.py "$PWD/pasarela.png" 1600 1200 90 centro
+ESTRELLA=1 python pasarela.py "$PWD/estrella.png" 1440 1080 56 estrella
 ```
 
 Los números son ancho, alto y muestras por píxel (más muestras, más lento: 3 a 7 minutos por imagen en 4 núcleos). Los PNG salen a 16 bits; las versiones de esta carpeta llevan un resplandor suave en las luces y se guardaron como JPG de calidad 80. `tiara.json` y los PNG no se versionan.

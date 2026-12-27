@@ -166,6 +166,7 @@ const CR_FIXTURE = buildCrSite({
   spring: IMG.wide,
   runway: IMG.wide,
   runwaySide: IMG.wide,
+  star: IMG.wide,
   crown: IMG.wide,
   crownStage: IMG.wide,
   petals: IMG.wide,

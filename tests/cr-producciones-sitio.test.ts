@@ -1,11 +1,11 @@
 import { parsePhotoManifest } from '../scripts/lib/cr-producciones-fotos';
 import { artwork, CR_ART } from '../scripts/lib/cr-producciones-imagenes';
-import { buildCrSite, CR_ALTS, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
+import { buildCrSite, CR_ALTS, CR_CONTACT, CR_PRESS, CR_QUOTE, CR_SITE, CR_THEME, type CrImages } from '../scripts/lib/cr-producciones-sitio';
 import { sniffImageType } from '@/lib/security/file-signature';
 import { blockImageUrls, blockTexts } from '@/lib/web-sites/blocks';
 import { DESTINATION_INFO, formProblems } from '@/lib/web-sites/forms';
 import { evaluateReadiness } from '@/lib/web-sites/readiness';
-import { allBlocks, findPage, pageAnchors, parsePageLink } from '@/lib/web-sites/site';
+import { allBlocks, findPage, pageAnchors, pageBlockAnchors, parsePageLink } from '@/lib/web-sites/site';
 import { siteForms } from '@/lib/web-sites/site-forms';
 import { isSampleText } from '@/lib/web-sites/templates';
 import { activeKit, themeProblems } from '@/lib/web-sites/theme';
@@ -22,6 +22,7 @@ const IMAGES: CrImages = {
   spring: `${FOLDER}/fiesta-primavera.jpg`,
   runway: `${FOLDER}/pasarela.jpg`,
   runwaySide: `${FOLDER}/pasarela-lado.jpg`,
+  star: `${FOLDER}/pasarela-estrella.jpg`,
   crown: `${FOLDER}/corona.jpg`,
   crownStage: `${FOLDER}/corona-escenario.jpg`,
   petals: `${FOLDER}/corona-petalos.jpg`,
@@ -148,6 +149,29 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
     }
   });
 
+  it('la convocatoria de Miss Temuco 2027 está a la vista y lleva a postular, sin inventar una fecha de cierre', () => {
+    const pageants = findPage(document, 'certamenes');
+    const [cover, call, steps] = pageants?.blocks ?? [];
+    expect(cover?.type === 'hero' && cover.ctaHref).toBe(CR_CONTACT.missTemucoSite);
+    expect(call).toMatchObject({ type: 'split', variant: 'poster', heading: 'Miss Temuco 2027', buttonHref: CR_CONTACT.missTemucoSite, imageUrl: IMAGES.star });
+    expect(steps?.type === 'steps' && steps.intro).toContain('Miss Temuco 2027');
+
+    // Desde Inicio, la portada y su acto llevan a esa sección, donde están los requisitos.
+    const anchor = pageants && call && pageBlockAnchors(pageants).get(call.id);
+    expect(anchor).toBeTruthy();
+    const home = document.pages[0]?.blocks ?? [];
+    const hero = home.find((block) => block.type === 'hero');
+    const acts = home.find((block) => block.type === 'features' && block.variant === 'acts');
+    for (const href of [
+      hero?.type === 'hero' ? hero.secondaryHref : '',
+      acts?.type === 'features' ? (acts.items.find((item) => item.title === 'Miss Temuco 2027')?.href ?? '') : '',
+    ])
+      expect(parsePageLink(href)).toMatchObject({ pageId: 'certamenes', anchor });
+
+    // La convocatoria no publica su cierre: las únicas fechas son las del festival.
+    expect(JSON.stringify(document)).not.toMatch(/hasta el \d|\bplazo\b|cierra el/i);
+  });
+
   it('usa solo las imágenes subidas al sitio, cada una con su descripción', () => {
     const own = new Set(Object.values(IMAGES).filter((value) => typeof value === 'string'));
     const used = allBlocks(document).flatMap(blockImageUrls).filter(Boolean);
@@ -158,7 +182,7 @@ describe('Sitio web de CR Producciones (contenido del script)', () => {
   });
 
   it('las ilustraciones 3D se presentan como ilustraciones, nunca como fotos', () => {
-    for (const slot of ['runway', 'runwaySide', 'crown', 'crownStage', 'petals'] as const) expect(CR_ALTS[slot]).toMatch(/^Ilustración /);
+    for (const slot of ['runway', 'runwaySide', 'star', 'crown', 'crownStage', 'petals'] as const) expect(CR_ALTS[slot]).toMatch(/^Ilustración /);
     for (const slot of ['director', 'directorClose', 'winnerTemuco', 'winnerLoncoche'] as const) expect(CR_ALTS[slot]).not.toMatch(/ilustración/i);
   });
 
