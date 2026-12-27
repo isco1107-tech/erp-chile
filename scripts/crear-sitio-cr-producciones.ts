@@ -29,11 +29,13 @@ import { assertScriptCanRun } from './lib/guard-production';
  * en negro y oro, las fotos que la productora ya publicó en sus sitios de
  * Aether y las ilustraciones 3D hechas para este sitio. El contenido vive en
  * `scripts/lib/cr-producciones-sitio.ts` y las imágenes en
- * `scripts/lib/cr-producciones-imagenes.ts` (y `cr-producciones-arte/`).
+ * `scripts/lib/cr-producciones-imagenes.ts`.
  *
- * El sitio usa los diseños de la familia «Gala»: publicar este contenido exige
- * que esa versión del código YA esté desplegada. Con una anterior, un diseño
- * que no existe vuelve al de fábrica al guardar.
+ * El sitio usa los diseños de la familia «Gala» e ilustraciones que viajan con
+ * el código (`public/branding/sitios/cr-producciones/`): publicar este
+ * contenido exige que esa versión YA esté desplegada. Con una anterior, un
+ * diseño que no existe vuelve al de fábrica al guardar y esas imágenes no se
+ * ven.
  *
  * Usa los mismos servicios que el panel (crear, biblioteca de imágenes,
  * guardar, ajustes y publicar), así que pasa por las mismas reglas: imágenes
@@ -110,12 +112,11 @@ type PreparedPhoto = PreparedFile & { caption: string };
 async function prepareFiles(
   photoFolder: string | null,
 ): Promise<{ slots: Record<Slot, PreparedFile>; municipality: PreparedFile | null; photos: PreparedPhoto[] }> {
-  const [director, logo, winnerTemuco, winnerLoncoche, spring] = await Promise.all([
+  const [director, logo, winnerTemuco, winnerLoncoche] = await Promise.all([
     download(images.CR_SOURCES.director),
     download(images.CR_SOURCES.logo),
     download(images.CR_SOURCES.winnerTemuco),
     download(images.CR_SOURCES.winnerLoncoche),
-    download(images.CR_SOURCES.spring),
   ]);
   const slots: Record<Slot, PreparedFile> = {
     logo: { fileName: 'cr-producciones-logo.png', alt: CR_ALTS.logo, image: await images.trimmedLogo(logo) },
@@ -124,7 +125,7 @@ async function prepareFiles(
     directorClose: { fileName: 'carolina-riffo-cerca.jpg', alt: CR_ALTS.directorClose, image: await images.directorClose(director) },
     winnerTemuco: { fileName: 'krishna-sandoval-miss-universo-temuco-2026.jpg', alt: CR_ALTS.winnerTemuco, image: await images.portrait(winnerTemuco) },
     winnerLoncoche: { fileName: 'victoria-jimenez-miss-universo-loncoche-2026.jpg', alt: CR_ALTS.winnerLoncoche, image: await images.portrait(winnerLoncoche) },
-    spring: { fileName: 'fiesta-primavera-verano-afiche.jpg', alt: CR_ALTS.spring, image: await images.wholePoster(spring) },
+    spring: { fileName: 'fiesta-primavera-verano-afiche.jpg', alt: CR_ALTS.spring, image: await images.artwork('spring') },
     runway: { fileName: 'ilustracion-pasarela-de-luz.jpg', alt: CR_ALTS.runway, image: await images.artwork('runway') },
     runwaySide: { fileName: 'ilustracion-pasarela-de-lado.jpg', alt: CR_ALTS.runwaySide, image: await images.artwork('runwaySide') },
     star: { fileName: 'ilustracion-pasarela-de-estrellas.jpg', alt: CR_ALTS.star, image: await images.artwork('star') },
@@ -255,7 +256,7 @@ async function main() {
     console.log(`  · ${file.fileName} (${file.image.width}×${file.image.height}, ${Math.round(file.image.bytes.byteLength / 1024)} KB)`);
 
   // Revisión completa antes de escribir nada: mismo esquema y misma lista «qué le falta» que el panel.
-  const placeholder = (file: PreparedFile) => `https://ejemplo.public.blob.vercel-storage.com/web-sites/${company.id}/simulacion/${file.fileName}`;
+  const placeholder = (file: PreparedFile) => file.image.url ?? `https://ejemplo.public.blob.vercel-storage.com/web-sites/${company.id}/simulacion/${file.fileName}`;
   const draftUrls = Object.fromEntries(Object.entries(slots).map(([slot, file]) => [slot, placeholder(file)])) as Record<Slot, string>;
   const draft = buildCrSite(
     siteImages(
@@ -311,6 +312,7 @@ async function main() {
     for (const asset of assets) if (!library.has(asset.fileName)) library.set(asset.fileName, asset.url);
   }
   const uploaded: string[] = [];
+  const registered: string[] = [];
   let reused = 0;
   let contentSaved = false;
   try {
@@ -323,14 +325,20 @@ async function main() {
       await assertCanAddAsset(company.id, created.id, file.image.bytes.byteLength);
       const type = sniffImageType(new Uint8Array(file.image.bytes));
       if (!type) throw new Error(`${file.fileName} no quedó como PNG, JPG ni WEBP`);
-      const blob = await put(`web-sites/${company.id}/${created.id}/${randomUUID()}.${SNIFFED_IMAGE_EXTENSION[type]}`, file.image.bytes, {
-        access: 'public',
-        contentType: type,
-        addRandomSuffix: false,
-      });
-      uploaded.push(blob.url);
-      await registerAsset(company.id, created.id, { url: blob.url, fileName: file.fileName, mimeType: type, sizeBytes: file.image.bytes.byteLength, alt: file.alt });
-      return blob.url;
+      let url = file.image.url;
+      if (!url) {
+        const blob = await put(`web-sites/${company.id}/${created.id}/${randomUUID()}.${SNIFFED_IMAGE_EXTENSION[type]}`, file.image.bytes, {
+          access: 'public',
+          contentType: type,
+          addRandomSuffix: false,
+        });
+        url = blob.url;
+        uploaded.push(url);
+      }
+      // Las que viajan con el código también se anotan: así se pueden elegir desde el editor.
+      registered.push(url);
+      await registerAsset(company.id, created.id, { url, fileName: file.fileName, mimeType: type, sizeBytes: file.image.bytes.byteLength, alt: file.alt });
+      return url;
     };
     const urls = {} as Record<Slot, string>;
     for (const [slot, file] of Object.entries(slots) as Array<[Slot, PreparedFile]>) urls[slot] = await upload(file);
@@ -360,10 +368,9 @@ async function main() {
         await prisma.webSite
           .updateMany({ where: { id: existing.id, companyId: company.id }, data: { draftBlocks: existing.draftBlocks ?? [], theme: existing.theme ?? {} } })
           .catch(() => console.error('  ! No se pudo devolver el borrador anterior: restáuralo con el archivo de respaldo.'));
-      if (uploaded.length) {
-        await prisma.webSiteAsset.deleteMany({ where: { companyId: company.id, siteId: existing.id, url: { in: uploaded } } }).catch(() => undefined);
-        await del(uploaded).catch(() => console.error(`  ! Quedaron ${uploaded.length} archivo(s) sin borrar en web-sites/${company.id}/${existing.id}/.`));
-      }
+      if (registered.length)
+        await prisma.webSiteAsset.deleteMany({ where: { companyId: company.id, siteId: existing.id, url: { in: registered } } }).catch(() => undefined);
+      if (uploaded.length) await del(uploaded).catch(() => console.error(`  ! Quedaron ${uploaded.length} archivo(s) sin borrar en web-sites/${company.id}/${existing.id}/.`));
       throw error;
     }
     console.error('Falló antes de terminar: se borra lo creado.');

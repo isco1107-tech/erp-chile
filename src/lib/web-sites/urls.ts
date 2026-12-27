@@ -50,14 +50,21 @@ export function isExternalHref(href: string): boolean {
   return /^https?:\/\//i.test(href);
 }
 
+/** Una imagen que viaja con el código: solo las carpetas de `public/branding/sitios/`, sin subcarpetas ni otra extensión. */
+const PLATFORM_IMAGE = /^\/branding\/sitios\/[a-z0-9-]+\/[a-z0-9-]+\.(?:jpg|png|webp)$/;
+
+export const isPlatformImage = (url: string): boolean => PLATFORM_IMAGE.test(url);
+
 /**
- * URL de imagen para pintar: solo `https:`. El servidor, al guardar, exige
- * además que sea de nuestro almacenamiento (`isAllowedBlobUrl`); acá no se
- * puede comprobar porque el navegador no conoce el host de R2.
+ * URL de imagen para pintar: solo `https:` o una imagen de la plataforma. El
+ * servidor, al guardar, exige además que sea de nuestro almacenamiento
+ * (`isAllowedBlobUrl`); acá no se puede comprobar porque el navegador no
+ * conoce el host de R2.
  */
 export function safeImageSrc(raw: string | null | undefined): string | null {
   const value = (raw ?? '').trim();
   if (!value || value.length > 500) return null;
+  if (isPlatformImage(value)) return value;
   try {
     const url = new URL(value);
     return url.protocol === 'https:' ? url.toString() : null;

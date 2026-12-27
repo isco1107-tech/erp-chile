@@ -41,6 +41,13 @@ describe('enlaces e imágenes', () => {
     expect(safeImageSrc('')).toBeNull();
   });
 
+  it('una imagen que viaja con el código se pinta por su ruta; ninguna otra ruta interna sirve', () => {
+    const image = '/branding/sitios/cr-producciones/corona.jpg';
+    expect(safeImageSrc(` ${image} `)).toBe(image);
+    for (const other of ['/branding/sitios/corona.jpg', '/branding/sitios/cr/../../x.jpg', '/branding/sitios/cr/x.svg', `${image}?v=2`, `/${image}`, '/api/backup/company'])
+      expect(safeImageSrc(other)).toBeNull();
+  });
+
   it('arma enlaces de WhatsApp desde números escritos de cualquier forma', () => {
     expect(whatsappHref('+56 9 1234 5678')).toBe('https://wa.me/56912345678');
     expect(whatsappHref('9 1234 5678')).toBe('https://wa.me/56912345678');

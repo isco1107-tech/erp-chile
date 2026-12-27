@@ -290,6 +290,23 @@ describe('saveWebSiteContent: guardar el borrador', () => {
     expect(data).not.toHaveProperty('status');
   });
 
+  it('acepta las imágenes que viajan con el código y la portada de un certamen propio; las de otra empresa, no', async () => {
+    guidedSite();
+    db.webSite.updateMany.mockResolvedValue({ count: 1 });
+    const images = [
+      { url: '/branding/sitios/cr-producciones/corona.jpg', alt: 'a' },
+      { url: `https://blob.test/pageant-covers/${COMPANY}/afiche.jpg`, alt: 'b' },
+    ];
+    await saveWebSiteContent(COMPANY, SITE, { blocks: [{ ...createBlock('gallery'), images } as WebSiteBlock] });
+    expect(db.webSite.updateMany).toHaveBeenCalledTimes(1);
+
+    for (const imageUrl of [`https://blob.test/pageant-covers/${OTHER_COMPANY}/afiche.jpg`, '/branding/certamenes/otro/a.png', '/api/backup/company']) {
+      guidedSite();
+      await expect(saveWebSiteContent(COMPANY, SITE, { blocks: [{ ...createBlock('hero'), imageUrl } as WebSiteBlock] })).rejects.toThrow(/biblioteca del sitio/);
+    }
+    expect(db.webSite.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it('detecta la edición simultánea con contentUpdatedAt (no con updatedAt) y siempre acota por empresa', async () => {
     guidedSite();
     db.webSite.updateMany.mockResolvedValue({ count: 1 });
@@ -533,6 +550,12 @@ describe('unusedAssetUrls y countRecentMessages: siempre por empresa', () => {
 
   it('unusedAssetUrls sin URLs no consulta la base', async () => {
     await expect(service.unusedAssetUrls(COMPANY, [])).resolves.toEqual([]);
+    expect(db.webSiteAsset.findMany).not.toHaveBeenCalled();
+  });
+
+  it('las imágenes que viajan con el código y las portadas de certámenes nunca se borran por salir de una biblioteca', async () => {
+    const shared = ['/branding/sitios/cr-producciones/corona.jpg', `https://blob.test/pageant-covers/${COMPANY}/afiche.jpg`];
+    await expect(service.unusedAssetUrls(COMPANY, shared)).resolves.toEqual([]);
     expect(db.webSiteAsset.findMany).not.toHaveBeenCalled();
   });
 

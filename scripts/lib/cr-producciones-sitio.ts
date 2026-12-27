@@ -38,9 +38,9 @@ import { whatsappHref } from '../../src/lib/web-sites/urls';
  *   finalistas nacionales. Ninguna nota nombra a «CR Producciones».
  *
  * Las imágenes de la pasarela y de las coronas NO son fotos: son ilustraciones
- * 3D hechas para este sitio (`scripts/lib/cr-producciones-arte/`), y su texto
- * alternativo lo dice. Las personas aparecen solo en sus fotos publicadas, sin
- * retocar y cada una en la suya.
+ * 3D hechas para este sitio (`public/branding/sitios/cr-producciones/`), y su
+ * texto alternativo lo dice. Las personas aparecen solo en sus fotos
+ * publicadas, sin retocar y cada una en la suya.
  *
  * Lo que no está publicado (lugar y horario de las clases, valores, edades,
  * fechas de las próximas galas) NO se escribe: se responde por WhatsApp o al
@@ -103,7 +103,7 @@ export const CR_PRESS = [
   },
 ] as const;
 
-/** Las imágenes del sitio, ya subidas a la biblioteca del sitio (`web-sites/{companyId}/{siteId}/…`). */
+/** Las direcciones de las imágenes: las de la biblioteca del sitio (`web-sites/{companyId}/{siteId}/…`) y las que viajan con el código (`isPlatformImage`). */
 export interface CrImages {
   /** Logo dorado sin fondo (encabezado y pie oscuros). */
   logo: string;

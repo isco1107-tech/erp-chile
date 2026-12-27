@@ -1,6 +1,6 @@
 # Ilustraciones del sitio de CR Producciones
 
-Imágenes propias, hechas para este sitio con Blender (Cycles). No muestran personas ni marcas y no son fotos: su texto alternativo (`CR_ALTS`) lo dice.
+Las imágenes están en `public/branding/sitios/cr-producciones/`: viajan con el código y el sitio las pide por su ruta. Son propias, hechas para este sitio con Blender (Cycles). No muestran personas ni marcas y no son fotos: su texto alternativo (`CR_ALTS`) lo dice.
 
 | Archivo | Qué es | Dónde va |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ Imágenes propias, hechas para este sitio con Blender (Cycles). No muestran pers
 | `corona-petalos.jpg` | Corona entre pétalos, con los colores del afiche de la fiesta | Inicio (acto IV), Certámenes (Fiesta de Primavera) |
 | `corona-escenario.jpg` | Corona sobre piso brillante | Cierre de Inicio |
 | `compartir.jpg` | `corona-escenario.jpg` con el nombre de la productora (1200 × 630) | Vista previa al compartir el enlace |
+| `fiesta-primavera-verano.jpg` | El afiche de la fiesta que publicó la productora, completo y a 1536 px (no es una ilustración de este sitio) | Último cuadro del recorrido de Certámenes, historia de Nosotros |
 
 La corona es la misma de la portada «Gala»: su geometría sale de `src/components/web-sites/site/gala/tiara.ts`.
 
@@ -27,6 +28,6 @@ python pasarela.py "$PWD/pasarela.png" 1600 1200 90 centro
 ESTRELLA=1 python pasarela.py "$PWD/estrella.png" 1440 1080 56 estrella
 ```
 
-Los números son ancho, alto y muestras por píxel (más muestras, más lento: 3 a 7 minutos por imagen en 4 núcleos). Los PNG salen a 16 bits; las versiones de esta carpeta llevan un resplandor suave en las luces y se guardaron como JPG de calidad 80. `tiara.json` y los PNG no se versionan.
+Los números son ancho, alto y muestras por píxel (más muestras, más lento: 3 a 7 minutos por imagen en 4 núcleos). Los PNG salen a 16 bits; las versiones publicadas llevan un resplandor suave en las luces y se guardaron como JPG de calidad 80. `tiara.json` y los PNG no se versionan.
 
-Una imagen que cambia necesita un nombre nuevo en `scripts/crear-sitio-cr-producciones.ts`: al actualizar, la biblioteca del sitio se reutiliza por nombre de archivo.
+Una imagen que cambia necesita un nombre nuevo, en la carpeta pública y en `scripts/crear-sitio-cr-producciones.ts`: el navegador guarda la anterior por un año y, al actualizar, la biblioteca del sitio se reutiliza por nombre de archivo. No se borra una que el sitio publicado todavía use.
