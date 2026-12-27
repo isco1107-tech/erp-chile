@@ -2,9 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import SiteRenderer from '@/components/web-sites/SiteRenderer';
 import { crownMesh } from '@/components/web-sites/site/gala/crown-mesh';
 import { GALA_CSS } from '@/components/web-sites/site/gala/gala-css';
-import { SITE_CSS } from '@/components/web-sites/site/site-css';
-import { isScene, resolveAlign, sectionBleeds, sectionLook, spacingClass, stageColors, toneVariables } from '@/components/web-sites/site/tone';
-import { createBlock, parseBlocks, type BlockType, type WebSiteBlock } from '@/lib/web-sites/blocks';
+import { SITE_BASE_CSS, SITE_CSS } from '@/components/web-sites/site/site-css';
+import { isGala, isScene, resolveAlign, sectionBleeds, sectionLook, spacingClass, stageColors, toneVariables } from '@/components/web-sites/site/tone';
+import { BLOCK_TYPES, createBlock, parseBlocks, type BlockType, type WebSiteBlock } from '@/lib/web-sites/blocks';
+import { sampleBlock } from '@/lib/web-sites/section-samples';
+import { layoutsOf } from '@/lib/web-sites/variants';
 import { activeKit, contrastRatio, DEFAULT_THEME, kitTheme, NIGHT_COLOR, parseTheme, THEME_KITS, themeProblems, type WebSiteTheme } from '@/lib/web-sites/theme';
 
 /**
@@ -246,6 +248,21 @@ describe('movimiento de la «Gala» (CSS)', () => {
   it('viaja dentro de los estilos del sitio, sin nada que obligue a escaparlo', () => {
     expect(SITE_CSS).toContain(GALA_CSS.trim().slice(0, 200));
     expect(GALA_CSS).not.toMatch(/["'&>]/);
+  });
+
+  it('una página sin diseños «Gala» no descarga su hoja, y una que los usa siempre la trae', () => {
+    const names = (css: string) => new Set([...css.matchAll(/\.(ws-[a-z0-9-]+)/g)].map((match) => match[1]!));
+    const base = names(SITE_BASE_CSS);
+    const own = new Set([...names(GALA_CSS)].filter((name) => !base.has(name)));
+    for (const type of BLOCK_TYPES) {
+      for (const { value: variant } of layoutsOf(type)) {
+        const block = sampleBlock(type, variant);
+        const page = renderToStaticMarkup(<SiteRenderer name="Mi sitio" logoUrl={null} theme={GALA} blocks={[block]} slug="mi-sitio" mode="public" />);
+        const uses = [...page.replace(/<style>[\s\S]*?<\/style>/g, '').matchAll(/class="([^"]*)"/g)].some((match) => match[1]!.split(' ').some((name) => own.has(name)));
+        expect({ type, variant, sheet: page.includes('@keyframes ws-gala-open') }).toEqual({ type, variant, sheet: isGala(block) });
+        expect({ type, variant, uses: uses && !isGala(block) }).toEqual({ type, variant, uses: false });
+      }
+    }
   });
 
   it('fuera de «sin reducir movimiento» no hay ninguna animación ni nada fijo', () => {

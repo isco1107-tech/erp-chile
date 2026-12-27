@@ -352,7 +352,7 @@ export const THEME_PALETTES: ThemePalette[] = [
   { id: 'aurora', label: 'Aurora', mood: 'Oscuro, tecnología, inteligencia artificial', colors: { primary: '#0b1026', accent: '#2dd4bf', background: '#0a0f1f', text: '#e6f7f5' } },
   { id: 'crimson-dark', label: 'Carmesí nocturno', mood: 'Oscuro, discotecas, tatuajes', colors: { primary: '#120809', accent: '#f43f5e', background: '#140a0c', text: '#fbe9ec' } },
   { id: 'mint-dark', label: 'Menta nocturna', mood: 'Oscuro, fintech, apps', colors: { primary: '#03201c', accent: '#34d399', background: '#04231f', text: '#e2fbf3' } },
-  { id: 'gala', label: 'Gala', mood: 'Marfil, negro cálido y oro: certámenes, pasarelas, premios', colors: { primary: '#120d08', accent: '#94691c', background: '#fbf6ec', text: '#1d1810' } },
+  { id: 'gala', label: 'Gala', mood: 'Marfil, negro cálido y oro: certámenes, pasarelas, premios', colors: { primary: '#120d08', accent: '#8a611a', background: '#fbf6ec', text: '#1d1810' } },
 ];
 
 export interface FontPairing {

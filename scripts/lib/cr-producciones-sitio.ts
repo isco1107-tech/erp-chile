@@ -176,7 +176,7 @@ export const CR_ALTS: Record<Exclude<keyof CrImages, 'photos' | 'municipality'>,
  */
 export const CR_THEME: WebSiteTheme = themeSchema.parse({
   primary: '#120d08',
-  accent: '#94691c',
+  accent: '#8a611a',
   background: '#fbf6ec',
   text: '#1d1810',
   darkTone: 'brand',
@@ -302,7 +302,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
       id: 'dudas',
       type: 'faq',
       variant: 'split',
-      heading: 'Lo que más nos preguntan',
+      heading: 'Antes de inscribirte',
       items: [
         {
           question: '¿Qué pasa después de enviar mi ficha?',
@@ -385,7 +385,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         items: [
           { title: 'Completa tu inscripción', text: 'Llena el formulario en missuniversotemuco.com con tus datos y cuéntanos por qué quieres participar.' },
           { title: 'Espera tu preselección', text: 'La organización revisa las postulaciones y te avisa por llamado, correo o WhatsApp si quedaste preseleccionada.' },
-          { title: 'Vive el certamen', text: 'Forma parte del camino a la corona de Miss Universo Temuco/Loncoche/Pucón.' },
+          { title: 'Vive el certamen', text: 'Forma parte del camino a la corona, desde adentro.' },
         ],
       },
       {
@@ -586,7 +586,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         PAGE.about,
         'Nosotros',
         'nosotros',
-        'Nosotros · CR Producciones',
+        'Carolina Riffo y CR Producciones · Quiénes somos',
         'CR Producciones es una academia de modelaje y productora de certámenes y eventos dirigida por Carolina Riffo, Mejor Directora de Miss Universe Chile 2026.',
         [
           {
@@ -662,7 +662,7 @@ export function buildCrSite(images: CrImages, options: { academyGroups?: string[
         PAGE.contact,
         'Contacto',
         'contacto',
-        'Contacto · CR Producciones',
+        'Contacto y WhatsApp · CR Producciones, Temuco',
         'Escríbele a CR Producciones por WhatsApp, síguenos en Instagram o déjanos un mensaje: academia de modelaje y certámenes.',
         [
           {

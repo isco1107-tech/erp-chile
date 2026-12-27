@@ -96,6 +96,9 @@ const sceneOf = (block: WebSiteBlock) => SCENES[block.type]?.[block.variant];
 /** ¿El diseño trae su propia puesta en escena? Entonces no usa la aparición al bajar del tema (salvo que se elija una para esa sección). */
 export const isScene = (block: WebSiteBlock) => Boolean(sceneOf(block));
 
+/** ¿Es un diseño de la familia «Gala»? Además de las escenas, los dos que van en una franja normal. Decide si la página lleva su hoja de estilos. */
+export const isGala = (block: WebSiteBlock) => isScene(block) || (block.type === 'features' && block.variant === 'headlines') || (block.type === 'steps' && block.variant === 'stairs');
+
 /** Efecto de fondo sobre el color de la franja: degradado de marca (sobre el principal) o tinte suave (sobre el de la página). */
 export type SectionFx = 'gradient' | 'soft' | null;
 

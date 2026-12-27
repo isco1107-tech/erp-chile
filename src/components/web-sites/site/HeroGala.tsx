@@ -70,6 +70,7 @@ export default function HeroGala({ colors, children }: { colors: GalaColors; chi
       scene.current?.stop();
       scene.current = null;
       setLive(false);
+      setPaused(false);
     };
   }, [background, accent, velvet]);
 

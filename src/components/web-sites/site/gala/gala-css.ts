@@ -27,7 +27,7 @@ export const GALA_CSS = `
 .ws-gala-canvas{width:100%;height:100%;opacity:0;transition:opacity .7s ease}
 .ws-gala[data-scene=on] .ws-gala-canvas{opacity:1}
 .ws-gala[data-scene=on] :is(.ws-gala-set,.ws-gala-drape,.ws-gala-crown){visibility:hidden;transition:visibility 0s .7s}
-.ws-gala-crown{position:relative;flex:1 1 0;min-height:clamp(11rem,44cqi,25rem);width:min(100%,52rem);margin:5.5rem auto 0}
+.ws-gala-crown{position:relative;flex:1 1 0;min-height:clamp(11rem,min(44cqi,38svh),25rem);width:min(100%,52rem);margin:5.5rem auto 0}
 .ws-gala-crown .ws-tiara{position:absolute;left:9%;top:4%;width:82%;height:86%}
 .ws-gala-portal{inset:calc((1 - var(--k)) * 50%) calc((1 - var(--k) * .62) * 50%);opacity:var(--o)}
 .ws-gala-floor{position:absolute;inset:auto 0 0;height:62%;pointer-events:none;background-image:linear-gradient(to top,var(--ws-dark) 52%,color-mix(in srgb,var(--ws-dark) 70%,transparent) 74%,transparent)}
@@ -42,6 +42,7 @@ export const GALA_CSS = `
 .ws-gala-copy{padding-inline:2rem}
 .ws-gala-portal{inset:calc((1 - var(--k)) * 50%)}
 }
+.ws-gala-crown .ws-gala-portal:nth-child(n+3){bottom:-400%}
 @media (max-height:32rem){
 .ws-gala{--ws-giant:min(15cqi,17svh)}
 .ws-gala-crown{min-height:8.5rem;margin-top:4rem}

@@ -7,7 +7,7 @@ import type { PublicWebSite } from '@/modules/web-sites/services/web-sites.servi
 import type { PublicStoreSettings } from '@/modules/ecommerce/services/store-public.service';
 import { themeVariables, readableOn } from '@/lib/web-sites/theme';
 import { toneVariables } from '@/components/web-sites/site/tone';
-import { SITE_CSS } from '@/components/web-sites/site/site-css';
+import { SITE_BASE_CSS } from '@/components/web-sites/site/site-css';
 import { SITE_FONT_CLASSES } from '@/components/web-sites/site-fonts';
 import { safeImageSrc, safeHref } from '@/lib/web-sites/urls';
 import CartButton from './CartButton';
@@ -81,7 +81,7 @@ export default function StoreDocument({
       data-card={site.theme.cardStyle}
       data-anim="none"
     >
-      <style>{SITE_CSS + STORE_CSS}</style>
+      <style>{SITE_BASE_CSS + STORE_CSS}</style>
       <div className="@container flex min-h-dvh flex-col">
         <a href="#main" className="ws-skip">
           Saltar al contenido

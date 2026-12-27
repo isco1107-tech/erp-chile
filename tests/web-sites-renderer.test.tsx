@@ -465,6 +465,7 @@ describe('datos estructurados y metadatos por página', () => {
       '@context': 'https://schema.org',
       '@type': 'LocalBusiness',
       name: 'Taller Sur',
+      description: 'Descripción general',
       url: 'https://taller-sur.cl',
       logo: 'https://cdn.test/logo.png',
       telephone: '+56 9 1234 5678',
@@ -477,6 +478,13 @@ describe('datos estructurados y metadatos por página', () => {
     expect(escaped).not.toContain('</script><script>alert');
     expect(escaped).toContain('\\u003c/script>');
     expect(jsonLdString({ a: '<b>' })).toBe('{"a":"\\u003cb>"}');
+  });
+
+  it('suma la imagen para compartir y las redes publicadas; una red con la dirección de otro sitio no sale', () => {
+    const social = { instagram: 'https://www.instagram.com/tallersur/', facebook: 'https://otro-sitio.cl/tallersur' };
+    const data = localBusinessJsonLd({ ...base, ogImageUrl: 'https://cdn.test/compartir.jpg', document: { ...doc, social: { ...doc.social, ...social } } });
+    expect(data).toMatchObject({ image: 'https://cdn.test/compartir.jpg', sameAs: ['https://www.instagram.com/tallersur/'] });
+    expect(webSiteMetadata(base, 'https://x.cl', findPublicPage(base)).openGraph).toMatchObject({ siteName: 'Taller Sur' });
   });
 
   it('no emite datos si no hay contacto publicado (bloque oculto, sin datos o HTML propio)', () => {

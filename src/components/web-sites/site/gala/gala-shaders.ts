@@ -3,6 +3,9 @@
  * telón de fondo (pórticos de neón dorado, pasarela con sus líneas de luz,
  * focos y destellos del piso) sale de un solo triángulo que cubre la pantalla;
  * la corona usa un estudio de luces calculado, sin texturas ni imágenes.
+ *
+ * `smoothstep` va siempre con el extremo menor primero: al revés, el estándar
+ * no define el resultado y depende de la tarjeta de video.
  */
 
 export const BACKDROP_VERTEX = `
@@ -19,7 +22,7 @@ float beam(vec2 p, vec2 a, vec2 b, float w){
   vec2 v = p - a;
   float s = dot(v, u) / len;
   float x = abs(v.x * u.y - v.y * u.x) / (w * (.10 + .90 * max(s, 0.)));
-  return smoothstep(1.25, .35, x) * (.45 + .55 * exp(-x * x * 4.)) * smoothstep(0., .10, s) * exp(-max(s, 0.) * .9) * smoothstep(1.6, .8, s);
+  return (1. - smoothstep(.35, 1.25, x)) * (.45 + .55 * exp(-x * x * 4.)) * smoothstep(0., .10, s) * exp(-max(s, 0.) * .9) * (1. - smoothstep(.8, 1.6, s));
 }
 `;
 
@@ -45,6 +48,7 @@ void main(){
   vec2 q = p - vec2(uFocus.x - uPointer.x * uStage.y * .035, uStage.x);
   vec3 light = vec3(0.);
   vec3 ivory = vec3(1., .93, .80);
+  float textTop = uFocus.y - uFocus.w * .52;
 
   // Porticos de neon: rectangulos que se alejan hacia el punto de fuga y se reflejan en el piso.
   for (int i = 0; i < 7; i++) {
@@ -60,12 +64,14 @@ void main(){
     vec2 c = vec2(0., .5 * (uStage.z - uStage.w)) * inv;
     float width = uDpr * (.55 + 1.15 * inv);
     float d = abs(rect(q, c, h));
-    float core = smoothstep(width + uDpr, width, d);
+    float core = (1. - smoothstep(width, width + uDpr, d));
     float halo = unit * .026 / (d + unit * .030);
     float power = seen * on * exp(-fi * .20);
+    // La linea del piso se desvanece detras del texto: ahi pareceria un tachado.
+    float fy = -uStage.w * inv;
+    power *= 1. - (1. - smoothstep(unit * .01, unit * .16, abs(q.y - fy))) * (1. - smoothstep(textTop - uRes.y * .08, textTop, p.y));
     light += uAccent * power * (core * .95 + halo * halo * .55);
     light += ivory * power * core * .28;
-    float fy = -uStage.w * inv;
     if (q.y < fy) {
       float dr = abs(rect(vec2(q.x, 2. * fy - q.y), c, h));
       float haloR = unit * .05 / (dr + unit * .075);
@@ -78,15 +84,15 @@ void main(){
   if (below > 0.) {
     float zf = uStage.w / below;
     float xf = q.x * zf / uStage.y;
-    float far = smoothstep(7., 1.2, zf);
+    float far = (1. - smoothstep(1.2, 7., zf));
     float edge = abs(abs(xf) - .40) * uStage.y / zf;
     float line = uDpr * (.4 + 1.3 / zf);
     float reach = smoothstep(.25, .9, uIntro * 1.9 - .25 - zf * .05);
-    light += uAccent * reach * (smoothstep(line + uDpr, line, edge) * .75 * far + .10 * uStage.y / zf / (edge * 6. + uStage.y * .10 / zf));
+    light += uAccent * reach * ((1. - smoothstep(line, line + uDpr, edge)) * .75 * far + .10 * uStage.y / zf / (edge * 6. + uStage.y * .10 / zf));
     vec2 cell = vec2(xf * 46., zf * 34. - uScroll * 40.);
     float spark = hash(floor(cell));
     vec2 inCell = fract(cell) - .5;
-    float dot2 = smoothstep(.42, .0, length(inCell));
+    float dot2 = (1. - smoothstep(.0, .42, length(inCell)));
     light += ivory * dot2 * step(.982, spark) * far * reach * max(0., .35 + .65 * sin(uTime * (1. + spark * 3.) + spark * 90.)) * .75;
     light += uAccent * .10 * exp(-abs(xf) * 2.6) * far * uIntro;
   }
@@ -112,7 +118,6 @@ void main(){
   light += ivory * exp(-dot(k, k) * 1.7) * .17 * lamps;
 
   // Detras del texto la escena se oscurece: el titulo siempre se lee.
-  float textTop = uFocus.y - uFocus.w * .52;
   light *= mix(.07, 1., smoothstep(textTop - uRes.y * .13, textTop + uRes.y * .05, p.y));
 
   // Telon de terciopelo: parte cerrado, se abre hacia los costados y ahi se queda, plegado.
@@ -182,7 +187,7 @@ void main(){
   vNormal = n;
   vWorld = w;
   vKind = aMeta.y;
-  vHot = step(0., b) * smoothstep(.09, 0., b) * step(b, .2);
+  vHot = step(0., b) * (1. - smoothstep(0., .09, b)) * step(b, .2);
   gl_Position = project(w);
 }
 `;
@@ -202,7 +207,7 @@ vec3 studio(vec3 d, float soft){
   c += vec3(1., .90, .74) * 3.1 * lamp(d, vec3(-.95, .28, .45), .90, .03 + soft) ;
   c += vec3(1., .84, .72) * 2.1 * lamp(d, vec3(.98, .10, .38), .92, .03 + soft);
   c += vec3(1., .96, .90) * 1.8 * lamp(d, vec3(uPointer.x * 1.3, .30 + uPointer.y * .8, 1.), .945, .02 + soft);
-  c += vec3(1., .66, .34) * .55 * smoothstep(-.15, -.95, d.y);
+  c += vec3(1., .66, .34) * .55 * (1. - smoothstep(-.95, -.15, d.y));
   c += vec3(1., .80, .62) * 1.7 * lamp(d, vec3(.35, .45, -1.), .86, .06 + soft);
   c += vec3(.95, .42, .50) * .55 * lamp(d, vec3(-.7, -.1, -.9), .80, .12);
   return c;
@@ -247,7 +252,7 @@ void main(){
   vec3 n = uRot * aNormal;
   vec3 w = stand(aCenter + aNormal * .06);
   float born = smoothstep(.02, .10, uBuild - aMeta.x);
-  float pop = smoothstep(.02, .08, uBuild - aMeta.x) * smoothstep(.22, .10, uBuild - aMeta.x);
+  float pop = smoothstep(.02, .08, uBuild - aMeta.x) * (1. - smoothstep(.10, .22, uBuild - aMeta.x));
   float twinkle = pow(.5 + .5 * sin(uTime * (.7 + aMeta.y * 1.5) + aMeta.y * 71. + uTurn * 9.), 26.);
   vPower = max(twinkle, pop * .8) * born * smoothstep(-.05, .45, n.z);
   gl_Position = project(w);
@@ -262,7 +267,7 @@ void main(){
   vec2 p = abs(gl_PointCoord * 2. - 1.);
   float star = exp(-p.x * 26.) * exp(-p.y * 3.4) + exp(-p.y * 26.) * exp(-p.x * 3.4);
   float core = exp(-dot(p, p) * 60.);
-  float fade = smoothstep(1., .55, max(p.x, p.y));
+  float fade = (1. - smoothstep(.55, 1., max(p.x, p.y)));
   float a = (star * .9 + core * 1.4 + exp(-dot(p, p) * 9.) * .16) * vPower * fade;
   gl_FragColor = vec4(vec3(1., .95, .84) * a, 1.);
 }
@@ -287,7 +292,7 @@ void main(){
   float angle = aSeed.x * 6.283 + uTime * (1.1 + aSeed.w);
   float orbit = mix(1.35, .55, smoothstep(0., 1., uBuild)) * (.7 + .5 * aSeed.y);
   vec2 ring = uFocus.xy + vec2(cos(angle) * uFocus.z * .55, sin(angle) * uFocus.w * .20 + (aSeed.z - .5) * uFocus.w * .7) * orbit;
-  float weave = step(aSeed.w, .55) * smoothstep(1.05, .75, uBuild) * smoothstep(0., .1, uBuild);
+  float weave = step(aSeed.w, .55) * (1. - smoothstep(.75, 1.05, uBuild)) * smoothstep(0., .1, uBuild);
   p = mix(p, ring, weave);
   vec2 aim = uFocus.xy;
   float w = max(uFocus.z * .42, uRes.y * .12);
@@ -308,7 +313,7 @@ varying float vAlpha;
 uniform vec3 uAccent;
 void main(){
   vec2 p = gl_PointCoord * 2. - 1.;
-  float a = smoothstep(1., .1, length(p)) * vAlpha;
+  float a = (1. - smoothstep(.1, 1., length(p))) * vAlpha;
   gl_FragColor = vec4(mix(uAccent, vec3(1., .92, .76), .55) * a, 1.);
 }
 `;

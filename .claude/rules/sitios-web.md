@@ -24,4 +24,5 @@ Detalle del módulo, movido sin cambios desde `CLAUDE.md` §1. Claude Code carga
   - **Tono:** `SCENES` (`tone.ts`) dice qué diseños van de borde a borde y cuáles sobre oscuro mientras no se elija otro fondo. `darkTone` del tema: `night` es el azul noche de siempre (valor de fábrica); `brand` lo calcula del color principal (`darkColor`) y enciende el acento (`brightOn`) para que se lea.
   - **Títulos gigantes** (`ws-t-giant`, `ws-t-scene` + `giantTitle`): el tamaño sale de su palabra más larga y del ancho de la columna, nunca es fijo.
   - `finale` con foto o video de fondo (`data-filmed`) no dibuja la corona y baja el texto.
+  - **Su hoja de estilos** (`GALA_CSS`, casi la mitad del CSS) solo viaja en las páginas que usan alguno de sus diseños: lo decide `isGala` (`tone.ts`) y una prueba falla si un diseño usa sus clases sin estar ahí. El editor, las miniaturas y el micrositio de certámenes llevan la hoja completa (`SITE_CSS`).
   - **Un diseño nuevo se despliega ANTES de publicar contenido que lo use:** el código anterior no lo conoce y lo devuelve al de fábrica al guardar.
