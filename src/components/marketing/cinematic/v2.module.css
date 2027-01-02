@@ -207,7 +207,7 @@
   transform-origin: 0 50%;
 }
 
-.root:not([data-in-track]) .pageProgress { opacity: 1; }
+.root:not([data-in-hero]) .pageProgress { opacity: 1; }
 
 .header {
   position: fixed;
@@ -217,11 +217,9 @@
   transition: background-color .45s var(--ease), border-color .45s var(--ease);
 }
 
-/* Sobre un fotograma claro del hero (el final de v2) el texto claro necesita fondo. */
 /* Fondo casi opaco en vez de desenfoque: backdrop-filter sobre contenido en movimiento cuesta cuadros. */
 .header[data-solid],
-.header[data-open],
-.root:has([data-cinematic-track][data-light]) .header {
+.header[data-open] {
   background: rgb(11 14 20 / .95);
   border-bottom-color: var(--line);
 }

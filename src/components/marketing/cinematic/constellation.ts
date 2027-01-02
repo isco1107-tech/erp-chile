@@ -79,7 +79,7 @@ export function traceAmounts(lines: number, level: number): number[] {
 }
 
 /** Clics sobre esto son del contenido, no del cielo. */
-const CONTENT = 'a, button, input, select, textarea, label, summary, details, dialog, [role="tab"], p, h1, h2, h3, h4, li, figure, img, svg, canvas, [data-cinematic-track], header, nav, form';
+const CONTENT = 'a, button, input, select, textarea, label, summary, details, dialog, [role="tab"], p, h1, h2, h3, h4, li, figure, img, svg, canvas, [data-landing-hero], header, nav, form';
 
 const GLOW_RADIUS = 150;
 /** Las constelaciones se mueven a esta fracción del scroll: están más lejos que el contenido. */
@@ -118,7 +118,7 @@ interface Figure {
 }
 
 /**
- * `covered` dice si algo opaco tapa todo el canvas (el hero con su video):
+ * `covered` dice si algo opaco tapa todo el canvas (el hero con su foto):
  * entonces no se dibuja nada. `heroEnd` es el scroll en que el hero termina
  * de salir: ahí empieza el recorrido de las constelaciones.
  */

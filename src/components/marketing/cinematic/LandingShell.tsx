@@ -88,13 +88,13 @@ export default function LandingShell({ className, children }: { className?: stri
     root.current?.toggleAttribute('data-lite', isLightweightDevice());
   }, []);
 
-  // Estado de la cabecera, progreso de página y «dentro de la pista», escritos
+  // Estado de la cabecera, progreso de página y «sobre el hero», escritos
   // directo al DOM: el scroll nunca vuelve a renderizar React.
   useEffect(() => {
     let frame = 0;
-    let shown = { inTrack: false, pinned: false, current: -2, ratio: '' };
+    let shown = { inHero: false, pinned: false, current: -2, ratio: '' };
     let measured: typeof shown | null = null;
-    const track = document.querySelector<HTMLElement>('[data-cinematic-track]');
+    const hero = document.querySelector<HTMLElement>('[data-landing-hero]');
     const scenes = [...document.querySelectorAll<HTMLElement>('[data-pinned-scene]')];
     const marks = map.current ? [...map.current.querySelectorAll<HTMLAnchorElement>('a')] : [];
     const sections = marks.map(mark => document.getElementById(mark.hash.slice(1)));
@@ -103,8 +103,8 @@ export default function LandingShell({ className, children }: { className?: stri
     const read = () => {
       const headerHeight = header.current?.offsetHeight ?? 0;
       const viewport = window.innerHeight;
-      const inTrack = track ? track.getBoundingClientRect().bottom > headerHeight : false;
-      const pinned = inTrack || scenes.some(scene => {
+      const inHero = hero ? hero.getBoundingClientRect().bottom > headerHeight : false;
+      const pinned = inHero || scenes.some(scene => {
         const rect = scene.getBoundingClientRect();
         return rect.top <= 1 && rect.bottom >= viewport;
       });
@@ -115,7 +115,7 @@ export default function LandingShell({ className, children }: { className?: stri
       sections.forEach((section, index) => {
         if (section && section.getBoundingClientRect().top <= viewport * 0.45) current = index;
       });
-      measured = { inTrack, pinned, current, ratio };
+      measured = { inHero, pinned, current, ratio };
     };
     const update = () => {
       frame = 0;
@@ -123,12 +123,12 @@ export default function LandingShell({ className, children }: { className?: stri
       if (!node) return;
       if (!measured) read();
       if (!measured) return;
-      const { inTrack, pinned, current, ratio } = measured;
+      const { inHero, pinned, current, ratio } = measured;
       measured = null;
-      if (inTrack !== shown.inTrack || pinned !== shown.pinned) {
-        node.toggleAttribute('data-in-track', inTrack);
+      if (inHero !== shown.inHero || pinned !== shown.pinned) {
+        node.toggleAttribute('data-in-hero', inHero);
         node.toggleAttribute('data-pinned', pinned);
-        header.current?.toggleAttribute('data-solid', !inTrack);
+        header.current?.toggleAttribute('data-solid', !inHero);
       }
       if (ratio !== shown.ratio && progress.current) progress.current.style.transform = `scaleX(${ratio})`;
       if (current !== shown.current) {
@@ -139,7 +139,7 @@ export default function LandingShell({ className, children }: { className?: stri
         });
         if (mapFill.current) mapFill.current.style.transform = `scaleY(${marks.length > 1 ? Math.max(0, current) / (marks.length - 1) : 0})`;
       }
-      shown = { inTrack, pinned, current, ratio };
+      shown = { inHero, pinned, current, ratio };
     };
     const onScroll = () => {
       read();

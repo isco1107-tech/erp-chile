@@ -1,12 +1,13 @@
 /*
- * Verificación de /landing-v2 con Playwright (Chromium headless).
+ * Verificación de la landing (`/`) con Playwright (Chromium headless).
  *
  * Uso: node scripts/verify-landing-v2.cjs [origen] [ruta]   (por defecto http://localhost:3000 y /)
  *
- * Revisa los cinco criterios de éxito del hero, las anclas, las pestañas, el
- * diálogo de ampliar, el desborde horizontal, el movimiento reducido (el
- * scroll sigue mandando, con la misma inercia) y la versión apilada (sin JavaScript o
- * con ventana baja), y deja capturas en .vercel/landing-v2-check/.
+ * Revisa el hero (foto fija y cielo animado: constelaciones y sistemas solares
+ * que se mueven solos y se detienen fuera de pantalla), las anclas, las
+ * pestañas, el diálogo de ampliar, el desborde horizontal, el movimiento
+ * reducido (cielo quieto) y la versión sin JavaScript o con ventana baja, y
+ * deja capturas en .vercel/landing-v2-check/.
  * No envía el formulario ni escribe en ninguna base de datos.
  */
 const { chromium } = require('playwright');
@@ -16,9 +17,6 @@ const path = require('node:path');
 const origin = process.argv[2] || 'http://localhost:3000';
 const url = `${origin}${process.argv[3] || '/'}`;
 const out = path.resolve('.vercel/landing-v2-check');
-const manifest = JSON.parse(fs.readFileSync(path.resolve('public/marketing/cinematic/seq/manifest.json'), 'utf8'));
-const V1_END = 0.55;
-const V2_TIMING = [[0, 0], [0.35, 0.25], [0.9, 1], [1, 1]];
 const results = [];
 
 fs.mkdirSync(out, { recursive: true });
@@ -28,83 +26,47 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? '  ok ' : 'FALLA'}  ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
-/** Mismo mapeo que src/components/marketing/cinematic/sequence.ts (v2Time y frameAt). */
-function v2Time(stretch) {
-  const x = Math.min(1, Math.max(0, stretch));
-  for (let index = 1; index < V2_TIMING.length; index += 1) {
-    const [x1, y1] = V2_TIMING[index];
-    if (x <= x1) {
-      const [x0, y0] = V2_TIMING[index - 1];
-      return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
-    }
-  }
-  return 1;
-}
-
-function expectedFrame(p, set) {
-  const counts = [manifest.clips.v1[set].count, manifest.clips.v2[set].count];
-  if (p < V1_END) return `v1:${Math.min(counts[0] - 1, Math.round((p / V1_END) * (counts[0] - 1))) + 1}`;
-  return `v2:${Math.min(counts[1] - 1, Math.round(v2Time((p - V1_END) / (1 - V1_END)) * (counts[1] - 1))) + 1}`;
-}
-
-async function goToProgress(page, p) {
-  await page.evaluate(target => {
-    const track = document.querySelector('[data-cinematic-track]');
-    const stage = track.firstElementChild;
-    const top = track.getBoundingClientRect().top + window.scrollY;
-    document.documentElement.style.scrollBehavior = 'auto';
-    window.scrollTo(0, top + target * (track.offsetHeight - stage.offsetHeight));
-  }, p);
-  await page.waitForFunction(target => {
-    const value = Number(document.querySelector('[data-cinematic-track]').dataset.progress);
-    return Math.abs(value - target) <= 0.0005;
-  }, p, { timeout: 20000 });
-}
-
-/** Firma del canvas: color medio de una grilla de 8×6 celdas. */
-async function canvasSignature(page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector('[data-cinematic-track] canvas');
-    const context = canvas.getContext('2d');
-    const { width, height } = canvas;
-    const cells = [];
-    for (let row = 0; row < 6; row += 1) {
-      for (let column = 0; column < 8; column += 1) {
-        const x = Math.floor(((column + 0.5) / 8) * width);
-        const y = Math.floor(((row + 0.5) / 6) * height);
-        const [r, g, b] = context.getImageData(x, y, 1, 1).data;
-        cells.push(r, g, b);
-      }
-    }
-    return cells;
+/** Errores de la página. `next dev` pide el script de depuración de Vercel Analytics, que la CSP bloquea: solo pasa en desarrollo. */
+function collectErrors(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().includes('va.vercel-scripts.com')) errors.push(message.text());
   });
+  return errors;
 }
 
-function distance(a, b) {
-  return a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0) / a.length;
+/** Firma de lo que dibujó el cielo del hero: cuántos píxeles encendidos y un resumen de todos. */
+async function skySignature(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector('[data-landing-hero] canvas');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let lit = 0;
+    let signature = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] === 0) continue;
+      lit += 1;
+      signature = (signature * 31 + index + data[index] + data[index + 3]) % 1000000007;
+    }
+    return { lit, signature };
+  });
 }
 
 async function hero(browser, label, viewport, set) {
   console.log(`\n── Hero ${label} (${viewport.width}×${viewport.height}, set ${set})`);
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: set === 'mobile', hasTouch: set === 'mobile' });
   const page = await context.newPage();
-  const errors = [];
-  let frameBytes = 0;
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  page.on('response', async response => {
-    if (!response.url().includes('/marketing/cinematic/seq/')) return;
-    const length = Number(response.headers()['content-length'] ?? 0);
-    frameBytes += length || (await response.body().catch(() => Buffer.alloc(0))).length;
+  const errors = collectErrors(page);
+  const frames = [];
+  page.on('response', response => {
+    if (response.url().includes('/marketing/cinematic/seq/')) frames.push(new URL(response.url()).pathname);
   });
 
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForSelector('[data-cinematic-track][data-painted]', { timeout: 30000 });
   await page.waitForFunction(() => document.fonts.status === 'loaded');
+  await page.waitForSelector('[data-landing-hero] canvas[data-ready]', { timeout: 30000 });
 
-  // Criterio 1: titular gigante a la izquierda sobre el primer fotograma, a pantalla completa.
-  await goToProgress(page, 0);
-  await page.waitForFunction(() => document.querySelector('[data-cinematic-track]').dataset.frame === 'v1:1');
+  // Titular gigante a la izquierda, sobre la foto fija a pantalla completa.
   const h1 = await page.$eval('h1', node => {
     // Extensión real del texto: el h1 es un bloque del ancho del contenedor.
     const rects = [...node.children].map(span => {
@@ -119,82 +81,57 @@ async function hero(browser, label, viewport, set) {
       size: parseFloat(getComputedStyle(node).fontSize),
     };
   });
-  const canvasBox = await page.$eval('[data-cinematic-track] canvas', node => node.getBoundingClientRect().toJSON());
+  const scene = await page.$eval('[data-landing-hero]', node => {
+    const image = node.querySelector('img');
+    return {
+      height: node.offsetHeight,
+      image: image.getBoundingClientRect().toJSON(),
+      loaded: image.complete && image.naturalWidth > 0,
+      source: new URL(image.currentSrc).pathname,
+      sticky: [...node.querySelectorAll('*')].some(child => getComputedStyle(child).position === 'sticky'),
+    };
+  });
+  const expected = `/marketing/cinematic/seq/v1/${set === 'mobile' ? 'm' : 'd'}_001.webp`;
   check('1. H1 «OPERA. CONTROLA. DECIDE.»', h1.text === 'OPERA. CONTROLA. DECIDE.', h1.text);
   check('1. H1 a la izquierda', h1.box.left < viewport.width * 0.12 && h1.box.left + h1.box.width < viewport.width * 0.72, `x=${Math.round(h1.box.left)} ancho=${Math.round(h1.box.width)} fuente=${h1.size}px`);
-  check('1. Video a pantalla completa', canvasBox.width >= viewport.width && canvasBox.height >= viewport.height, `${Math.round(canvasBox.width)}×${Math.round(canvasBox.height)}`);
-  check('1. Primer fotograma de v1 dibujado', await page.$eval('[data-cinematic-track]', node => node.dataset.frame) === 'v1:1');
-  await page.screenshot({ path: path.join(out, `${label}-p000.png`) });
-  const start = await canvasSignature(page);
+  check('1. Foto fija a pantalla completa', scene.loaded && scene.image.width >= viewport.width && scene.image.height >= viewport.height, `${Math.round(scene.image.width)}×${Math.round(scene.image.height)}`);
+  check('1. Es el primer cuadro de v1 del set que corresponde', scene.source === expected, scene.source);
+  check('1. El hero mide una pantalla: sin pista de scroll ni escena fija', scene.height <= Math.max(viewport.height, 560) * 1.05 && !scene.sticky, `alto ${scene.height}px`);
 
-  // Criterio 2: el scroll avanza y retrocede el video; sin autoplay, sin <video>.
+  // Sin transición de fotogramas: una sola imagen y nada de <video>.
+  await page.waitForLoadState('networkidle').catch(() => {});
+  check('2. Descarga una sola imagen de la secuencia', frames.length === 1 && frames[0] === expected, frames.join(', ') || 'ninguna');
   check('2. Sin elemento <video>', await page.$$eval('video', nodes => nodes.length) === 0);
-  check('2. El canvas no tiene animación CSS', await page.$eval('[data-cinematic-track] canvas', node => getComputedStyle(node).animationName) === 'none');
-  await goToProgress(page, 0.3);
-  const at30 = expectedFrame(0.3, set);
-  await page.waitForFunction(frame => document.querySelector('[data-cinematic-track]').dataset.frame === frame, at30, { timeout: 20000 });
-  const middle = await canvasSignature(page);
-  check('2. Avanza con el scroll', distance(start, middle) > 6, `P .3 → ${at30}, diferencia ${distance(start, middle).toFixed(1)}`);
-  await page.waitForTimeout(2000);
-  check('2. No se reproduce solo (2 s quieto)', await page.$eval('[data-cinematic-track]', node => node.dataset.frame) === at30);
-  await page.screenshot({ path: path.join(out, `${label}-p030.png`) });
-  await goToProgress(page, 0);
-  await page.waitForFunction(() => document.querySelector('[data-cinematic-track]').dataset.frame === 'v1:1', null, { timeout: 20000 });
-  check('2. Retrocede al subir', distance(start, await canvasSignature(page)) < 2);
 
-  // Criterio 3: titular y cifras suben ~40 px y se desvanecen.
-  await goToProgress(page, 0.11);
-  const introMid = await page.$eval('[data-cinematic-track] h1', node => {
-    const intro = node.parentElement.parentElement;
-    return { opacity: Number(intro.style.opacity), transform: intro.style.transform, facts: intro.contains(document.querySelector('[data-cinematic-track] ul')) };
+  // El cielo se mueve solo (constelaciones y sistemas solares), sobre la foto quieta.
+  const sky = await page.$eval('[data-landing-hero] canvas', node => ({ sky: node.dataset.sky, running: node.hasAttribute('data-running'), opacity: getComputedStyle(node).opacity }));
+  check('3. Cielo animado corriendo', sky.sky === 'animated' && sky.running, `data-sky=${sky.sky}, corriendo ${sky.running}`);
+  const first = await skySignature(page);
+  await page.waitForTimeout(1500);
+  const later = await skySignature(page);
+  check('3. Lo que dibuja cambia con el tiempo', first.lit > 50 && later.lit > 50 && first.signature !== later.signature, `${first.lit} y ${later.lit} píxeles encendidos`);
+  // Las capturas, ya terminado el fundido de entrada del cielo (1,4 s).
+  await page.screenshot({ path: path.join(out, `${label}-hero.png`) });
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: path.join(out, `${label}-hero-despues.png`) });
+
+  // Fuera de pantalla no gasta: se detiene y vuelve al subir.
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = 'auto';
+    window.scrollTo(0, document.getElementById('planes').getBoundingClientRect().top + window.scrollY);
   });
-  await goToProgress(page, 0.22);
-  const introHidden = await page.$eval('[data-cinematic-track] h1', node => {
-    const intro = node.parentElement.parentElement;
-    return { hidden: intro.hasAttribute('data-hidden'), transform: intro.style.transform, opacity: intro.style.opacity };
-  });
-  check('3. A medio camino sube y se desvanece (con las cifras)', introMid.opacity > 0.05 && introMid.opacity < 0.95 && /-[1-9]/.test(introMid.transform) && introMid.facts, `P .11: opacidad ${introMid.opacity}, ${introMid.transform}`);
-  check('3. En P .22 subió 40 px y desapareció', introHidden.hidden && introHidden.transform.includes('-40') && Number(introHidden.opacity) === 0, `${introHidden.transform}, opacidad ${introHidden.opacity}`);
+  await page.waitForTimeout(500);
+  const away = await page.$eval('[data-landing-hero] canvas', node => node.hasAttribute('data-running'));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  const back = await page.$eval('[data-landing-hero] canvas', node => node.hasAttribute('data-running'));
+  check('4. Se detiene fuera de pantalla y vuelve al subir', !away && back, `lejos ${away}, de vuelta ${back}`);
 
-  // Criterio 4: «Ahora, estás dentro.» sobre el final de v1 y v2 sigue.
-  await goToProgress(page, 0.5);
-  await page.screenshot({ path: path.join(out, `${label}-p050.png`) });
-  const insideAt50 = await page.$eval('[data-cinematic-track] h2', node => Number(node.parentElement.style.opacity));
-  await goToProgress(page, 0.62);
-  const inside = await page.$eval('[data-cinematic-track] h2', node => ({ text: node.innerText.replace(/\s+/g, ' ').trim(), box: node.getBoundingClientRect().toJSON(), opacity: Number(node.parentElement.style.opacity) }));
-  const center = inside.box.left + inside.box.width / 2;
-  check('4. Aparece «AHORA, ESTÁS DENTRO.»', inside.text === 'AHORA, ESTÁS DENTRO.' && inside.opacity === 1, `${inside.text} (P .5 opacidad ${insideAt50.toFixed(2)}, P .62 opacidad ${inside.opacity})`);
-  check('4. Centrado', Math.abs(center - viewport.width / 2) < viewport.width * 0.02, `centro ${Math.round(center)} de ${viewport.width}`);
-  await goToProgress(page, 0.75);
-  const at75 = expectedFrame(0.75, set);
-  await page.waitForFunction(frame => document.querySelector('[data-cinematic-track]').dataset.frame === frame, at75, { timeout: 20000 });
-  check('4. v2 continúa el movimiento', at75.startsWith('v2:'), `P .75 → ${at75}`);
-  await page.screenshot({ path: path.join(out, `${label}-p075.png`) });
-  await goToProgress(page, 1);
-  const lastFrame = `v2:${manifest.clips.v2[set].count}`;
-  await page.waitForFunction(frame => document.querySelector('[data-cinematic-track]').dataset.frame === frame, lastFrame, { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(600); // la cabecera cambia de fondo con una transición de .45 s
-  const ending = await page.$eval('[data-cinematic-track]', node => ({
-    frame: node.dataset.frame,
-    shade: node.querySelector('canvas').nextElementSibling.style.transform,
-    hidden: node.querySelector('h2').parentElement.hasAttribute('data-hidden'),
-    light: node.hasAttribute('data-light'),
-    header: getComputedStyle(document.querySelector('header')).backgroundColor,
-  }));
-  const headerAlpha = Number(/rgba\(11, 14, 20, ([0-9.]+)\)/.exec(ending.header)?.[1] ?? 0);
-  check('4. Termina en el último fotograma de v2, a la vista', ending.frame === lastFrame && ending.shade === 'scaleY(0)' && ending.hidden, `${ending.frame}, degradado ${ending.shade}`);
-  check('4. Sobre el final claro la cabecera tiene fondo', ending.light && headerAlpha >= 0.8, ending.header);
-  await page.screenshot({ path: path.join(out, `${label}-p100.png`) });
-  // Antes del final ya está el último fotograma: el scroll termina quieto en él.
-  await goToProgress(page, 0.97);
-  check('4. El último fotograma se sostiene antes del final', await page.$eval('[data-cinematic-track]', node => node.dataset.frame) === lastFrame);
-
-  // Criterio 5: sin corte visible hacia la sección siguiente.
+  // Sin corte visible hacia la sección siguiente.
   const seam = await page.evaluate(() => {
-    const track = document.querySelector('[data-cinematic-track]');
-    const top = track.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo(0, top + track.offsetHeight - window.innerHeight / 2);
-    return { next: getComputedStyle(track.nextElementSibling).backgroundColor, root: getComputedStyle(track.closest('main')).backgroundColor };
+    const node = document.querySelector('[data-landing-hero]');
+    window.scrollTo(0, node.offsetTop + node.offsetHeight - window.innerHeight / 2);
+    return { root: getComputedStyle(node.closest('main')).backgroundColor };
   });
   await page.waitForTimeout(400);
   const boundary = await page.screenshot({ path: path.join(out, `${label}-union.png`) });
@@ -215,26 +152,19 @@ async function hero(browser, label, viewport, set) {
   check('5. Fondo de la página #0b0e14', seam.root === 'rgb(11, 14, 20)', seam.root);
   check('5. Sin corte visible en la unión', near(seamPixels.above) && near(seamPixels.below), `arriba ${seamPixels.above} · abajo ${seamPixels.below}`);
 
-  // La secuencia completa, para medir el peso real de fotogramas descargados.
-  for (let p = 0; p <= 1.0001; p += 0.05) await goToProgress(page, Math.min(1, p));
-  await page.waitForLoadState('networkidle').catch(() => {});
-  console.log(`  fotogramas descargados: ${(frameBytes / 1e6).toFixed(2)} MB`);
   check(`Sin errores de consola (${label})`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await context.close();
-  return frameBytes;
 }
 
 async function page2(browser) {
   console.log('\n── Resto de la página (1440×900)');
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const errors = collectErrors(page);
   await page.goto(url, { waitUntil: 'load' });
   // Interactuar recién cuando React terminó de hidratar (los efectos marcan el DOM).
   await page.waitForSelector('#plataforma[data-tabs-ready]');
-  await page.waitForSelector('main[data-in-track]');
+  await page.waitForSelector('main[data-in-hero]');
 
   const anchors = ['contenido', 'modulos', 'como-funciona', 'plataforma', 'tributacion', 'planes', 'preguntas', 'descargas'];
   const missing = await page.evaluate(ids => ids.filter(id => !document.getElementById(id)), anchors);
@@ -340,16 +270,18 @@ async function overflow(browser) {
   }
 }
 
-/** Estado del hero y de la escena de pasos, para los modos estático y reducido. */
+/** Estado del hero y de la página, para los modos sin JavaScript, ventana baja y movimiento reducido. */
 async function sceneState(page) {
   return page.evaluate(() => {
-    const track = document.querySelector('[data-cinematic-track]');
-    const inside = track.querySelector('h2');
+    const hero = document.querySelector('[data-landing-hero]');
+    const image = hero.querySelector('img');
+    const canvas = hero.querySelector('canvas');
     return {
-      trackHeight: track.offsetHeight,
-      stagePosition: getComputedStyle(track.firstElementChild).position,
-      insideVisible: getComputedStyle(inside.parentElement).opacity === '1' && getComputedStyle(inside.parentElement).visibility === 'visible',
-      painted: track.hasAttribute('data-painted'),
+      heroHeight: hero.offsetHeight,
+      photo: image.complete && image.naturalWidth > 0,
+      sky: canvas.dataset.sky ?? 'ninguno',
+      painted: canvas.hasAttribute('data-ready'),
+      running: canvas.hasAttribute('data-running'),
       steps: document.querySelectorAll('#como-funciona ol > li').length,
       stepsVisible: [...document.querySelectorAll('#como-funciona ol > li')].filter(step => getComputedStyle(step).visibility === 'visible').length,
       moduleCards: [...document.querySelectorAll('#modulos-grilla > li')].filter(card => getComputedStyle(card).display !== 'none').length,
@@ -359,7 +291,7 @@ async function sceneState(page) {
 }
 
 async function staticModes(browser) {
-  console.log('\n── Sin JavaScript y ventana baja (versión apilada)');
+  console.log('\n── Sin JavaScript y ventana baja');
   const cases = [
     ['sin-js-1440', { width: 1440, height: 900 }, { javaScriptEnabled: false }],
     ['sin-js-390', { width: 390, height: 844 }, { javaScriptEnabled: false }],
@@ -369,10 +301,15 @@ async function staticModes(browser) {
     const context = await browser.newContext({ viewport, ...options });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'load' });
-    await page.waitForTimeout(600);
+    if (options.javaScriptEnabled === false) await page.waitForTimeout(600);
+    else {
+      await page.waitForSelector('[data-landing-hero] canvas[data-ready]', { timeout: 30000 });
+      await page.waitForTimeout(1600); // fundido de entrada del cielo
+    }
     const state = await sceneState(page);
-    check(`${tag}: sin pista larga`, state.trackHeight < Math.max(viewport.height, 560) * 2.2 && state.stagePosition !== 'sticky', `alto ${state.trackHeight}px, escenario ${state.stagePosition}`);
-    check(`${tag}: «Ahora, estás dentro.» visible y sin canvas`, state.insideVisible && !state.painted);
+    check(`${tag}: hero de una pantalla con la foto`, state.photo && state.heroHeight < Math.max(viewport.height, 560) * 2.2, `alto ${state.heroHeight}px`);
+    if (options.javaScriptEnabled === false) check(`${tag}: sin JavaScript queda la foto sola (el cielo no se pinta)`, !state.painted);
+    else check(`${tag}: el cielo se pinta y corre`, state.painted && state.running);
     check(`${tag}: los 5 pasos a la vista`, state.steps === 5 && state.stepsVisible === 5);
     if (options.javaScriptEnabled === false) check(`${tag}: todos los módulos a la vista`, state.moduleCards >= 28, `${state.moduleCards} recuadros`);
     check(`${tag}: las 5 vistas en el HTML`, state.copies.length === 5, state.copies.join(' / '));
@@ -381,40 +318,22 @@ async function staticModes(browser) {
   }
 }
 
-/**
- * Con movimiento reducido el video igual avanza con el scroll y con la misma
- * inercia: no es una animación que corra sola, solo quita los saltos de la rueda.
- */
+/** Con movimiento reducido el cielo del hero es un cuadro quieto: no corre ni cambia. */
 async function reducedMotion(browser) {
-  console.log('\n── Movimiento reducido (el scroll manda, con inercia)');
+  console.log('\n── Movimiento reducido (cielo quieto)');
   for (const [tag, viewport, set] of [['reducido-1440', { width: 1440, height: 900 }, 'desktop'], ['reducido-390', { width: 390, height: 844 }, 'mobile']]) {
     const context = await browser.newContext({ viewport, reducedMotion: 'reduce', isMobile: set === 'mobile', hasTouch: set === 'mobile' });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'load' });
-    await page.waitForSelector('[data-cinematic-track][data-painted]', { timeout: 30000 });
+    await page.waitForSelector('[data-landing-hero] canvas[data-ready]', { timeout: 30000 });
     const state = await sceneState(page);
-    check(`${tag}: pista del video activa`, state.trackHeight > viewport.height * 2.5 && state.stagePosition === 'sticky', `alto ${state.trackHeight}px`);
-    const elapsed = await page.evaluate(() => new Promise(resolve => {
-      const track = document.querySelector('[data-cinematic-track]');
-      const stage = track.firstElementChild;
-      document.documentElement.style.scrollBehavior = 'auto';
-      const target = 0.3;
-      const started = performance.now();
-      window.scrollTo(0, track.getBoundingClientRect().top + window.scrollY + target * (track.offsetHeight - stage.offsetHeight));
-      const poll = () => {
-        if (Math.abs(Number(track.dataset.progress) - target) <= 0.0005) resolve(Math.round(performance.now() - started));
-        else if (performance.now() - started > 5000) resolve(-1);
-        else requestAnimationFrame(poll);
-      };
-      requestAnimationFrame(poll);
-    }));
-    check(`${tag}: el video alcanza al scroll y se detiene en él`, elapsed >= 0 && elapsed < 1600, `alcanzó P .3 en ${elapsed} ms`);
-    const frame = expectedFrame(0.3, set);
-    await page.waitForFunction(expected => document.querySelector('[data-cinematic-track]').dataset.frame === expected, frame, { timeout: 20000 }).catch(() => {});
-    check(`${tag}: el video avanza con el scroll`, await page.$eval('[data-cinematic-track]', node => node.dataset.frame) === frame, `P .3 → ${frame}`);
-    await page.screenshot({ path: path.join(out, `${tag}-p030.png`) });
-    const steps = await page.$$eval('#como-funciona ol > li', nodes => nodes.length);
-    check(`${tag}: los 5 pasos a la vista`, steps === 5, `${steps} pasos`);
+    check(`${tag}: cielo quieto`, state.sky === 'static' && !state.running, `data-sky=${state.sky}, corriendo ${state.running}`);
+    const first = await skySignature(page);
+    await page.waitForTimeout(1500);
+    const later = await skySignature(page);
+    check(`${tag}: no cambia con el tiempo, pero se ve`, first.lit > 50 && first.signature === later.signature, `${first.lit} píxeles encendidos`);
+    await page.screenshot({ path: path.join(out, `${tag}-hero.png`) });
+    check(`${tag}: los 5 pasos a la vista`, state.steps === 5, `${state.steps} pasos`);
     await context.close();
   }
 }
@@ -442,13 +361,6 @@ async function liveMotion(browser) {
       }, [selector, fraction]);
       await page.waitForTimeout(250);
     }
-  };
-  // Espera (con tope) a que la guía muestre el capítulo esperado: el reproductor
-  // la escribe en el cuadro siguiente al que actualiza el progreso.
-  const chapterOpacity = async (p, expected) => {
-    await goToProgress(page, p);
-    await page.waitForFunction(index => Number(getComputedStyle(document.querySelectorAll('[data-cinematic-track] ol li')[index]).opacity) > 0.95, expected, { timeout: 3000 }).catch(() => {});
-    return page.$$eval('[data-cinematic-track] ol li', nodes => nodes.map(node => Number(getComputedStyle(node).opacity)));
   };
   const enter = selector => page.$eval(selector, node => Number(node.style.getPropertyValue('--in') || 'NaN'));
 
@@ -481,10 +393,6 @@ async function liveMotion(browser) {
   const skyB = await skyPixels();
   check('El cielo de fondo se desplaza con el scroll', skyA.lit > 20 && skyB.lit > 20 && skyA.signature !== skyB.signature, `${skyA.lit} y ${skyB.lit} puntos encendidos`);
 
-  const early = await chapterOpacity(0.1, 0);
-  const late = await chapterOpacity(0.85, 2);
-  check('La guía de capítulos del hero sigue al video', early[0] > 0.95 && early[2] < 0.5 && late[2] > 0.95 && late[0] < 0.5, `P .1: ${early.map(value => value.toFixed(2)).join(' / ')} · P .85: ${late.map(value => value.toFixed(2)).join(' / ')}`);
-
   await scrollTo('#planes', 0.1);
   const current = await page.$eval('nav[aria-label="Mapa de la página"]', node => node.querySelector('a[aria-current]')?.textContent);
   check('El mapa de estrellas marca la sección actual', current === 'Planes', current);
@@ -504,7 +412,7 @@ async function liveMotion(browser) {
   // (a la derecha) y se enciende con su nombre cuando el puntero se le acerca.
   for (let pass = 0; pass < 2; pass += 1) {
     await page.evaluate(() => {
-      const hero = document.querySelector('[data-cinematic-track]');
+      const hero = document.querySelector('[data-landing-hero]');
       const start = hero.offsetTop + hero.offsetHeight;
       const end = document.documentElement.scrollHeight - window.innerHeight;
       window.scrollTo(0, start + 0.28 * (end - start));
@@ -543,14 +451,13 @@ async function liveMotion(browser) {
 async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
-    const desktopBytes = await hero(browser, 'escritorio', { width: 1440, height: 900 }, 'desktop');
-    const mobileBytes = await hero(browser, 'movil', { width: 390, height: 844 }, 'mobile');
+    await hero(browser, 'escritorio', { width: 1440, height: 900 }, 'desktop');
+    await hero(browser, 'movil', { width: 390, height: 844 }, 'mobile');
     await page2(browser);
     await overflow(browser);
     await reducedMotion(browser);
     await liveMotion(browser);
     await staticModes(browser);
-    console.log(`\nFotogramas: escritorio ${(desktopBytes / 1e6).toFixed(2)} MB · móvil ${(mobileBytes / 1e6).toFixed(2)} MB`);
   } finally {
     await browser.close();
   }
