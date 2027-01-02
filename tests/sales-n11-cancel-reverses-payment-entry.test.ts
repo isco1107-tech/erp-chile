@@ -46,6 +46,8 @@ function fakeTx(overrides: Record<string, Record<string, jest.Mock>> = {}) {
     },
     company: { findUnique: jest.fn().mockResolvedValue(null) },
     payment: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+    // Cheques en cartera atados a los cobros: la anulación los deja anulados (aquí, ninguno).
+    cheque: { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     ...overrides,
   };
   jest.spyOn(prisma, '$transaction').mockImplementation((async (callback: (t: typeof tx) => unknown) => callback(tx)) as never);

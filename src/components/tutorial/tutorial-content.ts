@@ -60,8 +60,8 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
     title: 'Punto de Venta',
     steps: [
       header('Tu cuenta y tu caja', 'Ingresa con tu propia cuenta, verifica el cajero identificado, elige una caja disponible y declara el efectivo inicial. Cada caja tiene un turno y descuenta stock de su bodega.'),
-      note('Arma la venta', 'En "Vender" escanea el código de barras o escribe el SKU o nombre y presiona Enter. Al primer producto el sistema pide el RUT del cliente: escríbelo y Enter, o Enter sin RUT para consumidor final. Para varias unidades escribe 3* y escanea.'),
-      note('Cobra con el teclado', 'Presiona "Cobrar" (F9 o Enter con el buscador vacío); si hay productos con serie, antes se pide una serie por unidad (lector + Enter). Elige el medio con E, D, C o T. En efectivo escribe lo recibido o usa "Exacto": el vuelto se ve en grande y se abre el cajón si lo configuraste en "Cajón e impresora".'),
+      note('Arma la venta', 'En "Vender" escanea el código de barras, escribe el SKU o nombre y presiona Enter, o toca el producto en el "Catálogo" (filtra por categoría y marca con la estrella los que más vendes). Al primer producto el sistema pide el RUT del cliente: escríbelo y Enter, o Enter sin RUT para consumidor final. Para varias unidades escribe 3* y escanea.'),
+      note('Cobra con el teclado', 'Presiona "Cobrar" (F9 o Enter con el buscador vacío); si hay productos con serie, antes se pide una serie por unidad (lector + Enter). Elige el medio con E, D, C, T, H (cheque) u O (otro medio). En efectivo escribe lo recibido o usa "Exacto": el vuelto se ve en grande y se abre el cajón si lo configuraste en "Cajón e impresora".'),
       note('Varios clientes a la vez', '"Poner en espera" (F6) deja la venta a un lado y "En espera" (F7) la retoma. "Abrir cajón" (F8) pide un motivo y queda registrado.'),
       note('Ingresos, retiros y cierre', 'En "Caja y arqueo" registra ingresos o retiros con monto y motivo. Al terminar actualiza el arqueo, cuenta el efectivo y presiona "Cerrar caja"; si hay diferencia, explícala.'),
       note('Historial y multicaja', 'En "Mis turnos" revisa e imprime comprobantes. Con permiso de supervisión verás "Turnos y multicaja" para consultar y cerrar las cajas de otros cajeros.'),
@@ -80,10 +80,10 @@ export const TUTORIAL_CONTENT: Record<string, TutorialModuleContent> = {
   inventory: {
     title: 'Inventario',
     steps: [
-      header('Existencias por bodega', 'Cada fila es un producto en una bodega con su cantidad, su costo PMP y su valor.'),
-      search('Busca por SKU o nombre', 'Encuentra el stock de cualquier producto sin recorrer toda la lista.'),
-      note('Kardex de un clic', 'Haz clic en una fila y abajo verás el Kardex: cada entrada, salida y ajuste con su costo y el documento que lo originó.'),
-      note('Ajustes y transferencias', '"Ajuste de Stock / Entrada Directa" corrige diferencias (con su motivo) o mueve mercadería entre bodegas, sin perder trazabilidad.'),
+      header('Existencias de un vistazo', 'Cada fila es un producto con sus existencias frente a su mínimo y su estado. Con varias bodegas ves cuánto hay en cada una, y sus tarjetas muestran solo esa bodega.'),
+      search('Busca y filtra', 'Por nombre, SKU, marca o código de barras. Con "Bajo mínimo" y "Sin stock" quedan solo los productos que hay que reponer.'),
+      note('Kardex de un toque', 'Toca un producto y a la derecha se abre su Kardex: cada entrada, salida y ajuste de una bodega, con quién lo hizo y el documento que lo originó.'),
+      note('Ajustes y transferencias', '"Ajuste de Stock / Entrada Directa" (o "Registrar ajuste" desde el Kardex) corrige diferencias con su motivo o mueve mercadería entre bodegas, sin perder trazabilidad.'),
     ],
   },
   'inventory-counts': {

@@ -92,22 +92,23 @@ export default function PosWorkspace(props: Props) {
 
   return (
     <PosHardwareProvider>
-    <div className="space-y-5" data-pos-pending={operationPending ? 'true' : undefined}>
-      <header className="space-y-3 print:hidden">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl" data-tutorial="module-header">Punto de Venta</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${shiftClosed ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
-                {shiftClosed ? 'Turno cerrado' : 'Turno abierto'}
-              </span>
-              <span className="min-w-0 [overflow-wrap:anywhere]">{props.cashRegisterName} · Cajero: {props.cashierName}</span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Apertura {new Date(props.openedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })} · Fondo inicial {formatCurrency(props.initialAmount)}</p>
+    <div className="space-y-4" data-pos-pending={operationPending ? 'true' : undefined}>
+      {/* Encabezado compacto: en un mostrador cada centímetro de pantalla es para la venta. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 print:hidden">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl" data-tutorial="module-header">Punto de Venta</h1>
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${shiftClosed ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${shiftClosed ? 'bg-warning' : 'bg-success'}`} />
+              {shiftClosed ? 'Turno cerrado' : 'Turno abierto'}
+            </span>
           </div>
-          <PosDesktopDownload className="min-h-11" />
+          <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {props.cashRegisterName} · Cajero: {props.cashierName} · Apertura {new Date(props.openedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })} · Fondo inicial {formatCurrency(props.initialAmount)}
+          </p>
         </div>
-        <div role="tablist" aria-label="Vista del punto de venta" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 shadow-card sm:inline-grid">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div role="tablist" aria-label="Vista del punto de venta" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 shadow-card sm:inline-grid sm:w-auto">
           {WORKSPACE_TABS.map((key, index) => (
             <button
               key={key}
@@ -141,6 +142,8 @@ export default function PosWorkspace(props: Props) {
               {key === 'terminal' ? 'Vender' : key === 'cash' ? 'Caja y arqueo' : props.canSupervise ? 'Turnos y multicaja' : 'Mis turnos'}
             </button>
           ))}
+        </div>
+        <PosDesktopDownload className="min-h-11" />
         </div>
       </header>
 

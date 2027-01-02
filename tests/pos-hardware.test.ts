@@ -18,7 +18,13 @@ import {
 } from '@/lib/pos/hardware/config';
 import { createHardwareManager } from '@/lib/pos/hardware/manager';
 import {
+  BLUETOOTH_PRINTER_SERVICES,
   pickBulkOutInterface,
+  policyAllows,
+  type BluetoothApi,
+  type BluetoothCharacteristicLike,
+  type BluetoothDeviceLike,
+  type BluetoothServerLike,
   type SerialApi,
   type SerialPortLike,
   type UsbApi,
@@ -196,7 +202,10 @@ describe('ESC/POS: boleta', () => {
 describe('configuración del equipo', () => {
   it('valores de fábrica: sin cajón, 80 mm, tabla 858, sonidos activos', () => {
     const config = defaultHardwareConfig();
-    expect(config).toMatchObject({ mode: 'none', paperWidth: '80', codePage: 'cp858', sounds: true, openOnCashSale: true, printAfterSale: false });
+    expect(config).toMatchObject({
+      mode: 'none', paperWidth: '80', codePage: 'cp858', sounds: true, openOnCashSale: true, openOnNonCashSale: false,
+      printAfterSale: false, copies: 1, ticketHeader: '', ticketFooter: '¡Gracias por su compra!', bluetoothChunk: 20,
+    });
     expect(effectiveColumns(config)).toBe(48);
     expect(effectiveColumns({ paperWidth: '58', columns: null })).toBe(32);
     expect(effectiveColumns({ paperWidth: '58', columns: 42 })).toBe(42);
@@ -208,6 +217,8 @@ describe('configuración del equipo', () => {
     expect(parseHardwareConfig('no es json').mode).toBe('none');
     expect(parseHardwareConfig('[1,2]').mode).toBe('none');
     expect(parseHardwareConfig(null).mode).toBe('none');
+    const odd = parseHardwareConfig(JSON.stringify({ mode: 'bluetooth', copies: 3, bluetoothChunk: 33, ticketHeader: 'x'.repeat(500), ticketFooter: '', device: { bluetoothId: 'abc' } }));
+    expect(odd).toMatchObject({ mode: 'bluetooth', copies: 1, bluetoothChunk: 20, ticketHeader: '', ticketFooter: '', device: { bluetoothId: 'abc' } });
   });
 
   it('guarda y recupera desde el almacenamiento, y tolera que esté bloqueado', () => {
@@ -359,7 +370,7 @@ describe('administrador del cajón y la impresora', () => {
   });
 });
 
-describe('permiso de USB del navegador', () => {
+describe('permiso de USB y Bluetooth del navegador', () => {
   const nextConfig = require('../next.config.js') as { headers: () => Promise<{ source: string; headers: { key: string; value: string }[] }[]> };
   const policy = (entry: { headers: { key: string; value: string }[] } | undefined) =>
     entry?.headers.find((header) => header.key === 'Permissions-Policy')?.value ?? '';
@@ -377,5 +388,183 @@ describe('permiso de USB del navegador', () => {
     // Ninguna otra pantalla abre USB.
     const opened = entries.filter((entry) => policy(entry).includes('usb=(self)')).map((entry) => entry.source);
     expect(opened).toEqual(['/pos/:path*']);
+  });
+
+  it('Bluetooth queda cerrado en todo el ERP y solo el POS independiente lo abre', async () => {
+    const entries = await nextConfig.headers();
+    const withPolicy = entries.filter((entry) => policy(entry) !== '');
+    // Toda política que se repite cierra o abre Bluetooth de forma explícita: ninguna lo deja al valor del navegador.
+    for (const entry of withPolicy) expect(policy(entry)).toMatch(/bluetooth=\((self)?\)/);
+    const opened = withPolicy.filter((entry) => policy(entry).includes('bluetooth=(self)')).map((entry) => entry.source);
+    expect(opened).toEqual(['/pos/:path*']);
+  });
+
+  it('la caja solo descarta una conexión si el navegador conoce la función y la página la cierra', () => {
+    const doc = (allowed: string[], known: string[] | null) => ({
+      featurePolicy: {
+        allowsFeature: (feature: string) => allowed.includes(feature),
+        ...(known ? { features: () => known } : {}),
+      },
+    });
+    expect(policyAllows('usb', doc([], ['usb', 'bluetooth', 'serial']))).toBe(false);
+    expect(policyAllows('usb', doc(['usb'], ['usb']))).toBe(true);
+    // Un navegador que no conoce la función responde «no» aunque la API exista: no se le cree.
+    expect(policyAllows('bluetooth', doc([], ['usb']))).toBe(true);
+    expect(policyAllows('serial', doc([], null))).toBe(true);
+    expect(policyAllows('usb', {})).toBe(true);
+    expect(policyAllows('usb', undefined)).toBe(false);
+  });
+});
+
+function fakeBluetooth(options: {
+  withResponse?: boolean;
+  reload?: 'getDevices' | 'none';
+  writable?: boolean;
+  failWrite?: boolean;
+  connected?: boolean;
+} = {}) {
+  const written: number[][] = [];
+  const events: string[] = [];
+  const characteristic: BluetoothCharacteristicLike = {
+    uuid: '00002af1-0000-1000-8000-00805f9b34fb',
+    properties: { write: options.withResponse ?? true, writeWithoutResponse: !(options.withResponse ?? true) },
+    writeValueWithResponse: async (value) => {
+      if (options.failWrite) { const e = new Error('GATT'); e.name = 'NetworkError'; throw e; }
+      events.push('write+');
+      written.push([...value]);
+    },
+    writeValueWithoutResponse: async (value) => { events.push('write'); written.push([...value]); },
+  };
+  const readOnly: BluetoothCharacteristicLike = { uuid: '00002a19-0000-1000-8000-00805f9b34fb', properties: { write: false, writeWithoutResponse: false } };
+  let connected = options.connected ?? false;
+  const server: BluetoothServerLike = {
+    get connected() { return connected; },
+    connect: async () => { events.push('connect'); connected = true; return server; },
+    disconnect: () => { events.push('disconnect'); connected = false; },
+    getPrimaryServices: async () => [
+      // Un servicio ajeno (batería) primero: se debe preferir el de impresión conocido.
+      { uuid: '0000180f-0000-1000-8000-00805f9b34fb', getCharacteristics: async () => [readOnly] },
+      { uuid: BLUETOOTH_PRINTER_SERVICES[0], getCharacteristics: async () => (options.writable === false ? [readOnly] : [readOnly, characteristic]) },
+    ],
+  };
+  const device: BluetoothDeviceLike = { id: 'bt-printer-1', name: 'MPT-II', gatt: server };
+  const requests: { acceptAllDevices: true; optionalServices: string[] }[] = [];
+  const api: BluetoothApi = {
+    requestDevice: async (request) => { requests.push(request); return device; },
+    ...(options.reload === 'getDevices' ? { getDevices: async () => [device] } : {}),
+  };
+  return { api, written, events, requests, device };
+}
+
+describe('impresora Bluetooth', () => {
+  const btConfig = { ...defaultHardwareConfig(), mode: 'bluetooth' as const };
+
+  it('al conectar pide todos los dispositivos con los servicios de impresión y recuerda la elegida', async () => {
+    const bt = fakeBluetooth();
+    const paired = await createHardwareManager(() => btConfig, { serial: null, usb: null, bluetooth: bt.api }).pair();
+    expect(paired).toEqual({ ok: true, device: { bluetoothId: 'bt-printer-1', label: 'MPT-II' } });
+    expect(bt.requests[0]?.acceptAllDevices).toBe(true);
+    expect(bt.requests[0]?.optionalServices).toEqual([...BLUETOOTH_PRINTER_SERVICES]);
+  });
+
+  it('imprime en paquetes del tamaño elegido, con respuesta, y deja la conexión abierta para la siguiente', async () => {
+    const bt = fakeBluetooth();
+    let config = btConfig;
+    const manager = createHardwareManager(() => config, { serial: null, usb: null, bluetooth: bt.api, sleep: noWait });
+    const paired = await manager.pair();
+    if (!paired.ok) throw new Error(paired.error);
+    config = { ...btConfig, device: paired.device };
+    await expect(manager.printTicket(ticket, { openDrawer: true })).resolves.toEqual({ ok: true });
+    const expected = [...buildTicketEscPos(ticket, { ...options, drawer: { pin: 0, pulseMs: 50 }, header: '', footer: config.ticketFooter })];
+    expect(bt.written.flat()).toEqual(expected);
+    expect(bt.written.every((chunk) => chunk.length <= 20)).toBe(true);
+    expect(bt.events.filter((event) => event === 'write+').length).toBe(Math.ceil(expected.length / 20));
+    config = { ...config, bluetoothChunk: 180 };
+    await expect(manager.openDrawer()).resolves.toEqual({ ok: true });
+    // Se conectó una sola vez y nunca se desconectó entre trabajos.
+    expect(bt.events.filter((event) => event === 'connect')).toEqual(['connect']);
+    expect(bt.events).not.toContain('disconnect');
+    expect(bt.written.at(-1)).toEqual([0x1b, 0x70, 0x00, 0x19, 0xfa]);
+  });
+
+  it('sin escritura con respuesta, hace una pausa entre paquetes para no perder bytes', async () => {
+    const bt = fakeBluetooth({ withResponse: false, connected: true });
+    const pauses: number[] = [];
+    const config = { ...btConfig, device: { bluetoothId: 'bt-printer-1' } };
+    const manager = createHardwareManager(() => config, { serial: null, usb: null, bluetooth: { ...bt.api, getDevices: async () => [bt.device] }, sleep: async (ms) => { pauses.push(ms); } });
+    await expect(manager.printTest()).resolves.toEqual({ ok: true });
+    expect(bt.events.every((event) => event === 'write')).toBe(true);
+    expect(pauses.length).toBe(bt.written.length - 1);
+  });
+
+  it('tras recargar la página la vuelve a encontrar si el navegador lo permite; si no, pide «Conectar»', async () => {
+    const config = { ...btConfig, device: { bluetoothId: 'bt-printer-1' } };
+    const again = fakeBluetooth({ reload: 'getDevices' });
+    await expect(createHardwareManager(() => config, { serial: null, usb: null, bluetooth: again.api, sleep: noWait }).openDrawer()).resolves.toEqual({ ok: true });
+    const forgotten = fakeBluetooth({ reload: 'none' });
+    const result = await createHardwareManager(() => config, { serial: null, usb: null, bluetooth: forgotten.api }).openDrawer();
+    expect(!result.ok && result.error).toMatch(/Conectar/);
+    const unpaired = await createHardwareManager(() => btConfig, { serial: null, usb: null, bluetooth: forgotten.api }).openDrawer();
+    expect(!unpaired.ok && unpaired.error).toMatch(/Conectar/);
+  });
+
+  it('un dispositivo que no es impresora, una conexión perdida o un navegador sin Bluetooth se explican y NO lanzan', async () => {
+    const config = { ...btConfig, device: { bluetoothId: 'bt-printer-1' } };
+    const notPrinter = fakeBluetooth({ writable: false, reload: 'getDevices' });
+    const a = await createHardwareManager(() => config, { serial: null, usb: null, bluetooth: notPrinter.api }).openDrawer();
+    expect(!a.ok && a.error).toMatch(/no parece una impresora/);
+    const lost = fakeBluetooth({ failWrite: true, reload: 'getDevices' });
+    const b = await createHardwareManager(() => config, { serial: null, usb: null, bluetooth: lost.api }).openDrawer();
+    expect(!b.ok && b.error).toMatch(/encendida, cerca del equipo/);
+    const c = await createHardwareManager(() => config, { serial: null, usb: null, bluetooth: null }).openDrawer();
+    expect(!c.ok && c.error).toMatch(/Chrome o Edge/);
+    const d = await createHardwareManager(() => btConfig, { serial: null, usb: null, bluetooth: null }).pair();
+    expect(!d.ok && d.error).toMatch(/Chrome o Edge/);
+  });
+});
+
+describe('textos del ticket y copias', () => {
+  it('el encabezado propio va bajo los datos del local y el pie reemplaza al de fábrica', () => {
+    const lines = textLines(buildTicketEscPos(ticket, { ...options, header: 'Lun a sáb 9:00 a 21:00\n@almacen.nandu', footer: 'Cambios con boleta hasta 30 días' }));
+    const address = lines.findIndex((line) => line.includes('Av. Providencia'));
+    expect(lines[address + 1]?.trim()).toBe(ascii(encodeText('Lun a sáb 9:00 a 21:00', 'cp858')));
+    expect(lines[address + 2]?.trim()).toBe('@almacen.nandu');
+    const all = lines.join('\n');
+    expect(all).toContain('Cambios con boleta hasta 30 d');
+    expect(all).not.toContain('Gracias por su compra');
+    // El aviso del sistema se mantiene siempre.
+    expect(all).toContain('Documento emitido por sistema ERP');
+  });
+
+  it('sin pie no imprime mensaje, y sin opción mantiene el de fábrica', () => {
+    expect(ascii(buildTicketEscPos(ticket, { ...options, footer: '' }))).not.toContain('Gracias por su compra');
+    expect(ascii(buildTicketEscPos(ticket, options))).toContain('Gracias por su compra');
+    const headerless = textLines(buildTicketEscPos(ticket, { ...options, header: '   ' }));
+    const address = headerless.findIndex((line) => line.includes('Av. Providencia'));
+    expect(headerless[address + 1]).toMatch(/^-+$/);
+  });
+
+  it('con dos copias la segunda sale marcada «COPIA», en el mismo trabajo y sin volver a abrir el cajón', async () => {
+    const serial = fakeSerial();
+    const config = { ...defaultHardwareConfig(), mode: 'serial' as const, copies: 2 as const };
+    const manager = createHardwareManager(() => config, { serial: serial.api, usb: null, sleep: noWait });
+    await expect(manager.printTicket(ticket, { openDrawer: true })).resolves.toEqual({ ok: true });
+    const all = serial.written.flat();
+    const text = ascii(all);
+    expect(text.match(/\* COPIA \*/g)).toHaveLength(1);
+    expect(text.match(/\$2\.349/g)).toHaveLength(2);
+    const pulses = all.filter((byte, i) => byte === 0x1b && all[i + 1] === 0x70);
+    expect(pulses).toHaveLength(1);
+    const cuts = all.filter((byte, i) => byte === 0x1d && all[i + 1] === 0x56);
+    expect(cuts).toHaveLength(2);
+    // Un solo trabajo: el puerto se abrió y cerró una vez.
+    expect(serial.events).toEqual(['open:9600', 'release', 'close']);
+  });
+
+  it('con una copia imprime solo el original', async () => {
+    const serial = fakeSerial();
+    const config = { ...defaultHardwareConfig(), mode: 'serial' as const };
+    await createHardwareManager(() => config, { serial: serial.api, usb: null, sleep: noWait }).printTicket(ticket);
+    expect(ascii(serial.written.flat())).not.toContain('COPIA');
   });
 });

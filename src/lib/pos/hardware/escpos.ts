@@ -170,7 +170,15 @@ export interface TicketPrintOptions {
   cut: boolean;
   /** Pulso del cajón al INICIO del trabajo, así se abre mientras sale la boleta. */
   drawer?: { pin: 0 | 1; pulseMs: number };
+  /** Mensaje propio bajo los datos del local (horario, redes). Vacío o ausente = nada. */
+  header?: string;
+  /** Mensaje al pie; ausente = «¡Gracias por su compra!», vacío = sin mensaje. */
+  footer?: string;
+  /** Marca de una segunda copia («COPIA»), bien visible bajo el título. */
+  copyLabel?: string;
 }
+
+const DEFAULT_FOOTER = '¡Gracias por su compra!';
 
 const SANTIAGO = 'America/Santiago';
 
@@ -192,10 +200,14 @@ export function buildTicketEscPos(data: TicketData, options: TicketPrintOptions)
   for (const part of wrapText(data.companyName, width)) out.line(part);
   out.bold(false).line(`RUT ${data.companyRut}`);
   if (data.companyAddress) for (const part of wrapText(data.companyAddress, width)) out.line(part);
+  const header = options.header?.trim();
+  if (header) for (const part of wrapText(header, width)) out.line(part);
   out.align('left').line(rule);
 
   const heading = ticketHeading(data);
-  out.align('center').bold(true).line(heading.title).bold(false).line(`N° ${data.folio ?? '-'}`);
+  out.align('center').bold(true).line(heading.title);
+  if (options.copyLabel) out.size(2, 1).line(`* ${options.copyLabel} *`).size(1, 1);
+  out.bold(false).line(`N° ${data.folio ?? '-'}`);
   for (const part of wrapText(heading.notice, width)) out.line(part);
   out.align('left').line(rule);
 
@@ -230,7 +242,8 @@ export function buildTicketEscPos(data: TicketData, options: TicketPrintOptions)
     out.bold(false);
   }
   out.line(rule).align('center');
-  for (const part of wrapText('¡Gracias por su compra!', width)) out.line(part);
+  const footer = (options.footer ?? DEFAULT_FOOTER).trim();
+  if (footer) for (const part of wrapText(footer, width)) out.line(part);
   for (const part of wrapText('Documento emitido por sistema ERP', width)) out.line(part);
   out.feed(options.cut ? 4 : 6);
   if (options.cut) out.cut();

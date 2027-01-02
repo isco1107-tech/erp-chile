@@ -49,10 +49,17 @@ interface StockMovementFormProps {
   warehouses: Warehouse[];
   onSaved: () => void;
   onCancel: () => void;
+  /** Producto y bodega ya elegidos (al ajustar desde el kardex de un producto). */
+  initialProductId?: string;
+  initialWarehouseId?: string;
 }
 
-export default function StockMovementForm({ products, warehouses, onSaved, onCancel }: StockMovementFormProps) {
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+export default function StockMovementForm({ products, warehouses, onSaved, onCancel, initialProductId, initialWarehouseId }: StockMovementFormProps) {
+  const [form, setForm] = useState<FormState>(() => ({
+    ...EMPTY_FORM,
+    productId: initialProductId && products.some((product) => product.id === initialProductId) ? initialProductId : '',
+    warehouseId: initialWarehouseId && warehouses.some((warehouse) => warehouse.id === initialWarehouseId) ? initialWarehouseId : '',
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 

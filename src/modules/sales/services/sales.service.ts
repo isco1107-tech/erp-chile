@@ -874,6 +874,23 @@ export async function cancelSalesDocument(companyId: string, id: string, reason?
       await reverseDocumentEntries(tx, companyId, 'PAYMENT', payment.id, cancellationNote);
     }
 
+    // Un cheque recibido por este documento que sigue en cartera se le
+    // devuelve al cliente con la anulación: queda anulado. Sin esto quedaba en
+    // cartera para siempre (su cobro ya se reversó, así que Tesorería no podía
+    // protestarlo ni anularlo) y alguien podía depositarlo igual.
+    if (linkedPayments.length > 0) {
+      const cheques = await tx.cheque.findMany({
+        where: { companyId, paymentId: { in: linkedPayments.map((payment) => payment.id) }, status: 'PORTFOLIO' },
+        select: { id: true, notes: true },
+      });
+      for (const cheque of cheques) {
+        await tx.cheque.updateMany({
+          where: { id: cheque.id, companyId, status: 'PORTFOLIO' },
+          data: { status: 'VOIDED', notes: [cheque.notes, `Anulado con el documento: ${cancellationNote}`].filter(Boolean).join(' · ') },
+        });
+      }
+    }
+
     const netCollected = linkedPayments.reduce((sum, p) => sum + (p.type === 'INCOME' ? p.amount : -p.amount), 0);
     if (netCollected > 0) {
       await tx.payment.create({

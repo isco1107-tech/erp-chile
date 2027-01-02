@@ -46,7 +46,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   exports:
     'Exportar datos: ver y descargar a Excel todas las boletas (y demás documentos de venta) y todos los movimientos de inventario de todas las bodegas, por fechas y con los mismos filtros en pantalla y en el archivo. Cada descarga queda en la bitácora.',
   home: 'Resumen del negocio al entrar: ventas, compras, IVA, stock crítico y accesos rápidos.',
-  pos: 'Operar varias cajas con cajeros identificados: apertura con fondo inicial, venta con RUT del cliente y cobro por teclado (también con varios medios en una misma boleta y fiado a clientes con límite de crédito, que luego se cobra en la misma caja), etiquetas de balanza con el peso de fiambres, carnes y verduras, vuelto a la vista, cajón de dinero e impresora, ventas en espera, ingresos, retiros, cierre con arqueo y comprobante por turno.',
+  pos: 'Operar varias cajas con cajeros identificados: apertura con fondo inicial, venta escaneando o tocando el catálogo con fotos y stock, RUT del cliente y cobro por teclado (efectivo, tarjeta, transferencia, cheque u otro medio, también varios en una misma boleta, y fiado a clientes con límite de crédito, que luego se cobra en la misma caja), etiquetas de balanza con el peso de fiambres, carnes y verduras, vuelto a la vista, cajón de dinero e impresora (USB, puerto serie o Bluetooth, con copias y textos propios del ticket), ventas en espera, ingresos, retiros, cierre con arqueo y comprobante por turno.',
   messaging: 'Chat interno cifrado con el equipo de la empresa.',
   'data-analytics': 'Monitorear ventas y compras netas, cobros y pagos, operación y actividad reciente de la empresa activa, con actualización cada 15 segundos y acceso exclusivo para dueños y administradores.',
   'data-science': 'Proyectar ventas netas para los próximos 7 días con historial real, revisar señales atípicas y evaluar el método y su error; exclusivo para dueños y administradores de la empresa activa.',
@@ -61,7 +61,7 @@ export const SCREEN_PURPOSES: Record<string, string> = {
   agents: 'Recomendaciones de los agentes ejecutivos (CEO, CFO, COO, Ventas) sobre tus datos reales.',
   'agents-board': 'Directorio virtual con IA: gerente general, finanzas, operaciones, logística y comercial discuten un tema en rondas con los datos reales y dejan un acta con acuerdos para aprobar.',
   products: 'Crear y editar productos, precios, códigos de barras, PLU de balanza, categorías, empaques y si son exentos de IVA.',
-  inventory: 'Existencias por bodega, Kardex de cada producto, ajustes de stock y transferencias.',
+  inventory: 'Existencias de cada producto por bodega frente a su mínimo (qué está bajo mínimo o sin stock), Kardex de cada producto por bodega, ajustes de stock, transferencias y nuevas bodegas.',
   'inventory-counts': 'Toma de inventario: contar la bodega (a mano o con lector) y ajustar el stock a lo contado.',
   'inventory-lots': 'Saldo por lote y fechas de vencimiento; las salidas consumen primero lo que vence antes.',
   'inventory-traceability':

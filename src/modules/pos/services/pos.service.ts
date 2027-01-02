@@ -19,7 +19,7 @@ import { emitWorkflowEvent } from '@/lib/workflows/engine';
 import type { WorkflowEventPayload } from '@/lib/workflows/types';
 import { getAvailability, lockStockRows } from '@/modules/ecommerce/services/store-stock.service';
 import { MIXED_PAYMENT_METHOD, POS_CREDIT_METHOD, type PosDebtCollectionInput, type PosSaleInput, type PosTenderMethod } from '../schema';
-import { allocateDebtPayment, cashPortionOf, documentMethodOf, hasCreditTender, resolveTenders, type Tender } from '../calc';
+import { allocateDebtPayment, cashPortionOf, chequeDueDateProblem, documentMethodOf, hasChequeTender, hasCreditTender, localDateKey, resolveTenders, type Tender } from '../calc';
 import { getContactOutstandingBalance, registerSalesPayment } from '@/modules/treasury/services/treasury.service';
 import { getCompanyMoneyFormatter } from '@/modules/currency/company-money';
 import { awardSalePointsTx, type SalePoints } from '@/modules/loyalty/services/club.service';
@@ -276,12 +276,27 @@ const REPLAY_INCLUDE = {
   // Solo las partes del cobro de la venta (no los cobros posteriores de su deuda).
   payments: {
     where: { type: 'INCOME' as const, cashShiftId: { not: null } },
-    select: { paymentMethod: true, amount: true, referenceNumber: true },
+    select: { paymentMethod: true, amount: true, referenceNumber: true, notes: true },
     orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
   },
 } satisfies Prisma.SalesDocumentInclude;
 
 type ReplayableSale = Prisma.SalesDocumentGetPayload<{ include: typeof REPLAY_INCLUDE }>;
+
+/** Separador entre la referencia de la boleta y el nombre de «otro medio» en `Payment.notes`. */
+const TENDER_DETAIL_SEPARATOR = ' · ';
+
+/** Nota del cobro de una parte: la referencia de la boleta y, con «otro medio», cuál fue. */
+function tenderPaymentNote(reference: string, tender: Tender): string {
+  return tender.method === 'OTRO' && tender.detail ? `${reference}${TENDER_DETAIL_SEPARATOR}${tender.detail}` : reference;
+}
+
+/** Nombre de «otro medio» guardado en la nota del cobro (para reimprimir la misma boleta). */
+function tenderDetailFromNote(note: string | null): string | undefined {
+  if (!note) return undefined;
+  const at = note.indexOf(TENDER_DETAIL_SEPARATOR);
+  return at >= 0 ? note.slice(at + TENDER_DETAIL_SEPARATOR.length) || undefined : undefined;
+}
 
 function replaySale(existing: ReplayableSale, userId: string, shiftId: string, input: PosSaleInput): PosSaleResult {
   if (existing.status === 'CANCELLED') throw new Error('Esta venta ya fue anulada. Revisa las ventas del turno antes de volver a cobrar');
@@ -295,7 +310,12 @@ function replaySale(existing: ReplayableSale, userId: string, shiftId: string, i
   }
   const { contact: _contact, payments, ...document } = existing;
   const cashPortion = cashPortionOf(input, existing.totalAmount);
-  const tenders: Tender[] = payments.map((payment) => ({ method: payment.paymentMethod as PosTenderMethod, amount: payment.amount, authCode: payment.referenceNumber ?? undefined }));
+  const tenders: Tender[] = payments.map((payment) => ({
+    method: payment.paymentMethod as PosTenderMethod,
+    amount: payment.amount,
+    authCode: payment.referenceNumber ?? undefined,
+    detail: payment.paymentMethod === 'OTRO' ? tenderDetailFromNote(payment.notes) : undefined,
+  }));
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
   if (paid < existing.totalAmount && (existing.paymentMethod === POS_CREDIT_METHOD || existing.paymentMethod === MIXED_PAYMENT_METHOD)) {
     tenders.push({ method: POS_CREDIT_METHOD, amount: existing.totalAmount - paid });
@@ -356,6 +376,18 @@ export async function createPosSale(
       const problem = offlineCaptureProblem(new Date(input.offline.capturedAt), new Date());
       if (problem) throw new Error(problem);
       if (hasCreditTender(input)) throw new Error('El fiado necesita conexión: esta venta no se puede registrar como se cobró');
+      if (hasChequeTender(input)) throw new Error('El cheque necesita conexión: esta venta no se puede registrar como se cobró');
+    }
+
+    // Un cheque se recibe hoy: su fecha de cobro no puede ser anterior (si es
+    // al día, lleva la de hoy) ni absurdamente lejana. Se revisa antes de
+    // tomar folio y bloquear productos.
+    const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
+    const todayKey = localDateKey(new Date(), timeZone);
+    for (const tender of input.payments ?? []) {
+      if (tender.method !== 'CHEQUE' || !tender.cheque) continue;
+      const problem = chequeDueDateProblem(tender.cheque.dueDate, todayKey);
+      if (problem) throw new Error(problem);
     }
 
     // Lock del turno ANTES de leer su estado y ANTES de cualquier lock de
@@ -619,7 +651,7 @@ export async function createPosSale(
         paymentStatus: paidNow >= totals.totalAmount ? 'PAID' : paidNow > 0 ? 'PARTIAL' : 'UNPAID',
         dueDate: dueDate ?? undefined,
         idempotencyKey: input.idempotencyKey,
-        notes: input.offline ? offlineNote(input.offline.capturedAt, options.timeZone ?? DEFAULT_TIME_ZONE) : undefined,
+        notes: input.offline ? offlineNote(input.offline.capturedAt, timeZone) : undefined,
         items: {
           create: computedItems.map((item) => ({
             companyId,
@@ -649,7 +681,11 @@ export async function createPosSale(
     // (Caja para el efectivo, Banco para el resto): así cada medio queda en su
     // cuenta y la anulación reversa cada cobro por separado, igual que un
     // documento cobrado en Tesorería.
-    const split = tenders.length > 1 || creditPortion > 0;
+    // Un cheque también va por este camino aunque sea el único medio: si el
+    // banco lo protesta, Tesorería reversa SU asiento de cobro y la boleta
+    // vuelve a quedar por cobrar en Clientes (con ingreso directo a Banco no
+    // habría asiento de cobro que reversar).
+    const split = tenders.length > 1 || creditPortion > 0 || tenders.some((tender) => tender.method === 'CHEQUE');
     await postSalesDocumentIssued(tx, companyId, document, costedItemsForAccounting, {
       isImmediatePayment: !split,
       affectsStock: costedItemsForAccounting.length > 0,
@@ -668,12 +704,36 @@ export async function createPosSale(
           amount: tender.amount,
           paymentMethod: tender.method,
           paymentDate: issuedAt,
-          referenceNumber: tender.authCode,
-          notes: reference,
+          // El cheque se identifica por su número, como lo registra Tesorería.
+          referenceNumber: tender.method === 'CHEQUE' && tender.cheque ? `Cheque ${tender.cheque.number}` : tender.authCode,
+          notes: tenderPaymentNote(reference, tender),
           cashShiftId: shiftId,
         },
       });
       if (split) await postSalesPaymentEntry(tx, companyId, payment, { createdByUserId: userId });
+      // El cheque queda en la cartera de Tesorería atado a su cobro: desde ahí
+      // se deposita, se cobra o se protesta (el protesto reversa este cobro).
+      if (tender.method === 'CHEQUE' && tender.cheque) {
+        const drawerRutClean = cleanRut(tender.cheque.drawerRut);
+        const drawerName = tender.cheque.drawerName?.trim() || (contact.rutClean === drawerRutClean && contact.rutClean !== cleanRut(GENERIC_CUSTOMER_RUT) ? contact.razonSocial : null);
+        await tx.cheque.create({
+          data: {
+            companyId,
+            direction: 'RECEIVED',
+            number: tender.cheque.number,
+            bankCode: tender.cheque.bankCode,
+            drawerName,
+            drawerRut: formatRut(drawerRutClean),
+            contactId,
+            amount: tender.amount,
+            issueDate: new Date(`${todayKey}T12:00:00Z`),
+            dueDate: new Date(`${tender.cheque.dueDate}T12:00:00Z`),
+            paymentId: payment.id,
+            notes: reference,
+            createdById: userId,
+          },
+        });
+      }
     }
 
     // Club de clientes: los puntos nacen con la venta, en la misma transacción
@@ -733,6 +793,16 @@ export interface PosProduct {
   packagings: { barcode: string; factor: number; name: string }[];
   /** PLU de balanza: una etiqueta de balanza con ese número agrega su peso (ver `src/lib/pos/scale-label.ts`). */
   scaleCode: string | null;
+  /** Categoría del catálogo, para filtrar la grilla del mostrador. */
+  categoryId: string | null;
+  categoryName: string | null;
+  /** Foto del producto (la misma del catálogo y las etiquetas). */
+  imageUrl: string | null;
+  brand: string | null;
+  /** Unidad de venta (UN, KG, LT…). */
+  unit: string;
+  /** Stock mínimo del catálogo: bajo él la caja avisa «quedan pocas». */
+  minStock: number;
 }
 
 /**
@@ -746,6 +816,7 @@ export async function listPosProducts(companyId: string, warehouseId: string): P
     include: {
       stocks: { where: { warehouseId }, select: { quantity: true } },
       packagings: { where: { barcode: { not: null } }, select: { barcode: true, factor: true, name: true } },
+      category: { select: { id: true, name: true } },
     },
     orderBy: { name: 'asc' },
   });
@@ -769,6 +840,12 @@ export async function listPosProducts(companyId: string, warehouseId: string): P
     isTrackable: product.isTrackable,
     isExempt: product.isExempt,
     tracksSerials: product.tracksSerials,
+    categoryId: product.category?.id ?? null,
+    categoryName: product.category?.name ?? null,
+    imageUrl: product.imageUrl,
+    brand: product.brand,
+    unit: product.unit,
+    minStock: product.minStock,
   }));
 }
 

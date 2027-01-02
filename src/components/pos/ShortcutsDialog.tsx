@@ -15,6 +15,7 @@ export const POS_SHORTCUTS: Array<{ keys: string; action: string }> = [
   { keys: '3*código', action: 'Agregar 3 unidades de un producto' },
   { keys: 'Esc', action: 'Limpiar el buscador' },
   { keys: 'E · D · C · T', action: 'En el cobro: efectivo, débito, crédito, transferencia' },
+  { keys: 'H · O · F', action: 'En el cobro: cheque, otro medio (Mercado Pago, gift card…) y fiado' },
   { keys: 'X', action: 'En el cobro: monto exacto' },
   { keys: 'P', action: 'En el cobro: dividir el pago' },
 ];
